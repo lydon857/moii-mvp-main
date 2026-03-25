@@ -1667,6 +1667,25 @@ services:
       - default
 
   # =================================================================
+  # LobeChat — 8PClaw 网吧智能助手前端
+  # =================================================================
+  lobechat:
+    image: lobehub/lobe-chat
+    container_name: 8claw-lobechat
+    restart: always
+    ports:
+      - "3210:3210"
+    environment:
+      - OPENAI_PROXY_URL=http://dify2openai:3000/v1
+      - OPENAI_API_KEY=8pclaw
+      - OPENAI_MODEL_LIST=8PClaw-v5
+      - DEFAULT_AGENT_CONFIG=model=8PClaw-v5
+    depends_on:
+      - dify2openai
+    networks:
+      - default
+
+  # =================================================================
   # dify2openai adapter — LobeChat 通过此服务对接 Dify
   # =================================================================
   dify2openai:
@@ -1680,6 +1699,9 @@ services:
     environment:
       - DIFY_API_BASE=http://nginx/v1
       - DIFY_API_KEY=${DIFY_API_KEY:-app-NAegWwNOQ0dBGHepbgPJ2KgC}
+      - DEFAULT_MACHINE_ID=${DEFAULT_MACHINE_ID:-PC003}
+      - DEFAULT_CARD_ID=${DEFAULT_CARD_ID:-CARD001}
+      - DEFAULT_USERNAME=${DEFAULT_USERNAME:-张三}
     networks:
       - default
 

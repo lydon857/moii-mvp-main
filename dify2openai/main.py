@@ -95,7 +95,7 @@ async def chat_completions(request: Request):
 
 async def _blocking_dify_response(payload: dict, headers: dict, user: str) -> JSONResponse:
     """非流式：调用 Dify blocking 模式，转换为 OpenAI 格式返回"""
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    async with httpx.AsyncClient(timeout=300.0) as client:
         resp = await client.post(
             f"{DIFY_API_BASE}/chat-messages",
             json=payload,
@@ -140,7 +140,7 @@ async def _blocking_dify_response(payload: dict, headers: dict, user: str) -> JS
 
 async def _stream_dify_response(payload: dict, headers: dict, user: str):
     """流式：调用 Dify streaming 模式，转换为 OpenAI SSE 格式"""
-    async with httpx.AsyncClient(timeout=120.0) as client:
+    async with httpx.AsyncClient(timeout=300.0) as client:
         async with client.stream(
             "POST",
             f"{DIFY_API_BASE}/chat-messages",
