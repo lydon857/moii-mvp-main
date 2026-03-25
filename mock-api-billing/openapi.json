@@ -1,0 +1,80 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "8圈计费系统 API",
+    "description": "对接8圈计费系统：余额查询、消费记录、套餐查询",
+    "version": "v1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-billing:8001",
+      "description": "Mock 环境"
+    }
+  ],
+  "paths": {
+    "/api/balance/{card_id}": {
+      "get": {
+        "operationId": "balance_query",
+        "summary": "查询会员余额",
+        "description": "查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "会员卡号，如 CARD001",
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "/api/consume/{card_id}": {
+      "get": {
+        "operationId": "consume_records",
+        "summary": "查询消费记录",
+        "description": "查询会员消费记录明细。需要传入会员卡号card_id，返回消费时间、消费项目、金额等记录列表。",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "会员卡号",
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "/api/package/{card_id}": {
+      "get": {
+        "operationId": "package_query",
+        "summary": "查询套餐",
+        "description": "查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "description": "会员卡号",
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "/api/session/{machine_id}": {
+      "get": {
+        "operationId": "session_query",
+        "summary": "查询当前上机用户",
+        "description": "根据机器号查询当前正在上机的用户信息，返回卡号、用户名、登录时间等。用于前端自动获取用户身份。",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "description": "机器号，如 PC003",
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    }
+  }
+}
