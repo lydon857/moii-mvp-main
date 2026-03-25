@@ -871,7 +871,7 @@ services:
 
   # The PostgreSQL database.
   db_postgres:
-    image: postgres:15-alpine
+    image: pgvector/pgvector:pg15
     profiles:
       - postgresql
     restart: always
@@ -888,6 +888,8 @@ services:
                -c 'effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-4096MB}'
                -c 'statement_timeout=${POSTGRES_STATEMENT_TIMEOUT:-0}'
                -c 'idle_in_transaction_session_timeout=${POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT:-0}'
+    ports:
+      - "5433:5432"
     volumes:
       - ./volumes/db/data:/var/lib/postgresql/data
     healthcheck:
