@@ -1666,6 +1666,23 @@ services:
     networks:
       - default
 
+  # =================================================================
+  # dify2openai adapter — LobeChat 通过此服务对接 Dify
+  # =================================================================
+  dify2openai:
+    build:
+      context: ./dify2openai
+      dockerfile: Dockerfile
+    container_name: 8claw-dify2openai
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DIFY_API_BASE=http://nginx/v1
+      - DIFY_API_KEY=${DIFY_API_KEY:-app-NAegWwNOQ0dBGHepbgPJ2KgC}
+    networks:
+      - default
+
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:
