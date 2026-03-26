@@ -17,17 +17,17 @@ version: 0.6.0
 workflow:
   conversation_variables:
   - description: 用户会员卡号，跨轮次保持
-    id: cv_card_id
+    id: e65b5db7-acbe-4395-ab32-fc82631ccf77
     name: card_id
     value: ''
     value_type: string
   - description: 用户当前机器号，跨轮次保持
-    id: cv_machine_id
+    id: 4a9fed11-65f8-4101-ab1c-01e5435d51a4
     name: machine_id
     value: ''
     value_type: string
   - description: 上一轮的意图分类结果，用于追问检测
-    id: cv_last_intent
+    id: 83ae0b2e-fe9b-4145-8d79-8fde2f2a7570
     name: last_intent
     value: ''
     value_type: string

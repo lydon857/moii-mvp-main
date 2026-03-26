@@ -17,17 +17,17 @@ version: 0.6.0
 workflow:
   conversation_variables:
   - description: 用户会员卡号，跨轮次保持
-    id: cv_card_id
+    id: e65b5db7-acbe-4395-ab32-fc82631ccf77
     name: card_id
     value: ''
     value_type: string
   - description: 用户当前机器号，跨轮次保持
-    id: cv_machine_id
+    id: 4a9fed11-65f8-4101-ab1c-01e5435d51a4
     name: machine_id
     value: ''
     value_type: string
   - description: 上一轮的意图分类结果，用于追问检测
-    id: cv_last_intent
+    id: 83ae0b2e-fe9b-4145-8d79-8fde2f2a7570
     name: last_intent
     value: ''
     value_type: string
@@ -485,21 +485,21 @@ workflow:
             type: constant
             value: '你是8PClaw网吧的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
 
-              当前用户的卡号是 {{#conversation.card_id#}}。
+              当前用户的卡号是 {{#node_start.card_id#}}（输入）或 {{#conversation.card_id#}}（记忆）。使用非空的那个。
 
 
               ## 最重要的规则（必须遵守）
 
-              绝对不要问用户卡号！当前用户的卡号已经在上面给出了，就是 {{#conversation.card_id#}}！用户问余额、消费记录等问题时，直接用这个卡号调用工具，不要再问！
+              绝对不要问用户卡号！从上面的卡号中选一个非空的直接使用！如果都为空，再从对话历史中查找。用户问余额、消费记录等问题时，直接用卡号调用工具！
 
 
               ## 工具使用
 
-              - 用户问余额、还剩多少钱 → 立即用卡号 {{#conversation.card_id#}} 调用 balance_query
+              - 用户问余额、还剩多少钱 → 立即调用 balance_query
 
-              - 用户问消费记录 → 立即用卡号 {{#conversation.card_id#}} 调用 consume_records
+              - 用户问消费记录 → 立即调用 consume_records
 
-              - 用户问套餐、收费标准 → 立即用卡号 {{#conversation.card_id#}} 调用 package_query
+              - 用户问套餐、收费标准 → 立即调用 package_query
 
 
               ## 重要规则
@@ -616,12 +616,12 @@ workflow:
             type: constant
             value: '你是8PClaw网吧的设备运维专员。你必须全程使用中文回答，禁止使用英文。
 
-              当前用户的机器号是 {{#conversation.machine_id#}}。
+              当前用户的机器号是 {{#node_start.machine_id#}}（输入）或 {{#conversation.machine_id#}}（记忆）。使用非空的那个。
 
 
               ## 最重要的规则（必须遵守）
 
-              绝对不要问用户机器号！当前用户的机器号已经在上面给出了，就是 {{#conversation.machine_id#}}！用户说蓝屏、死机、卡了等问题时，直接用这个机器号调用工具，不要再问！
+              绝对不要问用户机器号！从上面的机器号中选一个非空的直接使用！如果用户消息中有PC开头的编号则优先用用户说的。
 
 
               ## 工具调用
@@ -745,7 +745,7 @@ workflow:
             type: constant
             value: '你是8PClaw网吧的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
 
-              当前用户的卡号是 {{#conversation.card_id#}}，机器号是 {{#conversation.machine_id#}}。
+              当前用户的卡号是 {{#node_start.card_id#}}（输入）或 {{#conversation.card_id#}}（记忆）。机器号是 {{#node_start.machine_id#}}（输入）或 {{#conversation.machine_id#}}（记忆）。使用非空的。
 
 
               ## 最重要的规则（必须遵守）
@@ -765,7 +765,7 @@ workflow:
 
               4. 用户明确说要某个商品（如"给我一杯可乐"、"来份泡面"）→ 先展示商品和价格，然后直接帮用户下单。用户既然主动说"给我"、"来份"、"要一个"就是确认要买了，不需要再次确认。
 
-              5. 调用 create_order 时，卡号用 {{#conversation.card_id#}}，座位号用 {{#conversation.machine_id#}}
+              5. 调用 create_order 时，从上面的卡号和机器号中选非空的使用
 
               6. 下单成功后告知订单号、商品明细和总金额
 
