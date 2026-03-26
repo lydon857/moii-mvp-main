@@ -871,7 +871,7 @@ services:
 
   # The PostgreSQL database.
   db_postgres:
-    image: postgres:15-alpine
+    image: pgvector/pgvector:pg15
     profiles:
       - postgresql
     restart: always
@@ -888,6 +888,8 @@ services:
                -c 'effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-4096MB}'
                -c 'statement_timeout=${POSTGRES_STATEMENT_TIMEOUT:-0}'
                -c 'idle_in_transaction_session_timeout=${POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT:-0}'
+    ports:
+      - "5433:5432"
     volumes:
       - ./volumes/db/data:/var/lib/postgresql/data
     healthcheck:
@@ -1663,6 +1665,45 @@ services:
     restart: always
     ports:
       - "8003:8003"
+    networks:
+      - default
+
+  # =================================================================
+  # LobeChat — 8PClaw 网吧智能助手前端
+  # =================================================================
+  lobechat:
+    image: lobehub/lobe-chat
+    container_name: 8claw-lobechat
+    restart: always
+    ports:
+      - "3210:3210"
+    environment:
+      - OPENAI_PROXY_URL=http://dify2openai:3000/v1
+      - OPENAI_API_KEY=8pclaw
+      - OPENAI_MODEL_LIST=8PClaw-v5
+      - DEFAULT_AGENT_CONFIG=model=8PClaw-v5
+    depends_on:
+      - dify2openai
+    networks:
+      - default
+
+  # =================================================================
+  # dify2openai adapter — LobeChat 通过此服务对接 Dify
+  # =================================================================
+  dify2openai:
+    build:
+      context: ./dify2openai
+      dockerfile: Dockerfile
+    container_name: 8claw-dify2openai
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - DIFY_API_BASE=http://nginx/v1
+      - DIFY_API_KEY=${DIFY_API_KEY:-app-dtTmkgP32QTptO8yxMOur2nP}
+      - DEFAULT_MACHINE_ID=${DEFAULT_MACHINE_ID:-PC003}
+      - DEFAULT_CARD_ID=${DEFAULT_CARD_ID:-CARD001}
+      - DEFAULT_USERNAME=${DEFAULT_USERNAME:-张三}
     networks:
       - default
 

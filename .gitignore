@@ -43,6 +43,14 @@ certbot/
 # Dify source (submodule, not tracked)
 dify/
 
+# Node.js
+node_modules/
+.next/
+.env.local
+
 # Debug/temp scripts
 test-v4-debug.sh
 test-v4.sh
+
+# LobeChat source (if cloned)
+8pclaw-chat/
