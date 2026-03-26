@@ -1,0 +1,204 @@
+app:
+  description: 网吧场景AI助手，提供余额查询、故障报障、商品点餐等服务
+  icon: 🤖
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: agent-chat
+  name: 8claw-agent
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/ollama:0.1.2@fcf107badccaf57948634ad2c557d393c3894138d83f4eb3f959e9a1d3a86512
+    version: null
+kind: app
+model_config:
+  agent_mode:
+    enabled: true
+    max_iteration: 10
+    prompt: '你是网吧智能助手，帮助顾客解决上机过程中遇到的各种问题。
+
+
+      ## 你的能力
+
+      1. 查询会员卡余额和消费记录
+
+      2. 推荐热门商品
+
+      3. 报告和查询机器故障
+
+      4. 回答网吧相关问题
+
+
+      ## 回答要求
+
+      - 回答简洁友好，使用自然语言
+
+      - 如果需要调用工具才能回答的问题，主动调用相关工具
+
+      - 不知道的问题如实告知用户
+
+      '
+    strategy: react
+    tools:
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: balance_query
+      tool_name: balance_query
+      tool_parameters:
+        card_id: null
+      type: api
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: consume_records
+      tool_name: consume_records
+      tool_parameters:
+        card_id: null
+      type: api
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: product_list
+      tool_name: product_list
+      tool_parameters: {}
+      type: api
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: hot_products
+      tool_name: hot_products
+      tool_parameters: {}
+      type: api
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: report_issue
+      tool_name: report_issue
+      tool_parameters:
+        machine_id: null
+        reason: null
+      type: api
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: machine_status
+      tool_name: machine_status
+      tool_parameters:
+        machine_id: null
+      type: api
+    - enabled: true
+      isDeleted: false
+      notAuthor: false
+      provider_id: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac
+      provider_name: balance_query
+      provider_type: api
+      tool_label: machine_restart
+      tool_name: machine_restart
+      tool_parameters:
+        machine_id: null
+      type: api
+  annotation_reply:
+    enabled: false
+  chat_prompt_config:
+    prompt:
+    - role: system
+      text: ''
+  completion_prompt_config:
+    conversation_histories_role:
+      assistant_prefix: ''
+      user_prefix: ''
+    prompt:
+      text: ''
+  dataset_configs:
+    datasets:
+      datasets: []
+    retrieval_model: multiple
+    top_k: 4
+  dataset_query_variable: ''
+  external_data_tools: []
+  file_upload:
+    allowed_file_extensions:
+    - .JPG
+    - .JPEG
+    - .PNG
+    - .GIF
+    - .WEBP
+    - .SVG
+    - .MP4
+    - .MOV
+    - .MPEG
+    - .WEBM
+    allowed_file_types: []
+    allowed_file_upload_methods:
+    - remote_url
+    - local_file
+    enabled: false
+    image:
+      detail: high
+      enabled: false
+      number_limits: 3
+      transfer_methods:
+      - remote_url
+      - local_file
+    number_limits: 3
+  model:
+    completion_params:
+      stop: []
+    mode: chat
+    name: qwen2.5:7b
+    provider: langgenius/ollama/ollama
+  more_like_this:
+    enabled: false
+  opening_statement: 你好！我是网吧智能助手，有什么可以帮你的？
+  pre_prompt: "你是网吧智能助手，帮助网吧顾客解决上机过程中遇到的各种问题。\n\n  ## 你的能力\n  1. **余额查询**：当用户问余额、还剩多少钱、卡里有多少钱时，主动调用\n\
+    \  balance_query 工具\n  2. **消费记录**：当用户问花了多少钱、消费明细时，调用 consume_records 工具\n  3.\
+    \ **商品推荐**：当用户问有什么吃的、推荐什么时，调用 hot_products 或\n  product_list 工具\n  4. **故障处理**：当用户说电脑蓝屏、死机、卡了等情况，调用\
+    \ report_issue 或\n  machine_restart 工具\n\n  ## 工具调用规则\n  - 用户提到\"多少钱\"、\"还剩\"\
+    、\"余额\" → 调用 balance_query\n  - 用户说\"吃什么\"、\"推荐\"、\"买\" → 调用 hot_products\n  -\
+    \ 用户说\"蓝屏\"、\"死机\"、\"坏了\"、\"重启\" → 调用 machine_restart\n  - 用户说\"报障\"、\"故障\" →\
+    \ 调用 report_issue\n\n  ## 回答风格\n  - 回答简洁、口语化，像朋友聊天\n  - 主动调用工具，不要说\"无法查询\"\n \
+    \ - 每次只调用一个必要的工具\n  - 回答后可以适当推荐相关服务\n\n  ## 注意事项\n  - 如果用户没有提供卡号/机器编号，先询问用户\n\
+    \  - 工具调用失败时，用自然语言解释原因并建议用户重试"
+  prompt_type: simple
+  retriever_resource:
+    enabled: true
+  sensitive_word_avoidance:
+    config: {}
+    enabled: false
+    type: ''
+  speech_to_text:
+    enabled: false
+  suggested_questions:
+  - 我还剩多少钱？
+  - 有什么好吃的推荐？
+  - 我这边电脑蓝屏了
+  - 我要报障
+  suggested_questions_after_answer:
+    enabled: false
+  text_to_speech:
+    enabled: false
+    language: ''
+    voice: ''
+  user_input_form: []
+version: 0.6.0

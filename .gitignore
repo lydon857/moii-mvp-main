@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Docker
+docker-compose.override.yml
+
+# Dify data (runtime generated)
+volumes/
+docker/volumes/
+
+# Claude Code
+.claude/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Environment
+.env
+.env.local
+*.env
+
+# Logs
+*.log
+
+# ChromaDB (local vector store)
+chroma_db/
+
+# Test output
+/private/tmp/
+
+# Dify middleware data
+middleware/
+ssrf_proxy/
+certbot/
+# Dify source (submodule, not tracked)
+dify/
+
+# Debug/temp scripts
+test-v4-debug.sh
+test-v4.sh
