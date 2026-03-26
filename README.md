@@ -31,28 +31,30 @@ docker compose up -d
 ```
 8claw/
 ├── chatflow-dsl/            # Dify Chatflow DSL（v1-v5 + DeepSeek）
-├── dify2openai/             # 协议转换（Dify API → OpenAI 格式）
+├── dify2openai/             # 协议转换（Dify API → OpenAI 格式，:3000）
 ├── mock-api-billing/        # 计费系统 Mock(:8001)
 ├── mock-api-maintenance/    # 无盘系统 Mock(:8002)
 ├── mock-api-menu/           # 菜单系统 Mock(:8003)
 ├── knowledge-base/          # 知识库文件（游戏 + FAQ）
-├── webapp-conversation/     # Dify 官方聊天 WebApp（定制版）
+├── webapp-conversation/     # C端聊天页面（基于 Dify webapp 定制，:3001）
+│   └── 电竞黑金主题定制（配色/布局/字体 试验中）
 ├── docs/                    # 文档（见 docs/README.md）
 ├── test-v4.py               # 单轮自动化测试（16 条）
-├── test-multiturn.py         # 多轮对话测试（20 轮）
-└── docker-compose.yaml      # 全部服务编排
+├── test-multiturn.py        # 多轮对话测试（20 轮）
+└── docker-compose.yaml      # 全部服务编排（含 LobeChat:3210）
 ```
 
 ## 服务端口
 
-| 端口 | 服务 |
-|------|------|
-| 80 | Dify（控制台 + API） |
-| 3000 | dify2openai adapter |
-| 3210 | LobeChat |
-| 8001 | Mock API — 计费 |
-| 8002 | Mock API — 运维 |
-| 8003 | Mock API — 菜单 |
+| 端口 | 服务 | 说明 |
+|------|------|------|
+| 80 | Dify | 控制台 + Chat API |
+| 3000 | dify2openai adapter | Dify API → OpenAI 兼容 |
+| 3001 | webapp-conversation | C端聊天页面（电竞黑金主题，试验中） |
+| 3210 | LobeChat (Docker) | 通用聊天界面 |
+| 8001 | Mock API — 计费 | 余额/消费/套餐/session |
+| 8002 | Mock API — 运维 | 机器状态/报障/重启 |
+| 8003 | Mock API — 菜单 | 商品/热销/下单 |
 
 ## 文档
 
