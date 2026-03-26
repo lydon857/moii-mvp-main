@@ -32,17 +32,6 @@ workflow:
       - local_file
       - remote_url
       enabled: false
-      fileUploadConfig:
-        attachment_image_file_size_limit: 2
-        audio_file_size_limit: 50
-        batch_count_limit: 5
-        file_size_limit: 15
-        file_upload_limit: 20
-        image_file_batch_limit: 10
-        image_file_size_limit: 10
-        single_chunk_attachment_limit: 10
-        video_file_size_limit: 100
-        workflow_file_upload_limit: 10
       image:
         enabled: false
         number_limits: 3
@@ -226,18 +215,6 @@ workflow:
       source: node_agent_faq
       sourceHandle: source
       target: node_ans_faq
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: knowledge-retrieval
-        targetType: knowledge-retrieval
-      id: node_kr_faq-source-1774433046427-target
-      source: node_kr_faq
-      sourceHandle: source
-      target: '1774433046427'
       targetHandle: target
       type: custom
       zIndex: 0
@@ -1065,37 +1042,8 @@ workflow:
       targetPosition: left
       type: custom
       width: 242
-    - data:
-        dataset_ids:
-        - n5+qYdb0n/B5+U5R442O3h6i7Dvh+qQKFnTZ6m1KvmMeBcLo+b/kbf72hqfNyO1H
-        - xsT/0tfxWeI8bV7gzlwUqJB9EJsRvkOY6NYK/BZYpO5HdRWXukZ+o1YBYCyXmu7D
-        multiple_retrieval_config:
-          reranking_enable: false
-          reranking_mode: reranking_model
-          top_k: 4
-        query_attachment_selector: []
-        query_variable_selector:
-        - node_start
-        - sys.query
-        retrieval_mode: multiple
-        selected: true
-        title: 知识检索 3
-        type: knowledge-retrieval
-      height: 118
-      id: '1774433046427'
-      position:
-        x: 1020
-        y: 1228.5304967698225
-      positionAbsolute:
-        x: 1020
-        y: 1228.5304967698225
-      selected: true
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
     viewport:
-      x: -1395.9072766557142
-      y: -1280.590409742948
+      x: -1076.2672668985351
+      y: -1432.9923437732468
       zoom: 1.6794629858882868
   rag_pipeline_variables: []

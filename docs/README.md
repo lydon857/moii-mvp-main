@@ -37,12 +37,13 @@
 
 > 决策结论：MVP 用 Dify，V2 切 LangGraph。骨架已搭建在 `8pclaw-langGraph/` 项目。
 
-## 五、部署
+## 五、架构与部署
 
-| 文档 | 说明 |
-|------|------|
-| [服务器部署方案](server-deployment-guide.md) | 硬件要求、Docker Compose、网络配置 |
-| [云端部署方案](cloud-deployment-guide.md) | 云服务器方案（备选） |
+| 文档 | 说明 | 状态 |
+|------|------|------|
+| [架构演进路线图](architecture-roadmap.md) | 终态架构、MVP/V2/V3 分阶段演进、关键设计决策 | **架构基准** |
+| [服务器部署方案](server-deployment-guide.md) | 本地部署：硬件要求、Docker Compose、网络配置 | 参考 |
+| [云端部署方案](cloud-deployment-guide.md) | 全云方案：云服务器 + 云端模型（备选） | 参考 |
 
 ## 六、团队协作
 

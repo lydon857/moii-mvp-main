@@ -1,0 +1,78 @@
+.dot-flashing {
+  position: relative;
+  animation: 1s infinite linear alternate;
+  animation-delay: 0.5s;
+}
+
+.dot-flashing::before,
+.dot-flashing::after {
+  content: "";
+  display: inline-block;
+  position: absolute;
+  top: 0;
+  animation: 1s infinite linear alternate;
+}
+
+.dot-flashing::before {
+  animation-delay: 0s;
+}
+
+.dot-flashing::after {
+  animation-delay: 1s;
+}
+
+@keyframes dot-flashing {
+  0% {
+    background-color: #f59e0b;
+  }
+  50%, 100% {
+    background-color: rgba(245, 158, 11, 0.2);
+  }
+}
+
+@keyframes dot-flashing-avatar {
+  0% {
+    background-color: #f59e0b;
+  }
+  50%, 100% {
+    background-color: rgba(245, 158, 11, 0.2);
+  }
+}
+
+.text,
+.text::before,
+.text::after {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: #f59e0b;
+  color: #f59e0b;
+  animation-name: dot-flashing;
+}
+
+.text::before {
+  left: -8px;
+}
+
+.text::after {
+  left: 8px;
+}
+
+.avatar,
+.avatar::before,
+.avatar::after {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background-color: #f59e0b;
+  color: #f59e0b;
+  animation-name: dot-flashing-avatar;
+}
+
+.avatar::before {
+  left: -5px;
+}
+
+.avatar::after {
+  left: 5px;
+}
