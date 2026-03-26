@@ -1700,7 +1700,7 @@ services:
       - "3000:3000"
     environment:
       - DIFY_API_BASE=http://nginx/v1
-      - DIFY_API_KEY=${DIFY_API_KEY:-app-NAegWwNOQ0dBGHepbgPJ2KgC}
+      - DIFY_API_KEY=${DIFY_API_KEY:-app-dtTmkgP32QTptO8yxMOur2nP}
       - DEFAULT_MACHINE_ID=${DEFAULT_MACHINE_ID:-PC003}
       - DEFAULT_CARD_ID=${DEFAULT_CARD_ID:-CARD001}
       - DEFAULT_USERNAME=${DEFAULT_USERNAME:-张三}

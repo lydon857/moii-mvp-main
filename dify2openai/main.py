@@ -94,19 +94,38 @@ async def chat_completions(request: Request):
 
 
 async def _blocking_dify_response(payload: dict, headers: dict, user: str) -> JSONResponse:
-    """非流式：调用 Dify blocking 模式，转换为 OpenAI 格式返回"""
-    async with httpx.AsyncClient(timeout=300.0) as client:
-        resp = await client.post(
-            f"{DIFY_API_BASE}/chat-messages",
-            json=payload,
-            headers=headers,
-        )
+    """非流式：调用 Dify blocking 模式，转换为 OpenAI 格式返回。失败自动重试 1 次。"""
+    max_retries = 2
+    last_error = ""
 
-        if resp.status_code != 200:
-            return JSONResponse(
-                status_code=resp.status_code,
-                content={"error": {"message": resp.text[:500], "type": "dify_error"}},
-            )
+    for attempt in range(max_retries):
+        async with httpx.AsyncClient(timeout=300.0) as client:
+            try:
+                resp = await client.post(
+                    f"{DIFY_API_BASE}/chat-messages",
+                    json=payload,
+                    headers=headers,
+                )
+            except (httpx.TimeoutException, httpx.ConnectError) as e:
+                last_error = str(e)
+                if attempt < max_retries - 1:
+                    continue
+                return JSONResponse(
+                    status_code=503,
+                    content={"error": {"message": f"Dify 服务超时: {last_error}", "type": "timeout"}},
+                )
+
+            if resp.status_code != 200:
+                last_error = resp.text[:500]
+                # 5xx 错误重试，4xx 不重试
+                if resp.status_code >= 500 and attempt < max_retries - 1:
+                    continue
+                return JSONResponse(
+                    status_code=resp.status_code,
+                    content={"error": {"message": last_error, "type": "dify_error"}},
+                )
+
+            break  # 成功，跳出重试循环
 
         data = resp.json()
 
