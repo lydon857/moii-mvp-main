@@ -869,11 +869,9 @@ services:
       ENABLE_WEBSITE_FIRECRAWL: ${ENABLE_WEBSITE_FIRECRAWL:-true}
       ENABLE_WEBSITE_WATERCRAWL: ${ENABLE_WEBSITE_WATERCRAWL:-true}
 
-  # The PostgreSQL database.
+  # The PostgreSQL database. (MVP: 默认启动，去掉 profiles)
   db_postgres:
     image: pgvector/pgvector:pg15
-    profiles:
-      - postgresql
     restart: always
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
@@ -1145,10 +1143,9 @@ services:
       - "${EXPOSE_NGINX_SSL_PORT:-443}:${NGINX_SSL_PORT:-443}"
 
   # The Weaviate vector store.
+  # Weaviate vector database. (MVP: 默认启动，去掉 profiles)
   weaviate:
     image: semitechnologies/weaviate:1.27.0
-    profiles:
-      - weaviate
     restart: always
     volumes:
       # Mount the Weaviate data directory to the con tainer.
