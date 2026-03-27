@@ -1,0 +1,80 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "菜单/商品系统 API",
+    "description": "对接网吧收银/菜单系统：商品列表、热销查询、下单点餐",
+    "version": "v1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-menu:8003",
+      "description": "Mock 环境"
+    }
+  ],
+  "paths": {
+    "/api/menu/list/{category}": {
+      "get": {
+        "operationId": "product_list",
+        "summary": "查询商品列表",
+        "description": "查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "description": "商品分类。传 all 查全部，或传：饮料、食品、零食",
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "/api/menu/hot/{category}": {
+      "get": {
+        "operationId": "hot_products",
+        "summary": "查询热销商品",
+        "description": "查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "required": true,
+            "description": "商品分类。传 all 查全部热销，或传：饮料、食品、零食",
+            "schema": { "type": "string" }
+          }
+        ]
+      }
+    },
+    "/api/orders": {
+      "post": {
+        "operationId": "create_order",
+        "summary": "下单点餐",
+        "description": "为会员下单点餐，需要提供会员卡号、商品名称和数量。下单后从会员卡扣款并送到座位。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["card_id", "items"],
+                "properties": {
+                  "card_id": {
+                    "type": "string",
+                    "description": "会员卡号"
+                  },
+                  "items": {
+                    "type": "string",
+                    "description": "要点的商品，格式为：商品名x数量，多个用逗号分隔。例如：泡面x1,可乐x2。数量为1时可省略，如：泡面,可乐"
+                  },
+                  "seat_no": {
+                    "type": "string",
+                    "description": "座位号，如 PC003"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
