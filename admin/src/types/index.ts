@@ -85,3 +85,44 @@ export interface ServiceHealth {
   latency?: number;
   detail?: string;
 }
+
+export interface KnowledgeItem {
+  id: string;
+  title: string;
+  category: "game" | "faq";
+  itemCount: number;
+  updatedAt: string;
+}
+
+export interface StoreSettings {
+  name: string;
+  address: string;
+  phone: string;
+  wifiName: string;
+  wifiPassword: string;
+  openHours: string;
+  normalPrice: number;
+  vipPrice: number;
+  nightPackage: number;
+  nightHours: string;
+}
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  role: "platform_admin" | "shop_manager";
+  email: string;
+  storeId: string | null;
+  lastLogin: string;
+  status: "active" | "inactive";
+}
+
+export type LogLevel = "info" | "warn" | "error";
+
+export interface SystemLog {
+  id: string;
+  level: LogLevel;
+  source: string;
+  message: string;
+  timestamp: string;
+}
