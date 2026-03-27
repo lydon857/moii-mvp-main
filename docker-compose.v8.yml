@@ -1,0 +1,42 @@
+# =================================================================
+# 8PClaw v8.0 — Dify + LangGraph 混合架构
+#
+# 使用：docker compose -f docker-compose.yaml -f docker-compose.v7.yml -f docker-compose.v8.yml up -d
+# 注意：v8 依赖 v7 的 Mock API 服务，需要同时加载 v7
+# =================================================================
+
+services:
+  # LangGraph 编排服务（v8 混合架构核心）
+  langgraph-server:
+    build:
+      context: ./langgraph-server
+      dockerfile: Dockerfile
+    container_name: 8claw-langgraph-server
+    restart: always
+    ports:
+      - "8100:8100"
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      DIFY_API_BASE: http://nginx/v1
+      DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
+      DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-}
+      DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
+      BILLING_API_URL: http://mock-api-billing:8001
+      MAINTENANCE_API_URL: http://mock-api-maintenance:8002
+      MENU_API_URL: http://mock-api-menu:8003
+      MEMORY_API_URL: http://mock-api-memory:8004
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+      SERVER_PORT: 8100
+    depends_on:
+      - db_postgres
+      - mock-api-billing
+      - mock-api-maintenance
+      - mock-api-menu
+      - mock-api-memory
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

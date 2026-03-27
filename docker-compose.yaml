@@ -1626,90 +1626,11 @@ services:
       - ./volumes/unstructured:/app/data
 
   # =================================================================
-  # 8圈 Mock API — 按业务系统拆分为 3 个独立服务
+  # 8PClaw 业务服务 — 按版本拆分到独立 compose 文件
+  # 使用方式：
+  #   v7: docker compose -f docker-compose.yaml -f docker-compose.v7.yml up -d
+  #   v8: docker compose -f docker-compose.yaml -f docker-compose.v8.yml up -d
   # =================================================================
-
-  # 计费系统（对接 8 圈计费，PostgreSQL 存储）
-  mock-api-billing:
-    build:
-      context: ./mock-api-billing
-      dockerfile: Dockerfile
-    container_name: 8claw-mock-api-billing
-    restart: always
-    ports:
-      - "8001:8001"
-    environment:
-      DB_HOST: db_postgres
-      DB_PORT: 5432
-      DB_USER: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
-      DB_NAME: ${DB_DATABASE:-dify}
-      REAL_API_HOST: ${REAL_API_HOST:-}
-      SITE_ID: ${SITE_ID:-5009990074}
-    depends_on:
-      - db_postgres
-    networks:
-      - default
-
-  # 运维系统（对接网吧无盘系统，PostgreSQL 存储）
-  mock-api-maintenance:
-    build:
-      context: ./mock-api-maintenance
-      dockerfile: Dockerfile
-    container_name: 8claw-mock-api-maintenance
-    restart: always
-    ports:
-      - "8002:8002"
-    environment:
-      DB_HOST: db_postgres
-      DB_PORT: 5432
-      DB_USER: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
-      DB_NAME: ${DB_DATABASE:-dify}
-    depends_on:
-      - db_postgres
-    networks:
-      - default
-
-  # 菜单/商品系统（对接收银系统，PostgreSQL 存储，下单扣余额）
-  mock-api-menu:
-    build:
-      context: ./mock-api-menu
-      dockerfile: Dockerfile
-    container_name: 8claw-mock-api-menu
-    restart: always
-    ports:
-      - "8003:8003"
-    environment:
-      DB_HOST: db_postgres
-      DB_PORT: 5432
-      DB_USER: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
-      DB_NAME: ${DB_DATABASE:-dify}
-    depends_on:
-      - db_postgres
-    networks:
-      - default
-
-  # 用户记忆服务（PostgreSQL + pgvector 存储跨店用户画像）
-  mock-api-memory:
-    build:
-      context: ./mock-api-memory
-      dockerfile: Dockerfile
-    container_name: 8claw-mock-api-memory
-    restart: always
-    ports:
-      - "8004:8004"
-    environment:
-      DB_HOST: db_postgres
-      DB_PORT: 5432
-      DB_USER: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
-      DB_NAME: ${DB_DATABASE:-dify}
-    depends_on:
-      - db_postgres
-    networks:
-      - default
 
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.

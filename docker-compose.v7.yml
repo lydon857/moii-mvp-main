@@ -1,0 +1,78 @@
+# =================================================================
+# 8PClaw v7.0 — Mock API 服务（PostgreSQL 持久化）
+#
+# 使用：docker compose -f docker-compose.yaml -f docker-compose.v7.yml up -d
+# DSL：chatflow-dsl/8PClaw-v7-memory.yml
+# 测试：scripts/test_v7_api.py
+# =================================================================
+
+x-mock-db-env: &mock-db-env
+  DB_HOST: db_postgres
+  DB_PORT: 5432
+  DB_USER: ${DB_USERNAME:-postgres}
+  DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+  DB_NAME: ${DB_DATABASE:-dify}
+
+services:
+  # 计费系统（对接 8 圈计费，PostgreSQL 存储）
+  # 表：pclaw_users / pclaw_consumption / pclaw_sessions / pclaw_packages / pclaw_coupons
+  mock-api-billing:
+    build:
+      context: ./mock-api-billing
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-billing
+    restart: always
+    ports:
+      - "8001:8001"
+    environment:
+      <<: *mock-db-env
+      REAL_API_HOST: ${REAL_API_HOST:-}
+      SITE_ID: ${SITE_ID:-5009990074}
+    depends_on:
+      - db_postgres
+
+  # 运维系统（对接网吧无盘系统，PostgreSQL 存储）
+  # 表：pclaw_machines / pclaw_tickets
+  mock-api-maintenance:
+    build:
+      context: ./mock-api-maintenance
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-maintenance
+    restart: always
+    ports:
+      - "8002:8002"
+    environment:
+      <<: *mock-db-env
+    depends_on:
+      - db_postgres
+
+  # 菜单/商品系统（PostgreSQL 存储，下单扣余额跨写 billing 表）
+  # 表：pclaw_products / pclaw_orders
+  # 跨服务写：pclaw_users(扣余额) + pclaw_consumption(消费记录)
+  mock-api-menu:
+    build:
+      context: ./mock-api-menu
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-menu
+    restart: always
+    ports:
+      - "8003:8003"
+    environment:
+      <<: *mock-db-env
+    depends_on:
+      - db_postgres
+
+  # 用户记忆服务（跨店画像 + 行为记录 + pgvector 语义检索预留）
+  # 表：pclaw_user_profiles / pclaw_user_actions / pclaw_conversation_summaries
+  mock-api-memory:
+    build:
+      context: ./mock-api-memory
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-memory
+    restart: always
+    ports:
+      - "8004:8004"
+    environment:
+      <<: *mock-db-env
+    depends_on:
+      - db_postgres
