@@ -1665,6 +1665,26 @@ services:
     networks:
       - default
 
+  # 用户记忆服务（PostgreSQL + pgvector 存储跨店用户画像）
+  mock-api-memory:
+    build:
+      context: ./mock-api-memory
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-memory
+    restart: always
+    ports:
+      - "8004:8004"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+    depends_on:
+      - db_postgres
+    networks:
+      - default
+
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:
