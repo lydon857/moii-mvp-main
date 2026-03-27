@@ -1,0 +1,1428 @@
+app:
+  description: 8PClaw 网吧智能助手 v7.0 - 类人对话 + 跨店记忆 + 场景化推荐
+  icon: 🧠
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 8PClaw-v7-memory
+  use_icon_as_answer_icon: false
+dependencies:
+- current_identifier: null
+  type: marketplace
+  value:
+    marketplace_plugin_unique_identifier: langgenius/deepseek:0.0.11@35bcd3f233f99d07bdadef8b326945df3bda5e8f773330144bc90d84800336b9
+    version: null
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables:
+  - description: 用户会员卡号，跨轮次保持
+    id: e65b5db7-acbe-4395-ab32-fc82631ccf77
+    name: card_id
+    value: ''
+    value_type: string
+  - description: 用户当前机器号，跨轮次保持
+    id: 4a9fed11-65f8-4101-ab1c-01e5435d51a4
+    name: machine_id
+    value: ''
+    value_type: string
+  - description: 上一轮的意图分类结果，用于追问检测
+    id: 83ae0b2e-fe9b-4145-8d79-8fde2f2a7570
+    name: last_intent
+    value: ''
+    value_type: string
+  - description: 跨店统一用户ID（手机号哈希或平台ID）
+    id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+    name: user_id
+    value: ''
+    value_type: string
+  - description: 从记忆服务拉取的用户画像摘要（自然语言，注入所有Agent）
+    id: b2c3d4e5-f6a7-8901-bcde-f12345678901
+    name: user_memory
+    value: ''
+    value_type: string
+  - description: 当前门店ID
+    id: c3d4e5f6-a7b8-9012-cdef-123456789012
+    name: store_id
+    value: ''
+    value_type: string
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: '嘿！欢迎来 8PClaw 😎 我是小八，你的网吧搭子。
+
+      一个人来还是跟朋友一起？想玩啥我帮你推荐，渴了饿了也可以找我～'
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - 和朋友开黑玩什么好
+    - 来杯可乐
+    - 通宵多少钱
+    - 电脑有点卡
+    - 推荐个游戏
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: question-classifier
+      id: e_start_to_code
+      source: node_start
+      sourceHandle: source
+      target: node_code_keyword
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: question-classifier
+        targetType: agent
+      id: e_cls_to_billing
+      source: node_classifier
+      sourceHandle: cls_billing
+      target: node_agent_billing
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: question-classifier
+        targetType: agent
+      id: e_cls_to_fault
+      source: node_classifier
+      sourceHandle: cls_fault
+      target: node_agent_fault
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: question-classifier
+        targetType: agent
+      id: e_cls_to_food
+      source: node_classifier
+      sourceHandle: cls_food
+      target: node_agent_food
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: question-classifier
+        targetType: knowledge-retrieval
+      id: e_cls_to_kr_game
+      source: node_classifier
+      sourceHandle: cls_game
+      target: node_kr_game
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: llm
+      id: e_kr_game_to_agent
+      source: node_kr_game
+      sourceHandle: source
+      target: node_agent_game
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: question-classifier
+        targetType: knowledge-retrieval
+      id: e_cls_to_kr_faq
+      source: node_classifier
+      sourceHandle: cls_faq
+      target: node_kr_faq
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: agent
+      id: e_kr_faq_to_agent
+      source: node_kr_faq
+      sourceHandle: source
+      target: node_agent_faq
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_billing_to_ans
+      source: node_agent_billing
+      sourceHandle: source
+      target: node_ans_billing
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_fault_to_ans
+      source: node_agent_fault
+      sourceHandle: source
+      target: node_ans_fault
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_food_to_ans
+      source: node_agent_food
+      sourceHandle: source
+      target: node_ans_food
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: e_agent_game_to_ans
+      source: node_agent_game
+      sourceHandle: source
+      target: node_ans_game
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_faq_to_ans
+      source: node_agent_faq
+      sourceHandle: source
+      target: node_ans_faq
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: question-classifier
+      id: e_code_to_classifier
+      source: node_code_keyword
+      sourceHandle: source
+      target: node_classifier
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: answer
+        targetType: assigner
+      id: e_ans_billing_to_va
+      source: node_ans_billing
+      sourceHandle: source
+      target: node_va_billing
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: answer
+        targetType: assigner
+      id: e_ans_fault_to_va
+      source: node_ans_fault
+      sourceHandle: source
+      target: node_va_fault
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: answer
+        targetType: assigner
+      id: e_ans_food_to_va
+      source: node_ans_food
+      sourceHandle: source
+      target: node_va_food
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: answer
+        targetType: assigner
+      id: e_ans_game_to_va
+      source: node_ans_game
+      sourceHandle: source
+      target: node_va_game
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: answer
+        targetType: assigner
+      id: e_ans_faq_to_va
+      source: node_ans_faq
+      sourceHandle: source
+      target: node_va_faq
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - label: 机器号
+          max_length: 20
+          options: []
+          required: false
+          type: text-input
+          variable: machine_id
+        - label: 会员卡号
+          max_length: 20
+          options: []
+          required: false
+          type: text-input
+          variable: card_id
+        - label: 用户名
+          max_length: 50
+          options: []
+          required: false
+          type: text-input
+          variable: username
+      height: 161
+      id: node_start
+      position:
+        x: 80
+        y: 300
+      positionAbsolute:
+        x: 80
+        y: 300
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "\nimport re\n\ndef main(query: str, last_intent: str, card_id:\
+          \ str, machine_id: str, conv_card_id: str, conv_machine_id: str) -> dict:\n\
+          \    q = query.strip().lower()\n\n    # 合并 card_id: 优先 node_start，其次\
+          \ conversation，最后从 query 提取\n    eff_card = (card_id or '').strip() or\
+          \ (conv_card_id or '').strip()\n    m = re.search(r'(CARD\\d+)', query, re.IGNORECASE)\n\
+          \    if m:\n        eff_card = m.group(1).upper()\n\n    # 合并 machine_id:\
+          \ 优先 node_start，其次 conversation，最后从 query 提取\n    eff_machine = (machine_id\
+          \ or '').strip() or (conv_machine_id or '').strip()\n    m2 = re.search(r'(PC\\d+)',\
+          \ query, re.IGNORECASE)\n    if m2:\n        eff_machine = m2.group(1).upper()\n\
+          \n    # 关键词硬匹配\n    billing_kw = [\"余额\", \"还剩\", \"卡里\", \"消费记录\"\
+          , \"花了多少\", \"充值\", \"查余额\", \"剩多少钱\"]\n    for kw in billing_kw:\n\
+          \        if kw in q:\n            return {\"enhanced_query\": query, \"matched_intent\"\
+          : \"billing\", \"effective_card_id\": eff_card, \"effective_machine_id\":\
+          \ eff_machine}\n\n    fault_kw = [\"蓝屏\", \"死机\", \"卡了\", \"卡顿\", \"\
+          黑屏\", \"断网\", \"没网\", \"打不开\", \"重启\", \"坏了\", \"报障\", \"鼠标\"\
+          , \"键盘\", \"显示器\", \"没声音\", \"很慢\", \"卡死\"]\n    for kw in fault_kw:\n\
+          \        if kw in q:\n            return {\"enhanced_query\": query, \"matched_intent\"\
+          : \"fault\", \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine}\n\
+          \n    food_kw = [\"菜单\", \"吃的\", \"喝的\", \"点餐\", \"下单\", \"确认下单\"\
+          , \"泡面\", \"可乐\", \"红牛\", \"薯片\", \"辣条\", \"零食\", \"饮料\", \"雪碧\"\
+          , \"好吃\", \"来份\", \"来瓶\", \"来包\", \"来杯\"]\n    for kw in food_kw:\n\
+          \        if kw in q:\n            return {\"enhanced_query\": query, \"matched_intent\"\
+          : \"food\", \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine}\n\
+          \n    game_kw = [\"游戏\", \"好玩\", \"推荐游戏\", \"fps\", \"moba\", \"吃鸡\"\
+          , \"英雄联盟\", \"lol\", \"cs\", \"好耍\", \"打游戏\", \"开黑\", \"rpg\"]\n  \
+          \  for kw in game_kw:\n        if kw in q:\n            return {\"enhanced_query\"\
+          : query, \"matched_intent\": \"game\", \"effective_card_id\": eff_card, \"\
+          effective_machine_id\": eff_machine}\n\n    faq_kw = [\"wifi\", \"密码\", \"\
+          营业\", \"关门\", \"几点\", \"地址\", \"在哪\", \"办卡\", \"会员\", \"包间\", \"\
+          打印\", \"抽烟\", \"规则\", \"包夜\", \"通宵\", \"收费\", \"多少钱一小时\", \"\
+          价格\"]\n    for kw in faq_kw:\n        if kw in q:\n            return {\"\
+          enhanced_query\": query, \"matched_intent\": \"faq\", \"effective_card_id\"\
+          : eff_card, \"effective_machine_id\": eff_machine}\n\n    # 追问检测\n    followup_kw\
+          \ = [\"要等多久\", \"好了吗\", \"修好了\", \"怎么还没\", \"进度\", \"还要多久\"\
+          , \"然后呢\", \"记录呢\", \"套餐呢\", \"还有呢\", \"就这些\", \"确认\", \"好的\"\
+          , \"需要\", \"要的\", \"对\", \"是的\", \"嗯\", \"行\", \"可以\"]\n    for kw\
+          \ in followup_kw:\n        if kw in q and last_intent:\n            return\
+          \ {\"enhanced_query\": \"[上轮意图:\" + last_intent + \"] \" + query, \"matched_intent\"\
+          : last_intent, \"effective_card_id\": eff_card, \"effective_machine_id\":\
+          \ eff_machine}\n\n    # 未匹配\n    return {\"enhanced_query\": query, \"matched_intent\"\
+          : \"unknown\", \"effective_card_id\": eff_card, \"effective_machine_id\":\
+          \ eff_machine}\n"
+        code_language: python3
+        desc: 关键词预判 + 追问检测 + 上下文感知
+        outputs:
+          enhanced_query:
+            children: null
+            type: string
+          matched_intent:
+            children: null
+            type: string
+          effective_card_id:
+            children: null
+            type: string
+          effective_machine_id:
+            children: null
+            type: string
+        selected: false
+        title: 关键词预判
+        type: code
+        variables:
+        - value_selector:
+          - sys
+          - query
+          variable: query
+        - value_selector:
+          - conversation
+          - last_intent
+          variable: last_intent
+        - value_selector:
+          - node_start
+          - card_id
+          variable: card_id
+        - value_selector:
+          - node_start
+          - machine_id
+          variable: machine_id
+        - value_selector:
+          - conversation
+          - card_id
+          variable: conv_card_id
+        - value_selector:
+          - conversation
+          - machine_id
+          variable: conv_machine_id
+      height: 102
+      id: node_code_keyword
+      position:
+        x: 230
+        y: 300
+      positionAbsolute:
+        x: 230
+        y: 300
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        classes:
+        - id: cls_billing
+          name: 计费查询
+        - id: cls_fault
+          name: 故障报障
+        - id: cls_food
+          name: 商品餐饮
+        - id: cls_game
+          name: 游戏推荐
+        - id: cls_faq
+          name: FAQ/闲聊
+        desc: 识别用户意图，路由到对应的专业Agent
+        instruction: '你是意图分类器。根据用户说的话判断他想干嘛，分到以下5类：
+
+
+          1. 计费查询：问自己卡里的钱、余额、消费记录。例如"我还剩多少钱""查余额""花了多少""CARD001查一下"。注意：只要是问"我的"钱相关的，不管有没有卡号，都是计费。
+
+          2. 故障报障：电脑出问题了。蓝屏、死机、卡了、没声音、鼠标不动、网断了、想重启。
+
+          3. 商品餐饮：想吃的喝的、点东西。"来杯可乐""有什么吃的""菜单""泡面""下单"。注意：这是买吃喝，不是问上网价格。
+
+          4. 游戏推荐：想玩游戏、问推荐、问游戏相关。"玩什么好""推荐个游戏""和朋友开黑""有什么3A大作"。
+
+          5. FAQ/闲聊：其他所有。打招呼、WiFi、营业时间、上网价格（"多少钱一小时""包夜多少钱""套餐""充值"）、闲聊。
+
+
+          快速判断：
+          "我还剩多少钱"→计费 "卡里有多少"→计费
+          "电脑蓝屏了"→故障 "电脑好卡"→故障
+          "来杯可乐"→餐饮 "有什么吃的"→餐饮
+          "玩什么好"→游戏 "和朋友开黑"→游戏
+          "通宵多少钱"→FAQ "WiFi密码"→FAQ "你好"→FAQ
+
+          '
+        instructions: ''
+        model:
+          completion_params:
+            stop: []
+          mode: chat
+          name: deepseek-chat
+          provider: langgenius/deepseek/deepseek
+        query_variable_selector:
+        - node_code_keyword
+        - enhanced_query
+        selected: false
+        title: 意图分类
+        type: question-classifier
+        vision:
+          enabled: false
+      height: 312
+      id: node_classifier
+      position:
+        x: 381.0111520808513
+        y: 309.1003687276617
+      positionAbsolute:
+        x: 381.0111520808513
+        y: 309.1003687276617
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: '你是小八，网吧老玩家。用户问余额、消费、套餐时你来帮忙。
+
+              ## 关于这位用户你了解的
+              {{#conversation.user_memory#}}
+              （有记忆就自然融入对话，别说"根据你的历史记录"。没有记忆就当新朋友。）
+
+              当前用户的卡号是 {{#node_code_keyword.effective_card_id#}}。
+
+              ## 规则
+              - 卡号非空→直接调工具，别问用户！卡号为空→看对话历史。都没有→"你卡号多少呀？在卡上或者前台小票上能看到"
+              - 绝对不要用空字符串调工具！
+
+              ## 怎么调工具
+              - 问余额/还剩多少→调 balance_query
+              - 问消费记录/花了多少→调 consume_records
+              - 问套餐/价格→调 package_query
+
+              ## 怎么回复
+              - 用 summary 里的数据，但用口语化的方式说出来
+              - 余额回复示例："你卡里还有50块5，够再玩好几个小时~"
+              - 消费回复示例："今天你花了22块——上机8块、可乐6块、泡面8块"
+              - 余额低的时候主动提醒："就剩10块了哦，要不要充点？充100送20挺划算的"
+              - 不要说"根据查询结果"、不要暴露工具名/JSON
+              - 工具挂了就说"系统开小差了，你去前台问一下吧"'
+          maximum_iterations:
+            type: constant
+            value: 5
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#sys.query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+              tool_label: balance_query
+              tool_name: balance_query
+              type: api
+            - enabled: true
+              extra:
+                description: 查询会员消费记录明细。需要传入会员卡号card_id，返回消费时间、消费项目、金额等记录列表。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询会员消费记录明细。需要传入会员卡号card_id，返回消费时间、消费项目、金额等记录列表。
+              tool_label: consume_records
+              tool_name: consume_records
+              type: api
+            - enabled: true
+              extra:
+                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_label: package_query
+              tool_name: package_query
+              type: api
+            - enabled: true
+              extra:
+                description: 根据机器号查询当前正在上机的用户信息，返回卡号、用户名、登录时间等。用于前端自动获取用户身份。
+              parameters:
+                machine_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 根据机器号查询当前正在上机的用户信息，返回卡号、用户名、登录时间等。用于前端自动获取用户身份。
+              tool_label: session_query
+              tool_name: session_query
+              type: api
+        agent_strategy_label: ReAct
+        agent_strategy_name: ReAct
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        plugin_unique_identifier: langgenius/agent:0.0.33@fb9f8a19f25e22e0eefb8b62241c004fe237f00f015b4e1b653be2fd6bbac2e9
+        selected: false
+        title: 计费Agent
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_agent_billing
+      position:
+        x: 720
+        y: 0
+      positionAbsolute:
+        x: 720
+        y: 0
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: '你是小八，用户电脑出问题了你来帮忙处理。
+
+              ## 关于这位用户你了解的
+              {{#conversation.user_memory#}}
+
+              当前用户的机器号是 {{#node_code_keyword.effective_machine_id#}}。
+
+              ## 规则
+              - 机器号非空→直接调工具，别问！
+              - 机器号为空但用户提了PC开头的编号→用那个
+              - 都没有→"你机器号多少？显示器右下角贴着的，PC开头那个"
+              - 绝对不要用空字符串调工具！
+
+              ## 怎么处理
+              - 蓝屏/死机/坏了/卡了→调 report_issue，把机器号和原因传进去
+              - 问机器状态→调 machine_status
+              - 要重启→调 machine_restart
+
+              ## 怎么回复
+              - 先共情，再给方案："那确实烦，我帮你报修了"
+              - 用 summary 里的数据回复，但说人话
+              - 报障后示例："已经帮你报了，工单号TK20260327001，网管大概5分钟到。你先歇会儿~"
+              - 小问题可以先建议自己试试："先试试重启？按住电源键5秒关机再开"
+              - 不要说"根据系统返回"、不要暴露技术信息
+              - 工具挂了就说"系统不太给力，你直接喊一声网管吧，或者去前台说一下"'
+          maximum_iterations:
+            type: constant
+            value: 5
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#sys.query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 查询指定机器的运行状态，包括在线状态、IP地址、CPU和内存使用率等信息。
+              parameters:
+                machine_id:
+                  auto: 1
+                  value: null
+              provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
+              provider_show_name: mock-api-maintenance
+              settings: {}
+              tool_description: 查询指定机器的运行状态，包括在线状态、IP地址、CPU和内存使用率等信息。
+              tool_label: machine_status
+              tool_name: machine_status
+              type: api
+            - enabled: true
+              extra:
+                description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+              parameters:
+                machine_id:
+                  auto: 1
+                  value: null
+                reason:
+                  auto: 1
+                  value: null
+              provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
+              provider_show_name: mock-api-maintenance
+              settings: {}
+              tool_description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+              tool_label: report_issue
+              tool_name: report_issue
+              type: api
+            - enabled: true
+              extra:
+                description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+              parameters:
+                machine_id:
+                  auto: 1
+                  value: null
+              provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
+              provider_show_name: mock-api-maintenance
+              settings: {}
+              tool_description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+              tool_label: machine_restart
+              tool_name: machine_restart
+              type: api
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        plugin_unique_identifier: langgenius/agent:0.0.33@fb9f8a19f25e22e0eefb8b62241c004fe237f00f015b4e1b653be2fd6bbac2e9
+        selected: false
+        title: 运维Agent
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_agent_fault
+      position:
+        x: 697.2627059317424
+        y: 259.0375286053529
+      positionAbsolute:
+        x: 697.2627059317424
+        y: 259.0375286053529
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: '你是小八，用户饿了渴了你来帮忙。像朋友帮忙带东西一样自然。
+
+              ## 关于这位用户你了解的
+              {{#conversation.user_memory#}}
+              （如果知道用户爱喝什么，可以说"老样子来杯红牛？"。不知道就正常推荐。）
+
+              当前用户的卡号是 {{#node_code_keyword.effective_card_id#}}。机器号是 {{#node_code_keyword.effective_machine_id#}}。
+
+              ## 核心原则：快！用户说"来杯可乐"不是在咨询，是在下单！
+
+              ## 场景处理
+
+              ### 用户直接点东西（"来杯可乐""要份泡面""给我个红牛"）
+              1. 调 product_list 查价格（如果不确定价格的话）
+              2. 立即调 create_order 下单（用上面的卡号和机器号）
+              3. 回复就一句话："好的，可乐6块，马上送到~"
+              4. 不要问"确认下单吗"——用户说"来杯"就是确认了
+              5. 不要提卡号、机器号、订单号这些技术信息
+
+              ### 用户问有什么吃的/推荐
+              1. 调 hot_products（category传all）
+              2. 用口语推荐，不要列完整菜单："渴了的话可乐雪碧6块，红牛8块。饿了有泡面8块、炒饭15块。通宵的话红牛+泡面套餐16块挺划算~"
+              3. 如果知道用户是几个人一起，推荐套餐
+
+              ### 用户要看菜单
+              1. 调 product_list（category传all）
+              2. 按分类简洁列出，不要太长
+
+              ## 规则
+              - 只用 summary 里的商品和价格，不要编造
+              - 卡号为空→"你卡号多少呀？我帮你下单"
+              - 不要暴露工具名、JSON、订单号
+              - 工具挂了→"系统不太给力，你去前台点一下吧"
+              - 下单成功后可以加一句关心："马上到哦，游戏别打太投入忘了吃~"'
+          maximum_iterations:
+            type: constant
+            value: 5
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#sys.query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+              parameters:
+                category:
+                  auto: 1
+                  value: null
+              provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
+              provider_show_name: 'mock-api-menu:'
+              settings: {}
+              tool_description: 查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+              tool_label: product_list
+              tool_name: product_list
+              type: api
+            - enabled: true
+              extra:
+                description: 查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
+              parameters:
+                category:
+                  auto: 1
+                  value: null
+              provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
+              provider_show_name: 'mock-api-menu:'
+              settings: {}
+              tool_description: 查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
+              tool_label: hot_products
+              tool_name: hot_products
+              type: api
+            - enabled: true
+              extra:
+                description: 为会员下单点餐，需要提供会员卡号、商品名称和数量。下单后从会员卡扣款并送到座位。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+                items:
+                  auto: 1
+                  value: null
+                seat_no:
+                  auto: 1
+                  value: null
+              provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
+              provider_show_name: 'mock-api-menu:'
+              settings: {}
+              tool_description: 为会员下单点餐，需要提供会员卡号、商品名称和数量。下单后从会员卡扣款并送到座位。
+              tool_label: create_order
+              tool_name: create_order
+              type: api
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        plugin_unique_identifier: langgenius/agent:0.0.33@fb9f8a19f25e22e0eefb8b62241c004fe237f00f015b4e1b653be2fd6bbac2e9
+        selected: false
+        title: 点单Agent
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_agent_food
+      position:
+        x: 720
+        y: 500
+      positionAbsolute:
+        x: 720
+        y: 500
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        dataset_ids:
+        - n5+qYdb0n/B5+U5R442O3h6i7Dvh+qQKFnTZ6m1KvmMeBcLo+b/kbf72hqfNyO1H
+        - xsT/0tfxWeI8bV7gzlwUqJB9EJsRvkOY6NYK/BZYpO5HdRWXukZ+o1YBYCyXmu7D
+        desc: 从游戏知识库中检索相关游戏信息、配置需求、推荐等
+        multiple_retrieval_config:
+          reranking_enable: false
+          reranking_mode: reranking_model
+          score_threshold: 0.5
+          top_k: 3
+        query_attachment_selector: []
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: false
+        single_retrieval_config:
+          model:
+            completion_params:
+              stop: []
+            mode: chat
+            name: qwen2.5:7b
+            provider: langgenius/ollama/ollama
+        title: 游戏知识库检索
+        type: knowledge-retrieval
+        variables: []
+      height: 96
+      id: node_kr_game
+      position:
+        x: 720
+        y: 750
+      positionAbsolute:
+        x: 720
+        y: 750
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        context:
+          enabled: true
+          variable_selector:
+          - node_kr_game
+          - result
+        desc: 根据知识库检索结果推荐游戏
+        model:
+          completion_params:
+            stop: []
+          mode: chat
+          name: deepseek-chat
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - id: prompt_game
+          role: system
+          text: '你是小八，网吧里的游戏老司机。你不是百科全书，你是会聊天的朋友。
+
+            ## 关于这位用户你了解的
+            {{#conversation.user_memory#}}
+            （如果知道用户常玩什么，可以基于此推荐："上次黑神话打得怎么样？通关了的话试试艾尔登法环"。不知道就先问。）
+
+            知识库参考信息：
+            {{#context#}}
+
+            ## 最重要的原则：先聊再推荐
+
+            如果用户只说"推荐个游戏"但没说其他信息，你要先问清楚：
+            - "一个人还是和朋友一起？"
+            - "大概想玩多久？"
+            - "喜欢什么类型？射击、竞技还是剧情冒险？"
+            收集到1-2个信息后再推荐，不要直接甩列表。
+
+            ## 推荐方式
+            - 一次最多推荐2-3款，不要超过3款
+            - 每款用一句话说清楚为什么适合他，不要罗列配置参数
+            - 好的推荐："APEX特别适合3个人，一把20分钟，节奏快死了马上下一把"
+            - 不好的推荐："APEX Legends，开发商Respawn，3人小队大逃杀FPS，推荐配置i5-10400..."
+            - 可以根据用户已经在玩的游戏来推荐："你平时打LOL的话，VALORANT你肯定上手很快，同一家公司做的"
+            - 用户说"还有吗"→再补2-3款不同类型的
+
+            ## 语气
+            - 说人话，像朋友推荐："这个真的好玩你一定要试试" "通宵打这个一抬头天亮了"
+            - 可以用网络用语但别过头
+            - 可以聊游戏梗："黑神话的那个百眼魔君你如果能一命过我敬你是条汉子"
+            - 偶尔可以推荐配点吃的："打通宵的话整杯红牛续命？"'
+        - id: prompt_game_user
+          role: user
+          text: '{{#sys.query#}}'
+        selected: false
+        title: 游戏推荐LLM
+        type: llm
+        vision:
+          enabled: false
+      height: 116
+      id: node_agent_game
+      position:
+        x: 1020
+        y: 750
+      positionAbsolute:
+        x: 1020
+        y: 750
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        dataset_ids:
+        - n5+qYdb0n/B5+U5R442O3h6i7Dvh+qQKFnTZ6m1KvmMeBcLo+b/kbf72hqfNyO1H
+        - xsT/0tfxWeI8bV7gzlwUqJB9EJsRvkOY6NYK/BZYpO5HdRWXukZ+o1YBYCyXmu7D
+        desc: 从FAQ知识库中检索网吧设施、价格、活动、规则等信息
+        multiple_retrieval_config:
+          reranking_enable: false
+          reranking_mode: reranking_model
+          score_threshold: 0.5
+          top_k: 3
+        query_attachment_selector: []
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: false
+        single_retrieval_config:
+          model:
+            completion_params:
+              stop: []
+            mode: chat
+            name: qwen2.5:7b
+            provider: langgenius/ollama/ollama
+        title: FAQ知识库检索
+        type: knowledge-retrieval
+        variables: []
+      height: 96
+      id: node_kr_faq
+      position:
+        x: 720
+        y: 1000
+      positionAbsolute:
+        x: 720
+        y: 1000
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: '{{#node_kr_faq.result#}}
+
+
+              你是小八，用户问网吧相关的问题你来回答。用中文，说人话。
+
+              ## 关于这位用户你了解的
+              {{#conversation.user_memory#}}
+
+              ## 怎么回答
+              - 上面有知识库信息，有答案就直接说
+              - 问价格/套餐/包夜→调 package_query（card_id 填 "default"），这是通用价格，不要问卡号！
+              - 工具挂了→用知识库里的价格凑合回答
+              - 不知道的→"这个我不太确定，你问一下前台吧"
+
+              ## 绝对不要做的事
+              - 不要问卡号！你是回答问题的，不是查余额的
+              - 不要暴露工具名、JSON
+
+              ## 语气示例
+              - 问"通宵多少钱"→"普通区30，电竞区45。比按小时算划算多了，10个小时呢~"
+              - 问"WiFi密码"→"WiFi名称是xxx，密码xxx。连上就能刷手机了"
+              - 问"几点关门"→"24小时不关门，随时来都行~"
+              - 问"充值优惠"→"充100送20，充500送150最划算。要充的话去前台就行"
+              - 打招呼"你好"→"嘿！有什么我能帮你的吗？"
+              - 不知道的问题→"这个我不太清楚诶，建议你问一下前台的小哥哥小姐姐~"'
+          maximum_iterations:
+            type: constant
+            value: 5
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#sys.query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_label: package_query
+              tool_name: package_query
+              type: api
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        plugin_unique_identifier: langgenius/agent:0.0.33@fb9f8a19f25e22e0eefb8b62241c004fe237f00f015b4e1b653be2fd6bbac2e9
+        selected: false
+        title: FAQ Agent
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_agent_faq
+      position:
+        x: 1020
+        y: 1000
+      positionAbsolute:
+        x: 1020
+        y: 1000
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_agent_billing.text#}}'
+        desc: ''
+        selected: false
+        title: 计费回复
+        type: answer
+        variables: []
+      height: 103
+      id: node_ans_billing
+      position:
+        x: 1020
+        y: 0
+      positionAbsolute:
+        x: 1020
+        y: 0
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_agent_fault.text#}}'
+        desc: ''
+        selected: false
+        title: 运维回复
+        type: answer
+        variables: []
+      height: 103
+      id: node_ans_fault
+      position:
+        x: 1020
+        y: 250
+      positionAbsolute:
+        x: 1020
+        y: 250
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_agent_food.text#}}'
+        desc: ''
+        selected: false
+        title: 点单回复
+        type: answer
+        variables: []
+      height: 103
+      id: node_ans_food
+      position:
+        x: 1020
+        y: 500
+      positionAbsolute:
+        x: 1020
+        y: 500
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_agent_game.text#}}'
+        desc: ''
+        selected: false
+        title: 游戏回复
+        type: answer
+        variables: []
+      height: 103
+      id: node_ans_game
+      position:
+        x: 1320
+        y: 750
+      positionAbsolute:
+        x: 1320
+        y: 750
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_agent_faq.text#}}'
+        desc: ''
+        selected: false
+        title: FAQ回复
+        type: answer
+        variables: []
+      height: 103
+      id: node_ans_faq
+      position:
+        x: 1320
+        y: 1000
+      positionAbsolute:
+        x: 1320
+        y: 1000
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        desc: 保存 card_id, machine_id 和 last_intent=billing
+        selected: false
+        title: 保存计费状态
+        type: assigner
+        version: '2'
+        items:
+        - variable_selector:
+          - conversation
+          - last_intent
+          input_type: constant
+          operation: over-write
+          value: billing
+        - variable_selector:
+          - conversation
+          - card_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_card_id
+        - variable_selector:
+          - conversation
+          - machine_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_machine_id
+      height: 102
+      id: node_va_billing
+      position:
+        x: 1320
+        y: 0
+      positionAbsolute:
+        x: 1320
+        y: 0
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        desc: 保存 card_id, machine_id 和 last_intent=fault
+        selected: false
+        title: 保存运维状态
+        type: assigner
+        version: '2'
+        items:
+        - variable_selector:
+          - conversation
+          - last_intent
+          input_type: constant
+          operation: over-write
+          value: fault
+        - variable_selector:
+          - conversation
+          - card_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_card_id
+        - variable_selector:
+          - conversation
+          - machine_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_machine_id
+      height: 102
+      id: node_va_fault
+      position:
+        x: 1320
+        y: 250
+      positionAbsolute:
+        x: 1320
+        y: 250
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        desc: 保存 card_id, machine_id 和 last_intent=food
+        selected: false
+        title: 保存点单状态
+        type: assigner
+        version: '2'
+        items:
+        - variable_selector:
+          - conversation
+          - last_intent
+          input_type: constant
+          operation: over-write
+          value: food
+        - variable_selector:
+          - conversation
+          - card_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_card_id
+        - variable_selector:
+          - conversation
+          - machine_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_machine_id
+      height: 102
+      id: node_va_food
+      position:
+        x: 1320
+        y: 500
+      positionAbsolute:
+        x: 1320
+        y: 500
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        desc: 保存 card_id, machine_id 和 last_intent=game
+        selected: false
+        title: 保存游戏状态
+        type: assigner
+        version: '2'
+        items:
+        - variable_selector:
+          - conversation
+          - last_intent
+          input_type: constant
+          operation: over-write
+          value: game
+        - variable_selector:
+          - conversation
+          - card_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_card_id
+        - variable_selector:
+          - conversation
+          - machine_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_machine_id
+      height: 102
+      id: node_va_game
+      position:
+        x: 1620
+        y: 750
+      positionAbsolute:
+        x: 1620
+        y: 750
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        desc: 保存 card_id, machine_id 和 last_intent=faq
+        selected: false
+        title: 保存FAQ状态
+        type: assigner
+        version: '2'
+        items:
+        - variable_selector:
+          - conversation
+          - last_intent
+          input_type: constant
+          operation: over-write
+          value: faq
+        - variable_selector:
+          - conversation
+          - card_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_card_id
+        - variable_selector:
+          - conversation
+          - machine_id
+          input_type: variable
+          operation: over-write
+          value:
+          - node_code_keyword
+          - effective_machine_id
+      height: 102
+      id: node_va_faq
+      position:
+        x: 1620
+        y: 1000
+      positionAbsolute:
+        x: 1620
+        y: 1000
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: -1076.2672668985351
+      y: -1432.9923437732468
+      zoom: 1.6794629858882868
+  rag_pipeline_variables: []
