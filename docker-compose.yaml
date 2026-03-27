@@ -869,11 +869,9 @@ services:
       ENABLE_WEBSITE_FIRECRAWL: ${ENABLE_WEBSITE_FIRECRAWL:-true}
       ENABLE_WEBSITE_WATERCRAWL: ${ENABLE_WEBSITE_WATERCRAWL:-true}
 
-  # The PostgreSQL database.
+  # The PostgreSQL database. (MVP: 默认启动，去掉 profiles)
   db_postgres:
     image: pgvector/pgvector:pg15
-    profiles:
-      - postgresql
     restart: always
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
@@ -1145,10 +1143,9 @@ services:
       - "${EXPOSE_NGINX_SSL_PORT:-443}:${NGINX_SSL_PORT:-443}"
 
   # The Weaviate vector store.
+  # Weaviate vector database. (MVP: 默认启动，去掉 profiles)
   weaviate:
     image: semitechnologies/weaviate:1.27.0
-    profiles:
-      - weaviate
     restart: always
     volumes:
       # Mount the Weaviate data directory to the con tainer.
@@ -1665,6 +1662,26 @@ services:
     restart: always
     ports:
       - "8003:8003"
+    networks:
+      - default
+
+  # 用户记忆服务（PostgreSQL + pgvector 存储跨店用户画像）
+  mock-api-memory:
+    build:
+      context: ./mock-api-memory
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-memory
+    restart: always
+    ports:
+      - "8004:8004"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+    depends_on:
+      - db_postgres
     networks:
       - default
 
