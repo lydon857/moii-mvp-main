@@ -1,80 +1,226 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "菜单/商品系统 API",
-    "description": "对接网吧收银/菜单系统：商品列表、热销查询、下单点餐",
-    "version": "v1.0.0"
+    "title": "菜单/商品 Mock API",
+    "version": "0.1.0"
   },
-  "servers": [
-    {
-      "url": "http://mock-api-menu:8003",
-      "description": "Mock 环境"
-    }
-  ],
   "paths": {
-    "/api/menu/list/{category}": {
+    "/api/products": {
       "get": {
-        "operationId": "product_list",
-        "summary": "查询商品列表",
-        "description": "查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。",
+        "summary": "Product List",
+        "description": "商品列表，按分类过滤。category 传 all 返回全部。\noperationId: product_list",
+        "operationId": "product_list_api_products_get",
         "parameters": [
           {
             "name": "category",
-            "in": "path",
-            "required": true,
-            "description": "商品分类。传 all 查全部，或传：饮料、食品、零食",
-            "schema": { "type": "string" }
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "title": "Category"
+            }
           }
-        ]
-      }
-    },
-    "/api/menu/hot/{category}": {
-      "get": {
-        "operationId": "hot_products",
-        "summary": "查询热销商品",
-        "description": "查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "path",
-            "required": true,
-            "description": "商品分类。传 all 查全部热销，或传：饮料、食品、零食",
-            "schema": { "type": "string" }
-          }
-        ]
-      }
-    },
-    "/api/orders": {
-      "post": {
-        "operationId": "create_order",
-        "summary": "下单点餐",
-        "description": "为会员下单点餐，需要提供会员卡号、商品名称和数量。下单后从会员卡扣款并送到座位。",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["card_id", "items"],
-                "properties": {
-                  "card_id": {
-                    "type": "string",
-                    "description": "会员卡号"
-                  },
-                  "items": {
-                    "type": "string",
-                    "description": "要点的商品，格式为：商品名x数量，多个用逗号分隔。例如：泡面x1,可乐x2。数量为1时可省略，如：泡面,可乐"
-                  },
-                  "seat_no": {
-                    "type": "string",
-                    "description": "座位号，如 PC003"
-                  }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
           }
         }
       }
+    },
+    "/api/products/hot": {
+      "get": {
+        "summary": "Hot Products",
+        "description": "热销商品，按分类过滤。category 传 all 返回全部热销。\noperationId: hot_products",
+        "operationId": "hot_products_api_products_hot_get",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/order": {
+      "post": {
+        "summary": "Create Order",
+        "description": "下单点餐。创建订单 + 扣减余额 + 记录消费。\noperationId: create_order",
+        "operationId": "create_order_api_order_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
     }
-  }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "OrderRequest": {
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "title": "Card Id"
+          },
+          "items": {
+            "type": "string",
+            "title": "Items"
+          },
+          "seat_no": {
+            "type": "string",
+            "title": "Seat No",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_id",
+          "items"
+        ],
+        "title": "OrderRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-menu:8003",
+      "description": "Docker 内网"
+    }
+  ]
 }

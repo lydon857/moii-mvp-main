@@ -1,57 +1,89 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "无盘系统 API",
-    "description": "对接网吧无盘系统：机器状态查询、故障报障、远程重启",
-    "version": "v1.0.0"
+    "title": "无盘系统 Mock API",
+    "version": "0.1.0"
   },
-  "servers": [
-    {
-      "url": "http://mock-api-maintenance:8002",
-      "description": "Mock 环境"
-    }
-  ],
   "paths": {
     "/api/machine/{machine_id}": {
       "get": {
+        "summary": "Get Machine Status",
+        "description": "查询机器状态",
         "operationId": "machine_status",
-        "summary": "查询机器状态",
-        "description": "查询指定机器的运行状态，包括在线状态、IP地址、CPU和内存使用率等信息。",
         "parameters": [
           {
             "name": "machine_id",
             "in": "path",
             "required": true,
-            "description": "机器编号，如 PC003",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Machine Id"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/machine/{machine_id}/report": {
       "post": {
+        "summary": "Report Issue",
+        "description": "报障",
         "operationId": "report_issue",
-        "summary": "报告机器故障",
-        "description": "报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。",
         "parameters": [
           {
             "name": "machine_id",
             "in": "path",
             "required": true,
-            "description": "机器编号，如 PC003",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Machine Id"
+            }
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string",
-                    "description": "故障原因描述，如蓝屏、死机、卡顿等"
-                  }
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -61,19 +93,132 @@
     },
     "/api/machine/{machine_id}/restart": {
       "post": {
+        "summary": "Restart Machine",
+        "description": "重启请求",
         "operationId": "machine_restart",
-        "summary": "请求重启机器",
-        "description": "请求重启指定的网吧机器。需要传入机器编号machine_id。",
         "parameters": [
           {
             "name": "machine_id",
             "in": "path",
             "required": true,
-            "description": "机器编号，如 PC003",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Machine Id"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "健康检查",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     }
-  }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ReportRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "ReportRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-maintenance:8002",
+      "description": "Docker 内网"
+    }
+  ]
 }

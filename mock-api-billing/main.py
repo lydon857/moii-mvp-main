@@ -1,102 +1,170 @@
 """
 8圈计费系统 Adapter — 对接真实 8 圈 API，对 Dify 暴露标准化接口
-当前模式：Mock（返回模拟数据），设置 REAL_API_HOST 后自动切换为代理真实 8 圈
+双模式：REAL_API_HOST 为空 = DB 模式（PostgreSQL），填了 = 代理真实 8 圈
 """
 
 import os
+from contextlib import asynccontextmanager
 from datetime import datetime
+from decimal import Decimal
 
+import asyncpg
 import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+# ── 配置 ──────────────────────────────────────────────
+DB_HOST = os.getenv("DB_HOST", "db_postgres")
+DB_PORT = int(os.getenv("DB_PORT", 5432))
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "difyai123456")
+DB_NAME = os.getenv("DB_NAME", "dify")
+REAL_API_HOST = os.getenv("REAL_API_HOST", "")  # 空=DB模式，填了=代理到真实8圈
+SITE_ID = os.getenv("SITE_ID", "5009990074")
+
+pool: asyncpg.Pool | None = None
+
+# ── DDL & Seed ────────────────────────────────────────
+
+DDL = """
+CREATE TABLE IF NOT EXISTS pclaw_users (
+    card_id VARCHAR(128) PRIMARY KEY,
+    user_name VARCHAR(64) NOT NULL,
+    sex INT DEFAULT 0,
+    note TEXT DEFAULT '',
+    account_level INT DEFAULT 0,
+    cash_balance DECIMAL(10,2) DEFAULT 0,
+    reward_balance DECIMAL(10,2) DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS pclaw_consumption (
+    id SERIAL PRIMARY KEY,
+    card_id VARCHAR(128) NOT NULL,
+    item VARCHAR(128) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    category VARCHAR(32) DEFAULT '其他',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS pclaw_sessions (
+    machine_id VARCHAR(32) PRIMARY KEY,
+    card_id VARCHAR(128),
+    user_name VARCHAR(64),
+    zone VARCHAR(32) DEFAULT '普通区',
+    hourly_rate DECIMAL(10,2) DEFAULT 5.0,
+    login_time TIMESTAMP,
+    status VARCHAR(16) DEFAULT 'offline'
+);
+
+CREATE TABLE IF NOT EXISTS pclaw_packages (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(64) NOT NULL,
+    price DECIMAL(10,2) NOT NULL,
+    unit VARCHAR(16) NOT NULL,
+    zone VARCHAR(32) DEFAULT '',
+    description TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS pclaw_coupons (
+    id SERIAL PRIMARY KEY,
+    card_id VARCHAR(128) NOT NULL,
+    coupon_name VARCHAR(128) NOT NULL,
+    status VARCHAR(16) DEFAULT 'active'
+);
+"""
+
+SEED = """
+-- users
+INSERT INTO pclaw_users (card_id, user_name, sex, note, account_level, cash_balance, reward_balance)
+VALUES
+    ('CARD001', '张三', 1, '金卡VIP', 2, 42.00, 8.50),
+    ('CARD002', '王五', 1, '', 0, 100.00, 20.00),
+    ('Y-D5C973214C71C17C2969D61D7A070914-UC', '李斯', 1, '', 0, 30.00, 5.00)
+ON CONFLICT (card_id) DO NOTHING;
+
+-- consumption
+INSERT INTO pclaw_consumption (card_id, item, amount, category, created_at) VALUES
+    ('CARD001', '上机-电竞区', 8.00, '上网', NOW() - INTERVAL '3 hours'),
+    ('CARD001', '可乐', 6.00, '餐饮', NOW() - INTERVAL '2.5 hours'),
+    ('CARD001', '泡面', 8.00, '餐饮', NOW() - INTERVAL '2 hours'),
+    ('CARD001', '矿泉水', 3.00, '餐饮', NOW() - INTERVAL '1.5 hours'),
+    ('CARD001', '上机续费-电竞区', 8.00, '上网', NOW() - INTERVAL '1 hour'),
+    ('CARD002', '上机-普通区', 5.00, '上网', NOW() - INTERVAL '4 hours')
+ON CONFLICT DO NOTHING;
+
+-- sessions
+INSERT INTO pclaw_sessions (machine_id, card_id, user_name, zone, hourly_rate, login_time, status) VALUES
+    ('PC003', 'CARD001', '张三', '电竞区', 8.00, NOW() - INTERVAL '3 hours', 'online'),
+    ('PC045', 'CARD002', '王五', '普通区', 5.00, NOW() - INTERVAL '4 hours', 'online')
+ON CONFLICT (machine_id) DO NOTHING;
+
+-- packages
+INSERT INTO pclaw_packages (name, price, unit, zone, description) VALUES
+    ('普通区-小时卡', 5.00, '小时', '普通区', ''),
+    ('电竞区-小时卡', 8.00, '小时', '电竞区', ''),
+    ('VIP包间-小时卡', 15.00, '小时', 'VIP包间', ''),
+    ('普通区-通宵', 30.00, '晚', '普通区', '22:00-08:00'),
+    ('电竞区-通宵', 45.00, '晚', '电竞区', '22:00-08:00'),
+    ('VIP包间-通宵', 80.00, '晚', 'VIP包间', '22:00-08:00'),
+    ('4小时包', 15.00, '4小时', '普通区', ''),
+    ('全天卡', 25.00, '天', '普通区', '8小时')
+ON CONFLICT DO NOTHING;
+
+-- coupons
+INSERT INTO pclaw_coupons (card_id, coupon_name, status) VALUES
+    ('CARD001', '通宵5元优惠券', 'active'),
+    ('CARD001', '可乐兑换券', 'active'),
+    ('CARD001', '租赁优惠券-计时-全部时长', 'active')
+ON CONFLICT DO NOTHING;
+"""
+
+
+async def init_db():
+    """Create tables and seed initial data."""
+    global pool
+    pool = await asyncpg.create_pool(
+        host=DB_HOST, port=DB_PORT, user=DB_USER,
+        password=DB_PASSWORD, database=DB_NAME,
+        min_size=2, max_size=10,
+    )
+    async with pool.acquire() as conn:
+        await conn.execute(DDL)
+        await conn.execute(SEED)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if not REAL_API_HOST:
+        await init_db()
+    yield
+    if pool:
+        await pool.close()
+
+
 app = FastAPI(
     title="8圈计费系统 API",
     description="对接8圈计费系统：用户信息、余额查询、消费记录、套餐查询",
-    version="v2.0.0",
+    version="v3.0.0",
+    lifespan=lifespan,
 )
 
-# ── 配置 ──────────────────────────────────────────────
-REAL_API_HOST = os.getenv("REAL_API_HOST", "")  # 空=Mock模式，填了=代理到真实8圈
-SITE_ID = os.getenv("SITE_ID", "5009990074")
 
-
-# ── 请求模型（对齐 8 圈真实接口）────────────────────────
+# ── 请求模型 ──────────────────────────────────────────
 
 class UserInfoRequest(BaseModel):
     site_id: str = SITE_ID
     user_card_md5: str = Field(description="用户标识，如 Y-D5C973214C71C17C2969D61D7A070914-UC")
 
 
-# ── Mock 数据 ─────────────────────────────────────────
+# ── 辅助函数 ──────────────────────────────────────────
 
-MOCK_USERS = {
-    "Y-D5C973214C71C17C2969D61D7A070914-UC": {
-        "user_card_md5": "Y-D5C973214C71C17C2969D61D7A070914-UC",
-        "user_name": "李斯",
-        "sex": 1,
-        "note": "",
-        "account_level": 0,
-        "create_time": "2025-11-15 17:51:59",
-        "coupon": [{"_id": 2, "coupon_name": "租赁优惠券-计时-全部时长"}],
-    },
-    "CARD001": {
-        "user_card_md5": "CARD001",
-        "user_name": "张三",
-        "sex": 1,
-        "note": "金卡VIP",
-        "account_level": 2,
-        "create_time": "2023-08-15 10:00:00",
-        "coupon": [
-            {"_id": 1, "coupon_name": "通宵5元优惠券"},
-            {"_id": 3, "coupon_name": "可乐兑换券"},
-        ],
-    },
-    "CARD002": {
-        "user_card_md5": "CARD002",
-        "user_name": "王五",
-        "sex": 1,
-        "note": "",
-        "account_level": 1,
-        "create_time": "2024-06-20 14:30:00",
-        "coupon": [],
-    },
-}
-
-MOCK_BALANCES = {
-    "CARD001": {"total": 50.5, "cash": 42.0, "reward": 8.5},
-    "CARD002": {"total": 120.0, "cash": 100.0, "reward": 20.0},
-}
-
-MOCK_RECORDS = {
-    "CARD001": [
-        {"time": "2026-03-27 14:30", "item": "上机-电竞区", "amount": 8.0, "category": "上网"},
-        {"time": "2026-03-27 15:00", "item": "可乐", "amount": 6.0, "category": "餐饮"},
-        {"time": "2026-03-27 16:00", "item": "泡面", "amount": 8.0, "category": "餐饮"},
-    ],
-    "CARD002": [
-        {"time": "2026-03-27 13:00", "item": "上机-普通区", "amount": 5.0, "category": "上网"},
-    ],
-}
-
-MOCK_PACKAGES = [
-    {"name": "普通区-小时卡", "price": 5.0, "unit": "小时", "zone": "普通区"},
-    {"name": "电竞区-小时卡", "price": 8.0, "unit": "小时", "zone": "电竞区"},
-    {"name": "VIP包间-小时卡", "price": 15.0, "unit": "小时", "zone": "VIP包间"},
-    {"name": "普通区-通宵", "price": 30.0, "unit": "晚", "zone": "普通区", "description": "22:00-08:00"},
-    {"name": "电竞区-通宵", "price": 45.0, "unit": "晚", "zone": "电竞区", "description": "22:00-08:00"},
-    {"name": "VIP包间-通宵", "price": 80.0, "unit": "晚", "zone": "VIP包间", "description": "22:00-08:00"},
-    {"name": "4小时包", "price": 15.0, "unit": "4小时", "zone": "普通区"},
-    {"name": "全天卡", "price": 25.0, "unit": "天", "zone": "普通区", "description": "8小时"},
-]
-
-MOCK_SESSIONS = {
-    "PC003": {
-        "machine_id": "PC003", "card_id": "CARD001", "username": "张三",
-        "login_time": "2026-03-27 14:00", "zone": "电竞区",
-        "status": "online", "duration_minutes": 180, "hourly_rate": 8.0,
-    },
-}
+def _dec(v) -> float:
+    """Convert Decimal / None to float."""
+    if v is None:
+        return 0.0
+    return float(v) if isinstance(v, Decimal) else v
 
 
 # ── API 端点 ──────────────────────────────────────────
@@ -115,23 +183,68 @@ async def get_user_info(req: UserInfoRequest):
             )
             return resp.json()
 
-    user = MOCK_USERS.get(req.user_card_md5)
-    if not user:
-        return {"code": 404, "msg": "用户不存在", "data": None}
-    return {"code": 200, "msg": "success", "data": user}
+    async with pool.acquire() as conn:
+        user = await conn.fetchrow(
+            "SELECT * FROM pclaw_users WHERE card_id = $1", req.user_card_md5
+        )
+        if not user:
+            return {"code": 404, "msg": "用户不存在", "data": None}
+
+        coupons = await conn.fetch(
+            "SELECT id AS _id, coupon_name FROM pclaw_coupons WHERE card_id = $1 AND status = 'active'",
+            req.user_card_md5,
+        )
+
+    return {
+        "code": 200,
+        "msg": "success",
+        "data": {
+            "user_card_md5": user["card_id"],
+            "user_name": user["user_name"],
+            "sex": user["sex"],
+            "note": user["note"],
+            "account_level": user["account_level"],
+            "create_time": user["created_at"].strftime("%Y-%m-%d %H:%M:%S") if user["created_at"] else "",
+            "coupon": [dict(r) for r in coupons],
+        },
+    }
 
 
 @app.get("/api/balance/{card_id}")
 async def get_balance(card_id: str):
     """查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。"""
-    b = MOCK_BALANCES.get(card_id, {"total": 0, "cash": 0, "reward": 0})
-    rate = 5.0
-    remaining = round(b["total"] / rate, 1) if rate > 0 else 0
+    if REAL_API_HOST:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get(f"{REAL_API_HOST}/api/balance/{card_id}")
+            return resp.json()
+
+    async with pool.acquire() as conn:
+        user = await conn.fetchrow(
+            "SELECT cash_balance, reward_balance FROM pclaw_users WHERE card_id = $1", card_id
+        )
+        if not user:
+            return {
+                "summary": f"会员卡{card_id}不存在",
+                "total_balance": 0, "cash_balance": 0, "reward_balance": 0,
+                "estimated_remaining_hours": 0, "card_id": card_id,
+            }
+
+        # Check if user has an active session to get the hourly_rate
+        session = await conn.fetchrow(
+            "SELECT hourly_rate FROM pclaw_sessions WHERE card_id = $1 AND status = 'online'", card_id
+        )
+
+    cash = _dec(user["cash_balance"])
+    reward = _dec(user["reward_balance"])
+    total = round(cash + reward, 2)
+    rate = _dec(session["hourly_rate"]) if session else 5.0
+    remaining = round(total / rate, 1) if rate > 0 else 0
+
     return {
-        "summary": f"会员卡{card_id}余额{b['total']}元（网费{b['cash']}元+奖励{b['reward']}元），按{rate}元/时还能用约{remaining}小时",
-        "total_balance": b["total"],
-        "cash_balance": b["cash"],
-        "reward_balance": b["reward"],
+        "summary": f"会员卡{card_id}余额{total}元（网费{cash}元+奖励{reward}元），按{rate}元/时还能用约{remaining}小时",
+        "total_balance": total,
+        "cash_balance": cash,
+        "reward_balance": reward,
         "estimated_remaining_hours": remaining,
         "card_id": card_id,
     }
@@ -140,9 +253,38 @@ async def get_balance(card_id: str):
 @app.get("/api/consume/{card_id}")
 async def get_consume_records(card_id: str, days: int = 7, limit: int = 20):
     """查询消费记录。返回最近N天的消费明细。"""
-    records = MOCK_RECORDS.get(card_id, [])[:limit]
-    total = sum(r["amount"] for r in records)
+    if REAL_API_HOST:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get(
+                f"{REAL_API_HOST}/api/consume/{card_id}",
+                params={"days": days, "limit": limit},
+            )
+            return resp.json()
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            SELECT item, amount, category, created_at
+            FROM pclaw_consumption
+            WHERE card_id = $1 AND created_at >= NOW() - make_interval(days => $2)
+            ORDER BY created_at DESC
+            LIMIT $3
+            """,
+            card_id, days, limit,
+        )
+
+    records = [
+        {
+            "time": r["created_at"].strftime("%Y-%m-%d %H:%M") if r["created_at"] else "",
+            "item": r["item"],
+            "amount": _dec(r["amount"]),
+            "category": r["category"],
+        }
+        for r in rows
+    ]
+    total = round(sum(r["amount"] for r in records), 2)
     lines = [f"{r['time']} {r['item']} {r['amount']}元" for r in records]
+
     return {
         "summary": f"会员卡{card_id}最近消费：{'；'.join(lines)}。共消费{total}元" if records else f"会员卡{card_id}暂无消费记录",
         "records": records,
@@ -154,29 +296,85 @@ async def get_consume_records(card_id: str, days: int = 7, limit: int = 20):
 @app.get("/api/package/{card_id}")
 async def get_packages(card_id: str = "default"):
     """查询上网套餐和收费标准。"""
-    lines = [f"{p['name']}{p['price']}元/{p['unit']}" for p in MOCK_PACKAGES]
+    if REAL_API_HOST:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get(f"{REAL_API_HOST}/api/package/{card_id}")
+            return resp.json()
+
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT name, price, unit, zone, description FROM pclaw_packages ORDER BY id"
+        )
+
+    packages = [
+        {
+            "name": r["name"],
+            "price": _dec(r["price"]),
+            "unit": r["unit"],
+            "zone": r["zone"],
+            "description": r["description"],
+        }
+        for r in rows
+    ]
+    lines = [f"{p['name']}{p['price']}元/{p['unit']}" for p in packages]
+
     return {
         "summary": f"上网套餐：{'、'.join(lines)}",
-        "packages": MOCK_PACKAGES,
+        "packages": packages,
     }
 
 
 @app.get("/api/session/{machine_id}")
 async def get_current_session(machine_id: str):
     """根据机器号查询当前上机用户。返回卡号、用户名、区域、时长、费率。"""
-    session = MOCK_SESSIONS.get(machine_id)
-    if not session:
+    if REAL_API_HOST:
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get(f"{REAL_API_HOST}/api/session/{machine_id}")
+            return resp.json()
+
+    async with pool.acquire() as conn:
+        session = await conn.fetchrow(
+            "SELECT * FROM pclaw_sessions WHERE machine_id = $1", machine_id
+        )
+
+    if not session or session["status"] != "online":
         return {
             "summary": f"机器{machine_id}当前没有用户在线",
             "machine_id": machine_id, "status": "offline", "card_id": None,
         }
+
+    # Calculate duration from login_time to now
+    duration_minutes = 0
+    if session["login_time"]:
+        delta = datetime.now() - session["login_time"]
+        duration_minutes = int(delta.total_seconds() / 60)
+
     return {
-        "summary": f"机器{machine_id}当前用户：{session['username']}，卡号{session['card_id']}，{session['zone']}，已上机{session['duration_minutes']}分钟",
-        **session,
+        "summary": f"机器{machine_id}当前用户：{session['user_name']}，卡号{session['card_id']}，{session['zone']}，已上机{duration_minutes}分钟",
+        "machine_id": session["machine_id"],
+        "card_id": session["card_id"],
+        "username": session["user_name"],
+        "login_time": session["login_time"].strftime("%Y-%m-%d %H:%M") if session["login_time"] else "",
+        "zone": session["zone"],
+        "status": session["status"],
+        "duration_minutes": duration_minutes,
+        "hourly_rate": _dec(session["hourly_rate"]),
     }
 
 
 @app.get("/health")
 async def health():
-    mode = "real" if REAL_API_HOST else "mock"
-    return {"status": "ok", "service": "billing", "mode": mode, "site_id": SITE_ID}
+    """健康检查，DB模式下验证数据库连接。"""
+    mode = "real" if REAL_API_HOST else "db"
+    result = {"status": "ok", "service": "billing", "mode": mode, "site_id": SITE_ID}
+
+    if not REAL_API_HOST and pool:
+        try:
+            async with pool.acquire() as conn:
+                await conn.fetchval("SELECT 1")
+            result["db"] = "connected"
+        except Exception as e:
+            result["status"] = "degraded"
+            result["db"] = str(e)
+
+    return result

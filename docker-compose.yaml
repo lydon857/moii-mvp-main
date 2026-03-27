@@ -1629,7 +1629,7 @@ services:
   # 8圈 Mock API — 按业务系统拆分为 3 个独立服务
   # =================================================================
 
-  # 计费系统 Mock（对接 8 圈计费）
+  # 计费系统（对接 8 圈计费，PostgreSQL 存储）
   mock-api-billing:
     build:
       context: ./mock-api-billing
@@ -1638,10 +1638,20 @@ services:
     restart: always
     ports:
       - "8001:8001"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+      REAL_API_HOST: ${REAL_API_HOST:-}
+      SITE_ID: ${SITE_ID:-5009990074}
+    depends_on:
+      - db_postgres
     networks:
       - default
 
-  # 无盘系统 Mock（对接网吧无盘系统）
+  # 运维系统（对接网吧无盘系统，PostgreSQL 存储）
   mock-api-maintenance:
     build:
       context: ./mock-api-maintenance
@@ -1650,10 +1660,18 @@ services:
     restart: always
     ports:
       - "8002:8002"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+    depends_on:
+      - db_postgres
     networks:
       - default
 
-  # 菜单/商品系统 Mock（对接收银系统）
+  # 菜单/商品系统（对接收银系统，PostgreSQL 存储，下单扣余额）
   mock-api-menu:
     build:
       context: ./mock-api-menu
@@ -1662,6 +1680,14 @@ services:
     restart: always
     ports:
       - "8003:8003"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+    depends_on:
+      - db_postgres
     networks:
       - default
 

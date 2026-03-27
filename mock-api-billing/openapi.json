@@ -3,7 +3,7 @@
   "info": {
     "title": "8圈计费系统 API",
     "description": "对接8圈计费系统：用户信息、余额查询、消费记录、套餐查询",
-    "version": "v2.0.0"
+    "version": "v3.0.0"
   },
   "paths": {
     "/v1/open/get_user_info": {
@@ -218,6 +218,7 @@
     "/health": {
       "get": {
         "summary": "Health",
+        "description": "健康检查，DB模式下验证数据库连接。",
         "operationId": "health_health_get",
         "responses": {
           "200": {

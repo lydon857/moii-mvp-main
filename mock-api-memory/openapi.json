@@ -2,50 +2,81 @@
   "openapi": "3.1.0",
   "info": {
     "title": "8PClaw 用户记忆服务",
-    "description": "跨店用户画像、行为记录与语义检索",
-    "version": "v1.0.0"
+    "version": "0.1.0"
   },
-  "servers": [
-    {
-      "url": "http://mock-api-memory:8004",
-      "description": "Docker 内网"
-    }
-  ],
   "paths": {
     "/api/memory/{user_id}": {
       "get": {
-        "operationId": "get_user_memory",
-        "summary": "拉取用户记忆",
-        "description": "获取用户完整画像、最近行为和对话摘要。对话开始时调用，返回 summary 字段包含自然语言摘要，可直接注入 Agent prompt。",
+        "summary": "Get User Memory",
+        "description": "拉取用户完整记忆：画像 + 最近行为 + 对话摘要。\n这是 Dify Chatflow 在对话开始时调用的核心接口。",
+        "operationId": "get_user_memory_api_memory__user_id__get",
         "parameters": [
           {
             "name": "user_id",
             "in": "path",
             "required": true,
-            "description": "用户唯一ID（手机号哈希或统一ID）",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
           },
           {
             "name": "days",
             "in": "query",
             "required": false,
-            "description": "查询最近N天的记录，默认30",
-            "schema": { "type": "integer", "default": 30 }
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Limit"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/memory/{user_id}/action": {
       "post": {
-        "operationId": "save_user_action",
-        "summary": "保存用户行为",
-        "description": "记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。",
+        "summary": "Save Action",
+        "description": "保存一条用户行为。每次工具调用、点单、游戏推荐后触发。",
+        "operationId": "save_action_api_memory__user_id__action_post",
         "parameters": [
           {
             "name": "user_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
           }
         ],
         "requestBody": {
@@ -53,21 +84,26 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": ["action_type"],
-                "properties": {
-                  "store_id": { "type": "string", "description": "门店ID" },
-                  "session_id": { "type": "string", "description": "会话ID" },
-                  "action_type": {
-                    "type": "string",
-                    "description": "行为类型：game_play/order/query/complaint/chat",
-                    "enum": ["game_play", "order", "query", "complaint", "chat"]
-                  },
-                  "content": {
-                    "type": "object",
-                    "description": "行为详情JSON，如 {game: 'LOL', duration: 120} 或 {item: '可乐', price: 6}"
-                  },
-                  "text_content": { "type": "string", "description": "行为的文本描述，用于后续语义检索" }
+                "$ref": "#/components/schemas/ActionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -77,15 +113,18 @@
     },
     "/api/memory/{user_id}/summary": {
       "post": {
-        "operationId": "save_conversation_summary",
-        "summary": "保存对话摘要",
-        "description": "会话结束时调用，保存本次对话的自然语言摘要和关键话题。",
+        "summary": "Save Conversation Summary",
+        "description": "保存对话摘要。每次会话结束时调用。",
+        "operationId": "save_conversation_summary_api_memory__user_id__summary_post",
         "parameters": [
           {
             "name": "user_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
           }
         ],
         "requestBody": {
@@ -93,16 +132,74 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": ["summary"],
-                "properties": {
-                  "store_id": { "type": "string" },
-                  "summary": { "type": "string", "description": "对话摘要" },
-                  "key_topics": {
-                    "type": "array",
-                    "items": { "type": "string" },
-                    "description": "关键话题标签"
-                  }
+                "$ref": "#/components/schemas/ConversationSummaryInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memory/{user_id}/profile": {
+      "put": {
+        "summary": "Update Profile",
+        "description": "手动更新用户画像。管理后台或训练服务调用。",
+        "operationId": "update_profile_api_memory__user_id__profile_put",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -112,25 +209,291 @@
     },
     "/api/memory/{user_id}/search": {
       "get": {
-        "operationId": "search_user_memory",
-        "summary": "搜索用户记忆",
-        "description": "基于关键词搜索用户历史行为和对话（后续升级为向量语义搜索）",
+        "summary": "Search Memory",
+        "description": "基于关键词搜索用户记忆（后续升级为向量语义搜索）。",
+        "operationId": "search_memory_api_memory__user_id__search_get",
         "parameters": [
           {
             "name": "user_id",
             "in": "path",
             "required": true,
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "User Id"
+            }
           },
           {
             "name": "q",
             "in": "query",
             "required": true,
-            "description": "搜索关键词",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 5,
+              "title": "Limit"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     }
-  }
+  },
+  "components": {
+    "schemas": {
+      "ActionInput": {
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "title": "Store Id",
+            "default": ""
+          },
+          "session_id": {
+            "type": "string",
+            "title": "Session Id",
+            "default": ""
+          },
+          "action_type": {
+            "type": "string",
+            "title": "Action Type"
+          },
+          "content": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Content",
+            "default": {}
+          },
+          "text_content": {
+            "type": "string",
+            "title": "Text Content",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_type"
+        ],
+        "title": "ActionInput"
+      },
+      "ConversationSummaryInput": {
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "title": "Store Id",
+            "default": ""
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "key_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Key Topics",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary"
+        ],
+        "title": "ConversationSummaryInput"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nickname"
+          },
+          "favorite_games": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favorite Games"
+          },
+          "favorite_food": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Favorite Food"
+          },
+          "preferred_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Zone"
+          },
+          "avg_group_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Group Size"
+          },
+          "communication_style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Communication Style"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "title": "ProfileUpdate"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-memory:8004",
+      "description": "Docker 内网"
+    }
+  ]
 }
