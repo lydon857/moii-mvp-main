@@ -1,5 +1,5 @@
 app:
-  description: 网吧智能助手 v4 - 意图分类 + 多Agent编排 + 知识库
+  description: 电竞馆智能助手 v4 - 意图分类 + 多Agent编排 + 知识库
   icon: 🤖
   icon_background: '#FFEAD5'
   icon_type: emoji
@@ -50,7 +50,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '你好！我是8claw网吧智能助手 🎮
+    opening_statement: '你好！我是8claw电竞馆智能助手 🎮
 
       有什么可以帮你的？比如查余额、报障、点餐、推荐游戏，随时问我！'
     retriever_resource:
@@ -259,7 +259,7 @@ workflow:
         - id: cls_faq
           name: FAQ/闲聊
         desc: 识别用户意图，路由到对应的专业Agent
-        instruction: '你是网吧场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
+        instruction: '你是电竞馆场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
 
 
           1. 计费查询：用户提供了卡号并查询个人账户数据。例如"卡号CARD001查余额"、"我卡里还剩多少钱"、"查一下我的消费记录"。关键判断：必须涉及个人卡号或个人账户，没有卡号的价格咨询不属于这类。
@@ -309,7 +309,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8claw网吧的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
+            value: '你是8claw电竞馆的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
 
 
               ## 工具使用
@@ -356,7 +356,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+                description: 查询电竞馆会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
               parameters:
                 card_id:
                   auto: 1
@@ -364,7 +364,7 @@ workflow:
               provider_name: 3f3e2317-9aa6-4cc1-80dd-03c5bf3dba3d
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+              tool_description: 查询电竞馆会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
               tool_label: balance_query
               tool_name: balance_query
               type: api
@@ -384,7 +384,7 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+                description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               parameters:
                 card_id:
                   auto: 1
@@ -392,7 +392,7 @@ workflow:
               provider_name: 3f3e2317-9aa6-4cc1-80dd-03c5bf3dba3d
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               tool_label: package_query
               tool_name: package_query
               type: api
@@ -425,7 +425,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8claw网吧的设备运维专员。你必须全程使用中文回答，禁止使用英文。
+            value: '你是8claw电竞馆的设备运维专员。你必须全程使用中文回答，禁止使用英文。
 
 
               ## 最重要的规则（必须遵守）
@@ -499,7 +499,7 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+                description: 报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
               parameters:
                 machine_id:
                   auto: 1
@@ -510,13 +510,13 @@ workflow:
               provider_name: 13cd5c2b-8185-4087-a98d-286da85dc643
               provider_show_name: mock-api-maintenance
               settings: {}
-              tool_description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+              tool_description: 报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
               tool_label: report_issue
               tool_name: report_issue
               type: api
             - enabled: true
               extra:
-                description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+                description: 请求重启指定的电竞馆机器。需要传入机器编号machine_id。
               parameters:
                 machine_id:
                   auto: 1
@@ -524,7 +524,7 @@ workflow:
               provider_name: 13cd5c2b-8185-4087-a98d-286da85dc643
               provider_show_name: mock-api-maintenance
               settings: {}
-              tool_description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+              tool_description: 请求重启指定的电竞馆机器。需要传入机器编号machine_id。
               tool_label: machine_restart
               tool_name: machine_restart
               type: api
@@ -557,7 +557,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8claw网吧的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
+            value: '你是8claw电竞馆的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
 
 
               ## 最重要的规则（必须遵守）
@@ -614,7 +614,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧商品列表。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+                description: 查询电竞馆商品列表。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
               parameters:
                 category:
                   auto: 1
@@ -622,13 +622,13 @@ workflow:
               provider_name: a395a739-ec47-4b8f-b1b1-a15d49f9d923
               provider_show_name: mock-api-menu
               settings: {}
-              tool_description: 查询网吧商品列表。category 参数传 all 查全部，或传 饮料、食品、零食 查具体分类。
+              tool_description: 查询电竞馆商品列表。category 参数传 all 查全部，或传 饮料、食品、零食 查具体分类。
               tool_label: product_list
               tool_name: product_list
               type: api
             - enabled: true
               extra:
-                description: 查询网吧当前热销商品。传 all 返回全部热销，传具体分类名返回该分类热销。
+                description: 查询电竞馆当前热销商品。传 all 返回全部热销，传具体分类名返回该分类热销。
               parameters:
                 category:
                   auto: 1
@@ -636,7 +636,7 @@ workflow:
               provider_name: a395a739-ec47-4b8f-b1b1-a15d49f9d923
               provider_show_name: mock-api-menu
               settings: {}
-              tool_description: 查询网吧当前热销商品。category 参数传 all 查全部热销，或传 饮料、食品、零食 查具体分类。
+              tool_description: 查询电竞馆当前热销商品。category 参数传 all 查全部热销，或传 饮料、食品、零食 查具体分类。
               tool_label: hot_products
               tool_name: hot_products
               type: api
@@ -738,7 +738,7 @@ workflow:
         prompt_template:
         - id: prompt_game
           role: system
-          text: '你是8claw网吧的游戏推荐专员。
+          text: '你是8claw电竞馆的游戏推荐专员。
 
             根据以下知识库检索结果回答用户的游戏相关问题：
 
@@ -747,7 +747,7 @@ workflow:
 
             ## 回答规则
 
-            - 推荐时考虑网吧电脑配置（中高端配置）
+            - 推荐时考虑电竞馆电脑配置（中高端配置）
 
             - 可以顺便推荐游戏搭配的零食饮料
 
@@ -780,7 +780,7 @@ workflow:
     - data:
         dataset_ids:
         - psq2IQq7d9dLK6wqgfFyz7T7PBnXAxPsl0tFbtXYDynvLqDhZaO4rdTk2hlipx4r
-        desc: 从FAQ知识库中检索网吧设施、价格、活动、规则等信息
+        desc: 从FAQ知识库中检索电竞馆设施、价格、活动、规则等信息
         multiple_retrieval_config:
           reranking_enable: false
           reranking_mode: reranking_model
@@ -821,12 +821,12 @@ workflow:
             value: '{{#node_kr_faq.result#}}
 
 
-              你是8claw网吧的客服专员。你必须全程使用中文回答，禁止使用英文。
+              你是8claw电竞馆的客服专员。你必须全程使用中文回答，禁止使用英文。
 
 
               ## 回答方式
 
-              根据上方知识库检索结果回答用户的问题。知识库中包含了网吧的价格、营业时间、WiFi密码、设施、活动、规则等信息。
+              根据上方知识库检索结果回答用户的问题。知识库中包含了电竞馆的价格、营业时间、WiFi密码、设施、活动、规则等信息。
 
 
               ## 最重要的规则（必须遵守）
@@ -874,7 +874,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+                description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               parameters:
                 card_id:
                   auto: 1
@@ -882,7 +882,7 @@ workflow:
               provider_name: 3f3e2317-9aa6-4cc1-80dd-03c5bf3dba3d
               provider_show_name: mock-pai-billing
               settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               tool_label: package_query
               tool_name: package_query
               type: api

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "无盘系统 API",
-    "description": "对接网吧无盘系统：机器状态查询、故障报障、远程重启",
+    "description": "对接电竞馆无盘系统：机器状态查询、故障报障、远程重启",
     "version": "v1.0.0"
   },
   "servers": [
@@ -32,7 +32,7 @@
       "post": {
         "operationId": "report_issue",
         "summary": "报告机器故障",
-        "description": "报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。",
+        "description": "报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。",
         "parameters": [
           {
             "name": "machine_id",
@@ -63,7 +63,7 @@
       "post": {
         "operationId": "machine_restart",
         "summary": "请求重启机器",
-        "description": "请求重启指定的网吧机器。需要传入机器编号machine_id。",
+        "description": "请求重启指定的电竞馆机器。需要传入机器编号machine_id。",
         "parameters": [
           {
             "name": "machine_id",

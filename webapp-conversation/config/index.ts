@@ -5,7 +5,7 @@ export const API_URL = `${process.env.NEXT_PUBLIC_API_URL}`
 export const API_KEY = `${process.env.APP_KEY ?? ''}`
 export const APP_INFO: AppInfo = {
   title: '8PClaw 智能助手',
-  description: '网吧智能助手 — 查余额·报障·点餐·游戏推荐',
+  description: '电竞馆智能助手 — 查余额·报障·点餐·游戏推荐',
   copyright: '© 2026 8PClaw',
   privacy_policy: '',
   default_language: 'zh-Hans',

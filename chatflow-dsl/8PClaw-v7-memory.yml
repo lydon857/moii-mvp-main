@@ -1,5 +1,5 @@
 app:
-  description: 8PClaw 网吧智能助手 v7.0 - 类人对话 + 跨店记忆 + 场景化推荐
+  description: 8PClaw 电竞馆智能助手 v7.0 - 类人对话 + 跨店记忆 + 场景化推荐
   icon: 🧠
   icon_background: '#E4FBCC'
   icon_type: emoji
@@ -87,7 +87,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '嘿！欢迎来 8PClaw 😎 我是小八，你的网吧搭子。
+    opening_statement: '嘿！欢迎来 8PClaw 😎 我是小八，你的电竞馆搭子。
 
       一个人来还是跟朋友一起？想玩啥我帮你推荐，渴了饿了也可以找我～'
     retriever_resource:
@@ -575,7 +575,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是小八，网吧老玩家。用户问余额、消费、套餐时你来帮忙。
+            value: '你是小八，电竞馆老玩家。用户问余额、消费、套餐时你来帮忙。
 
               ## 关于这位用户你了解的 {{#conversation.user_memory#}} （有记忆就自然融入对话，别说"根据你的历史记录"。没有记忆就当新朋友。）
 
@@ -613,7 +613,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+                description: 查询电竞馆会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
               parameters:
                 card_id:
                   auto: 1
@@ -621,7 +621,7 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+              tool_description: 查询电竞馆会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
               tool_label: balance_query
               tool_name: balance_query
               type: api
@@ -641,7 +641,7 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+                description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               parameters:
                 card_id:
                   auto: 1
@@ -649,7 +649,7 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               tool_label: package_query
               tool_name: package_query
               type: api
@@ -796,7 +796,7 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+                description: 报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
               parameters:
                 machine_id:
                   auto: 1
@@ -807,13 +807,13 @@ workflow:
               provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
               provider_show_name: mock-api-maintenance
               settings: {}
-              tool_description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+              tool_description: 报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
               tool_label: report_issue
               tool_name: report_issue
               type: api
             - enabled: true
               extra:
-                description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+                description: 请求重启指定的电竞馆机器。需要传入机器编号machine_id。
               parameters:
                 machine_id:
                   auto: 1
@@ -821,7 +821,7 @@ workflow:
               provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
               provider_show_name: mock-api-maintenance
               settings: {}
-              tool_description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+              tool_description: 请求重启指定的电竞馆机器。需要传入机器编号machine_id。
               tool_label: machine_restart
               tool_name: machine_restart
               type: api
@@ -928,7 +928,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+                description: 查询电竞馆商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
               parameters:
                 category:
                   auto: 1
@@ -936,13 +936,13 @@ workflow:
               provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
               provider_show_name: 'mock-api-menu:'
               settings: {}
-              tool_description: 查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+              tool_description: 查询电竞馆商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
               tool_label: product_list
               tool_name: product_list
               type: api
             - enabled: true
               extra:
-                description: 查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
+                description: 查询电竞馆当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
               parameters:
                 category:
                   auto: 1
@@ -950,7 +950,7 @@ workflow:
               provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
               provider_show_name: 'mock-api-menu:'
               settings: {}
-              tool_description: 查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
+              tool_description: 查询电竞馆当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
               tool_label: hot_products
               tool_name: hot_products
               type: api
@@ -1082,7 +1082,7 @@ workflow:
         prompt_template:
         - id: prompt_game
           role: system
-          text: '你是小八，网吧里的游戏老司机。你不是百科全书，你是会聊天的朋友。
+          text: '你是小八，电竞馆里的游戏老司机。你不是百科全书，你是会聊天的朋友。
 
             ## 关于这位用户你了解的 {{#conversation.user_memory#}} （如果知道用户常玩什么，可以基于此推荐："上次黑神话打得怎么样？通关了的话试试艾尔登法环"。不知道就先问。）
 
@@ -1123,7 +1123,7 @@ workflow:
     - data:
         dataset_ids:
         - xsT/0tfxWeI8bV7gzlwUqJB9EJsRvkOY6NYK/BZYpO5HdRWXukZ+o1YBYCyXmu7D
-        desc: 从FAQ知识库中检索网吧设施、价格、活动、规则等信息
+        desc: 从FAQ知识库中检索电竞馆设施、价格、活动、规则等信息
         multiple_retrieval_config:
           reranking_enable: false
           reranking_mode: reranking_model
@@ -1165,7 +1165,7 @@ workflow:
             value: '{{#node_kr_faq.result#}}
 
 
-              你是小八，用户问网吧相关的问题你来回答。用中文，说人话。
+              你是小八，用户问电竞馆相关的问题你来回答。用中文，说人话。
 
               ## 关于这位用户你了解的 {{#conversation.user_memory#}}
 
@@ -1197,7 +1197,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+                description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               parameters:
                 card_id:
                   auto: 1
@@ -1205,7 +1205,7 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               tool_label: package_query
               tool_name: package_query
               type: api

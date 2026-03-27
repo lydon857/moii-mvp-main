@@ -1,5 +1,5 @@
 app:
-  description: 网吧场景AI助手，提供余额查询、故障报障、商品点餐等服务
+  description: 电竞馆场景AI助手，提供余额查询、故障报障、商品点餐等服务
   icon: 🤖
   icon_background: '#FFEAD5'
   icon_type: emoji
@@ -17,7 +17,7 @@ model_config:
   agent_mode:
     enabled: true
     max_iteration: 10
-    prompt: '你是网吧智能助手，帮助顾客解决上机过程中遇到的各种问题。
+    prompt: '你是电竞馆智能助手，帮助顾客解决上机过程中遇到的各种问题。
 
 
       ## 你的能力
@@ -28,7 +28,7 @@ model_config:
 
       3. 报告和查询机器故障
 
-      4. 回答网吧相关问题
+      4. 回答电竞馆相关问题
 
 
       ## 回答要求
@@ -170,8 +170,8 @@ model_config:
     provider: langgenius/ollama/ollama
   more_like_this:
     enabled: false
-  opening_statement: 你好！我是网吧智能助手，有什么可以帮你的？
-  pre_prompt: "你是网吧智能助手，帮助网吧顾客解决上机过程中遇到的各种问题。\n\n  ## 你的能力\n  1. **余额查询**：当用户问余额、还剩多少钱、卡里有多少钱时，主动调用\n\
+  opening_statement: 你好！我是电竞馆智能助手，有什么可以帮你的？
+  pre_prompt: "你是电竞馆智能助手，帮助电竞馆顾客解决上机过程中遇到的各种问题。\n\n  ## 你的能力\n  1. **余额查询**：当用户问余额、还剩多少钱、卡里有多少钱时，主动调用\n\
     \  balance_query 工具\n  2. **消费记录**：当用户问花了多少钱、消费明细时，调用 consume_records 工具\n  3.\
     \ **商品推荐**：当用户问有什么吃的、推荐什么时，调用 hot_products 或\n  product_list 工具\n  4. **故障处理**：当用户说电脑蓝屏、死机、卡了等情况，调用\
     \ report_issue 或\n  machine_restart 工具\n\n  ## 工具调用规则\n  - 用户提到\"多少钱\"、\"还剩\"\

@@ -9,13 +9,13 @@
 knowledge-base/
 ├── README.md               ← 你正在看的文件
 │
-├── stores/                 ← KB-01 门店基础信息（📄 各网吧提供）
+├── stores/                 ← KB-01 门店基础信息（📄 各电竞馆提供）
 │   └── _template.md           每家门店一份，按模板填写
 │
-├── billing/                ← KB-02 计费与会员规则（📄 8圈 + 各网吧提供）
+├── billing/                ← KB-02 计费与会员规则（📄 8圈 + 各电竞馆提供）
 │   └── _template.md           15-20 条 Q&A
 │
-├── menu/                   ← KB-03 餐饮菜单（📄 各网吧提供）
+├── menu/                   ← KB-03 餐饮菜单（📄 各电竞馆提供）
 │   └── _template.md           每家门店一份菜单
 │
 ├── troubleshooting/        ← KB-04 故障排查指南（📄 8圈 + 网管提供）

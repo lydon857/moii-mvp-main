@@ -260,11 +260,11 @@ MCP 是**协议**，不是 Agent 框架。用途：
 | Docker 镜像 | 200-800MB | **5-30MB（scratch/distroless）** |
 | 启动时间 | 2-10 秒 | **< 100ms** |
 | 依赖管理 | requirements.txt + venv/Docker | 单个 go.mod |
-| 网吧部署 | 需安装 Python 环境或 Docker | **拷贝二进制文件直接运行** |
+| 电竞馆部署 | 需安装 Python 环境或 Docker | **拷贝二进制文件直接运行** |
 | 更新流程 | 管理 Python 环境 | **替换二进制文件** |
-| **结论** | 部署较重 | **Go 在网吧场景部署优势巨大** |
+| **结论** | 部署较重 | **Go 在电竞馆场景部署优势巨大** |
 
-> 这一点对 8claw 项目特别重要：要部署到 5 家网吧，服务器环境不一致。
+> 这一点对 8claw 项目特别重要：要部署到 5 家电竞馆，服务器环境不一致。
 > Go 单二进制 = 拷贝即运行，不依赖任何运行时。
 
 ---
@@ -304,7 +304,7 @@ LobeChat → Go Agent Service（单二进制）
 
 - Eino 功能最全，适合复杂的 Supervisor → 子 Agent 路由
 - 字节跳动生产验证，可靠性高
-- Go 单二进制部署，网吧场景优势大
+- Go 单二进制部署，电竞馆场景优势大
 - 类型安全，编译期发现 Agent 接线错误
 
 **劣势：**
@@ -512,7 +512,7 @@ func handleChat(w http.ResponseWriter, r *http.Request) {
 | 开发速度（MVP） | ✅ 更快 | ⚠️ 稍慢 | Python |
 | 类型安全 | ❌ 运行时错误 | ✅ 编译期捕获 | Go |
 | 部署便捷性 | ❌ 需 Python 环境 | ✅✅ 单二进制 | **Go** |
-| 网吧场景适配 | ⚠️ 需 Docker | ✅✅ 拷贝即运行 | **Go** |
+| 电竞馆场景适配 | ⚠️ 需 Docker | ✅✅ 拷贝即运行 | **Go** |
 | 并发性能 | ⚠️ GIL 限制 | ✅ Goroutine | Go |
 | 镜像体积 | 200-800MB | 5-30MB | **Go** |
 | 内存占用 | ~372MB | ~120MB | Go |
@@ -538,17 +538,17 @@ func handleChat(w http.ResponseWriter, r *http.Request) {
 | 希望最快出 MVP，后续再优化 | Python 方案 D |
 | 希望一步到位，代码长期维护 | **Go 方案 H（纯 Go）** |
 | 希望用成熟框架减少重复造轮子 | Go 方案 F（Eino）或 G（LangChainGo） |
-| 希望部署最简（网吧场景） | **Go（任意方案）** |
+| 希望部署最简（电竞馆场景） | **Go（任意方案）** |
 
 ### 本项目推荐
 
-考虑到邓晖熟悉 Go 和 Python，且项目最终要部署到 5 家网吧：
+考虑到邓晖熟悉 Go 和 Python，且项目最终要部署到 5 家电竞馆：
 
 **如果选 Go → 方案 H（纯 Go + go-openai）起步，后续按需引入 Eino**
 
 理由：
 1. 零学习成本，你已熟悉 Go
-2. 单二进制部署对网吧场景是杀手级优势
+2. 单二进制部署对电竞馆场景是杀手级优势
 3. go-openai 一个 BaseURL 切换就能做 Ollama ↔ 云端 Fallback
 4. Skill 接口模式天然契合 Go 的 interface 设计
 5. 后续如果路由逻辑变复杂，Eino 的 Graph API 可以无缝引入

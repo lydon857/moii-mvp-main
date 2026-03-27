@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "菜单/商品系统 API",
-    "description": "对接网吧收银/菜单系统：商品列表、热销查询、下单点餐",
+    "description": "对接电竞馆收银/菜单系统：商品列表、热销查询、下单点餐",
     "version": "v1.0.0"
   },
   "servers": [
@@ -16,7 +16,7 @@
       "get": {
         "operationId": "product_list",
         "summary": "查询商品列表",
-        "description": "查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。",
+        "description": "查询电竞馆商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。",
         "parameters": [
           {
             "name": "category",
@@ -32,7 +32,7 @@
       "get": {
         "operationId": "hot_products",
         "summary": "查询热销商品",
-        "description": "查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。",
+        "description": "查询电竞馆当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。",
         "parameters": [
           {
             "name": "category",
