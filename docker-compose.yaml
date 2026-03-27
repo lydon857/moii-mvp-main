@@ -1641,7 +1641,7 @@ services:
     networks:
       - default
 
-  # 无盘系统 Mock（对接网吧无盘系统）
+  # 无盘系统 Mock（对接电竞馆无盘系统）
   mock-api-maintenance:
     build:
       context: ./mock-api-maintenance

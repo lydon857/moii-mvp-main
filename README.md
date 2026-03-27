@@ -1,6 +1,6 @@
-# 8PClaw — 网吧智能助手
+# 8PClaw — 电竞馆智能助手
 
-> Dify + Ollama + Qwen2.5-7B 本地主用 + 云端 DeepSeek fallback 的网吧 AI 助手 MVP
+> Dify + Ollama + Qwen2.5-7B 本地主用 + 云端 DeepSeek fallback 的电竞馆 AI 助手 MVP
 
 ## 架构
 
@@ -62,4 +62,4 @@ docker compose up -d
 - [x] W0：技术验证通过（Dify + Ollama Qwen2.5-7B + 5 Skill + Dify WebApp）
 - [ ] W1：计费 Skill 对接真实 8 圈 API
 - [ ] W2：全部 Skill 上线 + QQ 机器人
-- [ ] W3：测试 + 部署包 + 首批网吧上线
+- [ ] W3：测试 + 部署包 + 首批电竞馆上线

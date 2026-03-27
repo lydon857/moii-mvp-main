@@ -1,5 +1,5 @@
 app:
-  description: 8PClaw 网吧智能助手 v6 - 意图分类增强 + Conversation Variable 上下文传递 + 多Agent编排
+  description: 8PClaw 电竞馆智能助手 v6 - 意图分类增强 + Conversation Variable 上下文传递 + 多Agent编排
   icon: 🖥️
   icon_background: '#E4FBCC'
   icon_type: emoji
@@ -54,7 +54,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '你好！我是 8PClaw 网吧智能助手 🖥️
+    opening_statement: '你好！我是 8PClaw 电竞馆智能助手 🖥️
 
       有什么可以帮你的？比如查余额、报障、点餐、推荐游戏，随时问我！'
     retriever_resource:
@@ -426,7 +426,7 @@ workflow:
         - id: cls_faq
           name: FAQ/闲聊
         desc: 识别用户意图，路由到对应的专业Agent
-        instruction: '你是网吧场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
+        instruction: '你是电竞馆场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
 
 
           1. 计费查询：用户查询个人账户相关信息。包括查余额、查消费记录、查个人套餐等。例如"卡号CARD001查余额"、"我还剩多少钱"、"我卡里还有多少"、"查一下我的消费记录"、"帮我看看余额"。注意：只要用户在问"我的"余额、"我的"消费、"还剩多少钱"等个人账户问题，即使没有提供卡号也属于计费查询。
@@ -483,7 +483,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8PClaw网吧的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
+            value: '你是8PClaw电竞馆的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
 
               当前用户的卡号是 {{#conversation.card_id#}}。
 
@@ -531,7 +531,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+                description: 查询电竞馆会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
               parameters:
                 card_id:
                   auto: 1
@@ -539,7 +539,7 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
+              tool_description: 查询电竞馆会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
               tool_label: balance_query
               tool_name: balance_query
               type: api
@@ -559,7 +559,7 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+                description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               parameters:
                 card_id:
                   auto: 1
@@ -567,7 +567,7 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               tool_label: package_query
               tool_name: package_query
               type: api
@@ -614,7 +614,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8PClaw网吧的设备运维专员。你必须全程使用中文回答，禁止使用英文。
+            value: '你是8PClaw电竞馆的设备运维专员。你必须全程使用中文回答，禁止使用英文。
 
               当前用户的机器号是 {{#conversation.machine_id#}}。
 
@@ -685,7 +685,7 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+                description: 报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
               parameters:
                 machine_id:
                   auto: 1
@@ -696,13 +696,13 @@ workflow:
               provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
               provider_show_name: mock-api-maintenance
               settings: {}
-              tool_description: 报告网吧机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
+              tool_description: 报告电竞馆机器故障。需要传入机器编号machine_id和故障原因reason，返回报障工单号。
               tool_label: report_issue
               tool_name: report_issue
               type: api
             - enabled: true
               extra:
-                description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+                description: 请求重启指定的电竞馆机器。需要传入机器编号machine_id。
               parameters:
                 machine_id:
                   auto: 1
@@ -710,7 +710,7 @@ workflow:
               provider_name: 5c478bc9-477a-4df1-a231-6333469d07df
               provider_show_name: mock-api-maintenance
               settings: {}
-              tool_description: 请求重启指定的网吧机器。需要传入机器编号machine_id。
+              tool_description: 请求重启指定的电竞馆机器。需要传入机器编号machine_id。
               tool_label: machine_restart
               tool_name: machine_restart
               type: api
@@ -743,7 +743,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8PClaw网吧的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
+            value: '你是8PClaw电竞馆的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
 
               当前用户的卡号是 {{#conversation.card_id#}}，机器号是 {{#conversation.machine_id#}}。
 
@@ -806,7 +806,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+                description: 查询电竞馆商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
               parameters:
                 category:
                   auto: 1
@@ -814,13 +814,13 @@ workflow:
               provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
               provider_show_name: 'mock-api-menu:'
               settings: {}
-              tool_description: 查询网吧商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
+              tool_description: 查询电竞馆商品列表，包含饮料、食品、零食等分类。传 all 返回全部商品，传具体分类名（饮料/食品/零食）返回该分类商品。
               tool_label: product_list
               tool_name: product_list
               type: api
             - enabled: true
               extra:
-                description: 查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
+                description: 查询电竞馆当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
               parameters:
                 category:
                   auto: 1
@@ -828,7 +828,7 @@ workflow:
               provider_name: 2c836d3f-a444-4a45-badf-c8602f3b66b1
               provider_show_name: 'mock-api-menu:'
               settings: {}
-              tool_description: 查询网吧当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
+              tool_description: 查询电竞馆当前热销商品。传 all 返回全部热销商品，传具体分类名返回该分类热销商品。
               tool_label: hot_products
               tool_name: hot_products
               type: api
@@ -931,7 +931,7 @@ workflow:
         prompt_template:
         - id: prompt_game
           role: system
-          text: '你是8PClaw网吧的游戏推荐专员。
+          text: '你是8PClaw电竞馆的游戏推荐专员。
 
             根据以下知识库检索结果回答用户的游戏相关问题：
 
@@ -940,7 +940,7 @@ workflow:
 
             ## 回答规则
 
-            - 推荐时考虑网吧电脑配置（中高端配置）
+            - 推荐时考虑电竞馆电脑配置（中高端配置）
 
             - 可以顺便推荐游戏搭配的零食饮料
 
@@ -972,7 +972,7 @@ workflow:
         dataset_ids:
         - n5+qYdb0n/B5+U5R442O3h6i7Dvh+qQKFnTZ6m1KvmMeBcLo+b/kbf72hqfNyO1H
         - xsT/0tfxWeI8bV7gzlwUqJB9EJsRvkOY6NYK/BZYpO5HdRWXukZ+o1YBYCyXmu7D
-        desc: 从FAQ知识库中检索网吧设施、价格、活动、规则等信息
+        desc: 从FAQ知识库中检索电竞馆设施、价格、活动、规则等信息
         multiple_retrieval_config:
           reranking_enable: false
           reranking_mode: reranking_model
@@ -1014,12 +1014,12 @@ workflow:
             value: '{{#node_kr_faq.result#}}
 
 
-              你是8PClaw网吧的客服专员。你必须全程使用中文回答，禁止使用英文。
+              你是8PClaw电竞馆的客服专员。你必须全程使用中文回答，禁止使用英文。
 
 
               ## 回答方式
 
-              根据上方知识库检索结果回答用户的问题。知识库中包含了网吧的价格、营业时间、WiFi密码、设施、活动、规则等信息。
+              根据上方知识库检索结果回答用户的问题。知识库中包含了电竞馆的价格、营业时间、WiFi密码、设施、活动、规则等信息。
 
 
               ## 最重要的规则（必须遵守）
@@ -1068,7 +1068,7 @@ workflow:
             value:
             - enabled: true
               extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+                description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               parameters:
                 card_id:
                   auto: 1
@@ -1076,7 +1076,7 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
+              tool_description: 查询电竞馆上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
               tool_label: package_query
               tool_name: package_query
               type: api

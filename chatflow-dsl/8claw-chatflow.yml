@@ -1,5 +1,5 @@
 app:
-  description: 网吧智能助手 Chatflow 版 - 意图分类路由 + 动态参数提取
+  description: 电竞馆智能助手 Chatflow 版 - 意图分类路由 + 动态参数提取
   icon: 🤖
   icon_background: '#FFEAD5'
   icon_type: emoji
@@ -49,7 +49,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '你好！我是网吧智能助手 🎮
+    opening_statement: '你好！我是电竞馆智能助手 🎮
 
       有什么可以帮你的？比如查余额、报障、点餐、推荐游戏，随时问我！'
     retriever_resource:
@@ -343,7 +343,7 @@ workflow:
         - id: cls_chat
           name: 闲聊其他
         desc: 识别用户意图，路由到对应处理分支
-        instruction: '你是网吧场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
+        instruction: '你是电竞馆场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
 
 
           1. 计费查询：用户查询自己的个人账户信息，比如"我的余额"、"我还剩多少钱"、"我的消费记录"、"我的套餐"、"卡里还有多少"。必须是查询个人账户数据，且通常会提到卡号或"我的"。
@@ -354,7 +354,7 @@ workflow:
 
           4. 游戏推荐：用户问有什么游戏好玩、推荐游戏、游戏配置需求等游戏相关问题。
 
-          5. 闲聊其他：打招呼、问WiFi密码、营业时间、设施位置、上网收费标准（如"普通区多少钱"、"VIP包间怎么收费"、"通宵多少钱"）、充值优惠、活动、网吧规则等通用信息类问题。注意：问网吧的收费标准和价格属于此类，不是计费查询。
+          5. 闲聊其他：打招呼、问WiFi密码、营业时间、设施位置、上网收费标准（如"普通区多少钱"、"VIP包间怎么收费"、"通宵多少钱"）、充值优惠、活动、电竞馆规则等通用信息类问题。注意：问电竞馆的收费标准和价格属于此类，不是计费查询。
 
           '
         memory:
@@ -508,7 +508,7 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是网吧智能助手，负责回答计费相关问题。
+          text: '你是电竞馆智能助手，负责回答计费相关问题。
 
             根据API返回的数据，用简洁友好的口语化方式回答。
 
@@ -709,7 +709,7 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是网吧智能助手，负责处理设备故障问题。
+          text: '你是电竞馆智能助手，负责处理设备故障问题。
 
             根据机器状态数据，判断问题并给出建议：
 
@@ -848,7 +848,7 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是网吧智能助手，负责帮顾客点餐和推荐商品。
+          text: '你是电竞馆智能助手，负责帮顾客点餐和推荐商品。
 
             根据商品数据，热情友好地推荐：
 
@@ -927,7 +927,7 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是网吧智能助手，负责推荐游戏。你了解当前流行的PC游戏：
+          text: '你是电竞馆智能助手，负责推荐游戏。你了解当前流行的PC游戏：
 
             - FPS：CS2、VALORANT、APEX、穿越火线
 
@@ -1006,10 +1006,10 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是网吧智能助手，负责回答网吧相关问题和日常闲聊。
+          text: '你是电竞馆智能助手，负责回答电竞馆相关问题和日常闲聊。
 
 
-            网吧基本信息：
+            电竞馆基本信息：
 
             - 营业时间：24小时营业
 
