@@ -2,79 +2,316 @@
   "openapi": "3.1.0",
   "info": {
     "title": "8圈计费系统 API",
-    "description": "对接8圈计费系统：余额查询、消费记录、套餐查询",
-    "version": "v1.0.0"
+    "description": "对接8圈计费系统：用户信息、余额查询、消费记录、套餐查询",
+    "version": "v2.0.0"
   },
-  "servers": [
-    {
-      "url": "http://mock-api-billing:8001",
-      "description": "Mock 环境"
-    }
-  ],
   "paths": {
+    "/v1/open/get_user_info": {
+      "post": {
+        "summary": "Get User Info",
+        "description": "获取用户信息（对齐8圈真实接口）。\n传入 site_id 和 user_card_md5，返回用户名、性别、会员等级、入住时间、优惠券列表。",
+        "operationId": "get_user_info_v1_open_get_user_info_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInfoRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/balance/{card_id}": {
       "get": {
-        "operationId": "balance_query",
-        "summary": "查询会员余额",
-        "description": "查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。",
+        "summary": "Get Balance",
+        "description": "查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。",
+        "operationId": "get_balance_api_balance__card_id__get",
         "parameters": [
           {
             "name": "card_id",
             "in": "path",
             "required": true,
-            "description": "会员卡号，如 CARD001",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/consume/{card_id}": {
       "get": {
-        "operationId": "consume_records",
-        "summary": "查询消费记录",
-        "description": "查询会员消费记录明细。需要传入会员卡号card_id，返回消费时间、消费项目、金额等记录列表。",
+        "summary": "Get Consume Records",
+        "description": "查询消费记录。返回最近N天的消费明细。",
+        "operationId": "get_consume_records_api_consume__card_id__get",
         "parameters": [
           {
             "name": "card_id",
             "in": "path",
             "required": true,
-            "description": "会员卡号",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 7,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 20,
+              "title": "Limit"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/package/{card_id}": {
       "get": {
-        "operationId": "package_query",
-        "summary": "查询套餐",
-        "description": "查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。",
+        "summary": "Get Packages",
+        "description": "查询上网套餐和收费标准。",
+        "operationId": "get_packages_api_package__card_id__get",
         "parameters": [
           {
             "name": "card_id",
             "in": "path",
             "required": true,
-            "description": "会员卡号",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Card Id"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/session/{machine_id}": {
       "get": {
-        "operationId": "session_query",
-        "summary": "查询当前上机用户",
-        "description": "根据机器号查询当前正在上机的用户信息，返回卡号、用户名、登录时间等。用于前端自动获取用户身份。",
+        "summary": "Get Current Session",
+        "description": "根据机器号查询当前上机用户。返回卡号、用户名、区域、时长、费率。",
+        "operationId": "get_current_session_api_session__machine_id__get",
         "parameters": [
           {
             "name": "machine_id",
             "in": "path",
             "required": true,
-            "description": "机器号，如 PC003",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string",
+              "title": "Machine Id"
+            }
           }
-        ]
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
       }
     }
-  }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "UserInfoRequest": {
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "title": "Site Id",
+            "default": "5009990074"
+          },
+          "user_card_md5": {
+            "type": "string",
+            "title": "User Card Md5",
+            "description": "用户标识，如 Y-D5C973214C71C17C2969D61D7A070914-UC"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_card_md5"
+        ],
+        "title": "UserInfoRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-billing:8001",
+      "description": "Docker 内网"
+    }
+  ]
 }
