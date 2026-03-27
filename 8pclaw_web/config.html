@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>配置文档 - 8pclaw 电竞娱乐 AI Agent</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" rel="stylesheet"/>
+<style>@font-face { font-family: 'HarmonyOS Sans SC'; src: url('https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css'); }</style>
+<link href="https://cdn.jsdelivr.net/npm/harmonyos-sans@1.0.1/HarmonyOS_Sans_SC/HarmonyOS_Sans_SC.min.css" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script>
+tailwind.config = { darkMode: "class", theme: { extend: { colors: { "on-surface":"#dce2f7","on-surface-variant":"#c7c4d7","background":"#0c1322","outline-variant":"#464554","surface-container":"#191f2f","surface-container-lowest":"#070e1d","surface-container-low":"#141b2b","surface-container-high":"#232a3a","surface-container-highest":"#2e3545","primary":"#c0c1ff","primary-container":"#8083ff","secondary":"#d0bcff","tertiary":"#adc6ff","error":"#ffb4ab","on-primary-container":"#0d0096" }, fontFamily: { "headline":["'HarmonyOS Sans SC'","sans-serif"],"body":["'HarmonyOS Sans SC'","sans-serif"] }, borderRadius: {"DEFAULT":"0.25rem","lg":"0.5rem","xl":"0.75rem","full":"9999px"} } } }
+</script>
+<style>
+body { background-color: #0c1322; color: #dce2f7; font-family: 'HarmonyOS Sans SC', sans-serif; margin: 0; }
+.glass { backdrop-filter: blur(12px); border: 1px solid rgba(70, 69, 84, 0.15); }
+.primary-gradient { background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%); }
+.material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+
+/* 文档布局 */
+.doc-layout { display: flex; min-height: calc(100vh - 64px); padding-top: 64px; }
+
+/* 左侧边栏 */
+.doc-sidebar {
+  width: 280px; min-width: 280px; position: fixed; top: 64px; left: 0; bottom: 0;
+  background: #0f1629; border-right: 1px solid rgba(70,69,84,0.2);
+  overflow-y: auto; z-index: 30; padding: 0;
+}
+.doc-sidebar::-webkit-scrollbar { width: 4px; }
+.doc-sidebar::-webkit-scrollbar-thumb { background: rgba(192,193,255,0.2); border-radius: 4px; }
+
+/* 侧边栏导航项 */
+.sidebar-item {
+  display: flex; align-items: center; gap: 8px; padding: 10px 20px;
+  color: #c7c4d7; font-size: 14px; cursor: pointer; transition: all 0.2s;
+  border-left: 3px solid transparent; text-decoration: none;
+}
+.sidebar-item:hover { background: rgba(46,53,69,0.4); color: #dce2f7; }
+.sidebar-item.active { background: rgba(99,102,241,0.1); color: #c0c1ff; border-left-color: #8083ff; font-weight: 600; }
+
+.sidebar-category {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px; color: #dce2f7; font-size: 13px; font-weight: 700;
+  letter-spacing: 0.05em; cursor: pointer; user-select: none; transition: all 0.2s;
+}
+.sidebar-category:hover { background: rgba(46,53,69,0.3); }
+.sidebar-category .material-symbols-outlined { font-size: 18px; transition: transform 0.2s; }
+.sidebar-category.collapsed .material-symbols-outlined { transform: rotate(-90deg); }
+.sidebar-children { overflow: hidden; transition: max-height 0.3s ease; }
+.sidebar-children.collapsed { max-height: 0 !important; }
+
+/* 搜索框 */
+.sidebar-search {
+  padding: 16px 16px 12px; position: sticky; top: 0; background: #0f1629; z-index: 2;
+  border-bottom: 1px solid rgba(70,69,84,0.2);
+}
+.sidebar-search input {
+  width: 100%; padding: 8px 12px 8px 36px; border-radius: 8px;
+  background: rgba(46,53,69,0.5); border: 1px solid rgba(70,69,84,0.3);
+  color: #dce2f7; font-size: 13px; outline: none; font-family: inherit;
+}
+.sidebar-search input:focus { border-color: rgba(192,193,255,0.4); }
+.sidebar-search input::placeholder { color: rgba(199,196,215,0.5); }
+
+/* 主内容区 */
+.doc-main { flex: 1; margin-left: 280px; margin-right: 220px; padding: 32px 48px; max-width: 900px; }
+
+/* 右侧目录 */
+.doc-toc {
+  width: 220px; min-width: 220px; position: fixed; top: 64px; right: 0; bottom: 0;
+  padding: 24px 16px; overflow-y: auto; border-left: 1px solid rgba(70,69,84,0.2);
+  background: #0c1322;
+}
+.doc-toc::-webkit-scrollbar { width: 3px; }
+.doc-toc::-webkit-scrollbar-thumb { background: rgba(192,193,255,0.15); border-radius: 3px; }
+.toc-title { font-size: 12px; font-weight: 700; color: #c7c4d7; letter-spacing: 0.08em; margin-bottom: 16px; }
+.toc-item {
+  display: block; padding: 6px 12px; font-size: 13px; color: #908fa0;
+  text-decoration: none; border-left: 2px solid transparent; transition: all 0.2s;
+}
+.toc-item:hover { color: #c0c1ff; }
+.toc-item.active { color: #c0c1ff; border-left-color: #8083ff; }
+.toc-item.indent { padding-left: 24px; font-size: 12px; }
+
+/* 文档内容样式 */
+.doc-content h1 { font-size: 2rem; font-weight: 900; margin: 0 0 8px; color: #dce2f7; }
+.doc-content h2 { font-size: 1.5rem; font-weight: 800; margin: 48px 0 16px; padding-top: 24px; border-top: 1px solid rgba(70,69,84,0.2); color: #dce2f7; }
+.doc-content h2:first-of-type { border-top: none; margin-top: 32px; }
+.doc-content h3 { font-size: 1.15rem; font-weight: 700; margin: 32px 0 12px; color: #dce2f7; }
+.doc-content p { margin: 12px 0; line-height: 1.8; color: #c7c4d7; font-size: 14px; }
+.doc-content ul, .doc-content ol { margin: 12px 0; padding-left: 24px; }
+.doc-content li { margin: 6px 0; color: #c7c4d7; font-size: 14px; line-height: 1.7; }
+.doc-content li::marker { color: #8083ff; }
+.doc-content strong { color: #dce2f7; }
+
+/* 代码块 */
+.code-block {
+  background: #070e1d; border: 1px solid rgba(70,69,84,0.25); border-radius: 12px;
+  padding: 20px; margin: 16px 0; overflow-x: auto; font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 13px; line-height: 1.7;
+}
+.code-block .comment { color: rgba(192,193,255,0.5); }
+.code-block .cmd { color: #c7c4d7; }
+
+/* 表格 */
+.doc-table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+.doc-table th { text-align: left; padding: 12px 16px; font-weight: 700; color: #dce2f7; border-bottom: 2px solid rgba(70,69,84,0.3); }
+.doc-table td { padding: 12px 16px; border-bottom: 1px solid rgba(70,69,84,0.15); color: #c7c4d7; }
+.doc-table tr:hover td { background: rgba(7,14,29,0.4); }
+.doc-table .param { font-family: 'SF Mono', monospace; color: #c0c1ff; font-size: 12px; }
+.doc-table .required { display: inline-block; padding: 2px 8px; border-radius: 9999px; background: rgba(99,102,241,0.15); color: #c0c1ff; font-size: 11px; font-weight: 600; }
+.doc-table .optional { display: inline-block; padding: 2px 8px; border-radius: 9999px; background: rgba(70,69,84,0.3); color: #908fa0; font-size: 11px; font-weight: 600; }
+
+/* 提示框 */
+.tip-box { padding: 16px 20px; border-radius: 12px; margin: 16px 0; font-size: 13px; display: flex; gap: 12px; align-items: flex-start; }
+.tip-box.info { background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.2); }
+.tip-box.warn { background: rgba(255,180,0,0.06); border: 1px solid rgba(255,180,0,0.15); }
+.tip-box .icon { flex-shrink: 0; margin-top: 2px; }
+
+/* 服务状态卡片 */
+.service-card {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  background: #070e1d; border-radius: 10px; border: 1px solid rgba(70,69,84,0.15);
+}
+.service-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* 移动端 */
+.sidebar-toggle { display: none; position: fixed; bottom: 20px; left: 20px; z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer; }
+.sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 29; }
+@media (max-width: 1024px) {
+  .doc-main { margin-right: 0; }
+  .doc-toc { display: none; }
+}
+@media (max-width: 768px) {
+  .doc-sidebar { transform: translateX(-100%); transition: transform 0.3s; }
+  .doc-sidebar.open { transform: translateX(0); }
+  .sidebar-toggle { display: flex; align-items: center; justify-content: center; }
+  .sidebar-overlay.open { display: block; }
+  .doc-main { margin-left: 0; padding: 24px 20px; }
+}
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- 顶部导航栏 -->
+<nav class="fixed top-0 w-full z-50 bg-[#0c1322]/80 backdrop-blur-xl shadow-[0_0_40px_rgba(99,102,241,0.08)]" style="height:64px;">
+<div class="flex justify-between items-center px-6 h-full max-w-[1800px] mx-auto">
+<a href="code.html" class="flex items-center gap-2">
+<img src="logo.png" alt="8pclaw" class="h-10 w-10 object-contain">
+<span class="text-2xl font-black tracking-tighter text-[#c0c1ff]">8pclaw</span>
+</a>
+<div class="hidden md:flex gap-8 font-medium tracking-tight text-sm">
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="features.html">功能介绍</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="scenarios.html">使用场景</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="integration.html">多端接入</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="download.html">下载安装</a>
+<a class="text-[#dce2f7] transition-colors" href="config.html">配置文档</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="usage.html">操作指南</a>
+</div>
+<div class="flex items-center gap-4">
+<a href="contact.html" class="px-5 py-2 rounded-lg font-medium text-sm text-[#c7c4d7] hover:bg-[#2e3545]/40 transition-all">联系我们</a>
+<a href="download.html" class="px-5 py-2 rounded-lg primary-gradient font-semibold text-sm text-white hover:scale-105 active:scale-95 transition-all shadow-lg shadow-[#6366f1]/20">立即下载</a>
+</div>
+</div>
+</nav>
+
+<!-- 移动端侧边栏开关 -->
+<button class="sidebar-toggle primary-gradient text-white" onclick="toggleSidebar()">
+<span class="material-symbols-outlined">menu</span>
+</button>
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+<!-- 文档布局 -->
+<div class="doc-layout">
+
+<!-- 左侧边栏 -->
+<aside class="doc-sidebar" id="docSidebar">
+<div class="sidebar-search">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#908fa0] text-lg">search</span>
+<input type="text" placeholder="搜索文档..." id="sidebarSearch" oninput="filterSidebar(this.value)">
+</div>
+</div>
+
+<!-- 快速开始 -->
+<div class="sidebar-category" onclick="toggleCategory(this)">
+<span>快速开始</span>
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+<div class="sidebar-children">
+<a href="#overview" class="sidebar-item active" onclick="setActive(this)">概述</a>
+<a href="#env-requirements" class="sidebar-item" onclick="setActive(this)">环境要求</a>
+<a href="#quick-deploy" class="sidebar-item" onclick="setActive(this)">快速部署</a>
+</div>
+
+<!-- 部署指南 -->
+<div class="sidebar-category" onclick="toggleCategory(this)">
+<span>部署指南</span>
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+<div class="sidebar-children">
+<a href="#install-docker" class="sidebar-item" onclick="setActive(this)">安装 Docker</a>
+<a href="#clone-repo" class="sidebar-item" onclick="setActive(this)">下载项目</a>
+<a href="#edit-config" class="sidebar-item" onclick="setActive(this)">修改配置</a>
+<a href="#start-services" class="sidebar-item" onclick="setActive(this)">启动服务</a>
+<a href="#verify-deploy" class="sidebar-item" onclick="setActive(this)">验证部署</a>
+</div>
+
+<!-- 配置参考 -->
+<div class="sidebar-category" onclick="toggleCategory(this)">
+<span>配置参考</span>
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+<div class="sidebar-children">
+<a href="#env-params" class="sidebar-item" onclick="setActive(this)">环境变量</a>
+<a href="#dify-config" class="sidebar-item" onclick="setActive(this)">Dify 配置</a>
+<a href="#ollama-config" class="sidebar-item" onclick="setActive(this)">Ollama 模型配置</a>
+<a href="#lobechat-config" class="sidebar-item" onclick="setActive(this)">LobeChat 配置</a>
+<a href="#adapter-config" class="sidebar-item" onclick="setActive(this)">适配器配置</a>
+</div>
+
+<!-- API 对接 -->
+<div class="sidebar-category" onclick="toggleCategory(this)">
+<span>API 对接</span>
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+<div class="sidebar-children">
+<a href="#billing-api" class="sidebar-item" onclick="setActive(this)">计费系统 API</a>
+<a href="#maintenance-api" class="sidebar-item" onclick="setActive(this)">报障系统 API</a>
+<a href="#menu-api" class="sidebar-item" onclick="setActive(this)">点餐系统 API</a>
+</div>
+
+<!-- 运维管理 -->
+<div class="sidebar-category" onclick="toggleCategory(this)">
+<span>运维管理</span>
+<span class="material-symbols-outlined">expand_more</span>
+</div>
+<div class="sidebar-children">
+<a href="#log-management" class="sidebar-item" onclick="setActive(this)">日志管理</a>
+<a href="#backup" class="sidebar-item" onclick="setActive(this)">数据备份</a>
+<a href="#upgrade" class="sidebar-item" onclick="setActive(this)">版本升级</a>
+<a href="#troubleshooting" class="sidebar-item" onclick="setActive(this)">故障排查</a>
+</div>
+</aside>
+
+<!-- 主内容区 -->
+<main class="doc-main">
+<div class="doc-content">
+
+<!-- 概述 -->
+<h1 id="overview">配置文档</h1>
+<p>本文档将引导您完成 8pclaw 电竞娱乐 AI Agent 的完整部署与配置。从环境准备到服务上线，全程覆盖。</p>
+
+<div class="tip-box info">
+<span class="material-symbols-outlined icon text-primary">info</span>
+<div>
+<strong style="color:#c0c1ff;">开始之前</strong>
+<p style="margin:4px 0 0;">请确保您拥有一台满足最低配置要求的服务器（物理机或云服务器均可），并且拥有 root 或 sudo 权限。</p>
+</div>
+</div>
+
+<!-- 环境要求 -->
+<h2 id="env-requirements">环境要求</h2>
+
+<h3>硬件最低配置</h3>
+<table class="doc-table">
+<thead><tr><th>组件</th><th>最低要求</th><th>推荐配置</th></tr></thead>
+<tbody>
+<tr><td><strong>CPU</strong></td><td>4 核心</td><td>8 核心以上</td></tr>
+<tr><td><strong>内存</strong></td><td>16 GB</td><td>32 GB</td></tr>
+<tr><td><strong>硬盘</strong></td><td>50 GB 可用空间</td><td>100 GB SSD</td></tr>
+<tr><td><strong>显卡</strong></td><td>NVIDIA GTX 1660+</td><td>RTX 3060 12GB+</td></tr>
+</tbody>
+</table>
+
+<h3>软件环境</h3>
+<ul>
+<li><strong>操作系统：</strong>Windows 10/11 或 Ubuntu 22.04+</li>
+<li><strong>Docker：</strong>24.0+ & Docker Compose 2.20+</li>
+<li><strong>NVIDIA Driver：</strong>525+ & CUDA 12.0+</li>
+<li><strong>网络：</strong>局域网内可访问（无需公网 IP）</li>
+</ul>
+
+<div class="tip-box warn">
+<span class="material-symbols-outlined icon" style="color:#fbbf24;">warning</span>
+<div>
+<strong style="color:#fbbf24;">显卡说明</strong>
+<p style="margin:4px 0 0;">如果不使用 GPU 加速，AI 响应速度会显著下降。强烈建议配备 NVIDIA 独立显卡并安装 CUDA 驱动。</p>
+</div>
+</div>
+
+<!-- 快速部署 -->
+<h2 id="quick-deploy">快速部署（5 分钟）</h2>
+<p>如果您的服务器已安装好 Docker 和 NVIDIA 驱动，可以直接执行以下命令完成部署：</p>
+
+<div class="code-block">
+<div class="comment"># 克隆项目</div>
+<div class="cmd">git clone https://github.com/Michael00911/8claw-mvp.git</div>
+<div class="cmd">cd 8claw-mvp</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 复制并编辑配置</div>
+<div class="cmd">cp .env.example .env</div>
+<div class="cmd">nano .env</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 一键启动</div>
+<div class="cmd">docker-compose up -d</div>
+</div>
+
+<p>启动完成后，访问 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">http://localhost:3210</code> 即可开始使用。</p>
+
+<!-- 部署指南 -->
+<h2 id="install-docker">步骤一：安装 Docker 环境</h2>
+<p>在 Ubuntu 服务器上安装 Docker 和 NVIDIA Container Toolkit：</p>
+
+<div class="code-block">
+<div class="comment"># 安装 Docker</div>
+<div class="cmd">curl -fsSL https://get.docker.com | sh</div>
+<div class="cmd">sudo systemctl enable --now docker</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 安装 NVIDIA Container Toolkit</div>
+<div class="cmd">distribution=$(. /etc/os-release;echo $ID$VERSION_ID)</div>
+<div class="cmd">curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey \</div>
+<div class="cmd">  | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg</div>
+<div class="cmd">&nbsp;</div>
+<div class="cmd">sudo apt-get update</div>
+<div class="cmd">sudo apt-get install -y nvidia-container-toolkit</div>
+<div class="cmd">sudo nvidia-ctk runtime configure --runtime=docker</div>
+<div class="cmd">sudo systemctl restart docker</div>
+</div>
+
+<h2 id="clone-repo">步骤二：下载项目</h2>
+<p>从 GitHub 克隆项目仓库：</p>
+
+<div class="code-block">
+<div class="cmd">git clone https://github.com/Michael00911/8claw-mvp.git</div>
+<div class="cmd">cd 8claw-mvp</div>
+</div>
+
+<h2 id="edit-config">步骤三：修改配置</h2>
+<p>复制环境变量模板并根据实际情况修改配置：</p>
+
+<div class="code-block">
+<div class="cmd">cp .env.example .env</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 编辑 .env 文件，填入以下关键参数：</div>
+<div class="cmd">DIFY_API_URL=http://localhost/v1</div>
+<div class="cmd">DIFY_API_KEY=your-api-key-here</div>
+<div class="cmd">CAFE_NAME=我的场馆</div>
+<div class="cmd">BILLING_API=http://localhost:8001</div>
+</div>
+
+<p>完整的配置参数说明请参考下方 <a href="#env-params" style="color:#c0c1ff;text-decoration:underline;">环境变量</a> 章节。</p>
+
+<h2 id="start-services">步骤四：启动服务</h2>
+<p>使用 Docker Compose 一键启动全部服务：</p>
+
+<div class="code-block">
+<div class="comment"># 启动所有容器</div>
+<div class="cmd">docker-compose up -d</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 查看运行状态</div>
+<div class="cmd">docker-compose ps</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 查看日志输出</div>
+<div class="cmd">docker-compose logs -f</div>
+</div>
+
+<h2 id="verify-deploy">步骤五：验证部署</h2>
+<p>确认以下服务已正常运行：</p>
+
+<div style="display:grid;gap:10px;margin:16px 0;">
+<div class="service-card"><span class="service-dot"></span><strong>Dify 平台</strong><span style="margin-left:auto;font-family:monospace;font-size:13px;color:#c0c1ff;">http://localhost</span></div>
+<div class="service-card"><span class="service-dot"></span><strong>LobeChat 前端</strong><span style="margin-left:auto;font-family:monospace;font-size:13px;color:#c0c1ff;">http://localhost:3210</span></div>
+<div class="service-card"><span class="service-dot"></span><strong>Adapter 适配层</strong><span style="margin-left:auto;font-family:monospace;font-size:13px;color:#c0c1ff;">http://localhost:3000</span></div>
+<div class="service-card"><span class="service-dot"></span><strong>Ollama 模型服务</strong><span style="margin-left:auto;font-family:monospace;font-size:13px;color:#c0c1ff;">http://localhost:11434</span></div>
+</div>
+
+<!-- 配置参考 -->
+<h2 id="env-params">环境变量</h2>
+<p>以下是 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">.env</code> 文件中支持的所有配置参数：</p>
+
+<table class="doc-table">
+<thead><tr><th>参数名</th><th>说明</th><th>默认值</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td class="param">DIFY_API_URL</td><td>Dify 服务接口地址</td><td style="font-family:monospace;font-size:12px;">http://localhost/v1</td><td><span class="required">必填</span></td></tr>
+<tr><td class="param">DIFY_API_KEY</td><td>Dify Chatflow API 密钥</td><td>—</td><td><span class="required">必填</span></td></tr>
+<tr><td class="param">CAFE_NAME</td><td>场馆名称，用于 AI 回复</td><td style="font-family:monospace;font-size:12px;">我的场馆</td><td><span class="optional">选填</span></td></tr>
+<tr><td class="param">BILLING_API</td><td>计费系统 API 地址</td><td style="font-family:monospace;font-size:12px;">http://localhost:8001</td><td><span class="required">必填</span></td></tr>
+<tr><td class="param">MAINTENANCE_API</td><td>报障维修系统 API 地址</td><td style="font-family:monospace;font-size:12px;">http://localhost:8002</td><td><span class="optional">选填</span></td></tr>
+<tr><td class="param">MENU_API</td><td>点餐系统 API 地址</td><td style="font-family:monospace;font-size:12px;">http://localhost:8003</td><td><span class="optional">选填</span></td></tr>
+<tr><td class="param">OLLAMA_BASE_URL</td><td>Ollama 服务地址</td><td style="font-family:monospace;font-size:12px;">http://localhost:11434</td><td><span class="optional">选填</span></td></tr>
+<tr><td class="param">DEFAULT_MODEL</td><td>默认使用的 LLM 模型</td><td style="font-family:monospace;font-size:12px;">qwen2.5:7b</td><td><span class="optional">选填</span></td></tr>
+</tbody>
+</table>
+
+<h2 id="dify-config">Dify 配置</h2>
+<p>Dify 是 AI 工作流编排平台，负责意图分类、Agent 编排和知识库管理。</p>
+<h3>获取 API Key</h3>
+<ol>
+<li>访问 Dify 控制台 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">http://localhost</code></li>
+<li>进入「应用」→ 选择 8pclaw Chatflow</li>
+<li>点击「API 访问」→ 复制 API 密钥</li>
+<li>将密钥填入 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">.env</code> 的 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">DIFY_API_KEY</code> 字段</li>
+</ol>
+
+<h2 id="ollama-config">Ollama 模型配置</h2>
+<p>Ollama 负责本地运行大语言模型。首次部署需下载模型：</p>
+
+<div class="code-block">
+<div class="comment"># 拉取推荐模型</div>
+<div class="cmd">docker exec -it ollama ollama pull qwen2.5:7b</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 查看已安装的模型</div>
+<div class="cmd">docker exec -it ollama ollama list</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 测试模型是否正常</div>
+<div class="cmd">curl http://localhost:11434/api/generate -d '{"model":"qwen2.5:7b","prompt":"你好"}'</div>
+</div>
+
+<h2 id="lobechat-config">LobeChat 配置</h2>
+<p>LobeChat 是前端聊天界面，通过 dify2openai 适配器连接 Dify。</p>
+<h3>接入配置</h3>
+<table class="doc-table">
+<thead><tr><th>配置项</th><th>值</th></tr></thead>
+<tbody>
+<tr><td><strong>API Base URL</strong></td><td style="font-family:monospace;color:#c0c1ff;">http://localhost:3000/v1</td></tr>
+<tr><td><strong>API Key</strong></td><td>任意值（适配器不验证）</td></tr>
+<tr><td><strong>Model</strong></td><td style="font-family:monospace;color:#c0c1ff;">8PClaw-v5</td></tr>
+</tbody>
+</table>
+
+<h2 id="adapter-config">适配器配置</h2>
+<p>dify2openai 适配器将 Dify API 转换为 OpenAI 兼容接口，支持流式和非流式两种模式。</p>
+<ul>
+<li><strong>端口：</strong>默认 3000</li>
+<li><strong>支持流式：</strong>SSE 格式输出</li>
+<li><strong>Inputs 注入：</strong>通过 HTTP Header 传入 machine_id、card_id、username</li>
+</ul>
+
+<!-- API 对接 -->
+<h2 id="billing-api">计费系统 API</h2>
+<p>对接电竞场馆现有计费系统（如 8圈、万象、pubwin），提供余额查询、消费记录等功能。</p>
+<h3>支持的接口</h3>
+<ul>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /balance</code> — 查询用户余额</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /consumption</code> — 查询消费记录</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /packages</code> — 查询套餐列表</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /session</code> — 查询当前上机信息</li>
+</ul>
+
+<h2 id="maintenance-api">报障系统 API</h2>
+<p>设备故障报修接口，支持自动派单。</p>
+<ul>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /machine/status</code> — 查询机器状态</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">POST /report</code> — 提交故障报修</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">POST /restart</code> — 请求重启机器</li>
+</ul>
+
+<h2 id="menu-api">点餐系统 API</h2>
+<p>商品和订单管理接口。</p>
+<ul>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /products</code> — 商品列表</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">GET /hot</code> — 热销商品</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">POST /order</code> — 创建订单</li>
+</ul>
+
+<!-- 运维管理 -->
+<h2 id="log-management">日志管理</h2>
+<p>查看各服务的运行日志：</p>
+<div class="code-block">
+<div class="comment"># 查看所有服务日志</div>
+<div class="cmd">docker-compose logs -f</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 查看单个服务日志</div>
+<div class="cmd">docker-compose logs -f dify</div>
+<div class="cmd">docker-compose logs -f ollama</div>
+<div class="cmd">docker-compose logs -f adapter</div>
+</div>
+
+<h2 id="backup">数据备份</h2>
+<p>建议定期备份以下数据目录：</p>
+<ul>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">./volumes/dify/</code> — Dify 配置和知识库数据</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">./volumes/ollama/</code> — 模型文件</li>
+<li><code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">.env</code> — 环境配置</li>
+</ul>
+
+<div class="code-block">
+<div class="comment"># 备份脚本示例</div>
+<div class="cmd">tar -czf backup-$(date +%Y%m%d).tar.gz volumes/ .env</div>
+</div>
+
+<h2 id="upgrade">版本升级</h2>
+<p>执行以下命令平滑升级到最新版本：</p>
+
+<div class="code-block">
+<div class="comment"># 拉取最新镜像</div>
+<div class="cmd">docker-compose pull</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 重新启动（自动使用新镜像）</div>
+<div class="cmd">docker-compose up -d</div>
+</div>
+
+<div class="tip-box warn">
+<span class="material-symbols-outlined icon" style="color:#fbbf24;">warning</span>
+<div>
+<strong style="color:#fbbf24;">升级注意</strong>
+<p style="margin:4px 0 0;">升级过程中服务会短暂中断约 1-2 分钟，建议在非高峰时段操作。升级前请做好数据备份。</p>
+</div>
+</div>
+
+<h2 id="troubleshooting">故障排查</h2>
+
+<h3>服务无法启动</h3>
+<div class="code-block">
+<div class="comment"># 检查各服务状态</div>
+<div class="cmd">docker-compose ps</div>
+<div class="cmd">&nbsp;</div>
+<div class="comment"># 查看具体报错</div>
+<div class="cmd">docker-compose logs 服务名</div>
+</div>
+
+<h3>AI 响应缓慢</h3>
+<ul>
+<li>运行 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">nvidia-smi</code> 确认 GPU 正常工作</li>
+<li>检查 Ollama 日志中是否有 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">using CUDA</code> 字样</li>
+<li>考虑使用更小的模型（如 qwen2.5:3b）</li>
+<li>确保服务器内存不低于 16GB</li>
+</ul>
+
+<h3>端口冲突</h3>
+<p>如果默认端口被占用，可在 <code style="background:rgba(99,102,241,0.1);padding:2px 8px;border-radius:4px;color:#c0c1ff;font-size:13px;">docker-compose.yml</code> 中修改端口映射。</p>
+
+<div style="height:80px;"></div>
+</div>
+</main>
+
+<!-- 右侧目录 -->
+<aside class="doc-toc" id="docToc">
+<div class="toc-title">本页目录</div>
+<a href="#overview" class="toc-item active">概述</a>
+<a href="#env-requirements" class="toc-item">环境要求</a>
+<a href="#quick-deploy" class="toc-item">快速部署</a>
+<a href="#install-docker" class="toc-item">安装 Docker</a>
+<a href="#clone-repo" class="toc-item">下载项目</a>
+<a href="#edit-config" class="toc-item">修改配置</a>
+<a href="#start-services" class="toc-item">启动服务</a>
+<a href="#verify-deploy" class="toc-item">验证部署</a>
+<a href="#env-params" class="toc-item">环境变量</a>
+<a href="#dify-config" class="toc-item">Dify 配置</a>
+<a href="#ollama-config" class="toc-item">Ollama 模型配置</a>
+<a href="#lobechat-config" class="toc-item">LobeChat 配置</a>
+<a href="#adapter-config" class="toc-item">适配器配置</a>
+<a href="#billing-api" class="toc-item">计费系统 API</a>
+<a href="#maintenance-api" class="toc-item">报障系统 API</a>
+<a href="#menu-api" class="toc-item">点餐系统 API</a>
+<a href="#log-management" class="toc-item">日志管理</a>
+<a href="#backup" class="toc-item">数据备份</a>
+<a href="#upgrade" class="toc-item">版本升级</a>
+<a href="#troubleshooting" class="toc-item">故障排查</a>
+</aside>
+
+</div>
+
+<script>
+// 侧边栏分类折叠
+function toggleCategory(el) {
+  el.classList.toggle('collapsed');
+  const children = el.nextElementSibling;
+  if (children) children.classList.toggle('collapsed');
+}
+
+// 设置活跃项
+function setActive(el) {
+  document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+  el.classList.add('active');
+  // 移动端关闭侧边栏
+  if (window.innerWidth <= 768) toggleSidebar();
+}
+
+// 移动端侧边栏切换
+function toggleSidebar() {
+  document.getElementById('docSidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('open');
+}
+
+// 搜索过滤
+function filterSidebar(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('.sidebar-item').forEach(item => {
+    const match = item.textContent.toLowerCase().includes(q);
+    item.style.display = match || !q ? '' : 'none';
+  });
+  // 展开包含匹配项的分类
+  if (q) {
+    document.querySelectorAll('.sidebar-children').forEach(c => {
+      const hasVisible = [...c.querySelectorAll('.sidebar-item')].some(i => i.style.display !== 'none');
+      if (hasVisible) c.classList.remove('collapsed');
+      const cat = c.previousElementSibling;
+      if (cat && hasVisible) cat.classList.remove('collapsed');
+    });
+  }
+}
+
+// 滚动监听：高亮当前章节
+const headings = [];
+document.querySelectorAll('.doc-content h1[id], .doc-content h2[id], .doc-content h3[id]').forEach(h => {
+  headings.push({ id: h.id, top: h.offsetTop });
+});
+
+window.addEventListener('scroll', () => {
+  const scrollY = window.scrollY + 100;
+  let currentId = headings[0]?.id;
+  for (const h of headings) {
+    if (scrollY >= h.top) currentId = h.id;
+  }
+  // 更新右侧 TOC
+  document.querySelectorAll('.toc-item').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('href') === '#' + currentId);
+  });
+  // 更新左侧侧边栏
+  document.querySelectorAll('.sidebar-item').forEach(item => {
+    item.classList.toggle('active', item.getAttribute('href') === '#' + currentId);
+  });
+});
+</script>
+
+</body></html>

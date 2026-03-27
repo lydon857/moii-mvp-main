@@ -15,8 +15,11 @@ import urllib.error
 for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
     os.environ.pop(k, None)
 
-API_KEY = "app-Xq9v8iDKvO2VHBYaI3yHhUIk"
-BASE_URL = "http://localhost/v1"
+API_KEY = os.environ.get("DIFY_API_KEY")
+if not API_KEY:
+    print("❌ 环境变量 DIFY_API_KEY 未设置，请先执行: export DIFY_API_KEY=your-key")
+    sys.exit(1)
+BASE_URL = os.environ.get("DIFY_API_BASE", "http://localhost/v1")
 USER_ID = f"multiturn-test-{int(time.time())}"
 
 
