@@ -1,5 +1,5 @@
 app:
-  description: 8PClaw v7.0 — 意图分类器(Code+Classifier) → 编排器(5路路由) → 执行器(4 Agent+1 LLM) + 跨店记忆 + PostgreSQL 数据联动
+  description: 8PClaw v7.0 — 意图分类器(Code+Classifier) → 路由器(5路分发) → 执行器(4 Agent+1 LLM) + 跨店记忆 + PostgreSQL 数据联动
   icon: 🧠
   icon_background: '#E4FBCC'
   icon_type: emoji
