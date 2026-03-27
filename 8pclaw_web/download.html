@@ -132,7 +132,18 @@ v0.1.0-beta · 2026-03-25 更新
 </div>
 </section>
 
-<!-- 推荐方式：Docker -->
+<!-- Tab 切换 -->
+<section class="pb-8 px-6">
+<div class="max-w-5xl mx-auto text-center">
+<div class="inline-flex rounded-xl bg-surface-container/60 p-1 border border-outline-variant/20">
+<button onclick="switchTab('user')" id="tab-user" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20">用户端</button>
+<button onclick="switchTab('admin')" id="tab-admin" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface">店长端</button>
+</div>
+</div>
+</section>
+
+<!-- 用户端：Docker 部署 -->
+<div class="tab-panel-user">
 <section class="pb-12 px-6">
 <div class="max-w-5xl mx-auto">
 <div class="glass p-10 rounded-3xl bg-gradient-to-br from-primary/5 to-secondary/5 border-primary/10 relative overflow-hidden">
@@ -178,7 +189,6 @@ GitHub 仓库
 <h2 class="text-2xl font-black mb-6 text-on-surface">离线安装包</h2>
 <p class="text-on-surface-variant mb-8 text-sm">适合网络条件受限的电竞场馆。下载完整离线安装包，解压即用，无需联网。</p>
 <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-<!-- Windows -->
 <div class="glass rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all overflow-hidden group">
 <div class="p-6 flex items-start gap-5">
 <div class="w-14 h-14 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20 flex-shrink-0">
@@ -197,7 +207,6 @@ GitHub 仓库
 </a>
 </div>
 </div>
-<!-- Linux -->
 <div class="glass rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all overflow-hidden group">
 <div class="p-6 flex items-start gap-5">
 <div class="w-14 h-14 rounded-xl bg-orange-500/10 flex items-center justify-center border border-orange-500/20 flex-shrink-0">
@@ -219,6 +228,129 @@ GitHub 仓库
 </div>
 </div>
 </section>
+</div>
+
+<!-- 店长端：Web 后台 -->
+<div class="tab-panel-admin" style="display:none">
+<section class="pb-12 px-6">
+<div class="max-w-5xl mx-auto">
+<div class="glass p-10 rounded-3xl bg-gradient-to-br from-secondary/5 to-primary/5 border-secondary/10 relative overflow-hidden">
+<div class="absolute -top-20 -right-20 w-60 h-60 bg-secondary/15 blur-[80px] rounded-full"></div>
+<div class="absolute -bottom-20 -left-20 w-48 h-48 bg-primary/10 blur-[60px] rounded-full"></div>
+<div class="relative z-10">
+<div class="flex items-center gap-3 mb-2">
+<span class="px-3 py-1 rounded-full bg-secondary text-on-secondary text-xs font-bold">Web 后台</span>
+<h2 class="text-3xl font-black text-on-surface">店长管理后台</h2>
+</div>
+<p class="text-on-surface-variant mb-8 leading-relaxed">店长端为 Web 应用，随用户端一同部署。部署完成后，通过浏览器访问管理后台即可使用全部功能。</p>
+<div class="bg-surface-container-lowest/80 rounded-2xl p-6 font-mono text-sm border border-outline-variant/20 mb-8">
+<div class="text-on-surface-variant text-xs font-sans mb-4">访问方式</div>
+<div class="text-on-surface-variant/50 text-xs"># 部署完成后，浏览器打开</div>
+<div class="text-secondary text-lg font-bold">http://你的服务器IP:8080/admin</div>
+<div class="text-on-surface-variant/50 text-xs mt-4"># 默认管理员账号</div>
+<div class="text-secondary">用户名: admin &nbsp;&nbsp; 密码: 首次登录时设置</div>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+<div class="glass p-5 rounded-xl bg-surface-container/30">
+<div class="flex items-center gap-3 mb-3">
+<span class="material-symbols-outlined text-secondary">dashboard</span>
+<span class="font-bold text-on-surface text-sm">经营看板</span>
+</div>
+<p class="text-on-surface-variant text-xs">实时上座率、营收、在线人数、趋势图</p>
+</div>
+<div class="glass p-5 rounded-xl bg-surface-container/30">
+<div class="flex items-center gap-3 mb-3">
+<span class="material-symbols-outlined text-secondary">monitor_heart</span>
+<span class="font-bold text-on-surface text-sm">设备监控</span>
+</div>
+<p class="text-on-surface-variant text-xs">全店 PC 状态实时监控、故障告警</p>
+</div>
+<div class="glass p-5 rounded-xl bg-surface-container/30">
+<div class="flex items-center gap-3 mb-3">
+<span class="material-symbols-outlined text-secondary">summarize</span>
+<span class="font-bold text-on-surface text-sm">AI 交班报告</span>
+</div>
+<p class="text-on-surface-variant text-xs">自动生成班次经营报告，可打印</p>
+</div>
+<div class="glass p-5 rounded-xl bg-surface-container/30">
+<div class="flex items-center gap-3 mb-3">
+<span class="material-symbols-outlined text-secondary">menu_book</span>
+<span class="font-bold text-on-surface text-sm">知识库管理</span>
+</div>
+<p class="text-on-surface-variant text-xs">FAQ 编辑，实时同步到 AI 知识库</p>
+</div>
+</div>
+<div class="flex flex-col sm:flex-row gap-4">
+<a href="config.html" class="inline-flex items-center justify-center gap-3 px-10 py-4 rounded-xl primary-gradient text-white font-bold text-lg hover:shadow-[0_0_40px_rgba(99,102,241,0.5)] hover:scale-105 active:scale-95 transition-all shadow-xl shadow-primary/30">
+<span class="material-symbols-outlined text-2xl">rocket_launch</span>
+查看部署教程
+</a>
+<a href="usage.html" class="inline-flex items-center justify-center gap-2 px-8 py-4 rounded-xl glass bg-surface-container-highest/40 text-on-surface font-bold hover:bg-surface-container-highest/60 transition-all">
+<span class="material-symbols-outlined">menu_book</span>
+操作指南
+</a>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="pb-16 px-6">
+<div class="max-w-5xl mx-auto">
+<h2 class="text-2xl font-black mb-6 text-on-surface">权限说明</h2>
+<p class="text-on-surface-variant mb-8 text-sm">店长端支持两级权限，店长拥有全部功能，网管仅开放日常操作。</p>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+<div class="glass rounded-2xl bg-surface-container/30 overflow-hidden">
+<div class="p-6">
+<div class="flex items-center gap-3 mb-4">
+<div class="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center border border-secondary/20">
+<span class="material-symbols-outlined text-secondary text-xl">admin_panel_settings</span>
+</div>
+<div>
+<h3 class="text-lg font-bold text-on-surface">店长权限</h3>
+<p class="text-xs text-on-surface-variant">全部功能</p>
+</div>
+</div>
+<ul class="space-y-2 text-sm text-on-surface-variant">
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-secondary text-[16px]">check</span>经营看板 & 营收报表</li>
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-secondary text-[16px]">check</span>会员洞察 & 数据导出</li>
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-secondary text-[16px]">check</span>对话质量管理</li>
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-secondary text-[16px]">check</span>账号与权限管理</li>
+</ul>
+</div>
+</div>
+<div class="glass rounded-2xl bg-surface-container/30 overflow-hidden">
+<div class="p-6">
+<div class="flex items-center gap-3 mb-4">
+<div class="w-12 h-12 rounded-xl bg-tertiary/10 flex items-center justify-center border border-tertiary/20">
+<span class="material-symbols-outlined text-tertiary text-xl">engineering</span>
+</div>
+<div>
+<h3 class="text-lg font-bold text-on-surface">网管权限</h3>
+<p class="text-xs text-on-surface-variant">日常操作</p>
+</div>
+</div>
+<ul class="space-y-2 text-sm text-on-surface-variant">
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-tertiary text-[16px]">check</span>设备监控 & 故障处理</li>
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-tertiary text-[16px]">check</span>知识库 / FAQ 编辑</li>
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-tertiary text-[16px]">check</span>订单管理</li>
+<li class="flex items-center gap-2"><span class="material-symbols-outlined text-tertiary text-[16px]">check</span>查看交班报告</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel-user').forEach(function(el) { el.style.display = tab === 'user' ? '' : 'none'; });
+  document.querySelectorAll('.tab-panel-admin').forEach(function(el) { el.style.display = tab === 'admin' ? '' : 'none'; });
+  document.getElementById('tab-user').className = tab === 'user' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+  document.getElementById('tab-admin').className = tab === 'admin' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+}
+</script>
 
 <!-- 系统要求 -->
 <section class="pb-16 px-6">

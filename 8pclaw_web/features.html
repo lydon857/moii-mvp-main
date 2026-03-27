@@ -61,15 +61,20 @@ html { scroll-behavior: smooth; }
 </div>
 </section>
 
-<!-- 5大核心能力 + 对话模拟 -->
+<!-- 核心能力 -->
 <section class="py-24 px-6 relative">
 <div class="max-w-7xl mx-auto">
 <div class="mb-16 text-center">
-<h2 class="text-4xl font-black mb-4">5 大核心能力</h2>
-<div class="w-24 h-1 bg-primary mx-auto rounded-full"></div>
+<h2 class="text-4xl font-black mb-6">核心能力</h2>
+<div class="inline-flex rounded-xl bg-surface-container/60 p-1 border border-outline-variant/20">
+<button onclick="switchTab('user')" id="tab-user" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20">用户端</button>
+<button onclick="switchTab('admin')" id="tab-admin" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface">店长端</button>
 </div>
+</div>
+
+<!-- 用户端内容 -->
+<div class="tab-panel-user">
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-<!-- 左侧：5大能力详细列表 -->
 <div class="space-y-6">
 <div class="glass p-6 rounded-2xl bg-surface-container/40 flex gap-6 items-start hover:bg-surface-container/60 transition-all">
 <div class="text-4xl shrink-0">💰</div>
@@ -115,45 +120,123 @@ html { scroll-behavior: smooth; }
 </div>
 <div>
 <div class="text-sm font-bold text-white leading-none">8pclaw AI 助手</div>
-<div class="text-[10px] text-primary flex items-center gap-1">
-<span class="w-1 h-1 rounded-full bg-primary"></span> 在线
-</div>
+<div class="text-[10px] text-primary flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-primary"></span> 在线</div>
 </div>
 </div>
 <div class="flex-1 space-y-6">
-<div class="flex justify-start">
-<div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tl-none border border-outline-variant/30 text-on-surface text-sm">
-我还剩多少钱？
-</div>
-</div>
-<div class="flex justify-end">
-<div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tr-none primary-gradient text-white text-sm shadow-lg shadow-primary/20">
-您当前余额 38.50 元，预计还能使用 3 小时 12 分钟。点击下方按钮可快速扫码续费。
-</div>
-</div>
-<div class="flex justify-start">
-<div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tl-none border border-outline-variant/30 text-on-surface text-sm">
-键盘好像有点不灵敏。
-</div>
-</div>
-<div class="flex justify-end">
-<div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tr-none primary-gradient text-white text-sm shadow-lg shadow-primary/20">
-已为您登记 102 号机键盘故障，网管王师傅正携带备用设备赶往您的座位，请稍后。
-</div>
-</div>
+<div class="flex justify-start"><div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tl-none border border-outline-variant/30 text-on-surface text-sm">我还剩多少钱？</div></div>
+<div class="flex justify-end"><div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tr-none primary-gradient text-white text-sm shadow-lg shadow-primary/20">您当前余额 38.50 元，预计还能使用 3 小时 12 分钟。点击下方按钮可快速扫码续费。</div></div>
+<div class="flex justify-start"><div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tl-none border border-outline-variant/30 text-on-surface text-sm">键盘好像有点不灵敏。</div></div>
+<div class="flex justify-end"><div class="max-w-[80%] px-5 py-3 rounded-2xl rounded-tr-none primary-gradient text-white text-sm shadow-lg shadow-primary/20">已为您登记 102 号机键盘故障，网管王师傅正携带备用设备赶往您的座位，请稍后。</div></div>
 </div>
 <div class="mt-8 pt-4 border-t border-outline-variant/10 flex gap-3">
-<div class="flex-1 h-10 bg-surface-container rounded-lg border border-outline-variant/20 px-4 flex items-center text-on-surface-variant text-sm">
-输入您的问题...
-</div>
-<div class="w-10 h-10 rounded-lg primary-gradient flex items-center justify-center text-white">
-<span class="material-symbols-outlined text-sm">send</span>
+<div class="flex-1 h-10 bg-surface-container rounded-lg border border-outline-variant/20 px-4 flex items-center text-on-surface-variant text-sm">输入您的问题...</div>
+<div class="w-10 h-10 rounded-lg primary-gradient flex items-center justify-center text-white"><span class="material-symbols-outlined text-sm">send</span></div>
 </div>
 </div>
 </div>
 </div>
+
+<!-- 店长端内容 -->
+<div class="tab-panel-admin" style="display:none">
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+<div class="space-y-6">
+<div class="glass p-6 rounded-2xl bg-surface-container/40 flex gap-6 items-start hover:bg-surface-container/60 transition-all">
+<div class="text-4xl shrink-0">📊</div>
+<div>
+<h4 class="text-xl font-bold text-on-surface mb-2">经营看板</h4>
+<p class="text-on-surface-variant text-sm leading-relaxed">实时展示上座率、营收、在线人数、日/周趋势图。数据直接对接 8 圈计费系统，无需手动统计，打开后台即可纵览全店经营概况，辅助决策高峰时段定价和促销策略。</p>
+</div>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 flex gap-6 items-start hover:bg-surface-container/60 transition-all">
+<div class="text-4xl shrink-0">🖥️</div>
+<div>
+<h4 class="text-xl font-bold text-on-surface mb-2">设备监控大屏</h4>
+<p class="text-on-surface-variant text-sm leading-relaxed">全店 PC 实时状态一目了然：在线、离线、故障三态可视化。异常设备自动告警推送，网管无需逐台巡检，大幅提升硬件运维效率和故障响应速度。</p>
+</div>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 flex gap-6 items-start hover:bg-surface-container/60 transition-all">
+<div class="text-4xl shrink-0">📋</div>
+<div>
+<h4 class="text-xl font-bold text-on-surface mb-2">AI 交班报告</h4>
+<p class="text-on-surface-variant text-sm leading-relaxed">每个班次结束时，AI 自动汇总本班营收、故障次数、客户投诉、AI 处理量等关键数据，生成可打印交班报告。新班次网管无需口头交接，看报告即可接班。</p>
+</div>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 flex gap-6 items-start hover:bg-surface-container/60 transition-all">
+<div class="text-4xl shrink-0">📚</div>
+<div>
+<h4 class="text-xl font-bold text-on-surface mb-2">知识库 / FAQ 管理</h4>
+<p class="text-on-surface-variant text-sm leading-relaxed">网管可在后台直接添加、编辑、删除常见问题条目，修改实时同步到 AI 知识库。新上架的活动、临时调价、WiFi 密码变更等信息，几秒钟即可让 AI 学会回答。</p>
+</div>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 flex gap-6 items-start hover:bg-surface-container/60 transition-all">
+<div class="text-4xl shrink-0">👥</div>
+<div>
+<h4 class="text-xl font-bold text-on-surface mb-2">订单与会员洞察</h4>
+<p class="text-on-surface-variant text-sm leading-relaxed">餐饮订单实时追踪、历史查询；AI 对话质量可视化分析、差评对话回放；会员高频问题排行、满意度趋势、游戏偏好洞察。支持日报/周报一键 PDF 导出。</p>
+</div>
+</div>
+</div>
+<!-- 右侧：管理后台预览 -->
+<div class="glass p-8 rounded-3xl bg-surface-container-lowest/50 border-outline-variant/20 relative overflow-hidden h-full min-h-[400px] flex flex-col">
+<div class="flex items-center gap-3 mb-6 border-b border-outline-variant/10 pb-4">
+<div class="w-10 h-10 rounded-full bg-secondary-container flex items-center justify-center">
+<span class="material-symbols-outlined text-on-secondary-container" style="font-variation-settings: 'FILL' 1;">dashboard</span>
+</div>
+<div>
+<div class="text-sm font-bold text-white leading-none">店长管理后台</div>
+<div class="text-[10px] text-secondary flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-green-400"></span> 实时数据</div>
+</div>
+</div>
+<div class="flex-1 space-y-5">
+<!-- 今日概览 -->
+<div class="grid grid-cols-2 gap-3">
+<div class="bg-surface-container/60 rounded-xl p-4 border border-outline-variant/10">
+<div class="text-[10px] text-on-surface-variant mb-1">今日营收</div>
+<div class="text-2xl font-black gradient-text">¥8,420</div>
+<div class="text-[10px] text-green-400 mt-1">↑ 12% vs 昨日</div>
+</div>
+<div class="bg-surface-container/60 rounded-xl p-4 border border-outline-variant/10">
+<div class="text-[10px] text-on-surface-variant mb-1">当前上座率</div>
+<div class="text-2xl font-black gradient-text">78%</div>
+<div class="text-[10px] text-on-surface-variant mt-1">62 / 80 台在线</div>
+</div>
+</div>
+<!-- 设备状态 -->
+<div class="bg-surface-container/60 rounded-xl p-4 border border-outline-variant/10">
+<div class="text-xs font-bold text-on-surface mb-3">设备状态</div>
+<div class="flex gap-3">
+<div class="flex-1 text-center"><div class="text-lg font-black text-green-400">62</div><div class="text-[10px] text-on-surface-variant">在线</div></div>
+<div class="flex-1 text-center"><div class="text-lg font-black text-on-surface-variant">16</div><div class="text-[10px] text-on-surface-variant">离线</div></div>
+<div class="flex-1 text-center"><div class="text-lg font-black text-error">2</div><div class="text-[10px] text-on-surface-variant">故障</div></div>
+</div>
+</div>
+<!-- AI 处理量 -->
+<div class="bg-surface-container/60 rounded-xl p-4 border border-outline-variant/10">
+<div class="text-xs font-bold text-on-surface mb-3">今日 AI 处理</div>
+<div class="space-y-2">
+<div class="flex justify-between text-xs"><span class="text-on-surface-variant">余额查询</span><span class="text-primary font-bold">128 次</span></div>
+<div class="flex justify-between text-xs"><span class="text-on-surface-variant">故障报修</span><span class="text-primary font-bold">15 次</span></div>
+<div class="flex justify-between text-xs"><span class="text-on-surface-variant">在线点餐</span><span class="text-primary font-bold">43 次</span></div>
+<div class="flex justify-between text-xs"><span class="text-on-surface-variant">场馆咨询</span><span class="text-primary font-bold">67 次</span></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+
 </div>
 </section>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel-user').forEach(function(el) { el.style.display = tab === 'user' ? '' : 'none'; });
+  document.querySelectorAll('.tab-panel-admin').forEach(function(el) { el.style.display = tab === 'admin' ? '' : 'none'; });
+  document.getElementById('tab-user').className = tab === 'user' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+  document.getElementById('tab-admin').className = tab === 'admin' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+}
+</script>
 
 <!-- 页脚 -->
 <footer class="mt-auto w-full py-12 border-t border-[#464554]/20 bg-[#0c1322]">

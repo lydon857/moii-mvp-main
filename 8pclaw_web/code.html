@@ -128,7 +128,7 @@
 <h1 class="text-7xl md:text-9xl font-black tracking-tighter mb-4 text-white">8pclaw</h1>
 <h2 class="text-3xl md:text-5xl font-bold mb-8 text-on-surface">电竞娱乐 AI Agent</h2>
 <p class="max-w-2xl mx-auto text-lg md:text-xl text-on-surface-variant leading-relaxed mb-12">
-问余额、报故障、推游戏、点餐、查信息 — <span class="text-primary font-semibold">一句话搞定</span>。基于大模型的智能电竞运营管家，全方位提升上网体验。
+用户端：问余额、报故障、推游戏、点餐、查信息 — <span class="text-primary font-semibold">一句话搞定</span>。<br/>店长端：经营看板、设备监控、AI 交班、会员洞察 — <span class="text-primary font-semibold">数据驱动运营</span>。
 </p>
 <div class="flex flex-col sm:flex-row items-center justify-center gap-6">
 <a href="download.html" class="w-full sm:w-auto px-10 py-4 rounded-xl primary-gradient text-white font-bold text-lg hover:scale-105 active:scale-95 transition-all shadow-2xl shadow-primary/30 text-center">立即下载</a>
@@ -166,13 +166,19 @@
 </div>
 </section>
 
-<!-- 5大核心能力概览 -->
+<!-- 核心能力概览 -->
 <section class="py-24 px-6 relative">
 <div class="max-w-7xl mx-auto">
 <div class="mb-16 text-center">
-<h2 class="text-4xl font-black mb-4">5 大核心能力</h2>
-<div class="w-24 h-1 bg-primary mx-auto rounded-full"></div>
+<h2 class="text-4xl font-black mb-6">核心能力</h2>
+<div class="inline-flex rounded-xl bg-surface-container/60 p-1 border border-outline-variant/20">
+<button onclick="switchTab('user')" id="tab-user" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20">用户端</button>
+<button onclick="switchTab('admin')" id="tab-admin" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface">店长端</button>
 </div>
+</div>
+
+<!-- 用户端能力 -->
+<div class="tab-panel-user">
 <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
 <div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
 <div class="text-4xl mb-4">💰</div>
@@ -200,6 +206,39 @@
 <p class="text-on-surface-variant text-sm">常见问题即问即答</p>
 </div>
 </div>
+</div>
+
+<!-- 店长端能力 -->
+<div class="tab-panel-admin" style="display:none">
+<div class="grid grid-cols-1 md:grid-cols-5 gap-6">
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">📊</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">经营看板</h4>
+<p class="text-on-surface-variant text-sm">实时营收、上座率、趋势</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">🖥️</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">设备监控大屏</h4>
+<p class="text-on-surface-variant text-sm">全店 PC 状态实时监控</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">📋</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">AI 交班报告</h4>
+<p class="text-on-surface-variant text-sm">自动汇总班次数据</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">📚</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">知识库管理</h4>
+<p class="text-on-surface-variant text-sm">FAQ 编辑同步到 AI</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">👥</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">订单与会员洞察</h4>
+<p class="text-on-surface-variant text-sm">数据驱动精准运营</p>
+</div>
+</div>
+</div>
+
 <div class="text-center mt-10">
 <a href="features.html" class="inline-flex items-center gap-2 text-primary hover:text-primary-fixed transition-colors font-bold">
 查看详细功能介绍 <span class="material-symbols-outlined">arrow_forward</span>
@@ -208,17 +247,26 @@
 </div>
 </section>
 
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel-user').forEach(function(el) { el.style.display = tab === 'user' ? '' : 'none'; });
+  document.querySelectorAll('.tab-panel-admin').forEach(function(el) { el.style.display = tab === 'admin' ? '' : 'none'; });
+  document.getElementById('tab-user').className = tab === 'user' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+  document.getElementById('tab-admin').className = tab === 'admin' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+}
+</script>
+
 <!-- 数据统计 -->
 <section class="py-24 px-6 bg-primary-container/5">
 <div class="max-w-7xl mx-auto">
 <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
 <div>
-<div class="text-5xl font-black gradient-text mb-2">5</div>
-<div class="text-sm font-bold tracking-widest text-on-surface-variant">核心能力</div>
+<div class="text-5xl font-black gradient-text mb-2">2</div>
+<div class="text-sm font-bold tracking-widest text-on-surface-variant">产品端</div>
 </div>
 <div>
-<div class="text-5xl font-black gradient-text mb-2">2</div>
-<div class="text-sm font-bold tracking-widest text-on-surface-variant">接入方式</div>
+<div class="text-5xl font-black gradient-text mb-2">10</div>
+<div class="text-sm font-bold tracking-widest text-on-surface-variant">核心能力</div>
 </div>
 <div>
 <div class="text-5xl font-black gradient-text mb-2">&lt;1s</div>
