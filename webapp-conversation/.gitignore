@@ -44,8 +44,11 @@ package-lock.json
 .pnp.cjs
 .pnp.loader.mjs
 .yarn/
-yarn.lock
+# yarn.lock should be committed for reproducible builds (Dockerfile uses --frozen-lockfile)
 .yarnrc.yml
+
+# Monaco Editor compiled assets
+public/vs/
 
 # mcp
 .serena
