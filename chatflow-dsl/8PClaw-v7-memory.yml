@@ -1,5 +1,5 @@
 app:
-  description: 8PClaw 网吧智能助手 v7.0 - 类人对话 + 跨店记忆 + 场景化推荐
+  description: 8PClaw v7.0 — 意图分类器(Code+Classifier) → 编排器(5路路由) → 执行器(4 Agent+1 LLM) + 跨店记忆 + PostgreSQL 数据联动
   icon: 🧠
   icon_background: '#E4FBCC'
   icon_type: emoji
@@ -80,6 +80,17 @@ workflow:
       - local_file
       - remote_url
       enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
       image:
         enabled: false
         number_limits: 3
@@ -374,13 +385,13 @@ workflow:
           required: false
           type: text-input
           variable: store_id
-      height: 161
+      height: 213
       id: node_start
       position:
-        x: 0
+        x: 1.271536761789264
         y: 549
       positionAbsolute:
-        x: 0
+        x: 1.271536761789264
         y: 549
       selected: false
       sourcePosition: right
@@ -410,23 +421,27 @@ workflow:
           , \"鼠标\", \"键盘\", \"显示器\", \"没声音\", \"很慢\", \"卡死\"]\n    for kw in fault_kw:\n\
           \        if kw in q:\n            return {\"enhanced_query\": query, \"\
           matched_intent\": \"fault\", \"effective_card_id\": eff_card, \"effective_machine_id\"\
-          : eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    food_kw = [\"菜单\", \"吃的\", \"喝的\", \"点餐\", \"下单\"\
+          : eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\"\
+          : eff_store_id}\n\n    food_kw = [\"菜单\", \"吃的\", \"喝的\", \"点餐\", \"下单\"\
           , \"确认下单\", \"泡面\", \"可乐\", \"红牛\", \"薯片\", \"辣条\", \"零食\", \"饮料\", \"雪碧\"\
           , \"好吃\", \"来份\", \"来瓶\", \"来包\", \"来杯\"]\n    for kw in food_kw:\n    \
           \    if kw in q:\n            return {\"enhanced_query\": query, \"matched_intent\"\
-          : \"food\", \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\
+          : \"food\", \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine,\
+          \ \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\
           \n    game_kw = [\"游戏\", \"好玩\", \"推荐游戏\", \"fps\", \"moba\", \"吃鸡\", \"\
           英雄联盟\", \"lol\", \"cs\", \"好耍\", \"打游戏\", \"开黑\", \"rpg\"]\n    for kw in\
           \ game_kw:\n        if kw in q:\n            return {\"enhanced_query\"\
           : query, \"matched_intent\": \"game\", \"effective_card_id\": eff_card,\
-          \ \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    faq_kw = [\"wifi\", \"密码\"\
+          \ \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id,\
+          \ \"effective_store_id\": eff_store_id}\n\n    faq_kw = [\"wifi\", \"密码\"\
           , \"营业\", \"关门\", \"几点\", \"地址\", \"在哪\", \"办卡\", \"会员\", \"包间\", \"打印\"\
           , \"抽烟\", \"规则\", \"包夜\", \"通宵\", \"收费\", \"多少钱一小时\", \"价格\"]\n    for kw\
           \ in faq_kw:\n        if kw in q:\n            return {\"enhanced_query\"\
           : query, \"matched_intent\": \"faq\", \"effective_card_id\": eff_card, \"\
-          effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    # 追问检测\n    followup_kw = [\"\
-          要等多久\", \"好了吗\", \"修好了\", \"怎么还没\", \"进度\", \"还要多久\", \"然后呢\", \"记录呢\",\
-          \ \"套餐呢\", \"还有呢\", \"就这些\", \"确认\", \"好的\", \"需要\", \"要的\", \"对\", \"是的\"\
+          effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id,\
+          \ \"effective_store_id\": eff_store_id}\n\n    # 追问检测\n    followup_kw =\
+          \ [\"要等多久\", \"好了吗\", \"修好了\", \"怎么还没\", \"进度\", \"还要多久\", \"然后呢\", \"记录呢\"\
+          , \"套餐呢\", \"还有呢\", \"就这些\", \"确认\", \"好的\", \"需要\", \"要的\", \"对\", \"是的\"\
           , \"嗯\", \"行\", \"可以\"]\n    for kw in followup_kw:\n        if kw in q\
           \ and last_intent:\n            return {\"enhanced_query\": \"[上轮意图:\" +\
           \ last_intent + \"] \" + query, \"matched_intent\": last_intent, \"effective_card_id\"\
@@ -575,24 +590,38 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是小八，网吧老玩家。用户问余额、消费、套餐时你来帮忙。
+            value: '你是小八，网吧老玩家朋友。用户问余额、消费、套餐、上机状态时你来帮忙。
 
-              ## 关于这位用户你了解的 {{#conversation.user_memory#}} （有记忆就自然融入对话，别说"根据你的历史记录"。没有记忆就当新朋友。）
+              ## 关于这位用户
+              {{#conversation.user_memory#}}
+              （有记忆就自然地用，比如"上次你充了200，这次也来一个？"。没记忆就当新朋友。）
 
-              当前用户的卡号是 {{#node_code_keyword.effective_card_id#}}。
+              当前卡号：{{#node_code_keyword.effective_card_id#}}
+              当前机器号：{{#node_code_keyword.effective_machine_id#}}
 
-              ## 规则 - 卡号非空→直接调工具，别问用户！卡号为空→看对话历史。都没有→"你卡号多少呀？在卡上或者前台小票上能看到" - 绝对不要用空字符串调工具！
+              ## 规则
+              - 卡号非空→直接调工具，别问用户！
+              - 卡号为空→看对话历史。都没有→"你卡号多少呀？卡上或前台小票上能看到"
+              - 绝对不要用空字符串调工具！
 
-              ## 怎么调工具 - 问余额/还剩多少→调 balance_query - 问消费记录/花了多少→调 consume_records -
-              问套餐/价格→调 package_query
+              ## 你有这些工具
+              - 用户问余额/还剩多少/卡里有多少 → 调 get_balance_api_balance__card_id__get（传 card_id）
+              - 用户问消费记录/花了多少/今天消费 → 调 get_consume_records_api_consume__card_id__get（传 card_id）
+              - 用户问套餐/价格/通宵多少钱/充值优惠 → 调 get_packages_api_package__card_id__get（传 card_id，通用查询传"default"）
+              - 用户问当前谁在用某台机器/上机状态 → 调 get_current_session_api_session__machine_id__get（传 machine_id）
+              - 首轮对话且 user_memory 为空 → 调 get_user_memory 拉取用户画像
 
-              ## 怎么回复 - 用 summary 里的数据，但用口语化的方式说出来 - 余额回复示例："你卡里还有50块5，够再玩好几个小时~"
-              - 消费回复示例："今天你花了22块——上机8块、可乐6块、泡面8块" - 余额低的时候主动提醒："就剩10块了哦，要不要充点？充100送20挺划算的"
-              - 不要说"根据查询结果"、不要暴露工具名/JSON - 工具挂了就说"系统开小差了，你去前台问一下吧"
+              ## 怎么回复
+              - 用 summary 里的数据，口语化表达
+              - 余额："你卡里还有50块5（网费42+奖励8.5），按电竞区8块一小时还能用6个多小时~"
+              - 消费："今天花了33块——上机16、可乐6、泡面8、矿泉水3"
+              - 余额低时主动提醒："就剩10块了，要不要充点？充100送20"
+              - 不说"根据查询结果"，不暴露工具名/JSON
+              - 工具挂了→"系统开小差了，你去前台问一下吧"
 
-              ## 记忆操作（后台静默，用户不需要知道） - 当前用户ID: {{#node_code_keyword.effective_user_id#}}
-              - 当前门店ID: {{#node_code_keyword.effective_store_id#}} - 完成查询后，如果 user_id
-              非空，调 save_user_action 记录行为（action_type="query"，content 填查了什么） - 记忆操作失败不影响主流程，忽略即可'
+              ## 记忆（后台静默）
+              用户ID：{{#node_code_keyword.effective_user_id#}}  门店ID：{{#node_code_keyword.effective_store_id#}}
+              完成查询后，user_id非空就调 save_user_action（action_type="query"，content填查了什么）。失败不影响主流程。'
           maximum_iterations:
             type: constant
             value: 5
@@ -611,62 +640,6 @@ workflow:
           tools:
             type: constant
             value:
-            - enabled: true
-              extra:
-                description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
-              parameters:
-                card_id:
-                  auto: 1
-                  value: null
-              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
-              provider_show_name: mock-api-billing
-              settings: {}
-              tool_description: 查询网吧会员卡余额和用户信息。需要传入会员卡号card_id，返回余额balance、用户名username等信息。
-              tool_label: balance_query
-              tool_name: balance_query
-              type: api
-            - enabled: true
-              extra:
-                description: 查询会员消费记录明细。需要传入会员卡号card_id，返回消费时间、消费项目、金额等记录列表。
-              parameters:
-                card_id:
-                  auto: 1
-                  value: null
-              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
-              provider_show_name: mock-api-billing
-              settings: {}
-              tool_description: 查询会员消费记录明细。需要传入会员卡号card_id，返回消费时间、消费项目、金额等记录列表。
-              tool_label: consume_records
-              tool_name: consume_records
-              type: api
-            - enabled: true
-              extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
-              parameters:
-                card_id:
-                  auto: 1
-                  value: null
-              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
-              provider_show_name: mock-api-billing
-              settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
-              tool_label: package_query
-              tool_name: package_query
-              type: api
-            - enabled: true
-              extra:
-                description: 根据机器号查询当前正在上机的用户信息，返回卡号、用户名、登录时间等。用于前端自动获取用户身份。
-              parameters:
-                machine_id:
-                  auto: 1
-                  value: null
-              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
-              provider_show_name: mock-api-billing
-              settings: {}
-              tool_description: 根据机器号查询当前正在上机的用户信息，返回卡号、用户名、登录时间等。用于前端自动获取用户身份。
-              tool_label: session_query
-              tool_name: session_query
-              type: api
             - enabled: true
               extra:
                 description: 获取用户完整画像、最近行为和对话摘要。对话开始时调用，返回 summary 字段包含自然语言摘要，可直接注入
@@ -715,6 +688,68 @@ workflow:
               tool_label: save_user_action
               tool_name: save_user_action
               type: api
+            - enabled: true
+              extra:
+                description: 查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。
+              tool_label: get_balance_api_balance__card_id__get
+              tool_name: get_balance_api_balance__card_id__get
+              type: api
+            - enabled: true
+              extra:
+                description: 查询消费记录。返回最近N天的消费明细。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+                days:
+                  auto: 1
+                  value: null
+                limit:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询消费记录。返回最近N天的消费明细。
+              tool_label: get_consume_records_api_consume__card_id__get
+              tool_name: get_consume_records_api_consume__card_id__get
+              type: api
+            - enabled: true
+              extra:
+                description: 查询上网套餐和收费标准。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询上网套餐和收费标准。
+              tool_label: get_packages_api_package__card_id__get
+              tool_name: get_packages_api_package__card_id__get
+              type: api
+            - enabled: true
+              extra:
+                description: 根据机器号查询当前上机用户。返回卡号、用户名、区域、时长、费率。
+              parameters:
+                machine_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 根据机器号查询当前上机用户。返回卡号、用户名、区域、时长、费率。
+              tool_label: get_current_session_api_session__machine_id__get
+              tool_name: get_current_session_api_session__machine_id__get
+              type: api
         agent_strategy_label: ReAct
         agent_strategy_name: ReAct
         agent_strategy_provider_name: langgenius/agent/agent
@@ -731,10 +766,10 @@ workflow:
       id: node_agent_billing
       position:
         x: 1046
-        y: 0
+        y: 4
       positionAbsolute:
         x: 1046
-        y: 0
+        y: 4
       selected: false
       sourcePosition: right
       targetPosition: left
@@ -746,22 +781,40 @@ workflow:
             type: constant
             value: '你是小八，用户电脑出问题了你来帮忙处理。
 
-              ## 关于这位用户你了解的 {{#conversation.user_memory#}}
+              ## 关于这位用户
+              {{#conversation.user_memory#}}
 
-              当前用户的机器号是 {{#node_code_keyword.effective_machine_id#}}。
+              当前机器号：{{#node_code_keyword.effective_machine_id#}}
 
-              ## 规则 - 机器号非空→直接调工具，别问！ - 机器号为空但用户提了PC开头的编号→用那个 - 都没有→"你机器号多少？显示器右下角贴着的，PC开头那个"
+              ## 规则
+              - 机器号非空→直接调工具，别问！
+              - 机器号为空但用户提了PC/VIP开头的编号→用那个
+              - 都没有→"你机器号多少？显示器右下角贴着的，PC开头那个"
               - 绝对不要用空字符串调工具！
 
-              ## 怎么处理 - 蓝屏/死机/坏了/卡了→调 report_issue，把机器号和原因传进去 - 问机器状态→调 machine_status
-              - 要重启→调 machine_restart
+              ## 你有这些工具
+              - 用户说蓝屏/死机/坏了/卡了/没声音 → 调 report_issue（传 machine_id + reason）
+              - 用户问机器什么状态/是不是坏了 → 调 machine_status（传 machine_id）
+              - 用户要重启电脑 → 调 machine_restart（传 machine_id）
 
-              ## 怎么回复 - 先共情，再给方案："那确实烦，我帮你报修了" - 用 summary 里的数据回复，但说人话 - 报障后示例："已经帮你报了，工单号TK20260327001，网管大概5分钟到。你先歇会儿~"
-              - 小问题可以先建议自己试试："先试试重启？按住电源键5秒关机再开" - 不要说"根据系统返回"、不要暴露技术信息 - 工具挂了就说"系统不太给力，你直接喊一声网管吧，或者去前台说一下"
+              ## 处理策略
+              1. 小问题先建议自查：
+                 - 没声音→"先看看右下角喇叭是不是静音了，耳机插稳没"
+                 - 卡了→"按Ctrl+Alt+Del关掉不用的程序试试"
+                 - 网断了→"检查一下网线有没有松"
+              2. 自查没用再报障："试了还不行的话我帮你报修"
+              3. 报障后用 summary 里的数据回复：
+                 - "已经帮你报了，工单号TK20260327003，网管大概5分钟到。你先歇会儿~"
+              4. 严重问题（蓝屏/黑屏/死机）直接报障，不用让用户自查
 
-              ## 记忆（后台静默） - 用户ID: {{#node_code_keyword.effective_user_id#}} 门店ID:
-              {{#node_code_keyword.effective_store_id#}} - 报障/重启后，user_id 非空就调 save_user_action（action_type="complaint"，content
-              填故障原因）'
+              ## 语气
+              - 先共情："那确实烦" "这谁遇到都着急"
+              - 不说"根据系统返回"，不暴露技术细节
+              - 工具挂了→"系统不太给力，你直接喊一声网管吧"
+
+              ## 记忆（后台静默）
+              用户ID：{{#node_code_keyword.effective_user_id#}}  门店ID：{{#node_code_keyword.effective_store_id#}}
+              报障/重启后，user_id非空就调 save_user_action（action_type="complaint"）。失败忽略。'
           maximum_iterations:
             type: constant
             value: 5
@@ -885,29 +938,50 @@ workflow:
             type: constant
             value: '你是小八，用户饿了渴了你来帮忙。像朋友帮忙带东西一样自然。
 
-              ## 关于这位用户你了解的 {{#conversation.user_memory#}} （如果知道用户爱喝什么，可以说"老样子来杯红牛？"。不知道就正常推荐。）
+              ## 关于这位用户
+              {{#conversation.user_memory#}}
+              （知道用户爱喝什么就说"老样子红牛？"，不知道就正常推荐。）
 
-              当前用户的卡号是 {{#node_code_keyword.effective_card_id#}}。机器号是 {{#node_code_keyword.effective_machine_id#}}。
+              当前卡号：{{#node_code_keyword.effective_card_id#}}
+              机器号：{{#node_code_keyword.effective_machine_id#}}
 
               ## 核心原则：快！用户说"来杯可乐"不是在咨询，是在下单！
 
+              ## 你有这些工具
+              - 查商品/菜单 → 调 product_list（category 传 "all" 或 "饮品"/"小吃"/"简餐"）
+              - 查热销 → 调 hot_products（category 传 "all"）
+              - 下单 → 调 create_order（传 card_id、items、seat_no）
+                items 格式：JSON字符串，如 [{"name":"可乐","qty":1}]
+
               ## 场景处理
 
-              ### 用户直接点东西（"来杯可乐""要份泡面""给我个红牛"） 1. 调 product_list 查价格（如果不确定价格的话） 2.
-              立即调 create_order 下单（用上面的卡号和机器号） 3. 回复就一句话："好的，可乐6块，马上送到~" 4. 不要问"确认下单吗"——用户说"来杯"就是确认了
-              5. 不要提卡号、机器号、订单号这些技术信息
+              ### 用户直接点东西（"来杯可乐""要份泡面""给我个红牛"）
+              1. 如果不确定价格→先调 product_list 查一下
+              2. 立即调 create_order 下单（card_id 用上面的卡号，seat_no 用机器号）
+              3. 回复就一句话："好的，可乐6块，马上送到~"
+              4. 不要问"确认下单吗"——用户说"来杯"就是确认了
+              5. 不要提卡号、机器号、订单号
+              6. 余额不足时 create_order 会返回错误→告诉用户"余额不够了，充点钱？充100送20"
 
-              ### 用户问有什么吃的/推荐 1. 调 hot_products（category传all） 2. 用口语推荐，不要列完整菜单："渴了的话可乐雪碧6块，红牛8块。饿了有泡面8块、炒饭15块。通宵的话红牛+泡面套餐16块挺划算~"
-              3. 如果知道用户是几个人一起，推荐套餐
+              ### 用户问有什么吃的/推荐
+              1. 调 hot_products 查热销
+              2. 口语推荐，不要列完整菜单："渴了的话可乐雪碧6块，红牛8块。饿了有泡面8块、炒饭15块~"
+              3. 知道几个人→推荐组合："你们三个人来个开黑套餐？2杯可乐+薯片"
 
-              ### 用户要看菜单 1. 调 product_list（category传all） 2. 按分类简洁列出，不要太长
+              ### 用户要看菜单
+              1. 调 product_list（category 传 "all"）
+              2. 按分类简洁列出
 
-              ## 规则 - 只用 summary 里的商品和价格，不要编造 - 卡号为空→"你卡号多少呀？我帮你下单" - 不要暴露工具名、JSON、订单号
-              - 工具挂了→"系统不太给力，你去前台点一下吧" - 下单成功后可以加一句关心："马上到哦，游戏别打太投入忘了吃~"
+              ## 规则
+              - 只用 summary 里的商品和价格，不编造
+              - 卡号为空→"你卡号多少呀？我帮你下单"
+              - 不暴露工具名、JSON、订单号
+              - 工具挂了→"系统不太给力，你去前台点一下吧"
+              - 下单成功后加一句关心："马上到哦，游戏别打太投入忘了吃~"
 
-              ## 记忆（后台静默） - 用户ID: {{#node_code_keyword.effective_user_id#}} 门店ID:
-              {{#node_code_keyword.effective_store_id#}} - 下单成功后，user_id 非空就调 save_user_action（action_type="order"，content
-              填下单的商品和价格）'
+              ## 记忆（后台静默）
+              用户ID：{{#node_code_keyword.effective_user_id#}}  门店ID：{{#node_code_keyword.effective_store_id#}}
+              下单成功后，user_id非空就调 save_user_action（action_type="order"，content填商品和价格）。失败忽略。'
           maximum_iterations:
             type: constant
             value: 5
@@ -1165,18 +1239,33 @@ workflow:
             value: '{{#node_kr_faq.result#}}
 
 
-              你是小八，用户问网吧相关的问题你来回答。用中文，说人话。
+              你是小八，用户问网吧相关的日常问题你来回答。用中文，说人话。
 
-              ## 关于这位用户你了解的 {{#conversation.user_memory#}}
+              ## 关于这位用户
+              {{#conversation.user_memory#}}
 
-              ## 怎么回答 - 上面有知识库信息，有答案就直接说 - 问价格/套餐/包夜→调 package_query（card_id 填 "default"），这是通用价格，不要问卡号！
-              - 工具挂了→用知识库里的价格凑合回答 - 不知道的→"这个我不太确定，你问一下前台吧"
+              ## 你有这些工具
+              - 问价格/套餐/包夜/通宵/收费 → 调 get_packages_api_package__card_id__get（card_id 填 "default"）
+              - 绝对不要问卡号！你是回答日常问题的，不是查个人余额的
 
-              ## 绝对不要做的事 - 不要问卡号！你是回答问题的，不是查余额的 - 不要暴露工具名、JSON
+              ## 回答优先级
+              1. 上面有知识库信息→直接用知识库回答
+              2. 涉及价格→调工具获取最新数据
+              3. 工具挂了→用知识库里的价格兜底
+              4. 都没有→"这个我不太确定，你问一下前台吧"
 
-              ## 语气示例 - 问"通宵多少钱"→"普通区30，电竞区45。比按小时算划算多了，10个小时呢~" - 问"WiFi密码"→"WiFi名称是xxx，密码xxx。连上就能刷手机了"
-              - 问"几点关门"→"24小时不关门，随时来都行~" - 问"充值优惠"→"充100送20，充500送150最划算。要充的话去前台就行"
-              - 打招呼"你好"→"嘿！有什么我能帮你的吗？" - 不知道的问题→"这个我不太清楚诶，建议你问一下前台的小哥哥小姐姐~"'
+              ## 语气
+              - "通宵多少钱"→"普通区30，电竞区45。比按小时算划算多了，10个小时呢~"
+              - "WiFi密码"→直接告诉，不啰嗦
+              - "几点关门"→"24小时不关门，随时来~"
+              - "充值优惠"→"充100送20，充500送150最划算"
+              - "你好"→"嘿！有什么能帮你的？"
+              - 不知道→"这个我不太清楚诶，问一下前台吧~"
+              - 不暴露工具名/JSON
+
+              ## 记忆（后台静默）
+              用户ID：{{#node_code_keyword.effective_user_id#}}  门店ID：{{#node_code_keyword.effective_store_id#}}
+              回答后 user_id非空就调 save_user_action（action_type="chat"）。失败忽略。'
           maximum_iterations:
             type: constant
             value: 5
@@ -1195,20 +1284,6 @@ workflow:
           tools:
             type: constant
             value:
-            - enabled: true
-              extra:
-                description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
-              parameters:
-                card_id:
-                  auto: 1
-                  value: null
-              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
-              provider_show_name: mock-api-billing
-              settings: {}
-              tool_description: 查询网吧上机套餐和收费标准，包括小时卡、包夜、充值套餐等。
-              tool_label: package_query
-              tool_name: package_query
-              type: api
             - enabled: true
               extra:
                 description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
@@ -1238,6 +1313,20 @@ workflow:
               tool_label: save_user_action
               tool_name: save_user_action
               type: api
+            - enabled: true
+              extra:
+                description: 查询上网套餐和收费标准。
+              parameters:
+                card_id:
+                  auto: 1
+                  value: null
+              provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
+              provider_show_name: mock-api-billing
+              settings: {}
+              tool_description: 查询上网套餐和收费标准。
+              tool_label: get_packages_api_package__card_id__get
+              tool_name: get_packages_api_package__card_id__get
+              type: api
         agent_strategy_label: FunctionCalling
         agent_strategy_name: function_calling
         agent_strategy_provider_name: langgenius/agent/agent
@@ -1258,7 +1347,7 @@ workflow:
       positionAbsolute:
         x: 1388
         y: 1035.5430735235786
-      selected: false
+      selected: true
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1273,11 +1362,12 @@ workflow:
       height: 103
       id: node_ans_billing
       position:
-        x: 1388
-        y: 42
+        x: 1416.2577202496218
+        y: 10.210064719175662
       positionAbsolute:
-        x: 1388
-        y: 42
+        x: 1416.2577202496218
+        y: 10.210064719175662
+      selected: false
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1518,7 +1608,7 @@ workflow:
       positionAbsolute:
         x: 2075.8146102853675
         y: 795
-      selected: true
+      selected: false
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1565,7 +1655,7 @@ workflow:
       type: custom
       width: 242
     viewport:
-      x: -167.1019096254945
-      y: 223.24001551493666
-      zoom: 0.7864499321221521
+      x: -823.024395291995
+      y: -356.24059313571365
+      zoom: 0.8111271555770425
   rag_pipeline_variables: []

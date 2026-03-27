@@ -1,4 +1,21 @@
+---
+keywords: 充值, 余额, 充钱, 充多少, 划算, 优惠, 金卡, VIP, 包时, 通宵, 套餐, 半日卡, 全日卡
+common_questions:
+  - 我想充钱
+  - 充值有什么优惠
+  - 充多少划算
+  - 余额不够了
+  - 怎么充值
+  - 卡里没钱了
+  - 通宵多少钱
+  - 包时怎么买
+  - 怎么升金卡
+related_docs: [pricing.md, activities.md, coupon_redeem.md]
+---
+
 # 充值与套餐推荐
+
+> 用户想充值、问套餐、余额不足时使用本文件。收费标准速查见 pricing.md，团购核销见 coupon_redeem.md。
 
 ## 用户想充值/余额不够了
 

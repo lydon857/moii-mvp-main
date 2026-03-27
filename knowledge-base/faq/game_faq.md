@@ -1,4 +1,24 @@
+---
+keywords: Steam, WeGame, Epic, 战网, 登录, 游戏安装, 没装, 更新慢, 存档, 云存档, 加速器, FPS低, 帧数低, 画面卡, 直播, 录屏, OBS, 买游戏, 手柄, 连坐, 开黑
+common_questions:
+  - Steam怎么登录
+  - 想玩的游戏没有装怎么办
+  - 游戏更新好慢
+  - 存档会丢吗
+  - WeGame怎么登录
+  - 加速器怎么开
+  - 游戏帧数好低
+  - 怎么录屏
+  - 怎么直播
+  - 游戏要买怎么办
+  - LOL好卡延迟高
+  - 手柄怎么连
+related_docs: [troubleshooting.md, network_faq.md, peripheral_faq.md, account_security.md]
+---
+
 # 游戏相关常见问题
+
+> 用户问游戏平台登录、安装、更新、存档、加速器、帧数、录屏等软件层面问题时使用本文件。硬件故障见 troubleshooting.md，网络问题见 network_faq.md。
 
 本文档汇总了网吧顾客在游戏方面的常见问题和解答。包括游戏平台登录、游戏安装、存档、外设连接等实用信息。
 

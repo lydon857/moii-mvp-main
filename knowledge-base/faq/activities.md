@@ -1,4 +1,22 @@
+---
+keywords: 活动, 优惠, 会员日, 比赛, 电竞比赛, 积分, 推荐有礼, 观赛, 新游, 春节, 国庆, 寒暑假, QQ群
+common_questions:
+  - 最近有什么活动
+  - 有什么优惠活动
+  - 什么时候打折
+  - 有比赛吗
+  - 怎么参加比赛
+  - 积分怎么用
+  - 积分能换什么
+  - 推荐朋友有奖励吗
+  - 有观赛活动吗
+  - S赛在哪看
+related_docs: [pricing.md, recharge_guide.md, rules.md]
+---
+
 # 网吧活动与优惠
+
+> 用户问活动、比赛、积分、优惠时使用本文件。日常收费见 pricing.md，充值优惠见 recharge_guide.md。
 
 ## 常规活动
 
