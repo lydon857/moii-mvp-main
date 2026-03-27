@@ -17,7 +17,7 @@ graph TB
         direction TB
         AC["Agent 配置中心<br/>Chatflow DSL / Prompt / Skill"]
         KC["知识库内容中心<br/>通用游戏库 / 通用 FAQ"]
-        API["云端模型 API<br/>通义千问 / DeepSeek"]
+        API["云端模型 API<br/>DeepSeek fallback"]
         DIST["统一分发通道<br/>版本检查 / 增量下载 / 签名校验"]
         DASH["数据看板<br/>对话日志汇总 / 用户行为分析"]
         ADMIN["平台管理后台<br/>网吧接入 / 配置下发 / 灰度发布"]
@@ -42,8 +42,8 @@ graph TB
         end
 
         subgraph Model["模型层"]
-            DS["DeepSeek API（主用）"]
-            FALLBACK["云端 fallback（通义千问备选）"]
+            DS["Ollama + Qwen2.5-7B（本地主用）"]
+            FALLBACK["云端 DeepSeek fallback"]
         end
 
         subgraph Connector["本地连接器（Adapter）"]
@@ -76,7 +76,7 @@ graph TB
     DIST -->|"配置下发 (HTTPS Pull)"| Dify
     LOG -->|"日志上报 (HTTPS Push)"| DASH
     Dify --> Model
-    API -.->|实时调用| DS
+    API -.->|fallback 调用| DS
     User --> Dify
 
     style Cloud fill:#e8f4fd,stroke:#2196F3
@@ -128,7 +128,7 @@ sequenceDiagram
 timeline
     title 8PClaw 架构演进时间线
     section MVP（4月）
-        本地独立运行 : Dify + DeepSeek API
+        本地独立运行 : Dify + Ollama Qwen2.5-7B
                      : Adapter × 3（Mock → 真实）
                      : RAG 知识库（本地）
                      : Widget + QQ 机器人
@@ -155,7 +155,7 @@ timeline
 
 | 模块 | 状态 | 说明 |
 |------|------|------|
-| Dify 平台 + Chatflow v5 | ✅ 已验证 | DeepSeek 模型，5 路意图分类 |
+| Dify 平台 + Chatflow v5 | ✅ 已验证 | Ollama + Qwen2.5-7B 本地主用 + 云端 DeepSeek fallback，5 路意图分类 |
 | 3 个 Adapter（计费/运维/菜单） | ✅ Mock 就绪 | W1 对接真实 API |
 | 2 个 RAG 知识库（游戏/FAQ） | ✅ 已导入 | 演示数据，W2 替换真实内容 |
 | cafe_config.yaml | 待开发 | W3 任务，多店差异化 |
@@ -170,7 +170,7 @@ timeline
 ```mermaid
 graph LR
     subgraph Cafe["网吧服务器（独立部署）"]
-        D["Dify + DeepSeek API"]
+        D["Dify + Ollama Qwen2.5-7B<br/>+ 云端 DeepSeek fallback"]
         AD["Adapter × 3"]
         KB["RAG 知识库<br/>本地 Weaviate"]
         CF["cafe_config.yaml"]
@@ -345,7 +345,7 @@ graph LR
 | 灰度部署 | 1 家店先用微调模型 | V2 灰度发布能力 |
 | 全量推广 | 效果确认后全国推送 | — |
 
-> **MVP/V2 阶段不投入任何蒸馏资源。** 先用 DeepSeek API 跑通业务，积累数据，V3 再考虑。
+> **MVP/V2 阶段不投入任何蒸馏资源。** 先用 Ollama + Qwen2.5-7B 本地推理跑通业务，积累数据，V3 再考虑。
 
 #### 其他 V3 能力
 
@@ -367,7 +367,7 @@ graph LR
 graph LR
     subgraph Correct["✅ 正确：云端只做管理面"]
         U1["用户提问"] --> D1["本地 Dify"]
-        D1 --> DS1["DeepSeek API"]
+        D1 --> DS1["Ollama Qwen2.5-7B(本地)"]
         D1 --> AD1["本地 Adapter"]
         AD1 --> SYS1["8圈/无盘(内网)"]
         DS1 --> D1
@@ -382,7 +382,7 @@ graph LR
     subgraph Wrong["❌ 错误：云端参与实时链路"]
         U2["用户提问"] --> D2["本地 Dify"]
         D2 -->|多一跳| CL["云端平台"]
-        CL --> DS2["DeepSeek API"]
+        CL --> DS2["模型 API"]
         CL --> AD2["云端 Adapter"]
         AD2 -->|无法直连| SYS2["8圈(内网) ❌"]
     end
@@ -474,8 +474,8 @@ graph TB
 | 层 | MVP（4月） | V2（5–6月） | V3（下半年） |
 |----|-----------|------------|-------------|
 | Agent 平台 | Dify (Chatflow) | Dify + LangGraph（复杂场景） | LangGraph 为主 |
-| 大模型 | DeepSeek API | DeepSeek + Qwen-Plus | + 蒸馏小模型 |
-| 用户前端 | Dify WebApp | LobeChat 定制 | 自研前端 |
+| 大模型 | Ollama + Qwen2.5-7B 本地主用 + 云端 DeepSeek fallback | + Qwen-Plus | + 蒸馏小模型 |
+| 用户前端 | Dify WebApp (webapp-conversation) | 定制 WebApp | 自研前端 |
 | 配置管理 | 手动部署 DSL | Git + 同步脚本 | 配置中心服务 |
 | 知识库 | 手动上传 Dify | 云端编辑 + 自动同步 | + 自动扩充 |
 | 数据分析 | Dify 内置日志 | Metabase 看板 | + BI 报表 |

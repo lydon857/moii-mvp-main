@@ -4,7 +4,7 @@
 >
 > **版本:** v6.1 (v6 修复版 — 多源参数合并 + 空值防护 + VA 统一保存)
 > **模型:** DeepSeek Chat
-> **API Key:** app-yxRRCUwoKjI708UYWYydpLf5
+> **API Key:** app-xxx（环境变量 DIFY_API_KEY）
 
 ---
 

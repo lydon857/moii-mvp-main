@@ -54,3 +54,6 @@ test-v4.sh
 
 # LobeChat source (if cloned)
 8pclaw-chat/
+
+# Monaco Editor compiled assets
+webapp-conversation/public/vs/

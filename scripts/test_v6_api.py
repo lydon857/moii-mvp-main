@@ -11,6 +11,7 @@
 """
 
 import json
+import os
 import time
 import requests
 import sys
@@ -18,7 +19,9 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 API_URL = "http://localhost/v1/chat-messages"
-API_KEY = "app-yxRRCUwoKjI708UYWYydpLf5"
+API_KEY = os.environ.get("DIFY_API_KEY")
+if not API_KEY:
+    raise RuntimeError("环境变量 DIFY_API_KEY 未设置，请先 export DIFY_API_KEY=app-xxx")
 HEADERS = {
     "Authorization": f"Bearer {API_KEY}",
     "Content-Type": "application/json",

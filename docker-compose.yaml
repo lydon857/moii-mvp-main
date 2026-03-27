@@ -1668,39 +1668,6 @@ services:
     networks:
       - default
 
-  # =================================================================
-  # LobeChat + dify2openai — 当前闲置，按需启用
-  # 启用: docker compose up -d lobechat dify2openai
-  # =================================================================
-  # lobechat:
-  #   image: lobehub/lobe-chat
-  #   container_name: 8claw-lobechat
-  #   restart: always
-  #   ports:
-  #     - "3210:3210"
-  #   environment:
-  #     - OPENAI_PROXY_URL=http://dify2openai:3000/v1
-  #     - OPENAI_API_KEY=8pclaw
-  #     - OPENAI_MODEL_LIST=8PClaw-v5
-  #   depends_on:
-  #     - dify2openai
-  #   networks:
-  #     - default
-
-  # dify2openai:
-  #   build:
-  #     context: ./dify2openai
-  #     dockerfile: Dockerfile
-  #   container_name: 8claw-dify2openai
-  #   restart: always
-  #   ports:
-  #     - "3000:3000"
-  #   environment:
-  #     - DIFY_API_BASE=http://nginx/v1
-  #     - DIFY_API_KEY=${DIFY_API_KEY:-app-dtTmkgP32QTptO8yxMOur2nP}
-  #   networks:
-  #     - default
-
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:
