@@ -1,4 +1,20 @@
+---
+keywords: 竞速, 赛车, 体育, 模拟, 极品飞车, 地平线, F1, FIFA, NBA2K, 足球, 篮球, 漂移, 飙车
+common_questions:
+  - 有什么赛车游戏
+  - 有什么体育游戏
+  - 极品飞车好玩吗
+  - 有什么足球游戏
+  - NBA2K怎么玩
+  - 有什么模拟游戏
+  - 赛车游戏推荐
+games_included: [极品飞车, 极限竞速地平线5, F1赛车, FIFA/EA FC, NBA2K, 尘埃拉力赛, 模拟城市, 微软飞行模拟]
+related_docs: [scene_recommend.md, casual_coop.md]
+---
+
 # 竞速 / 体育 / 模拟游戏
+
+> 用户问赛车、竞速、体育、模拟类游戏时使用本文件。
 
 ## 极品飞车：不羁（Need for Speed Unbound）
 - 类型：街头竞速

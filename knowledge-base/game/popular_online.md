@@ -1,4 +1,21 @@
+---
+keywords: 网游, MMO, DNF, 地下城, 梦幻西游, 魔兽世界, 逆水寒, FF14, 最终幻想, 天涯明月刀, 传奇, 冒险岛, 剑网3
+common_questions:
+  - 有什么网游
+  - DNF还能玩吗
+  - 有什么MMO
+  - 魔兽世界怎么玩
+  - 有什么怀旧的网游
+  - 梦幻西游好玩吗
+  - 逆水寒怎么样
+  - FF14怎么入门
+games_included: [DNF, 梦幻西游, 魔兽世界, 逆水寒, FF14, 剑网3, 天涯明月刀, 冒险岛, 传奇]
+related_docs: [scene_recommend.md, moba_games.md]
+---
+
 # 热门网游 / MMO 游戏
+
+> 用户问网游、MMO、传统热门端游时使用本文件。
 
 ---
 

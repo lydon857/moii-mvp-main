@@ -1,4 +1,20 @@
+---
+keywords: Roguelike, 独立游戏, 哈迪斯, 死亡细胞, 杀戮尖塔, 吸血鬼幸存者, 以撒, 割草, 肉鸽, 像素
+common_questions:
+  - 有什么独立游戏
+  - Roguelike游戏推荐
+  - 有什么肉鸽游戏
+  - 哈迪斯好玩吗
+  - 有什么打一把就很爽的游戏
+  - 吸血鬼幸存者怎么样
+  - 有什么便宜好玩的游戏
+games_included: [哈迪斯2, 死亡细胞, 杀戮尖塔, 吸血鬼幸存者, 以撒的结合, 空洞骑士, 蔚蓝]
+related_docs: [scene_recommend.md, action_classic.md]
+---
+
 # Roguelike / 独立游戏
+
+> 用户问Roguelike、肉鸽、独立游戏时使用本文件。
 
 ## 哈迪斯2（Hades II）
 - 类型：Roguelike动作

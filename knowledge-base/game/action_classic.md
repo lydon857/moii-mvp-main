@@ -1,4 +1,20 @@
+---
+keywords: 经典, 大作, 移植, 尼尔, 鬼泣, 战神, 只狼, 仁王, 动作, 砍杀, Boss战
+common_questions:
+  - 有什么经典游戏
+  - 有什么动作游戏
+  - 尼尔好玩吗
+  - 鬼泣怎么样
+  - 有什么Boss战好玩的游戏
+  - 类魂游戏推荐
+  - 有什么打击感好的游戏
+games_included: [尼尔机械纪元, 鬼泣5, 战神, 只狼, 仁王2, 猎天使魔女, 红色沙漠]
+related_docs: [scene_recommend.md, rpg_games.md]
+---
+
 # 经典大作 / 移植佳作
+
+> 用户问经典大作、动作游戏、Boss战、类魂游戏时使用本文件。
 
 ## 尼尔：机械纪元（NieR: Automata）
 - 类型：动作RPG
