@@ -39,29 +39,29 @@
 
 ### 2.1 技术栈总览
 
-| 层              | 选型                          | 为什么选它                                                       | 替代方案          |
-| -------------- | --------------------------- | ----------------------------------------------------------- | ------------- |
-| **Agent平台**    | **Dify**（134k stars）        | 最成熟的开源Agent平台，可视化配置Agent/Workflow/Tool/RAG，Docker自部署，中文社区活跃 | FastGPT（27k stars）/ **MaxKB**（20k stars，单Docker容器，企业客服专用）   |
-| **桌面客户端**     | **Tauri / Electron**        | 独立桌面客户端，系统托盘+快捷键+聊天气泡+快捷操作栏，嵌入WebApp | Open WebUI PWA |
-| **本地推理（主用）** | **Ollama + Qwen2.5-7B**     | 每家网吧本地服务器运行，响应快、不依赖外网                                       | —             |
-| **云端模型（fallback）** | **通义千问API / DeepSeek API**  | 本地模型故障/过载时自动切换云端，保证服务不中断                                | —             |
-| **语音输入**      | **FunASR**（15k stars）       | 阿里语音识别，支持流式，VAD可在嘈杂环境隔离人声                               | whisper.cpp   |
-| **语音输出**      | **ChatTTS**（39k stars）      | 中文对话式TTS，语气自然，100k+小时对话数据训练                               | Qwen3-TTS     |
-| **QQ机器人**      | **NapCatQQ**（8k stars）      | 最新NTQQ协议框架                                                   | —             |
-| **微信机器人**     | **chatgpt-on-wechat**（42k stars） | 原生支持Dify后端，微信/QQ/钉钉多平台                                 | AstrBot       |
-| **知识库/RAG**    | **Dify内置 + BGE-M3**        | BGE-M3中文embedding替换默认，混合检索+reranker                        | **RAGFlow**（76k stars，文档解析最强） |
-| **语义缓存**      | **GPTCache**（8k stars）      | 缓存高频相似问题，减轻GPU负载50-70%                                      | LiteLLM       |
-| **向量数据库**      | **Dify内置（Weaviate/Qdrant）** | Dify Docker Compose自带                                       | —             |
-| **数据库**        | **PostgreSQL**              | Dify自带，Custom Tool也用它                                       | —             |
-| **部署**         | **每店本地服务器 + Docker Compose** | 每家网吧一台本地服务器，内网直连8圈/无盘系统，免去内网穿透 | —             |
-| **监控**         | **Langfuse**（24k stars）     | LLM全链路可观测，Dify原生集成，对话质量分析                                 | Uptime Kuma   |
-| **日志**         | **Dify内置日志 + Langfuse**     | 对话日志完整可追溯，支持分析和蒸馏                                          | Loki          |
-| **店长端前端**    | **vue-pure-admin**（17k stars） | 开箱即用的Vue3管理后台模板，权限系统+菜单路由+暗色模式                        | Ant Design Pro |
-| **店长端组件**    | **Naive UI + ECharts**         | Naive UI（16k stars）Vue3原生组件库 + ECharts（64k stars）数据可视化        | Element Plus   |
-| **报表导出**      | **dompdf**（12k stars）         | PHP原生PDF生成，交班报告/日报一键导出                                      | wkhtmltopdf    |
-| **中文分词**      | **jieba**（35k stars）          | 自定义词典覆盖游戏名/网吧术语，用于RAG预处理和意图增强                       | pkuseg         |
-| **情感分析**      | **SnowNLP**（7k stars）         | 中文情感分析，分析用户满意度，驱动店长端会员洞察                              | —             |
-| **Prompt测试**    | **promptfoo**（5k stars）       | 自动化Prompt评估框架，支持Dify插件（dify-promptfoo），批量回归测试            | deepeval       |
+| 层                  | 选型                               | 为什么选它                                                       | 替代方案                                                      |
+| ------------------ | -------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------- |
+| **Agent平台**        | **Dify**（134k stars）             | 最成熟的开源Agent平台，可视化配置Agent/Workflow/Tool/RAG，Docker自部署，中文社区活跃 | FastGPT（27k stars）/ **MaxKB**（20k stars，单Docker容器，企业客服专用） |
+| **桌面客户端**          | **Qt + WebUI**                   | Qt原生客户端壳+内嵌WebUI，系统托盘+快捷键+聊天气泡+快捷操作栏，C++性能优、刘洋擅长       | Tauri / Electron                                          |
+| **本地推理（主用）**       | **Ollama + Qwen2.5-7B**          | 每家网吧本地服务器运行，响应快、不依赖外网                                       | —                                                         |
+| **云端模型（fallback）** | **通义千问API / DeepSeek API**       | 本地模型故障/过载时自动切换云端，保证服务不中断                                    | —                                                         |
+| **语音输入**           | **FunASR**（15k stars）            | 阿里语音识别，支持流式，VAD可在嘈杂环境隔离人声                                   | whisper.cpp                                               |
+| **语音输出**           | **ChatTTS**（39k stars）           | 中文对话式TTS，语气自然，100k+小时对话数据训练                                 | Qwen3-TTS                                                 |
+| **QQ机器人**          | **NapCatQQ**（8k stars）           | 最新NTQQ协议框架                                                  | —                                                         |
+| **微信机器人**          | **chatgpt-on-wechat**（42k stars） | 原生支持Dify后端，微信/QQ/钉钉多平台                                      | AstrBot                                                   |
+| **知识库/RAG**        | **Dify内置 + BGE-M3**              | BGE-M3中文embedding替换默认，混合检索+reranker                         | **RAGFlow**（76k stars，文档解析最强）                             |
+| **语义缓存**           | **GPTCache**（8k stars）           | 缓存高频相似问题，减轻GPU负载50-70%                                      | LiteLLM                                                   |
+| **向量数据库**          | **Dify内置（Weaviate/Qdrant）**      | Dify Docker Compose自带                                       | —                                                         |
+| **数据库**            | **PostgreSQL**                   | Dify自带，Custom Tool也用它                                       | —                                                         |
+| **部署**             | **每店本地服务器 + Docker Compose**     | 每家网吧一台本地服务器，内网直连8圈/无盘系统，免去内网穿透                              | —                                                         |
+| **监控**             | **Langfuse**（24k stars）          | LLM全链路可观测，Dify原生集成，对话质量分析                                   | Uptime Kuma                                               |
+| **日志**             | **Dify内置日志 + Langfuse**          | 对话日志完整可追溯，支持分析和蒸馏                                           | Loki                                                      |
+| **店长端前端**          | **vue-pure-admin**（17k stars）    | 开箱即用的Vue3管理后台模板，权限系统+菜单路由+暗色模式                              | Ant Design Pro                                            |
+| **店长端组件**          | **Naive UI + ECharts**           | Naive UI（16k stars）Vue3原生组件库 + ECharts（64k stars）数据可视化      | Element Plus                                              |
+| **报表导出**           | **dompdf**（12k stars）            | PHP原生PDF生成，交班报告/日报一键导出                                      | wkhtmltopdf                                               |
+| **中文分词**           | **jieba**（35k stars）             | 自定义词典覆盖游戏名/网吧术语，用于RAG预处理和意图增强                               | pkuseg                                                    |
+| **情感分析**           | **SnowNLP**（7k stars）            | 中文情感分析，分析用户满意度，驱动店长端会员洞察                                    | —                                                         |
+| **Prompt测试**       | **promptfoo**（5k stars）          | 自动化Prompt评估框架，支持Dify插件（dify-promptfoo），批量回归测试               | deepeval                                                  |
 
 ### 2.2 平台分层架构
 
@@ -107,7 +107,7 @@
 │  │   └── ChatTTS（语音输出，本地部署，自然对话语气）          │
 │  │
 │  └── 用户接入
-│      ├── 桌面客户端（Tauri/Electron，聊天气泡+快捷键+推送）  │
+│      ├── 桌面客户端（Qt+WebUI，聊天气泡+快捷键+推送）  │
 │      ├── QQ 机器人（NapCatQQ）                           │
 │      └── 微信机器人（chatgpt-on-wechat）                  │
 └─────────────────────────────────────────────────────┘
@@ -246,7 +246,7 @@ V1.0 阶段 Dify 内置 RAG + BGE-M3 够用。当知识库规模增长或文档�
 | 8圈计费 Custom Tool API | 3-4天 | 吴自云 | FastAPI/PHP写HTTP接口：查余额、查套餐、查消费记录 |
 | 无盘系统 Custom Tool API | 2-3天 | 陈雪松 | 查机器状态、提交报障、重启请求 |
 | 菜单/商品 Custom Tool API | 2-3天 | 庞杰 | 商品列表、价格查询、热销推荐 |
-| 桌面客户端（Tauri/Electron） | 5-7天 | 刘洋 | 系统托盘+快捷键+聊天气泡+快捷操作栏+主动推送 |
+| 桌面客户端（Qt+WebUI） | 5-7天 | 刘洋 | 系统托盘+快捷键+聊天气泡+快捷操作栏+主动推送 |
 | Dify WebApp 品牌定制 | 1-2天 | 何建峰 | Logo、主题色、欢迎语 |
 | QQ 机器人 | 2-3天 | 何建峰 | NapCatQQ 对接 Dify API |
 | 微信机器人 | 2天 | 何建峰 | chatgpt-on-wechat 对接 Dify |
@@ -437,7 +437,7 @@ tests:
 | 何建峰 | 客户端组 | 全栈/前端 | Dify WebApp品牌定制、QQ机器人、微信机器人 |
 | 吴自云 | 店长端组 | PHP前后端 | 8圈计费API → 店长端后台开发 |
 | 庞杰 | 店长端组 | PHP | 商品/菜单API → 店长端后台开发 |
-| 刘洋 | 客户端组 | C++客户端/全栈 | 桌面客户端开发（Tauri/Electron）、语音交互UI、主动推送 |
+| 刘洋 | 客户端组 | C++客户端/全栈 | 桌面客户端开发（Qt+WebUI）、语音交互UI、主动推送 |
 | 陈雪松 | 基础设施组 | C++服务器 | 无盘系统API、Docker部署、本地服务器运维、语音服务部署、监控 |
 | 产品组 | 3人 | 产品 | 需求定义、验收标准、用户调研、知识库内容整理 |
 | 测试组 | 4人 | 测试 | 测试用例、自动化脚本、功能/集成/部署/回归测试 |
@@ -468,7 +468,7 @@ tests:
 | 无盘系统 Custom Tool API | 陈雪松 | 邓晖 |
 | Dify平台部署 + Agent配置 + Prompt | 陈洪印 | 邓晖 |
 | RAG知识库（游戏、FAQ） | 陈洪印 | 吴自云 |
-| 桌面客户端（Tauri/Electron） | 刘洋 | 何建峰 |
+| 桌面客户端（Qt+WebUI） | 刘洋 | 何建峰 |
 | Dify WebApp品牌定制 + QQ/微信机器人 | 何建峰 | 刘洋 |
 | Docker整合 + 服务器部署 + 监控 | 陈雪松 | 邓晖 |
 | 语音交互（FunASR + ChatTTS） | 陈雪松 + 刘洋 | 邓晖 |
@@ -494,7 +494,7 @@ tests:
 
 ### 4.2 三个接入渠道 + 语音交互
 
-- **桌面客户端**：Tauri/Electron 独立客户端，系统托盘+快捷键+聊天气泡+快捷操作栏+主动推送通知
+- **桌面客户端**：Qt+WebUI 独立客户端，系统托盘+快捷键+聊天气泡+快捷操作栏+主动推送通知
 - **QQ机器人**：NapCatQQ 对接 Dify API，支持群聊/私聊
 - **微信机器人**：chatgpt-on-wechat 对接 Dify，支持私聊/群聊
 - **语音交互**：FunASR 语音输入（按住说话）+ ChatTTS 语音回复（耳机播报），全部本地部署
@@ -605,7 +605,7 @@ tests:
 | 商品/菜单 Custom Tool API | 庞杰 | 商品查询/热销排行/库存状态 |
 | 无盘系统 Custom Tool API | 陈雪松 | 查机器状态/报障/重启 |
 | 计费Agent配置 + 接入Dify | 陈洪印 | "我还剩多少钱"返回真实数据 |
-| 桌面客户端骨架（Tauri/Electron） | 刘洋 | 系统托盘+快捷键+WebView |
+| 桌面客户端骨架（Qt+WebUI） | 刘洋 | 系统托盘+快捷键+WebView |
 | Dify WebApp 品牌定制 | 何建峰 | 8pclaw品牌主题 |
 | Langfuse监控接入 | 邓晖 | 对话全链路可追踪 |
 | 云端fallback配置 | 邓晖 | 本地故障自动切云端 |
@@ -751,7 +751,7 @@ tests:
 
 | 功能 | 说明 |
 |------|------|
-| 游戏内Overlay | 全屏不退出即可使用AI（goverlay/Tauri透明窗口） |
+| 游戏内Overlay | 全屏不退出即可使用AI（goverlay/Qt透明窗口） |
 | 游戏化系统 | AI宠物 + 成就徽章 + 排行榜 + 每日抽奖 |
 | 屏幕感知 | AI检测用户在玩什么，主动提供上下文帮助（Screenpipe） |
 | 云端管理平台 | 全国网吧统一管控（Agent配置下发、数据看板、店铺管理） |
