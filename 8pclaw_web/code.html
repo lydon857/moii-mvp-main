@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html class="dark" lang="zh-CN"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>8pclaw - 电竞娱乐 AI Agent</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" rel="stylesheet"/>
+<style>
+@font-face {
+  font-family: 'HarmonyOS Sans SC';
+  src: url('https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css');
+}
+</style>
+<link href="https://cdn.jsdelivr.net/npm/harmonyos-sans@1.0.1/HarmonyOS_Sans_SC/HarmonyOS_Sans_SC.min.css" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              "on-tertiary-container": "#00285d",
+              "surface-container-highest": "#2e3545",
+              "tertiary-fixed-dim": "#adc6ff",
+              "on-surface": "#dce2f7",
+              "on-tertiary": "#002e6a",
+              "on-secondary-container": "#c4abff",
+              "on-primary-fixed": "#07006c",
+              "primary-fixed-dim": "#c0c1ff",
+              "inverse-on-surface": "#293040",
+              "on-surface-variant": "#c7c4d7",
+              "error-container": "#93000a",
+              "inverse-surface": "#dce2f7",
+              "background": "#0c1322",
+              "outline-variant": "#464554",
+              "surface-container": "#191f2f",
+              "inverse-primary": "#494bd6",
+              "on-secondary-fixed-variant": "#5516be",
+              "surface-container-lowest": "#070e1d",
+              "surface-variant": "#2e3545",
+              "secondary-fixed-dim": "#d0bcff",
+              "tertiary-container": "#4d8eff",
+              "secondary-container": "#571bc1",
+              "surface-bright": "#323949",
+              "tertiary-fixed": "#d8e2ff",
+              "error": "#ffb4ab",
+              "surface": "#0c1322",
+              "on-primary-fixed-variant": "#2f2ebe",
+              "on-secondary-fixed": "#23005c",
+              "on-primary": "#1000a9",
+              "primary": "#c0c1ff",
+              "on-error": "#690005",
+              "on-background": "#dce2f7",
+              "secondary": "#d0bcff",
+              "outline": "#908fa0",
+              "surface-container-low": "#141b2b",
+              "on-tertiary-fixed": "#001a42",
+              "tertiary": "#adc6ff",
+              "primary-fixed": "#e1e0ff",
+              "on-primary-container": "#0d0096",
+              "primary-container": "#8083ff",
+              "on-error-container": "#ffdad6",
+              "surface-container-high": "#232a3a",
+              "surface-dim": "#0c1322",
+              "secondary-fixed": "#e9ddff",
+              "on-secondary": "#3c0091",
+              "surface-tint": "#c0c1ff",
+              "on-tertiary-fixed-variant": "#004395"
+            },
+            fontFamily: {
+              "headline": ["'HarmonyOS Sans SC'", "sans-serif"],
+              "body": ["'HarmonyOS Sans SC'", "sans-serif"],
+              "label": ["'HarmonyOS Sans SC'", "sans-serif"]
+            },
+            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+          },
+        },
+      }
+    </script>
+<style>
+      body { background-color: #0c1322; color: #dce2f7; font-family: 'HarmonyOS Sans SC', sans-serif; }
+      .glass { backdrop-filter: blur(12px); border: 1px solid rgba(70, 69, 84, 0.15); }
+      .neon-glow { box-shadow: 0 0 20px rgba(99, 102, 241, 0.15); }
+      .gradient-text { background: linear-gradient(to right, #c0c1ff, #d0bcff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+      .primary-gradient { background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%); }
+      .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+      html { scroll-behavior: smooth; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-primary/30 selection:text-primary-fixed overflow-x-hidden">
+<!-- 顶部导航栏 -->
+<nav class="fixed top-0 w-full z-50 bg-[#0c1322]/60 backdrop-blur-xl shadow-[0_0_40px_rgba(99,102,241,0.08)]">
+<div class="flex justify-between items-center px-8 py-4 max-w-7xl mx-auto">
+<a href="code.html" class="flex items-center gap-2"><img src="logo.png" alt="8pclaw" class="h-10 w-10 object-contain"><span class="text-2xl font-black tracking-tighter text-[#c0c1ff]">8pclaw</span></a>
+<div class="hidden md:flex gap-8 font-medium tracking-tight text-sm">
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="features.html">功能介绍</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="scenarios.html">使用场景</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="integration.html">多端接入</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="download.html">下载安装</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="config.html">配置文档</a>
+<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="usage.html">操作指南</a>
+</div>
+<div class="flex items-center gap-4">
+<a href="contact.html" class="px-5 py-2 rounded-lg font-medium text-sm text-[#c7c4d7] hover:bg-[#2e3545]/40 transition-all duration-300">联系我们</a>
+<a href="download.html" class="px-5 py-2 rounded-lg primary-gradient font-semibold text-sm text-white hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20">立即下载</a>
+</div>
+</div>
+<div class="md:hidden flex justify-center pb-3 px-4">
+<div class="flex gap-4 text-xs overflow-x-auto">
+<a class="text-[#c7c4d7] whitespace-nowrap" href="features.html">功能</a>
+<a class="text-[#c7c4d7] whitespace-nowrap" href="scenarios.html">场景</a>
+<a class="text-[#c7c4d7] whitespace-nowrap" href="download.html">下载</a>
+<a class="text-[#c7c4d7] whitespace-nowrap" href="config.html">配置</a>
+<a class="text-[#c7c4d7] whitespace-nowrap" href="usage.html">操作</a>
+</div>
+</div>
+</nav>
+
+<!-- 首页横幅 -->
+<section class="relative pt-40 pb-24 px-6 overflow-hidden">
+<div class="absolute top-1/4 left-1/2 -translate-x-1/2 -z-10 w-[800px] h-[400px] bg-primary/10 blur-[120px] rounded-full"></div>
+<div class="absolute -top-20 -right-20 -z-10 w-96 h-96 bg-secondary/5 blur-[100px] rounded-full"></div>
+<div class="max-w-7xl mx-auto text-center">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-highest/30 border border-outline-variant/20 mb-8 backdrop-blur-md">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="text-xs tracking-widest text-on-surface-variant">新一代 AI 解决方案</span>
+</div>
+<h1 class="text-7xl md:text-9xl font-black tracking-tighter mb-4 text-white">8pclaw</h1>
+<h2 class="text-3xl md:text-5xl font-bold mb-8 text-on-surface">电竞娱乐 AI Agent</h2>
+<p class="max-w-2xl mx-auto text-lg md:text-xl text-on-surface-variant leading-relaxed mb-12">
+问余额、报故障、推游戏、点餐、查信息 — <span class="text-primary font-semibold">一句话搞定</span>。基于大模型的智能电竞运营管家，全方位提升上网体验。
+</p>
+<div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+<a href="download.html" class="w-full sm:w-auto px-10 py-4 rounded-xl primary-gradient text-white font-bold text-lg hover:scale-105 active:scale-95 transition-all shadow-2xl shadow-primary/30 text-center">立即下载</a>
+<a href="features.html" class="w-full sm:w-auto px-10 py-4 rounded-xl glass bg-surface-container-highest/40 text-on-surface font-bold text-lg hover:bg-surface-container-highest/60 transition-all text-center">了解更多</a>
+</div>
+</div>
+</section>
+
+<!-- 痛点分析 -->
+<section class="py-24 px-6 bg-surface-container-low/30">
+<div class="max-w-7xl mx-auto">
+<div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+<div class="glass p-8 rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all group">
+<div class="w-12 h-12 rounded-xl bg-error/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-error">person_off</span>
+</div>
+<h3 class="text-xl font-bold mb-4 text-on-surface">服务无人值守</h3>
+<p class="text-on-surface-variant leading-relaxed">吧台繁忙或深夜交接班时，玩家问题难以及时响应，流失率悄然增加。</p>
+</div>
+<div class="glass p-8 rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all group">
+<div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-primary">timer</span>
+</div>
+<h3 class="text-xl font-bold mb-4 text-on-surface">余额查询繁琐</h3>
+<p class="text-on-surface-variant leading-relaxed">玩家查余额需呼叫网管或退出游戏查看，操作路径过长，影响游戏快感。</p>
+</div>
+<div class="glass p-8 rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all group">
+<div class="w-12 h-12 rounded-xl bg-tertiary/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-tertiary">report_problem</span>
+</div>
+<h3 class="text-xl font-bold mb-4 text-on-surface">故障报修滞后</h3>
+<p class="text-on-surface-variant leading-relaxed">设备故障描述不准确，沟通成本高，导致硬件维修周期拉长，降低上座率。</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- 5大核心能力概览 -->
+<section class="py-24 px-6 relative">
+<div class="max-w-7xl mx-auto">
+<div class="mb-16 text-center">
+<h2 class="text-4xl font-black mb-4">5 大核心能力</h2>
+<div class="w-24 h-1 bg-primary mx-auto rounded-full"></div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-5 gap-6">
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">💰</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">余额与支付</h4>
+<p class="text-on-surface-variant text-sm">实时查询余额，扫码续费</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">🔧</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">智能故障诊断</h4>
+<p class="text-on-surface-variant text-sm">一键提交精准反馈</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">🎮</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">游戏精品推荐</h4>
+<p class="text-on-surface-variant text-sm">根据偏好推荐热门大作</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">🍔</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">在线点餐服务</h4>
+<p class="text-on-surface-variant text-sm">不离座即可享用美食</p>
+</div>
+<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
+<div class="text-4xl mb-4">❓</div>
+<h4 class="text-lg font-bold text-on-surface mb-2">场馆百事通</h4>
+<p class="text-on-surface-variant text-sm">常见问题即问即答</p>
+</div>
+</div>
+<div class="text-center mt-10">
+<a href="features.html" class="inline-flex items-center gap-2 text-primary hover:text-primary-fixed transition-colors font-bold">
+查看详细功能介绍 <span class="material-symbols-outlined">arrow_forward</span>
+</a>
+</div>
+</div>
+</section>
+
+<!-- 数据统计 -->
+<section class="py-24 px-6 bg-primary-container/5">
+<div class="max-w-7xl mx-auto">
+<div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+<div>
+<div class="text-5xl font-black gradient-text mb-2">5</div>
+<div class="text-sm font-bold tracking-widest text-on-surface-variant">核心能力</div>
+</div>
+<div>
+<div class="text-5xl font-black gradient-text mb-2">2</div>
+<div class="text-sm font-bold tracking-widest text-on-surface-variant">接入方式</div>
+</div>
+<div>
+<div class="text-5xl font-black gradient-text mb-2">&lt;1s</div>
+<div class="text-sm font-bold tracking-widest text-on-surface-variant">响应速度</div>
+</div>
+<div>
+<div class="text-5xl font-black gradient-text mb-2">7×24h</div>
+<div class="text-sm font-bold tracking-widest text-on-surface-variant">在线服务</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CTA -->
+<section class="py-24 px-6 relative">
+<div class="max-w-4xl mx-auto glass p-12 rounded-3xl bg-gradient-to-br from-surface-container-highest/40 to-surface-container-lowest/60 text-center overflow-hidden">
+<div class="absolute -top-10 -right-10 w-40 h-40 bg-primary/20 blur-3xl rounded-full"></div>
+<h2 class="text-4xl font-black mb-6">开启智能电竞时代</h2>
+<p class="text-xl text-on-surface-variant mb-10 leading-relaxed">
+无需复杂的环境配置。我们提供完整的 Docker 镜像，<span class="text-primary font-bold">30 分钟内</span>即可完成全量部署。
+</p>
+<div class="flex flex-col sm:flex-row items-center justify-center gap-6">
+<a href="download.html" class="px-12 py-4 rounded-xl primary-gradient text-white font-bold text-lg hover:shadow-[0_0_30px_rgba(99,102,241,0.4)] transition-all">立即开始部署</a>
+<a href="config.html" class="px-12 py-4 rounded-xl glass bg-surface-container-highest/40 text-on-surface font-bold text-lg hover:bg-surface-container-highest/60 transition-all">查看配置文档</a>
+</div>
+</div>
+</section>
+
+<!-- 页脚 -->
+<footer class="mt-auto w-full py-12 border-t border-[#464554]/20 bg-[#0c1322]">
+<div class="flex flex-col md:flex-row justify-between items-center px-8 max-w-7xl mx-auto gap-6">
+<div class="flex items-center gap-2"><img src="logo.png" alt="8pclaw" class="h-8 w-8 object-contain"><span class="text-lg font-bold text-[#dce2f7]">8pclaw AI</span></div>
+<div class="flex gap-8 text-xs tracking-widest">
+<a class="text-[#c7c4d7]/60 hover:text-[#c0c1ff] transition-colors" href="#">隐私政策</a>
+<a class="text-[#c7c4d7]/60 hover:text-[#c0c1ff] transition-colors" href="#">服务条款</a>
+<a class="text-[#c7c4d7]/60 hover:text-[#c0c1ff] transition-colors flex items-center gap-1" href="https://github.com/Michael00911/8claw-mvp">
+GitHub <span class="material-symbols-outlined text-[14px]">open_in_new</span>
+</a>
+</div>
+<div class="text-[#c7c4d7]/60 text-xs tracking-widest">© 2026 8pclaw AI · 保留所有权利</div>
+</div>
+</footer>
+</body></html>
