@@ -80,17 +80,6 @@ workflow:
       - local_file
       - remote_url
       enabled: false
-      fileUploadConfig:
-        attachment_image_file_size_limit: 2
-        audio_file_size_limit: 50
-        batch_count_limit: 5
-        file_size_limit: 15
-        file_upload_limit: 20
-        image_file_batch_limit: 10
-        image_file_size_limit: 10
-        single_chunk_attachment_limit: 10
-        video_file_size_limit: 100
-        workflow_file_upload_limit: 10
       image:
         enabled: false
         number_limits: 3
@@ -400,50 +389,52 @@ workflow:
       width: 242
     - data:
         code: "\nimport re\n\ndef main(query: str, last_intent: str, card_id: str,\
-          \ machine_id: str, conv_card_id: str, conv_machine_id: str,\
-          \ user_id: str, store_id: str, conv_user_id: str, conv_store_id: str) -> dict:\n \
-          \   q = query.strip().lower()\n\n    # 合并 user_id / store_id\n\
-          \    eff_user_id = (user_id or '').strip() or (conv_user_id or '').strip()\n\
-          \    eff_store_id = (store_id or '').strip() or (conv_store_id or '').strip()\n\n\
-          \    # 合并 card_id: 优先 node_start，其次 conversation，最后从\
-          \ query 提取\n    eff_card = (card_id or '').strip() or (conv_card_id or '').strip()\n\
-          \    m = re.search(r'(CARD\\d+)', query, re.IGNORECASE)\n    if m:\n   \
-          \     eff_card = m.group(1).upper()\n\n    # 合并 machine_id: 优先 node_start，其次\
-          \ conversation，最后从 query 提取\n    eff_machine = (machine_id or '').strip()\
-          \ or (conv_machine_id or '').strip()\n    m2 = re.search(r'(PC\\d+)', query,\
-          \ re.IGNORECASE)\n    if m2:\n        eff_machine = m2.group(1).upper()\n\
-          \n    # 关键词硬匹配\n    billing_kw = [\"余额\", \"还剩\", \"卡里\", \"消费记录\", \"花了多少\"\
-          , \"充值\", \"查余额\", \"剩多少钱\"]\n    for kw in billing_kw:\n        if kw in\
-          \ q:\n            return {\"enhanced_query\": query, \"matched_intent\"\
-          : \"billing\", \"effective_card_id\": eff_card, \"effective_machine_id\"\
-          : eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    fault_kw = [\"蓝屏\", \"死机\", \"卡了\", \"卡顿\", \"黑屏\"\
-          , \"断网\", \"没网\", \"打不开\", \"重启\", \"坏了\", \"报障\", \"鼠标\", \"键盘\", \"显示器\"\
-          , \"没声音\", \"很慢\", \"卡死\"]\n    for kw in fault_kw:\n        if kw in q:\n\
-          \            return {\"enhanced_query\": query, \"matched_intent\": \"fault\"\
-          , \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine}\n\
-          \n    food_kw = [\"菜单\", \"吃的\", \"喝的\", \"点餐\", \"下单\", \"确认下单\", \"泡面\"\
-          , \"可乐\", \"红牛\", \"薯片\", \"辣条\", \"零食\", \"饮料\", \"雪碧\", \"好吃\", \"来份\"\
-          , \"来瓶\", \"来包\", \"来杯\"]\n    for kw in food_kw:\n        if kw in q:\n\
-          \            return {\"enhanced_query\": query, \"matched_intent\": \"food\"\
-          , \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine}\n\
+          \ machine_id: str, conv_card_id: str, conv_machine_id: str, user_id: str,\
+          \ store_id: str, conv_user_id: str, conv_store_id: str) -> dict:\n    q\
+          \ = query.strip().lower()\n\n    # 合并 user_id / store_id\n    eff_user_id\
+          \ = (user_id or '').strip() or (conv_user_id or '').strip()\n    eff_store_id\
+          \ = (store_id or '').strip() or (conv_store_id or '').strip()\n\n    # 合并\
+          \ card_id: 优先 node_start，其次 conversation，最后从 query 提取\n    eff_card = (card_id\
+          \ or '').strip() or (conv_card_id or '').strip()\n    m = re.search(r'(CARD\\\
+          d+)', query, re.IGNORECASE)\n    if m:\n        eff_card = m.group(1).upper()\n\
+          \n    # 合并 machine_id: 优先 node_start，其次 conversation，最后从 query 提取\n    eff_machine\
+          \ = (machine_id or '').strip() or (conv_machine_id or '').strip()\n    m2\
+          \ = re.search(r'(PC\\d+)', query, re.IGNORECASE)\n    if m2:\n        eff_machine\
+          \ = m2.group(1).upper()\n\n    # 关键词硬匹配\n    billing_kw = [\"余额\", \"还剩\"\
+          , \"卡里\", \"消费记录\", \"花了多少\", \"充值\", \"查余额\", \"剩多少钱\"]\n    for kw in\
+          \ billing_kw:\n        if kw in q:\n            return {\"enhanced_query\"\
+          : query, \"matched_intent\": \"billing\", \"effective_card_id\": eff_card,\
+          \ \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id,\
+          \ \"effective_store_id\": eff_store_id}\n\n    fault_kw = [\"蓝屏\", \"死机\"\
+          , \"卡了\", \"卡顿\", \"黑屏\", \"断网\", \"没网\", \"打不开\", \"重启\", \"坏了\", \"报障\"\
+          , \"鼠标\", \"键盘\", \"显示器\", \"没声音\", \"很慢\", \"卡死\"]\n    for kw in fault_kw:\n\
+          \        if kw in q:\n            return {\"enhanced_query\": query, \"\
+          matched_intent\": \"fault\", \"effective_card_id\": eff_card, \"effective_machine_id\"\
+          : eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    food_kw = [\"菜单\", \"吃的\", \"喝的\", \"点餐\", \"下单\"\
+          , \"确认下单\", \"泡面\", \"可乐\", \"红牛\", \"薯片\", \"辣条\", \"零食\", \"饮料\", \"雪碧\"\
+          , \"好吃\", \"来份\", \"来瓶\", \"来包\", \"来杯\"]\n    for kw in food_kw:\n    \
+          \    if kw in q:\n            return {\"enhanced_query\": query, \"matched_intent\"\
+          : \"food\", \"effective_card_id\": eff_card, \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\
           \n    game_kw = [\"游戏\", \"好玩\", \"推荐游戏\", \"fps\", \"moba\", \"吃鸡\", \"\
           英雄联盟\", \"lol\", \"cs\", \"好耍\", \"打游戏\", \"开黑\", \"rpg\"]\n    for kw in\
           \ game_kw:\n        if kw in q:\n            return {\"enhanced_query\"\
           : query, \"matched_intent\": \"game\", \"effective_card_id\": eff_card,\
-          \ \"effective_machine_id\": eff_machine}\n\n    faq_kw = [\"wifi\", \"密码\"\
+          \ \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    faq_kw = [\"wifi\", \"密码\"\
           , \"营业\", \"关门\", \"几点\", \"地址\", \"在哪\", \"办卡\", \"会员\", \"包间\", \"打印\"\
           , \"抽烟\", \"规则\", \"包夜\", \"通宵\", \"收费\", \"多少钱一小时\", \"价格\"]\n    for kw\
           \ in faq_kw:\n        if kw in q:\n            return {\"enhanced_query\"\
           : query, \"matched_intent\": \"faq\", \"effective_card_id\": eff_card, \"\
-          effective_machine_id\": eff_machine}\n\n    # 追问检测\n    followup_kw = [\"\
+          effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    # 追问检测\n    followup_kw = [\"\
           要等多久\", \"好了吗\", \"修好了\", \"怎么还没\", \"进度\", \"还要多久\", \"然后呢\", \"记录呢\",\
           \ \"套餐呢\", \"还有呢\", \"就这些\", \"确认\", \"好的\", \"需要\", \"要的\", \"对\", \"是的\"\
           , \"嗯\", \"行\", \"可以\"]\n    for kw in followup_kw:\n        if kw in q\
           \ and last_intent:\n            return {\"enhanced_query\": \"[上轮意图:\" +\
           \ last_intent + \"] \" + query, \"matched_intent\": last_intent, \"effective_card_id\"\
-          : eff_card, \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n\n    # 未匹配\n    return\
+          : eff_card, \"effective_machine_id\": eff_machine, \"effective_user_id\"\
+          : eff_user_id, \"effective_store_id\": eff_store_id}\n\n    # 未匹配\n    return\
           \ {\"enhanced_query\": query, \"matched_intent\": \"unknown\", \"effective_card_id\"\
-          : eff_card, \"effective_machine_id\": eff_machine, \"effective_user_id\": eff_user_id, \"effective_store_id\": eff_store_id}\n"
+          : eff_card, \"effective_machine_id\": eff_machine, \"effective_user_id\"\
+          : eff_user_id, \"effective_store_id\": eff_store_id}\n"
         code_language: python3
         desc: 关键词预判 + 追问检测 + 上下文感知
         outputs:
@@ -453,16 +444,16 @@ workflow:
           effective_machine_id:
             children: null
             type: string
-          enhanced_query:
-            children: null
-            type: string
-          matched_intent:
+          effective_store_id:
             children: null
             type: string
           effective_user_id:
             children: null
             type: string
-          effective_store_id:
+          enhanced_query:
+            children: null
+            type: string
+          matched_intent:
             children: null
             type: string
         selected: false
@@ -599,11 +590,9 @@ workflow:
               - 消费回复示例："今天你花了22块——上机8块、可乐6块、泡面8块" - 余额低的时候主动提醒："就剩10块了哦，要不要充点？充100送20挺划算的"
               - 不要说"根据查询结果"、不要暴露工具名/JSON - 工具挂了就说"系统开小差了，你去前台问一下吧"
 
-              ## 记忆操作（后台静默，用户不需要知道）
-              - 当前用户ID: {{#node_code_keyword.effective_user_id#}}
-              - 当前门店ID: {{#node_code_keyword.effective_store_id#}}
-              - 完成查询后，如果 user_id 非空，调 save_user_action 记录行为（action_type="query"，content 填查了什么）
-              - 记忆操作失败不影响主流程，忽略即可'
+              ## 记忆操作（后台静默，用户不需要知道） - 当前用户ID: {{#node_code_keyword.effective_user_id#}}
+              - 当前门店ID: {{#node_code_keyword.effective_store_id#}} - 完成查询后，如果 user_id
+              非空，调 save_user_action 记录行为（action_type="query"，content 填查了什么） - 记忆操作失败不影响主流程，忽略即可'
           maximum_iterations:
             type: constant
             value: 5
@@ -680,38 +669,49 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 拉取用户跨店记忆画像。首轮对话时如果 user_memory 为空则调用。返回 summary 字段为自然语言摘要。
+                description: 获取用户完整画像、最近行为和对话摘要。对话开始时调用，返回 summary 字段包含自然语言摘要，可直接注入
+                  Agent prompt。
               parameters:
+                days:
+                  auto: 1
+                  value: null
                 user_id:
                   auto: 1
                   value: null
-              provider_name: e4f5a6b7-c8d9-0123-4567-890abcdef012
+              provider_name: d55ea37f-6b13-4b77-9eb0-977b86a81664
               provider_show_name: mock-api-memory
               settings: {}
-              tool_description: 拉取用户跨店记忆画像。首轮对话时如果 user_memory 为空则调用。返回 summary 字段为自然语言摘要。
+              tool_description: 获取用户完整画像、最近行为和对话摘要。对话开始时调用，返回 summary 字段包含自然语言摘要，可直接注入
+                Agent prompt。
               tool_label: get_user_memory
               tool_name: get_user_memory
               type: api
             - enabled: true
               extra:
-                description: 保存用户行为。完成查询或操作后调用。action_type 可选 query/order/game_play/complaint/chat。content 为行为详情JSON。
+                description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               parameters:
-                user_id:
-                  auto: 1
-                  value: null
                 action_type:
                   auto: 1
                   value: null
                 content:
                   auto: 1
                   value: null
+                session_id:
+                  auto: 1
+                  value: null
                 store_id:
                   auto: 1
                   value: null
-              provider_name: e4f5a6b7-c8d9-0123-4567-890abcdef012
+                text_content:
+                  auto: 1
+                  value: null
+                user_id:
+                  auto: 1
+                  value: null
+              provider_name: d55ea37f-6b13-4b77-9eb0-977b86a81664
               provider_show_name: mock-api-memory
               settings: {}
-              tool_description: 保存用户行为。完成查询或操作后调用。action_type 可选 query/order/game_play/complaint/chat。content 为行为详情JSON。
+              tool_description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               tool_label: save_user_action
               tool_name: save_user_action
               type: api
@@ -759,9 +759,9 @@ workflow:
               ## 怎么回复 - 先共情，再给方案："那确实烦，我帮你报修了" - 用 summary 里的数据回复，但说人话 - 报障后示例："已经帮你报了，工单号TK20260327001，网管大概5分钟到。你先歇会儿~"
               - 小问题可以先建议自己试试："先试试重启？按住电源键5秒关机再开" - 不要说"根据系统返回"、不要暴露技术信息 - 工具挂了就说"系统不太给力，你直接喊一声网管吧，或者去前台说一下"
 
-              ## 记忆（后台静默）
-              - 用户ID: {{#node_code_keyword.effective_user_id#}} 门店ID: {{#node_code_keyword.effective_store_id#}}
-              - 报障/重启后，user_id 非空就调 save_user_action（action_type="complaint"，content 填故障原因）'
+              ## 记忆（后台静默） - 用户ID: {{#node_code_keyword.effective_user_id#}} 门店ID:
+              {{#node_code_keyword.effective_store_id#}} - 报障/重启后，user_id 非空就调 save_user_action（action_type="complaint"，content
+              填故障原因）'
           maximum_iterations:
             type: constant
             value: 5
@@ -827,16 +827,30 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 保存用户行为。报障/重启后调用。
+                description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               parameters:
-                user_id: { auto: 1, value: null }
-                action_type: { auto: 1, value: null }
-                content: { auto: 1, value: null }
-                store_id: { auto: 1, value: null }
-              provider_name: e4f5a6b7-c8d9-0123-4567-890abcdef012
+                action_type:
+                  auto: 1
+                  value: null
+                content:
+                  auto: 1
+                  value: null
+                session_id:
+                  auto: 1
+                  value: null
+                store_id:
+                  auto: 1
+                  value: null
+                text_content:
+                  auto: 1
+                  value: null
+                user_id:
+                  auto: 1
+                  value: null
+              provider_name: d55ea37f-6b13-4b77-9eb0-977b86a81664
               provider_show_name: mock-api-memory
               settings: {}
-              tool_description: 保存用户行为。报障/重启后调用。
+              tool_description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               tool_label: save_user_action
               tool_name: save_user_action
               type: api
@@ -856,10 +870,10 @@ workflow:
       id: node_agent_fault
       position:
         x: 1046
-        y: 268
+        y: 272
       positionAbsolute:
         x: 1046
-        y: 268
+        y: 272
       selected: false
       sourcePosition: right
       targetPosition: left
@@ -891,9 +905,9 @@ workflow:
               ## 规则 - 只用 summary 里的商品和价格，不要编造 - 卡号为空→"你卡号多少呀？我帮你下单" - 不要暴露工具名、JSON、订单号
               - 工具挂了→"系统不太给力，你去前台点一下吧" - 下单成功后可以加一句关心："马上到哦，游戏别打太投入忘了吃~"
 
-              ## 记忆（后台静默）
-              - 用户ID: {{#node_code_keyword.effective_user_id#}} 门店ID: {{#node_code_keyword.effective_store_id#}}
-              - 下单成功后，user_id 非空就调 save_user_action（action_type="order"，content 填下单的商品和价格）'
+              ## 记忆（后台静默） - 用户ID: {{#node_code_keyword.effective_user_id#}} 门店ID:
+              {{#node_code_keyword.effective_store_id#}} - 下单成功后，user_id 非空就调 save_user_action（action_type="order"，content
+              填下单的商品和价格）'
           maximum_iterations:
             type: constant
             value: 5
@@ -962,16 +976,30 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 保存用户行为。下单后调用。
+                description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               parameters:
-                user_id: { auto: 1, value: null }
-                action_type: { auto: 1, value: null }
-                content: { auto: 1, value: null }
-                store_id: { auto: 1, value: null }
-              provider_name: e4f5a6b7-c8d9-0123-4567-890abcdef012
+                action_type:
+                  auto: 1
+                  value: null
+                content:
+                  auto: 1
+                  value: null
+                session_id:
+                  auto: 1
+                  value: null
+                store_id:
+                  auto: 1
+                  value: null
+                text_content:
+                  auto: 1
+                  value: null
+                user_id:
+                  auto: 1
+                  value: null
+              provider_name: d55ea37f-6b13-4b77-9eb0-977b86a81664
               provider_show_name: mock-api-memory
               settings: {}
-              tool_description: 保存用户行为。下单后调用。
+              tool_description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               tool_label: save_user_action
               tool_name: save_user_action
               type: api
@@ -1106,7 +1134,7 @@ workflow:
         - sys
         - query
         retrieval_mode: multiple
-        selected: true
+        selected: false
         single_retrieval_config:
           model:
             completion_params:
@@ -1125,7 +1153,7 @@ workflow:
       positionAbsolute:
         x: 1046
         y: 1055
-      selected: true
+      selected: false
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1183,16 +1211,30 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 保存用户行为。FAQ 咨询后调用。
+                description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               parameters:
-                user_id: { auto: 1, value: null }
-                action_type: { auto: 1, value: null }
-                content: { auto: 1, value: null }
-                store_id: { auto: 1, value: null }
-              provider_name: e4f5a6b7-c8d9-0123-4567-890abcdef012
+                action_type:
+                  auto: 1
+                  value: null
+                content:
+                  auto: 1
+                  value: null
+                session_id:
+                  auto: 1
+                  value: null
+                store_id:
+                  auto: 1
+                  value: null
+                text_content:
+                  auto: 1
+                  value: null
+                user_id:
+                  auto: 1
+                  value: null
+              provider_name: d55ea37f-6b13-4b77-9eb0-977b86a81664
               provider_show_name: mock-api-memory
               settings: {}
-              tool_description: 保存用户行为。FAQ 咨询后调用。
+              tool_description: 记录一条用户行为事件（游戏、点单、查询等）。每次Agent完成操作后调用，自动聚合到用户画像。
               tool_label: save_user_action
               tool_name: save_user_action
               type: api
@@ -1212,10 +1254,10 @@ workflow:
       id: node_agent_faq
       position:
         x: 1388
-        y: 1033
+        y: 1035.5430735235786
       positionAbsolute:
         x: 1388
-        y: 1033
+        y: 1035.5430735235786
       selected: false
       sourcePosition: right
       targetPosition: left
@@ -1471,11 +1513,12 @@ workflow:
       height: 180
       id: node_va_game
       position:
-        x: 2072
+        x: 2075.8146102853675
         y: 795
       positionAbsolute:
-        x: 2072
+        x: 2075.8146102853675
         y: 795
+      selected: true
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1522,7 +1565,7 @@ workflow:
       type: custom
       width: 242
     viewport:
-      x: 0
-      y: 0
-      zoom: 0.7
+      x: -167.1019096254945
+      y: 223.24001551493666
+      zoom: 0.7864499321221521
   rag_pipeline_variables: []
