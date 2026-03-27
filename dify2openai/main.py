@@ -15,7 +15,9 @@ app = FastAPI(title="dify2openai adapter")
 
 # 配置
 DIFY_API_BASE = os.getenv("DIFY_API_BASE", "http://localhost/v1")
-DIFY_API_KEY = os.getenv("DIFY_API_KEY", "app-NAegWwNOQ0dBGHepbgPJ2KgC")
+DIFY_API_KEY = os.getenv("DIFY_API_KEY")
+if not DIFY_API_KEY:
+    raise RuntimeError("环境变量 DIFY_API_KEY 未设置，请在 docker-compose.yaml 或 .env 中配置")
 # 默认 inputs（生产环境由前端通过 session API 获取后传入）
 DEFAULT_INPUTS = {
     "machine_id": os.getenv("DEFAULT_MACHINE_ID", ""),
