@@ -1,44 +1,82 @@
-"""Dify Chat API 客户端 — 管理会话映射，转发消息"""
+"""后端客户端 — 支持 Dify 和 agent-shopkeeper 两种模式"""
 
 import time
 import logging
 
 import httpx
 
-from config import DIFY_API_URL, DIFY_API_KEY, SESSION_TIMEOUT
+from config import (
+    BACKEND_MODE, DIFY_API_URL, DIFY_API_KEY,
+    AGENT_API_URL, SESSION_TIMEOUT,
+)
 
-logger = logging.getLogger("dify")
+logger = logging.getLogger("backend")
 
 
-class DifyClient:
-    """管理 QQ 用户 → Dify conversation_id 映射"""
+class BackendClient:
+    """管理 QQ 用户会话，转发消息到后端"""
 
     def __init__(self):
-        # {qq_user_id: {"conversation_id": "xxx", "last_active": timestamp}}
         self.sessions: dict[str, dict] = {}
+        logger.info(f"Backend mode: {BACKEND_MODE}")
 
-    def _get_conversation_id(self, user_id: str) -> str | None:
-        """获取用户的 conversation_id，过期则清除"""
+    def _get_session(self, user_id: str) -> dict | None:
         session = self.sessions.get(user_id)
         if not session:
             return None
         if time.time() - session["last_active"] > SESSION_TIMEOUT:
             del self.sessions[user_id]
             return None
-        return session["conversation_id"]
+        return session
 
-    def _update_session(self, user_id: str, conversation_id: str):
-        self.sessions[user_id] = {
-            "conversation_id": conversation_id,
-            "last_active": time.time(),
-        }
+    def _update_session(self, user_id: str, **kwargs):
+        if user_id not in self.sessions:
+            self.sessions[user_id] = {"last_active": time.time()}
+        self.sessions[user_id].update(kwargs, last_active=time.time())
 
     async def chat(self, user_id: str, message: str, machine_id: str = "") -> str:
-        """
-        发送消息到 Dify，返回回复文本。
-        自动维护多轮对话的 conversation_id。
-        """
-        conversation_id = self._get_conversation_id(user_id)
+        if BACKEND_MODE == "agent":
+            return await self._chat_agent(user_id, message)
+        else:
+            return await self._chat_dify(user_id, message, machine_id)
+
+    # ── Agent 模式（本地测试）─────────────────────────
+
+    async def _chat_agent(self, user_id: str, message: str) -> str:
+        """调用 agent-shopkeeper，不需要 Dify"""
+        session = self._get_session(user_id)
+        session_id = session["session_id"] if session else f"qq_{user_id}"
+
+        payload = {
+            "message": message,
+            "session_id": session_id,
+        }
+
+        transport = httpx.AsyncHTTPTransport()
+        timeout = httpx.Timeout(connect=10, read=120, write=10, pool=10)
+
+        try:
+            async with httpx.AsyncClient(transport=transport, timeout=timeout) as client:
+                resp = await client.post(f"{AGENT_API_URL}/chat", json=payload)
+                resp.raise_for_status()
+                data = resp.json()
+
+            self._update_session(user_id, session_id=data.get("session_id", session_id))
+            return data.get("reply", "无回复")
+
+        except httpx.TimeoutException:
+            logger.error(f"Agent timeout for user {user_id}")
+            return "思考超时了，请稍后再试～"
+        except Exception as e:
+            logger.error(f"Agent error for user {user_id}: {e}")
+            return "AI 助手暂时不可用，请稍后再试～"
+
+    # ── Dify 模式（生产）─────────────────────────────
+
+    async def _chat_dify(self, user_id: str, message: str, machine_id: str = "") -> str:
+        """调用 Dify Chat API"""
+        session = self._get_session(user_id)
+        conversation_id = session.get("conversation_id") if session else None
 
         payload = {
             "inputs": {
@@ -68,10 +106,9 @@ class DifyClient:
                 resp.raise_for_status()
                 data = resp.json()
 
-            # 更新会话
             new_conv_id = data.get("conversation_id", "")
             if new_conv_id:
-                self._update_session(user_id, new_conv_id)
+                self._update_session(user_id, conversation_id=new_conv_id)
 
             answer = data.get("answer", "").strip()
             return answer if answer else "抱歉，我没有理解你的意思，可以换个方式问我吗？"
@@ -85,4 +122,4 @@ class DifyClient:
 
 
 # 全局单例
-dify = DifyClient()
+dify = BackendClient()
