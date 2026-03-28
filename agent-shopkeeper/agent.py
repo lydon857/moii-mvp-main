@@ -132,7 +132,9 @@ class ShopkeeperAgent:
             "stream": False,
         }
 
-        async with httpx.AsyncClient(timeout=OLLAMA_TIMEOUT) as client:
+        timeout = httpx.Timeout(connect=10, read=OLLAMA_TIMEOUT, write=10, pool=10)
+        transport = httpx.AsyncHTTPTransport()
+        async with httpx.AsyncClient(transport=transport, timeout=timeout) as client:
             resp = await client.post(
                 f"{OLLAMA_BASE_URL}/api/chat",
                 json=payload,
