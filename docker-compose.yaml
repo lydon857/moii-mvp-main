@@ -1706,6 +1706,23 @@ services:
     networks:
       - default
 
+  qq-adapter:
+    build:
+      context: ./qq-adapter
+      dockerfile: Dockerfile
+    container_name: 8claw-qq-adapter
+    restart: always
+    ports:
+      - "8006:8006"
+    environment:
+      CQHTTP_API: http://host.docker.internal:5700
+      DIFY_API_URL: http://api:5001/v1/chat-messages
+      DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
+      BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
+      ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
+    networks:
+      - default
+
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:
