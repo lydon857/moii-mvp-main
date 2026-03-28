@@ -1685,6 +1685,27 @@ services:
     networks:
       - default
 
+  agent-shopkeeper:
+    build:
+      context: ./agent-shopkeeper
+      dockerfile: Dockerfile
+    container_name: 8claw-agent-shopkeeper
+    restart: always
+    ports:
+      - "8005:8005"
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      BILLING_API: http://mock-api-billing:8001
+      MAINTENANCE_API: http://mock-api-maintenance:8002
+      MENU_API: http://mock-api-menu:8003
+      MEMORY_API: http://mock-api-memory:8004
+    depends_on:
+      - mock-api-billing
+      - mock-api-maintenance
+      - mock-api-menu
+    networks:
+      - default
+
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
   ssrf_proxy_network:

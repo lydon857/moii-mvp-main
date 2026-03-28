@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
 import { Sidebar, type NavItem } from "./sidebar";
+import { AiChatPanel } from "../chat/ai-chat-panel";
 
 const shopNavItems: NavItem[] = [
   { label: "仪表盘", href: "/dashboard", icon: "dashboard" },
@@ -17,6 +18,7 @@ export function ShopLayout() {
       <main className="ml-60 flex-1">
         <Outlet />
       </main>
+      <AiChatPanel />
     </div>
   );
 }
