@@ -1,0 +1,24 @@
+[package]
+name = "pclaw-desktop-pet"
+version = "0.1.0"
+description = "8PClaw 电竞桌面宠物"
+edition = "2021"
+
+default-run = "pclaw-desktop-pet"
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "pclaw-desktop-pet"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
