@@ -29,3 +29,4 @@ SESSION_TIMEOUT = int(os.getenv("SESSION_TIMEOUT", "1800"))  # 30 分钟无活�
 # ── 服务 ─────────────────────────────────────────────
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8006"))
+CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*").split(",")
