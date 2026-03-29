@@ -152,6 +152,44 @@ export default function SettingsPage() {
               </span>
             )}
           </div>
+
+          {/* 顾客引导页 — 配置保存后显示 */}
+          {qqConfig.botQQ && (
+            <div className="mt-5 rounded-xl bg-surface-low/80 border border-outline-variant/10 p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-on-surface">顾客引导页已生成</p>
+                  <p className="mt-0.5 text-[10px] text-on-surface-variant">
+                    把链接设为电脑桌面快捷方式，或打印二维码贴在桌面，顾客扫码即可添加 AI 助手
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      const url = `${QQ_ADAPTER_URL}/connect/${settings.name || "store_001"}`;
+                      navigator.clipboard.writeText(url);
+                      setQqMsg("链接已复制");
+                      setQqStatus("success");
+                      setTimeout(() => setQqStatus("idle"), 2000);
+                    }}
+                    className="rounded-lg bg-surface-mid px-3 py-1.5 text-xs font-medium text-on-surface hover:bg-surface-high transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[14px] mr-1 align-middle">content_copy</span>
+                    复制链接
+                  </button>
+                  <a
+                    href={`${QQ_ADAPTER_URL}/connect/${settings.name || "store_001"}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg bg-surface-mid px-3 py-1.5 text-xs font-medium text-primary hover:bg-surface-high transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[14px] mr-1 align-middle">open_in_new</span>
+                    预览
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 基本信息 */}
