@@ -17,8 +17,8 @@ const mockQQBots = [
   { store_id: "cq-guanyinqiao", store_name: "重庆·观音桥店", bot_qq: "3889001234", bot_name: "观观", allowed_groups: ["888001", "888002"], status: "enabled" as const, sessions: 12 },
   { store_id: "cq-jiefangbei", store_name: "重庆·解放碑店", bot_qq: "3889005678", bot_name: "碑碑", allowed_groups: ["888003"], status: "enabled" as const, sessions: 8 },
   { store_id: "cd-chunxi", store_name: "成都·春熙路店", bot_qq: "3889009012", bot_name: "熙熙", allowed_groups: ["888004"], status: "enabled" as const, sessions: 15 },
-  { store_id: "cq-shapingba", store_name: "重庆·沙坪坝店", bot_qq: "", bot_name: "", allowed_groups: [], status: "disabled" as const, sessions: 0 },
-  { store_id: "cq-nanping", store_name: "重庆·南坪店", bot_qq: "", bot_name: "", allowed_groups: [], status: "disabled" as const, sessions: 0 },
+  { store_id: "cq-shapingba", store_name: "重庆·沙坪坝店", bot_qq: "", bot_name: "", allowed_groups: [] as string[], status: "disabled" as const, sessions: 0 },
+  { store_id: "cq-nanping", store_name: "重庆·南坪店", bot_qq: "", bot_name: "", allowed_groups: [] as string[], status: "disabled" as const, sessions: 0 },
 ];
 
 interface EditingBot {
