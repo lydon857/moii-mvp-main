@@ -1,61 +1,24 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "8圈计费系统 API",
-    "description": "对接8圈计费系统：用户信息、余额查询、消费记录、套餐查询",
-    "version": "v3.0.0"
+    "title": "8圈计费系统 Adapter",
+    "description": "代理真实8圈计费接口，对Dify Agent暴露友好格式（分→元 + summary）",
+    "version": "v4.0.0"
   },
   "paths": {
-    "/v1/open/get_user_info": {
-      "post": {
-        "summary": "Get User Info",
-        "description": "获取用户信息（对齐8圈真实接口）。\n传入 site_id 和 user_card_md5，返回用户名、性别、会员等级、入住时间、优惠券列表。",
-        "operationId": "get_user_info_v1_open_get_user_info_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UserInfoRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/balance/{card_id}": {
+    "/api/balance/{paper_id}": {
       "get": {
         "summary": "Get Balance",
-        "description": "查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。",
-        "operationId": "get_balance_api_balance__card_id__get",
+        "description": "查询余额。Dify Agent 调用，自动分→元 + 生成 summary。",
+        "operationId": "get_balance_api_balance__paper_id__get",
         "parameters": [
           {
-            "name": "card_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Card Id"
+              "title": "Paper Id"
             }
           }
         ],
@@ -81,29 +44,19 @@
         }
       }
     },
-    "/api/consume/{card_id}": {
+    "/api/consume/{paper_id}": {
       "get": {
-        "summary": "Get Consume Records",
-        "description": "查询消费记录。返回最近N天的消费明细。",
-        "operationId": "get_consume_records_api_consume__card_id__get",
+        "summary": "Get Consume",
+        "description": "查询消费流水。Dify Agent 调用，自动分→元 + 时间戳→可读时间。",
+        "operationId": "get_consume_api_consume__paper_id__get",
         "parameters": [
           {
-            "name": "card_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Card Id"
-            }
-          },
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 7,
-              "title": "Days"
+              "title": "Paper Id"
             }
           },
           {
@@ -139,19 +92,29 @@
         }
       }
     },
-    "/api/package/{card_id}": {
+    "/api/package/{paper_id}": {
       "get": {
-        "summary": "Get Packages",
-        "description": "查询上网套餐和收费标准。",
-        "operationId": "get_packages_api_package__card_id__get",
+        "summary": "Get Package",
+        "description": "查询套餐。Dify Agent 调用，自动分→元 + 生成可读描述。",
+        "operationId": "get_package_api_package__paper_id__get",
         "parameters": [
           {
-            "name": "card_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "Card Id"
+              "title": "Paper Id"
+            }
+          },
+          {
+            "name": "area_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Area Id"
             }
           }
         ],
@@ -177,22 +140,101 @@
         }
       }
     },
-    "/api/session/{machine_id}": {
-      "get": {
-        "summary": "Get Current Session",
-        "description": "根据机器号查询当前上机用户。返回卡号、用户名、区域、时长、费率。",
-        "operationId": "get_current_session_api_session__machine_id__get",
-        "parameters": [
-          {
-            "name": "machine_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Machine Id"
+    "/queryBalance": {
+      "post": {
+        "summary": "Proxy Query Balance",
+        "description": "透传 8 圈 queryBalance 原始接口",
+        "operationId": "proxy_query_balance_queryBalance_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
             }
           }
-        ],
+        }
+      }
+    },
+    "/queryConsumeLog": {
+      "post": {
+        "summary": "Proxy Query Consume Log",
+        "description": "透传 8 圈 queryConsumeLog 原始接口",
+        "operationId": "proxy_query_consume_log_queryConsumeLog_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queryPackageList": {
+      "post": {
+        "summary": "Proxy Query Package List",
+        "description": "透传 8 圈 queryPackageList 原始接口",
+        "operationId": "proxy_query_package_list_queryPackageList_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -218,7 +260,7 @@
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "健康检查，DB模式下验证数据库连接。",
+        "description": "健康检查，同时验证 8 圈接口连通性",
         "operationId": "health_health_get",
         "responses": {
           "200": {
@@ -247,25 +289,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "UserInfoRequest": {
-        "properties": {
-          "site_id": {
-            "type": "string",
-            "title": "Site Id",
-            "default": "5009990074"
-          },
-          "user_card_md5": {
-            "type": "string",
-            "title": "User Card Md5",
-            "description": "用户标识，如 Y-D5C973214C71C17C2969D61D7A070914-UC"
-          }
-        },
-        "type": "object",
-        "required": [
-          "user_card_md5"
-        ],
-        "title": "UserInfoRequest"
       },
       "ValidationError": {
         "properties": {
