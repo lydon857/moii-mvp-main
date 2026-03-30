@@ -44,9 +44,9 @@
       }
     },
     "/api/machine/{machine_id}/report": {
-      "post": {
+      "get": {
         "summary": "Report Issue",
-        "description": "报障",
+        "description": "报障。传入 machine_id 和 reason（故障原因）。",
         "operationId": "report_issue",
         "parameters": [
           {
@@ -57,18 +57,18 @@
               "type": "string",
               "title": "Machine Id"
             }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReportRequest"
-              }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "未说明",
+              "title": "Reason"
             }
           }
-        },
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -92,9 +92,9 @@
       }
     },
     "/api/machine/{machine_id}/restart": {
-      "post": {
+      "get": {
         "summary": "Restart Machine",
-        "description": "重启请求",
+        "description": "重启请求。传入 machine_id 即可。",
         "operationId": "machine_restart",
         "parameters": [
           {
@@ -161,17 +161,6 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
-      },
-      "ReportRequest": {
-        "properties": {
-          "reason": {
-            "type": "string",
-            "title": "Reason",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "title": "ReportRequest"
       },
       "ValidationError": {
         "properties": {

@@ -115,11 +115,6 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="无盘系统 Mock API", lifespan=lifespan)
 
 
-# ── Request models ───────────────────────────────────────────────────────────
-class ReportRequest(BaseModel):
-    reason: str = ""
-
-
 # ── Endpoints ────────────────────────────────────────────────────────────────
 @app.get("/api/machine/{machine_id}", operation_id="machine_status")
 async def get_machine_status(machine_id: str):
@@ -153,37 +148,30 @@ async def get_machine_status(machine_id: str):
     }
 
 
-@app.post("/api/machine/{machine_id}/report", operation_id="report_issue")
-async def report_issue(machine_id: str, body: ReportRequest):
-    """报障"""
+@app.get("/api/machine/{machine_id}/report", operation_id="report_issue")
+async def report_issue(machine_id: str, reason: str = "未说明"):
+    """报障。传入 machine_id 和 reason（故障原因）。"""
     async with pool.acquire() as conn:
-        # Verify machine exists
         machine = await conn.fetchrow(
             "SELECT machine_id FROM pclaw_machines WHERE machine_id = $1", machine_id
         )
         if machine is None:
             raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
 
-        # Generate ticket_no: TK + date + 3-digit sequence
         today = datetime.now().strftime("%Y%m%d")
         prefix = f"TK{today}"
         last = await conn.fetchval(
             "SELECT ticket_no FROM pclaw_tickets WHERE ticket_no LIKE $1 ORDER BY ticket_no DESC LIMIT 1",
             f"{prefix}%",
         )
-        if last:
-            seq = int(last[-3:]) + 1
-        else:
-            seq = 1
+        seq = (int(last[-3:]) + 1) if last else 1
         ticket_no = f"{prefix}{seq:03d}"
 
-        # Insert ticket
         await conn.execute(
             """INSERT INTO pclaw_tickets (ticket_no, machine_id, reason, status)
                VALUES ($1, $2, $3, 'pending')""",
-            ticket_no, machine_id, body.reason,
+            ticket_no, machine_id, reason,
         )
-        # Update machine status
         await conn.execute(
             "UPDATE pclaw_machines SET status = 'reported', updated_at = NOW() WHERE machine_id = $1",
             machine_id,
@@ -195,14 +183,14 @@ async def report_issue(machine_id: str, body: ReportRequest):
         "success": True,
         "ticket_no": ticket_no,
         "machine_id": machine_id,
-        "reason": body.reason,
+        "reason": reason,
         "estimated_wait_minutes": wait_minutes,
     }
 
 
-@app.post("/api/machine/{machine_id}/restart", operation_id="machine_restart")
+@app.get("/api/machine/{machine_id}/restart", operation_id="machine_restart")
 async def restart_machine(machine_id: str):
-    """重启请求"""
+    """重启请求。传入 machine_id 即可。"""
     async with pool.acquire() as conn:
         machine = await conn.fetchrow(
             "SELECT machine_id FROM pclaw_machines WHERE machine_id = $1", machine_id
