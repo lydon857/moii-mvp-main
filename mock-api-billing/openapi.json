@@ -144,7 +144,7 @@
       "post": {
         "summary": "Proxy Query Balance",
         "description": "透传 8 圈 queryBalance 原始接口",
-        "operationId": "proxy_query_balance_queryBalance_post",
+        "operationId": "raw_balance",
         "requestBody": {
           "content": {
             "application/json": {
@@ -183,7 +183,7 @@
       "post": {
         "summary": "Proxy Query Consume Log",
         "description": "透传 8 圈 queryConsumeLog 原始接口",
-        "operationId": "proxy_query_consume_log_queryConsumeLog_post",
+        "operationId": "raw_consume",
         "requestBody": {
           "content": {
             "application/json": {
@@ -222,7 +222,7 @@
       "post": {
         "summary": "Proxy Query Package List",
         "description": "透传 8 圈 queryPackageList 原始接口",
-        "operationId": "proxy_query_package_list_queryPackageList_post",
+        "operationId": "raw_package",
         "requestBody": {
           "content": {
             "application/json": {
@@ -261,7 +261,7 @@
       "get": {
         "summary": "Health",
         "description": "健康检查，同时验证 8 圈接口连通性",
-        "operationId": "health_health_get",
+        "operationId": "health",
         "responses": {
           "200": {
             "description": "Successful Response",

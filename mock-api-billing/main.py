@@ -154,23 +154,23 @@ async def get_package(paper_id: str = "default", area_id: str = ""):
 
 # ── 8 圈原始接口透传（供调试/其他服务直接调用）────────
 
-@app.post("/queryBalance")
+@app.post("/queryBalance", operation_id="raw_balance")
 async def proxy_query_balance(body: dict):
     """透传 8 圈 queryBalance 原始接口"""
     return await call_fee_api("/queryBalance", body)
 
-@app.post("/queryConsumeLog")
+@app.post("/queryConsumeLog", operation_id="raw_consume")
 async def proxy_query_consume_log(body: dict):
     """透传 8 圈 queryConsumeLog 原始接口"""
     return await call_fee_api("/queryConsumeLog", body)
 
-@app.post("/queryPackageList")
+@app.post("/queryPackageList", operation_id="raw_package")
 async def proxy_query_package_list(body: dict):
     """透传 8 圈 queryPackageList 原始接口"""
     return await call_fee_api("/queryPackageList", body)
 
 
-@app.get("/health")
+@app.get("/health", operation_id="health")
 async def health():
     """健康检查，同时验证 8 圈接口连通性"""
     result = {"status": "ok", "service": "billing-adapter", "fee_api_host": FEE_API_HOST}
