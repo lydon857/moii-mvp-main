@@ -35,7 +35,7 @@ Skill（用户可感知的能力）
 │   ├── Dify LLM 节点（不走 Agent，不调 Tool）
 │   └── 数据来源: Dify Knowledge Base（游戏知识库）
 │
-└── 网吧FAQ Skill
+└── 电竞馆FAQ Skill
     ├── Dify Agent 节点（prompt + 路由）
     ├── 数据来源: Dify Knowledge Base（FAQ知识库）
     └── Custom Tool Provider: 8圈计费系统 API（复用 package_query）
@@ -48,7 +48,7 @@ Skill（用户可感知的能力）
 | Custom Tool Provider | 对接真实系统 | Mock 服务 | 端口 | OpenAPI Schema |
 |---------------------|-------------|-----------|------|----------------|
 | 8圈计费系统 API | 8 圈计费系统 | mock-api-billing | :8001 | `mock-api-billing/openapi.json` |
-| 无盘系统 API | 网吧无盘系统 | mock-api-maintenance | :8002 | `mock-api-maintenance/openapi.json` |
+| 无盘系统 API | 电竞馆无盘系统 | mock-api-maintenance | :8002 | `mock-api-maintenance/openapi.json` |
 | 菜单/商品系统 API | 收银/菜单系统 | mock-api-menu | :8003 | `mock-api-menu/openapi.json` |
 
 **为什么要拆？**
@@ -267,7 +267,7 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "{port}"]
 **Agent Prompt 编写规范:**
 
 ```markdown
-你是8圈网吧的{角色名}。
+你是8圈电竞馆的{角色名}。
 
 ## 职责
 {一句话描述这个 Agent 负责什么}
@@ -346,7 +346,7 @@ docker logs 8claw-mock-api-menu        2>&1 | grep "HTTP/1.1"
 | 故障报障 | `cls_fault` | 运维 Agent | `machine_status`, `report_issue`, `machine_restart` |
 | 美食饮品 | `cls_food` | 点单 Agent | `product_list`, `hot_products`, `create_order` |
 | 游戏推荐 | `cls_game` | LLM 节点 | 无（走知识库） |
-| 网吧 FAQ | `cls_faq` | FAQ Agent | `package_query`（复用计费 Provider） |
+| 电竞馆 FAQ | `cls_faq` | FAQ Agent | `package_query`（复用计费 Provider） |
 
 ---
 

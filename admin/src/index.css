@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: 'HarmonyOS Sans SC', sans-serif;
+  --color-background: #0c1322;
+  --color-foreground: #dce2f7;
+  --color-card: #191f2f;
+  --color-card-foreground: #dce2f7;
+  --color-primary: #c0c1ff;
+  --color-primary-foreground: #07006c;
+  --color-secondary: #d0bcff;
+  --color-secondary-foreground: #23005c;
+  --color-muted: #141b2b;
+  --color-muted-foreground: #c7c4d7;
+  --color-accent: #2e3545;
+  --color-accent-foreground: #dce2f7;
+  --color-destructive: #ffb4ab;
+  --color-border: rgba(70, 69, 84, 0.15);
+  --color-ring: #8083ff;
+
+  /* Synthetic Ether surface tokens */
+  --color-surface: #0c1322;
+  --color-surface-low: #141b2b;
+  --color-surface-mid: #191f2f;
+  --color-surface-high: #232a3a;
+  --color-surface-highest: #2e3545;
+  --color-surface-bright: #323949;
+  --color-surface-lowest: #070e1d;
+  --color-on-surface: #dce2f7;
+  --color-on-surface-variant: #c7c4d7;
+  --color-outline-variant: #464554;
+  --color-primary-container: #8083ff;
+  --color-tertiary: #adc6ff;
+  --color-tertiary-container: #4d8eff;
+  --color-error-container: #93000a;
+  --color-success: #4ade80;
+
+  /* Chart colors */
+  --color-chart-1: #c0c1ff;
+  --color-chart-2: #d0bcff;
+  --color-chart-3: #adc6ff;
+  --color-chart-4: #4d8eff;
+  --color-chart-5: #8083ff;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+}
+
+@layer base {
+  * {
+    border-color: rgba(70, 69, 84, 0.15);
+  }
+  body {
+    background-color: #0c1322;
+    color: #dce2f7;
+    font-family: 'HarmonyOS Sans SC', sans-serif;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer utilities {
+  .glass {
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(70, 69, 84, 0.15);
+  }
+  .primary-gradient {
+    background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
+  }
+  .gradient-text {
+    background: linear-gradient(to right, #c0c1ff, #d0bcff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .neon-glow {
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.15);
+  }
+  .neon-path {
+    position: relative;
+  }
+  .neon-path::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20%;
+    height: 1px;
+    background: linear-gradient(to right, #6366F1, #8B5CF6);
+  }
+}

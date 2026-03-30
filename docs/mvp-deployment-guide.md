@@ -222,9 +222,9 @@ sed -i 's/d55ea37f-6b13-4b77-9eb0-977b86a81664/你的memory工具ID/g' chatflow-
 
 2. **导入知识库：**
    - 知识库 → 创建知识库 "游戏推荐" → 导入 `knowledge-base/game/` 下所有 .md 文件
-   - 知识库 → 创建知识库 "网吧FAQ" → 导入 `knowledge-base/faq/` 下所有 .md 文件
+   - 知识库 → 创建知识库 "电竞馆FAQ" → 导入 `knowledge-base/faq/` 下所有 .md 文件
    - 回到 Chatflow → 游戏知识库检索节点 → 关联 "游戏推荐" 知识库
-   - FAQ知识库检索节点 → 关联 "网吧FAQ" 知识库
+   - FAQ知识库检索节点 → 关联 "电竞馆FAQ" 知识库
 
 3. **配置模型：**
    - 设置 → 模型供应商 → DeepSeek → 填入 API Key

@@ -19,7 +19,7 @@ related_docs: [scene_recommend.md, action_classic.md]
 - 开发商：CAPCOM
 - 平台：Steam
 - 适合人群：格斗游戏爱好者、街霸系列粉丝、想入门格斗的新玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：在线对战、本地双人对战
 - 付费说明：Steam买断制，有DLC角色包
 
@@ -51,7 +51,7 @@ related_docs: [scene_recommend.md, action_classic.md]
 - 开发商：Bandai Namco
 - 平台：Steam
 - 适合人群：3D格斗爱好者、铁拳系列粉丝、喜欢连招研究的硬核玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：在线对战、本地双人对战
 - 付费说明：Steam买断制，有DLC角色包
 
@@ -83,7 +83,7 @@ related_docs: [scene_recommend.md, action_classic.md]
 - 开发商：SNK
 - 平台：Steam
 - 适合人群：KOF系列粉丝、街机格斗怀旧玩家、喜欢组队格斗的玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：在线对战、本地双人对战
 - 付费说明：Steam买断制，有DLC角色包
 
@@ -115,7 +115,7 @@ related_docs: [scene_recommend.md, action_classic.md]
 - 开发商：NetherRealm Studios / Warner Bros.
 - 平台：Steam
 - 适合人群：喜欢血腥暴力风格的玩家、西方格斗游戏爱好者
-- 网吧热度：★★☆☆☆
+- 电竞馆热度：★★☆☆☆
 - 联机支持：在线对战、本地双人对战
 - 付费说明：Steam买断制，有DLC角色包
 
@@ -147,7 +147,7 @@ related_docs: [scene_recommend.md, action_classic.md]
 - 开发商：Arc System Works
 - 平台：Steam
 - 适合人群：动漫风格爱好者、喜欢视觉冲击的格斗玩家、摇滚音乐粉丝
-- 网吧热度：★★☆☆☆
+- 电竞馆热度：★★☆☆☆
 - 联机支持：在线对战、本地双人对战
 - 付费说明：Steam买断制，有DLC角色和额外故事包
 
@@ -179,7 +179,7 @@ related_docs: [scene_recommend.md, action_classic.md]
 - 开发商：Arc System Works
 - 平台：Steam
 - 适合人群：龙珠粉丝、动漫格斗爱好者、喜欢3v3组队对战的玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：在线对战、本地双人对战
 - 付费说明：Steam买断制，有大量DLC角色包
 

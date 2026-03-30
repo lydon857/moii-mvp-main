@@ -20,7 +20,7 @@ graph TB
         API["云端模型 API<br/>DeepSeek fallback"]
         DIST["统一分发通道<br/>版本检查 / 增量下载 / 签名校验"]
         DASH["数据看板<br/>对话日志汇总 / 用户行为分析"]
-        ADMIN["平台管理后台<br/>网吧接入 / 配置下发 / 灰度发布"]
+        ADMIN["平台管理后台<br/>电竞馆接入 / 配置下发 / 灰度发布"]
         DISTILL["模型蒸馏平台（V3）<br/>数据标注 / 小模型微调"]
 
         AC --> DIST
@@ -28,7 +28,7 @@ graph TB
         ADMIN --> DIST
     end
 
-    subgraph Local["🖥️ 本地节点（每家网吧一台服务器）"]
+    subgraph Local["🖥️ 本地节点（每家电竞馆一台服务器）"]
         direction TB
         subgraph Dify["Dify 平台（从云端拉取最新配置）"]
             direction TB
@@ -37,7 +37,7 @@ graph TB
             A2["故障报障 Agent"]
             A3["美食饮品 Agent"]
             A4["游戏推荐 Agent"]
-            A5["网吧 FAQ Agent"]
+            A5["电竞馆 FAQ Agent"]
             ROUTER --> A1 & A2 & A3 & A4 & A5
         end
 
@@ -69,7 +69,7 @@ graph TB
     end
 
     subgraph User["👤 用户接入"]
-        WIDGET["网吧桌面 Widget<br/>Dify WebApp 嵌入"]
+        WIDGET["电竞馆桌面 Widget<br/>Dify WebApp 嵌入"]
         QQ["QQ 机器人<br/>go-cqhttp / NapCat"]
     end
 
@@ -149,7 +149,7 @@ timeline
 
 ### 2.2 MVP 阶段（4 月，当前）
 
-**目标：** 5 家网吧独立运行，验证场景价值。
+**目标：** 5 家电竞馆独立运行，验证场景价值。
 
 **范围：**
 
@@ -169,7 +169,7 @@ timeline
 
 ```mermaid
 graph LR
-    subgraph Cafe["网吧服务器（独立部署）"]
+    subgraph Cafe["电竞馆服务器（独立部署）"]
         D["Dify + Ollama Qwen2.5-7B<br/>+ 云端 DeepSeek fallback"]
         AD["Adapter × 3"]
         KB["RAG 知识库<br/>本地 Weaviate"]
@@ -240,7 +240,7 @@ graph TB
 graph TB
     subgraph CloudKB["☁️ 通用层（云端管理，全国统一）"]
         G["游戏推荐库<br/>热门游戏 / 配置需求 / 评分"]
-        F["通用 FAQ<br/>网吧行业通用问答"]
+        F["通用 FAQ<br/>电竞馆行业通用问答"]
     end
 
     subgraph LocalKB["🖥️ 本店层（本地管理，各店独立）"]
@@ -274,7 +274,7 @@ graph TB
 
 ```mermaid
 graph LR
-    subgraph Cafes["各网吧本地节点"]
+    subgraph Cafes["各电竞馆本地节点"]
         CA["A店 日志采集"]
         CB["B店 日志采集"]
         CC["C店 日志采集"]
@@ -306,7 +306,7 @@ Web 管理界面，运营人员使用：
 
 | 功能 | 说明 | 优先级 |
 |------|------|--------|
-| 网吧列表管理 | 增删改查、在线状态 | P0 |
+| 电竞馆列表管理 | 增删改查、在线状态 | P0 |
 | 配置版本发布 | 选择版本 → 选择目标店 → 发布 | P0 |
 | 知识库内容编辑 | 在线编辑游戏库 / FAQ | P1 |
 | 数据看板查看 | 嵌入 Metabase 报表 | P1 |
@@ -353,8 +353,8 @@ graph LR
 |------|------|
 | A/B 测试框架 | 同一 Skill 的不同 Prompt 版本对比效果 |
 | 自动 Prompt 优化 | 基于用户反馈自动调整 Prompt |
-| 多租户 SaaS | 不同网吧品牌独立管理后台 |
-| 自定义 Skill 市场 | 网吧可自定义 / 安装第三方 Skill |
+| 多租户 SaaS | 不同电竞馆品牌独立管理后台 |
+| 自定义 Skill 市场 | 电竞馆可自定义 / 安装第三方 Skill |
 | 店长版 | 独立的店长管理 AI 助手（V2.0 方案书已提及） |
 
 ---

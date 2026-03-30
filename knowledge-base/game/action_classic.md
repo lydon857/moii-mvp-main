@@ -21,7 +21,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：Square Enix / PlatinumGames
 - 平台：Steam
 - 适合人群：剧情党、动作游戏爱好者、哲学思考者
-- 网吧热度：★★★★☆
+- 电竞馆热度：★★★★☆
 - 联机支持：单人游戏
 - 付费说明：Steam买断制
 
@@ -53,7 +53,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：CAPCOM
 - 平台：Steam
 - 适合人群：恐怖游戏爱好者、动作射击玩家、生化危机系列粉丝
-- 网吧热度：★★★★☆
+- 电竞馆热度：★★★★☆
 - 联机支持：单人游戏（佣兵模式单人）
 - 付费说明：Steam买断制，有DLC
 
@@ -85,7 +85,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：CAPCOM
 - 平台：Steam
 - 适合人群：恐怖游戏爱好者、喜欢解谜探索的玩家、生化危机系列粉丝
-- 网吧热度：★★★★☆
+- 电竞馆热度：★★★★☆
 - 联机支持：单人游戏
 - 付费说明：Steam买断制
 
@@ -117,7 +117,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：Atlus
 - 平台：Steam
 - 适合人群：日式RPG爱好者、动漫风格粉丝、喜欢深度剧情的玩家
-- 网吧热度：★★★★☆
+- 电竞馆热度：★★★★☆
 - 联机支持：单人游戏
 - 付费说明：Steam买断制
 
@@ -149,7 +149,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：Quantic Dream
 - 平台：Steam
 - 适合人群：剧情党、喜欢做选择的玩家、科幻爱好者
-- 网吧热度：★★★★☆
+- 电竞馆热度：★★★★☆
 - 联机支持：单人游戏
 - 付费说明：Steam买断制
 
@@ -181,7 +181,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：Respawn Entertainment / EA
 - 平台：Steam
 - 适合人群：星战粉丝、魂系lite爱好者、喜欢探索的玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：单人游戏
 - 付费说明：Steam买断制
 
@@ -213,7 +213,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：育碧（Ubisoft）
 - 平台：Steam / Ubisoft Connect
 - 适合人群：刺客信条系列粉丝、喜欢潜行游戏的玩家、中东历史文化爱好者
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：单人游戏
 - 付费说明：Steam / Ubisoft买断制
 
@@ -245,7 +245,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：Bethesda Game Studios
 - 平台：Steam
 - 适合人群：开放世界RPG爱好者、Mod爱好者、喜欢自由探索的玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：单人游戏（有Mod支持多人）
 - 付费说明：Steam买断制（推荐周年版/特别版）
 
@@ -277,7 +277,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 开发商：小岛秀夫 / Kojima Productions
 - 平台：Steam（PC）
 - 适合人群：喜欢独特玩法概念、小岛秀夫粉丝、享受孤独感和连接主题的玩家
-- 网吧热度：★★★☆☆
+- 电竞馆热度：★★★☆☆
 - 联机支持：异步在线联机（共享建筑和物资，不直接联机）
 - 付费说明：Steam 买断制（导演剪辑版包含额外内容）
 
@@ -294,7 +294,7 @@ related_docs: [scene_recommend.md, rpg_games.md]
 - 前几小时节奏较慢，坚持过第二章后世界完全打开会好很多
 - 善用在线功能，其他玩家修的路和建的桥能极大方便你的旅程
 - 规划路线很重要，出发前检查货物重量和目的地地形
-- 网吧体验时建议连续玩4小时以上才能感受到游戏的魅力
+- 电竞馆体验时建议连续玩4小时以上才能感受到游戏的魅力
 
 ### 配置要求
 - 推荐配置：CPU i7-8700 / 内存16GB / 显卡GTX1060

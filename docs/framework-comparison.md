@@ -17,7 +17,7 @@
 | 团队技术栈 | Python + FastAPI，无 LangChain 经验 |
 | 模型 | qwen2.5:7b（Ollama 本地），云端 API 做 Fallback |
 | 功能需求 | 5 个 Skill（计费、报障、点单、游戏推荐、FAQ） |
-| 部署环境 | 网吧本地服务器，Docker Compose |
+| 部署环境 | 电竞馆本地服务器，Docker Compose |
 
 ### 1.2 Dify 技术验证中暴露的问题
 
