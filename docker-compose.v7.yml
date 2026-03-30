@@ -26,8 +26,7 @@ services:
       - "8001:8001"
     environment:
       <<: *mock-db-env
-      REAL_API_HOST: ${REAL_API_HOST:-}
-      SITE_ID: ${SITE_ID:-5009990074}
+      FEE_API_HOST: ${FEE_API_HOST:-http://192.168.1.143:4544}
     depends_on:
       - db_postgres
 
