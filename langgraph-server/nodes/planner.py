@@ -1,0 +1,136 @@
+"""
+planner 节点 — 多步计划生成
+仅在 router 判定 intent=multi 或 confidence 较低需要拆解时触发。
+单一明确意图直接跳过 planner → executor。
+"""
+
+from __future__ import annotations
+
+import json
+
+from langchain_core.messages import HumanMessage
+
+from config import MAX_PLAN_STEPS
+from llm import get_llm
+from state import AgentState
+
+# ── 可用工具清单（给 LLM 参考） ──────────────────────────
+
+_TOOLS_DESC = """可用工具列表：
+- billing.balance(card_id): 查询余额
+- billing.consume(card_id, days?, limit?): 查询消费记录
+- billing.package(card_id): 查询套餐和收费标准
+- billing.session(machine_id): 查询机器上机状态
+- fault.status(machine_id): 查询机器运行状态
+- fault.report(machine_id, reason): 报告故障
+- fault.restart(machine_id): 远程重启机器
+- food.menu(): 获取完整菜单
+- food.hot(): 获取热销商品
+- food.order(card_id, items): 下单点餐
+- rag.game(query): 搜索游戏推荐知识库
+- rag.faq(query): 搜索网吧FAQ知识库
+- memory.get(user_id): 获取用户画像
+- memory.save_action(user_id, action_type, content?): 记录行为"""
+
+_PLANNER_SYSTEM = f"""你是8PClaw网吧AI助手的计划生成器。根据用户请求，生成一个有序的工具调用计划。
+
+{_TOOLS_DESC}
+
+规则：
+1. 每步一个工具调用，最多{MAX_PLAN_STEPS}步
+2. 如果某步依赖前一步的结果，在 depends_on 中标注
+3. 无依赖关系的步骤可以并行（相同 step 编号）
+4. 尽量精简，不要多余步骤
+
+输出严格JSON数组格式（不要输出其他内容）：
+[{{"step": 1, "action": "描述", "tool": "工具名", "args": {{"参数": "值"}}}}]
+
+上下文信息：
+- card_id: {{card_id}}
+- machine_id: {{machine_id}}
+
+示例：
+用户: "查余额再推荐个通宵游戏"
+card_id: "CARD001"
+→ [
+  {{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {{"card_id": "CARD001"}}}},
+  {{"step": 1, "action": "搜索通宵游戏推荐", "tool": "rag.game", "args": {{"query": "通宵玩什么游戏推荐"}}}},
+]
+
+用户: "看看PC003什么情况"
+machine_id: "PC003"
+→ [{{"step": 1, "action": "查询机器状态", "tool": "fault.status", "args": {{"machine_id": "PC003"}}}}]"""
+
+
+async def planner_node(state: AgentState) -> dict:
+    intent = state.get("intent", "")
+    card_id = state.get("card_id", "")
+    machine_id = state.get("machine_id", "")
+
+    # ── 单一意图：直接生成固定计划，不用 LLM ──
+    if intent != "multi":
+        plan = _make_simple_plan(intent, card_id, machine_id, state)
+        return {"plan": plan}
+
+    # ── 多意图：用 LLM 生成计划 ──
+    last_msg = ""
+    for msg in reversed(state.get("messages", [])):
+        if isinstance(msg, HumanMessage):
+            last_msg = msg.content
+            break
+
+    system_prompt = _PLANNER_SYSTEM.replace("{{card_id}}", card_id or "未知").replace(
+        "{{machine_id}}", machine_id or "未知"
+    )
+
+    llm = await get_llm(temperature=0.1, json_mode=True)
+
+    resp = await llm.ainvoke([
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": last_msg},
+    ])
+
+    try:
+        plan = json.loads(resp.content)
+        if not isinstance(plan, list):
+            plan = [plan]
+        # 截断过长计划
+        plan = plan[:MAX_PLAN_STEPS]
+    except (json.JSONDecodeError, ValueError):
+        # LLM 输出不合法，回退到 FAQ
+        plan = _make_simple_plan("faq", card_id, machine_id, state)
+
+    return {"plan": plan}
+
+
+def _make_simple_plan(
+    intent: str, card_id: str, machine_id: str, state: AgentState
+) -> list[dict]:
+    """单一意图的固定计划模板，无需 LLM"""
+
+    last_msg = ""
+    for msg in reversed(state.get("messages", [])):
+        if isinstance(msg, HumanMessage):
+            last_msg = msg.content
+            break
+
+    if intent == "billing":
+        if card_id:
+            return [{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {"card_id": card_id}}]
+        return []  # 无卡号，responder 会要求提供
+
+    elif intent == "fault":
+        if machine_id:
+            return [{"step": 1, "action": "查询机器状态", "tool": "fault.status", "args": {"machine_id": machine_id}}]
+        return []
+
+    elif intent == "food":
+        return [{"step": 1, "action": "获取菜单", "tool": "food.menu", "args": {}}]
+
+    elif intent == "game":
+        return [{"step": 1, "action": "搜索游戏推荐", "tool": "rag.game", "args": {"query": last_msg}}]
+
+    elif intent == "faq":
+        return [{"step": 1, "action": "搜索FAQ", "tool": "rag.faq", "args": {"query": last_msg}}]
+
+    return []

@@ -1,0 +1,57 @@
+"""
+8PClaw v8.1 — 多 Agent 协同编排图
+
+流程:
+  intake → router → dispatcher → aggregator → END
+                       │
+              ┌────────┴─────────┐
+              │ 并行分派多个Agent  │
+              │ billing_agent    │
+              │ fault_agent      │
+              │ food_agent       │
+              │ game_agent       │
+              │ faq_agent        │
+              └──────────────────┘
+
+与 v8.0 的区别:
+- v8.0: router → planner → executor(工具调用) → responder(LLM生成回复)
+  → 单执行器，按计划顺序调工具，最后统一生成回复
+- v8.1: router → dispatcher(分派Agent) → aggregator(融合结果)
+  → 每个 Agent 有独立的 ReAct 推理循环，自主决定调什么工具、调几次
+  → 多意图场景下多个 Agent 并行执行
+"""
+
+from __future__ import annotations
+
+from langgraph.graph import END, StateGraph
+
+from state import AgentState
+from nodes.intake import intake_node
+from nodes.router import router_node
+from nodes.dispatcher import dispatcher_node
+from nodes.aggregator import aggregator_node
+
+
+def build_graph() -> StateGraph:
+    """构建多 Agent 协同编排图"""
+
+    graph = StateGraph(AgentState)
+
+    # ── 添加节点 ──
+    graph.add_node("intake", intake_node)
+    graph.add_node("router", router_node)
+    graph.add_node("dispatcher", dispatcher_node)
+    graph.add_node("aggregator", aggregator_node)
+
+    # ── 线性边 ──
+    graph.set_entry_point("intake")
+    graph.add_edge("intake", "router")
+    graph.add_edge("router", "dispatcher")
+    graph.add_edge("dispatcher", "aggregator")
+    graph.add_edge("aggregator", END)
+
+    return graph
+
+
+# 编译后的可执行图（单例）
+compiled_graph = build_graph().compile()

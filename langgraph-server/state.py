@@ -1,0 +1,68 @@
+"""
+8PClaw v8 — LangGraph AgentState 定义
+替代 Dify 的 conversation_variables，提供完整的跨轮次状态管理
+"""
+
+from __future__ import annotations
+
+import operator
+from typing import Annotated, TypedDict
+
+from langchain_core.messages import BaseMessage
+from langgraph.graph.message import add_messages
+
+
+class PlanStep(TypedDict, total=False):
+    """单步计划"""
+    step: int
+    action: str          # 动作描述
+    tool: str            # 工具名 e.g. "billing.balance"
+    args: dict           # 工具参数
+    depends_on: list[int]  # 依赖的步骤序号（用于条件执行）
+
+
+class ToolResult(TypedDict, total=False):
+    """单个工具执行结果"""
+    step: int
+    tool: str
+    success: bool
+    data: dict
+    error: str
+
+
+class AgentState(TypedDict, total=False):
+    """
+    LangGraph 全局状态，所有节点共享读写。
+
+    对比 v7 Dify conversation_variables:
+    - card_id / machine_id / user_id / store_id → 直接对应
+    - last_intent → 直接对应
+    - user_memory → 直接对应
+    - 新增: intent, confidence, plan, tool_results（v7 无法做到）
+    """
+
+    # ── 消息历史（LangGraph 自动管理追加） ──
+    messages: Annotated[list[BaseMessage], add_messages]
+
+    # ── 用户上下文（跨轮次保持） ──
+    card_id: str
+    machine_id: str
+    user_id: str
+    store_id: str
+    user_memory: str          # 自然语言画像摘要，从 memory API 拉取
+
+    # ── 路由结果（每轮更新） ──
+    intent: str               # billing / fault / food / game / faq / multi / unknown
+    confidence: float         # 路由置信度 0~1
+    last_intent: str          # 上一轮意图，用于追问检测
+
+    # ── 规划与执行（每轮更新，兼容旧 planner+executor 模式） ──
+    plan: list[PlanStep]
+    tool_results: Annotated[list[ToolResult], operator.add]  # 追加模式
+
+    # ── 多 Agent 协同（v8.1 新增） ──
+    agent_results: list[dict]  # dispatcher 分派各 Agent 后的结果列表
+    # 每个元素: {"intent": str, "sub_query": str, "result": {"answer": str, "tool_calls": list, "success": bool}}
+
+    # ── 最终输出 ──
+    response: str             # aggregator/responder 生成的最终回复

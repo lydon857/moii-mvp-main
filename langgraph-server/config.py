@@ -1,0 +1,50 @@
+"""
+8PClaw v8 — 集中配置，所有参数从环境变量读取
+"""
+
+import os
+
+
+# ── LLM（主: 本地 Ollama，备: DeepSeek 云端） ─────────────
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.3"))
+
+# DeepSeek 云端兜底
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+
+# ── Dify RAG ────────────────────────────────────────────
+DIFY_API_BASE = os.getenv("DIFY_API_BASE", "http://nginx/v1")
+DIFY_DATASET_API_KEY = os.getenv("DIFY_DATASET_API_KEY", "")
+DIFY_GAME_KB_ID = os.getenv("DIFY_GAME_KB_ID", "")
+DIFY_FAQ_KB_ID = os.getenv("DIFY_FAQ_KB_ID", "")
+DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
+DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
+
+# ── Mock APIs ───────────────────────────────────────────
+BILLING_API_URL = os.getenv("BILLING_API_URL", "http://mock-api-billing:8001")
+MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://mock-api-maintenance:8002")
+MENU_API_URL = os.getenv("MENU_API_URL", "http://mock-api-menu:8003")
+MEMORY_API_URL = os.getenv("MEMORY_API_URL", "http://mock-api-memory:8004")
+
+# ── PostgreSQL (状态持久化) ──────────────────────────────
+DB_HOST = os.getenv("DB_HOST", "db_postgres")
+DB_PORT = int(os.getenv("DB_PORT", "5432"))
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "difyai123456")
+DB_NAME = os.getenv("DB_NAME", "dify")
+
+DB_URI = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+DB_URI_ASYNC = f"postgresql+asyncpg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+
+# ── Server ──────────────────────────────────────────────
+SERVER_HOST = os.getenv("SERVER_HOST", "0.0.0.0")
+SERVER_PORT = int(os.getenv("SERVER_PORT", "8100"))
+
+# ── 业务常量 ────────────────────────────────────────────
+PERSONA_NAME = "小八"
+MAX_PLAN_STEPS = 5
+ROUTER_CONFIDENCE_THRESHOLD = 0.7   # 低于此值触发 planner 或反问
+EXECUTOR_TIMEOUT = 10               # 单个工具调用超时秒数
