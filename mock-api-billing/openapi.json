@@ -10,7 +10,7 @@
       "get": {
         "summary": "Get Balance",
         "description": "查询余额。Dify Agent 调用，自动分→元 + 生成 summary。",
-        "operationId": "get_balance_api_balance__paper_id__get",
+        "operationId": "balance_query",
         "parameters": [
           {
             "name": "paper_id",
@@ -48,7 +48,7 @@
       "get": {
         "summary": "Get Consume",
         "description": "查询消费流水。Dify Agent 调用，自动分→元 + 时间戳→可读时间。",
-        "operationId": "get_consume_api_consume__paper_id__get",
+        "operationId": "consume_query",
         "parameters": [
           {
             "name": "paper_id",
@@ -96,7 +96,7 @@
       "get": {
         "summary": "Get Package",
         "description": "查询套餐。Dify Agent 调用，自动分→元 + 生成可读描述。",
-        "operationId": "get_package_api_package__paper_id__get",
+        "operationId": "package_query",
         "parameters": [
           {
             "name": "paper_id",

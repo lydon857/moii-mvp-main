@@ -51,7 +51,7 @@ async def call_fee_api(path: str, body: dict) -> dict:
 
 # ── Dify Agent 调用的接口（GET + summary）──────────────
 
-@app.get("/api/balance/{paper_id}")
+@app.get("/api/balance/{paper_id}", operation_id="balance_query")
 async def get_balance(paper_id: str):
     """查询余额。Dify Agent 调用，自动分→元 + 生成 summary。"""
     raw = await call_fee_api("/queryBalance", {"paper_id": paper_id})
@@ -78,7 +78,7 @@ async def get_balance(paper_id: str):
     }
 
 
-@app.get("/api/consume/{paper_id}")
+@app.get("/api/consume/{paper_id}", operation_id="consume_query")
 async def get_consume(paper_id: str, limit: int = 20):
     """查询消费流水。Dify Agent 调用，自动分→元 + 时间戳→可读时间。"""
     raw = await call_fee_api("/queryConsumeLog", {"paper_id": paper_id, "limit": limit})
@@ -113,7 +113,7 @@ async def get_consume(paper_id: str, limit: int = 20):
     }
 
 
-@app.get("/api/package/{paper_id}")
+@app.get("/api/package/{paper_id}", operation_id="package_query")
 async def get_package(paper_id: str = "default", area_id: str = ""):
     """查询套餐。Dify Agent 调用，自动分→元 + 生成可读描述。"""
     body = {}
