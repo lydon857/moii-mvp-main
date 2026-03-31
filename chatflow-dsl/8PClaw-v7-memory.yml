@@ -605,10 +605,10 @@ workflow:
               - 绝对不要用空字符串调工具！
 
               ## 你有这些工具
-              - 用户问余额/还剩多少/卡里有多少 → 调 get_balance_api_balance__card_id__get（传 card_id）
-              - 用户问消费记录/花了多少/今天消费 → 调 get_consume_records_api_consume__card_id__get（传 card_id）
-              - 用户问套餐/价格/通宵多少钱/充值优惠 → 调 get_packages_api_package__card_id__get（传 card_id，通用查询传"default"）
-              - 用户问当前谁在用某台机器/上机状态 → 调 get_current_session_api_session__machine_id__get（传 machine_id）
+              - 用户问余额/还剩多少/卡里有多少 → 调 balance_query（传 paper_id）
+              - 用户问消费记录/花了多少/今天消费 → 调 consume_query（传 paper_id）
+              - 用户问套餐/价格/通宵多少钱/充值优惠 → 调 package_query（传 paper_id，通用查询传"default"）
+              - 用户问当前谁在用某台机器/上机状态 → 调 session_query（传 machine_id）
               - 首轮对话且 user_memory 为空 → 调 get_user_memory 拉取用户画像
 
               ## 怎么回复
@@ -692,24 +692,21 @@ workflow:
               extra:
                 description: 查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。
               parameters:
-                card_id:
+                paper_id:
                   auto: 1
                   value: null
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询会员余额。返回总余额、网费余额、奖励余额、预计剩余时长。
-              tool_label: get_balance_api_balance__card_id__get
-              tool_name: get_balance_api_balance__card_id__get
+              tool_description: 查询会员余额（真实8圈接口）。传入paper_id，返回余额（元）、区域、summary。
+              tool_label: balance_query
+              tool_name: balance_query
               type: api
             - enabled: true
               extra:
-                description: 查询消费记录。返回最近N天的消费明细。
+                description: 查询消费流水（真实8圈接口）。传入paper_id，返回消费明细（元）、summary。
               parameters:
-                card_id:
-                  auto: 1
-                  value: null
-                days:
+                paper_id:
                   auto: 1
                   value: null
                 limit:
@@ -718,23 +715,23 @@ workflow:
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询消费记录。返回最近N天的消费明细。
-              tool_label: get_consume_records_api_consume__card_id__get
-              tool_name: get_consume_records_api_consume__card_id__get
+              tool_description: 查询消费流水（真实8圈接口）。传入paper_id，返回消费明细（元）、summary。
+              tool_label: consume_query
+              tool_name: consume_query
               type: api
             - enabled: true
               extra:
-                description: 查询上网套餐和收费标准。
+                description: 查询套餐列表（真实8圈接口）。传入paper_id，返回可用套餐（元）、summary。
               parameters:
-                card_id:
+                paper_id:
                   auto: 1
                   value: null
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询上网套餐和收费标准。
-              tool_label: get_packages_api_package__card_id__get
-              tool_name: get_packages_api_package__card_id__get
+              tool_description: 查询套餐列表（真实8圈接口）。传入paper_id，返回可用套餐（元）、summary。
+              tool_label: package_query
+              tool_name: package_query
               type: api
             - enabled: true
               extra:
@@ -747,8 +744,8 @@ workflow:
               provider_show_name: mock-api-billing
               settings: {}
               tool_description: 根据机器号查询当前上机用户。返回卡号、用户名、区域、时长、费率。
-              tool_label: get_current_session_api_session__machine_id__get
-              tool_name: get_current_session_api_session__machine_id__get
+              tool_label: session_query
+              tool_name: session_query
               type: api
         agent_strategy_label: ReAct
         agent_strategy_name: ReAct
@@ -1245,7 +1242,7 @@ workflow:
               {{#conversation.user_memory#}}
 
               ## 你有这些工具
-              - 问价格/套餐/包夜/通宵/收费 → 调 get_packages_api_package__card_id__get（card_id 填 "default"）
+              - 问价格/套餐/包夜/通宵/收费 → 调 package_query（paper_id 填 "default"）
               - 绝对不要问卡号！你是回答日常问题的，不是查个人余额的
 
               ## 回答优先级
@@ -1315,17 +1312,17 @@ workflow:
               type: api
             - enabled: true
               extra:
-                description: 查询上网套餐和收费标准。
+                description: 查询套餐列表（真实8圈接口）。传入paper_id，返回可用套餐（元）、summary。
               parameters:
-                card_id:
+                paper_id:
                   auto: 1
                   value: null
               provider_name: 21abb783-c9d2-434d-ba63-1c74feb27eb2
               provider_show_name: mock-api-billing
               settings: {}
-              tool_description: 查询上网套餐和收费标准。
-              tool_label: get_packages_api_package__card_id__get
-              tool_name: get_packages_api_package__card_id__get
+              tool_description: 查询套餐列表（真实8圈接口）。传入paper_id，返回可用套餐（元）、summary。
+              tool_label: package_query
+              tool_name: package_query
               type: api
         agent_strategy_label: FunctionCalling
         agent_strategy_name: function_calling
