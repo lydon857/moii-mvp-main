@@ -233,34 +233,51 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
 
 
 async def _dify_retrieve(dataset_id: str, query: str) -> dict:
-    """调用 Dify Dataset Retrieval API 做向量检索"""
+    """
+    调用 Dify Knowledge Base Retrieval API（POST /datasets/{id}/retrieve）。
+    参考文档：https://docs.dify.ai/api-reference/knowledge/retrieve-segments
+    """
     if not dataset_id or not DIFY_DATASET_API_KEY:
         return {"success": False, "error": "Dify KB 未配置 (dataset_id 或 api_key 为空)"}
 
     client = await get_client()
-    resp = await client.post(
-        f"{DIFY_API_BASE}/datasets/{dataset_id}/retrieve",
-        headers={"Authorization": f"Bearer {DIFY_DATASET_API_KEY}"},
-        json={
-            "query": query,
-            "retrieval_model": {
-                "search_method": "hybrid_search",
-                "reranking_enable": True,
-                "top_k": DIFY_RAG_TOP_K,
-                "score_threshold_enabled": True,
-                "score_threshold": DIFY_RAG_SCORE_THRESHOLD,
+    try:
+        resp = await client.post(
+            f"{DIFY_API_BASE}/datasets/{dataset_id}/retrieve",
+            headers={"Authorization": f"Bearer {DIFY_DATASET_API_KEY}"},
+            json={
+                "query": query[:250],  # 官方文档限制 maxLength: 250
+                "retrieval_model": {
+                    "search_method": "hybrid_search",
+                    "reranking_enable": False,  # 关闭 reranking（本地无 reranking 模型时）
+                    "top_k": DIFY_RAG_TOP_K,
+                    "score_threshold_enabled": True,
+                    "score_threshold": DIFY_RAG_SCORE_THRESHOLD,
+                },
             },
-        },
-    )
-    resp.raise_for_status()
+        )
+        resp.raise_for_status()
+    except Exception as e:
+        # RAG 降级：检索失败不阻塞主流程
+        return {"success": False, "error": f"Dify KB 检索失败: {str(e)[:200]}"}
+
     data = resp.json()
     records = data.get("records", [])
-    # 提取文本内容，拼接为上下文
+
     chunks = []
     for r in records:
         segment = r.get("segment", {})
         content = segment.get("content", "")
         score = r.get("score", 0)
+        doc_name = segment.get("document", {}).get("name", "")
         if content:
-            chunks.append({"content": content, "score": score})
+            chunks.append({
+                "content": content,
+                "score": round(score, 3),
+                "source": doc_name,
+            })
+
+    # 按分数排序
+    chunks.sort(key=lambda x: x["score"], reverse=True)
+
     return {"success": True, "data": {"chunks": chunks, "total": len(chunks)}}
