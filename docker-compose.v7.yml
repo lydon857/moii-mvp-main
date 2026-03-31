@@ -61,8 +61,8 @@ services:
     depends_on:
       - db_postgres
 
-  # 用户记忆服务（跨店画像 + 行为记录 + pgvector 语义检索预留）
-  # 表：pclaw_user_profiles / pclaw_user_actions / pclaw_conversation_summaries
+  # 用户画像服务（独立 pclaw 数据库，跨店画像+行为记录+会话管理）
+  # 表：users / user_profiles / user_sessions / user_actions / stores
   mock-api-memory:
     build:
       context: ./mock-api-memory
@@ -72,6 +72,10 @@ services:
     ports:
       - "8004:8004"
     environment:
-      <<: *mock-db-env
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: pclaw
     depends_on:
       - db_postgres

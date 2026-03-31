@@ -1,43 +1,61 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "8PClaw 用户记忆服务",
-    "version": "0.1.0"
+    "title": "8PClaw 用户画像服务",
+    "description": "独立 pclaw 数据库，跨店用户画像+行为记录+会话管理",
+    "version": "v2.0.0"
   },
   "paths": {
-    "/api/memory/{user_id}": {
+    "/api/user/init": {
+      "post": {
+        "summary": "Init User",
+        "description": "用户初始化。顾客打开 AI 助手时调用。\n- paper_id 存在 → 更新访问记录，加载画像\n- paper_id 不存在 → 创建用户+空画像\n- 创建新会话\n- 返回 user_memory（注入 Agent）",
+        "operationId": "user_init",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserInitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/user/{paper_id}": {
       "get": {
-        "summary": "Get User Memory",
-        "description": "拉取用户完整记忆：画像 + 最近行为 + 对话摘要。\n这是 Dify Chatflow 在对话开始时调用的核心接口。",
-        "operationId": "get_user_memory_api_memory__user_id__get",
+        "summary": "Get User",
+        "description": "获取用户完整信息+画像+最近会话。",
+        "operationId": "get_user",
         "parameters": [
           {
-            "name": "user_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "User Id"
-            }
-          },
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 30,
-              "title": "Days"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 10,
-              "title": "Limit"
+              "title": "Paper Id"
             }
           }
         ],
@@ -63,19 +81,19 @@
         }
       }
     },
-    "/api/memory/{user_id}/action": {
+    "/api/user/{paper_id}/action": {
       "post": {
         "summary": "Save Action",
-        "description": "保存一条用户行为。每次工具调用、点单、游戏推荐后触发。",
-        "operationId": "save_action_api_memory__user_id__action_post",
+        "description": "记录用户行为。Agent 完成操作后调用。",
+        "operationId": "save_action",
         "parameters": [
           {
-            "name": "user_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "User Id"
+              "title": "Paper Id"
             }
           }
         ],
@@ -111,19 +129,19 @@
         }
       }
     },
-    "/api/memory/{user_id}/summary": {
+    "/api/session/{session_id}/end": {
       "post": {
-        "summary": "Save Conversation Summary",
-        "description": "保存对话摘要。每次会话结束时调用。",
-        "operationId": "save_conversation_summary_api_memory__user_id__summary_post",
+        "summary": "End Session",
+        "description": "结束会话。对话结束时调用，保存摘要+更新画像。",
+        "operationId": "end_session",
         "parameters": [
           {
-            "name": "user_id",
+            "name": "session_id",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
-              "title": "User Id"
+              "type": "integer",
+              "title": "Session Id"
             }
           }
         ],
@@ -132,7 +150,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConversationSummaryInput"
+                "$ref": "#/components/schemas/SessionEndInput"
               }
             }
           }
@@ -159,19 +177,19 @@
         }
       }
     },
-    "/api/memory/{user_id}/profile": {
+    "/api/user/{paper_id}/profile": {
       "put": {
         "summary": "Update Profile",
-        "description": "手动更新用户画像。管理后台或训练服务调用。",
-        "operationId": "update_profile_api_memory__user_id__profile_put",
+        "description": "手动更新用户画像。",
+        "operationId": "update_profile",
         "parameters": [
           {
-            "name": "user_id",
+            "name": "paper_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
-              "title": "User Id"
+              "title": "Paper Id"
             }
           }
         ],
@@ -207,67 +225,10 @@
         }
       }
     },
-    "/api/memory/{user_id}/search": {
-      "get": {
-        "summary": "Search Memory",
-        "description": "基于关键词搜索用户记忆（后续升级为向量语义搜索）。",
-        "operationId": "search_memory_api_memory__user_id__search_get",
-        "parameters": [
-          {
-            "name": "user_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "User Id"
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Q"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "default": 5,
-              "title": "Limit"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/health": {
       "get": {
         "summary": "Health",
-        "operationId": "health_health_get",
+        "operationId": "health",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -291,13 +252,20 @@
             "default": ""
           },
           "session_id": {
-            "type": "string",
-            "title": "Session Id",
-            "default": ""
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
           },
           "action_type": {
             "type": "string",
-            "title": "Action Type"
+            "title": "Action Type",
+            "description": "game_play/order/query/complaint/chat"
           },
           "content": {
             "additionalProperties": true,
@@ -317,32 +285,6 @@
         ],
         "title": "ActionInput"
       },
-      "ConversationSummaryInput": {
-        "properties": {
-          "store_id": {
-            "type": "string",
-            "title": "Store Id",
-            "default": ""
-          },
-          "summary": {
-            "type": "string",
-            "title": "Summary"
-          },
-          "key_topics": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Key Topics",
-            "default": []
-          }
-        },
-        "type": "object",
-        "required": [
-          "summary"
-        ],
-        "title": "ConversationSummaryInput"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -358,17 +300,6 @@
       },
       "ProfileUpdate": {
         "properties": {
-          "nickname": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Nickname"
-          },
           "favorite_games": {
             "anyOf": [
               {
@@ -397,6 +328,20 @@
             ],
             "title": "Favorite Food"
           },
+          "preferred_genres": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Genres"
+          },
           "preferred_zone": {
             "anyOf": [
               {
@@ -418,6 +363,17 @@
               }
             ],
             "title": "Avg Group Size"
+          },
+          "preferred_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Time"
           },
           "communication_style": {
             "anyOf": [
@@ -443,10 +399,90 @@
               }
             ],
             "title": "Tags"
+          },
+          "skill_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Level"
           }
         },
         "type": "object",
         "title": "ProfileUpdate"
+      },
+      "SessionEndInput": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "key_topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Key Topics",
+            "default": []
+          },
+          "learned_preferences": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Learned Preferences",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "SessionEndInput"
+      },
+      "UserInitRequest": {
+        "properties": {
+          "paper_id": {
+            "type": "string",
+            "title": "Paper Id",
+            "description": "8圈用户标识"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name",
+            "default": ""
+          },
+          "store_id": {
+            "type": "string",
+            "title": "Store Id",
+            "default": ""
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name",
+            "default": ""
+          },
+          "account_level": {
+            "type": "integer",
+            "title": "Account Level",
+            "default": 0
+          },
+          "area_name": {
+            "type": "string",
+            "title": "Area Name",
+            "default": ""
+          },
+          "sex": {
+            "type": "integer",
+            "title": "Sex",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "paper_id"
+        ],
+        "title": "UserInitRequest"
       },
       "ValidationError": {
         "properties": {
