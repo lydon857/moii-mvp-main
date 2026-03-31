@@ -17,9 +17,9 @@ from state import AgentState
 # ── 可用工具清单（给 LLM 参考） ──────────────────────────
 
 _TOOLS_DESC = """可用工具列表：
-- billing.balance(card_id): 查询余额
-- billing.consume(card_id, days?, limit?): 查询消费记录
-- billing.package(card_id): 查询套餐和收费标准
+- billing.balance(paper_id): 查询余额（真实8圈接口，金额为元）
+- billing.consume(paper_id, limit?): 查询消费流水（真实8圈接口）
+- billing.package(paper_id): 查询套餐列表（真实8圈接口）
 - billing.session(machine_id): 查询机器上机状态
 - fault.status(machine_id): 查询机器运行状态
 - fault.report(machine_id, reason): 报告故障
@@ -28,7 +28,7 @@ _TOOLS_DESC = """可用工具列表：
 - food.hot(): 获取热销商品
 - food.order(card_id, items): 下单点餐
 - rag.game(query): 搜索游戏推荐知识库
-- rag.faq(query): 搜索网吧FAQ知识库
+- rag.faq(query): 搜索电竞馆FAQ知识库
 - memory.get(user_id): 获取用户画像
 - memory.save_action(user_id, action_type, content?): 记录行为"""
 
@@ -51,9 +51,9 @@ _PLANNER_SYSTEM = f"""你是8PClaw网吧AI助手的计划生成器。根据用�
 
 示例：
 用户: "查余额再推荐个通宵游戏"
-card_id: "CARD001"
+card_id: "Y-D5C973214C71C17C2969D61D7A070914-UC"
 → [
-  {{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {{"card_id": "CARD001"}}}},
+  {{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {{"paper_id": "Y-D5C973214C71C17C2969D61D7A070914-UC"}}}},
   {{"step": 1, "action": "搜索通宵游戏推荐", "tool": "rag.game", "args": {{"query": "通宵玩什么游戏推荐"}}}},
 ]
 
@@ -116,7 +116,7 @@ def _make_simple_plan(
 
     if intent == "billing":
         if card_id:
-            return [{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {"card_id": card_id}}]
+            return [{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {"paper_id": card_id}}]
         return []  # 无卡号，responder 会要求提供
 
     elif intent == "fault":

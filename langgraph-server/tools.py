@@ -45,16 +45,16 @@ TOOL_REGISTRY: dict[str, dict] = {
     # ── 计费 ──
     "billing.balance": {
         "description": "查询会员余额（总余额/网费/奖励/预计剩余时长）",
-        "required_args": ["card_id"],
+        "required_args": ["paper_id"],
     },
     "billing.consume": {
-        "description": "查询消费记录（最近N天的消费明细）",
-        "required_args": ["card_id"],
+        "description": "查询消费流水（真实8圈接口，金额已转元）",
+        "required_args": ["paper_id"],
         "optional_args": ["days", "limit"],
     },
     "billing.package": {
-        "description": "查询上网套餐和收费标准",
-        "required_args": ["card_id"],
+        "description": "查询套餐列表（真实8圈接口，金额已转元）",
+        "required_args": ["paper_id"],
     },
     "billing.session": {
         "description": "根据机器号查询当前上机状态",
@@ -121,7 +121,7 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
 
         # ── 计费 API ──
         if tool_name == "billing.balance":
-            resp = await client.get(f"{BILLING_API_URL}/api/balance/{args['card_id']}")
+            resp = await client.get(f"{BILLING_API_URL}/api/balance/{args['paper_id']}")
             resp.raise_for_status()
             return {"success": True, "data": resp.json()}
 
@@ -132,13 +132,13 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
             if "limit" in args:
                 params["limit"] = args["limit"]
             resp = await client.get(
-                f"{BILLING_API_URL}/api/consume/{args['card_id']}", params=params
+                f"{BILLING_API_URL}/api/consume/{args['paper_id']}", params=params
             )
             resp.raise_for_status()
             return {"success": True, "data": resp.json()}
 
         elif tool_name == "billing.package":
-            resp = await client.get(f"{BILLING_API_URL}/api/package/{args['card_id']}")
+            resp = await client.get(f"{BILLING_API_URL}/api/package/{args['paper_id']}")
             resp.raise_for_status()
             return {"success": True, "data": resp.json()}
 

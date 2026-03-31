@@ -1,0 +1,377 @@
+app:
+  description: 8PClaw v9.0 — Dify 做入口+知识库，LangGraph 全权编排。所有意图统一交给 LangGraph 5 个 ReAct
+    Agent 处理。
+  icon: 🧠
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 8PClaw-v9-langgraph
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables:
+  - description: 用户会员卡号，跨轮次保持
+    id: e65b5db7-acbe-4395-ab32-fc82631ccf77
+    name: card_id
+    selector:
+    - conversation
+    - card_id
+    value: ''
+    value_type: string
+  - description: 用户当前机器号，跨轮次保持
+    id: 4a9fed11-65f8-4101-ab1c-01e5435d51a4
+    name: machine_id
+    selector:
+    - conversation
+    - machine_id
+    value: ''
+    value_type: string
+  - description: 上一轮的意图分类结果
+    id: 83ae0b2e-fe9b-4145-8d79-8fde2f2a7570
+    name: last_intent
+    selector:
+    - conversation
+    - last_intent
+    value: ''
+    value_type: string
+  - description: 跨店统一用户ID
+    id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+    name: user_id
+    selector:
+    - conversation
+    - user_id
+    value: ''
+    value_type: string
+  - description: 用户画像摘要
+    id: b2c3d4e5-f6a7-8901-bcde-f12345678901
+    name: user_memory
+    selector:
+    - conversation
+    - user_memory
+    value: ''
+    value_type: string
+  - description: 当前门店ID
+    id: c3d4e5f6-a7b8-9012-cdef-123456789012
+    name: store_id
+    selector:
+    - conversation
+    - store_id
+    value: ''
+    value_type: string
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 20
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        single_chunk_attachment_limit: 10
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: '嘿！欢迎来 8PClaw 😎 我是小八，你的网吧搭子。
+
+      一个人来还是跟朋友一起？想玩啥我帮你推荐，渴了饿了也可以找我～'
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - 和朋友开黑玩什么好
+    - 来杯可乐
+    - 通宵多少钱
+    - 电脑有点卡
+    - 推荐个游戏
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+      id: e_start_to_code
+      source: node_start
+      sourceHandle: source
+      target: node_context
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: agent
+      id: e_code_to_agent
+      source: node_context
+      sourceHandle: source
+      target: node_langgraph
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_to_answer
+      source: node_langgraph
+      sourceHandle: source
+      target: node_answer
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - label: 机器号
+          max_length: 20
+          options: []
+          required: false
+          type: text-input
+          variable: machine_id
+        - label: 会员卡号
+          max_length: 20
+          options: []
+          required: false
+          type: text-input
+          variable: card_id
+        - label: 用户名
+          max_length: 50
+          options: []
+          required: false
+          type: text-input
+          variable: username
+        - label: 用户ID(跨店)
+          max_length: 128
+          options: []
+          required: false
+          type: text-input
+          variable: user_id
+        - label: 门店ID
+          max_length: 64
+          options: []
+          required: false
+          type: text-input
+          variable: store_id
+      height: 213
+      id: node_start
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "\ndef main(query: str, card_id: str, machine_id: str,\n         user_id:\
+          \ str, store_id: str, user_memory: str,\n         conv_card_id: str, conv_machine_id:\
+          \ str, conv_user_id: str, conv_store_id: str) -> dict:\n    # 合并: 优先输入参数，其次会话变量\n\
+          \    eff_card = (card_id or '').strip() or (conv_card_id or '').strip()\n\
+          \    eff_machine = (machine_id or '').strip() or (conv_machine_id or '').strip()\n\
+          \    eff_user = (user_id or '').strip() or (conv_user_id or '').strip()\n\
+          \    eff_store = (store_id or '').strip() or (conv_store_id or '').strip()\n\
+          \    eff_memory = (user_memory or '').strip()\n\n    # 把上下文拼进 enriched_query，LangGraph\
+          \ 从 query 中解析\n    parts = [query]\n    ctx = []\n    if eff_card:\n   \
+          \     ctx.append(f'card_id={eff_card}')\n    if eff_machine:\n        ctx.append(f'machine_id={eff_machine}')\n\
+          \    if eff_user:\n        ctx.append(f'user_id={eff_user}')\n    if eff_store:\n\
+          \        ctx.append(f'store_id={eff_store}')\n    if eff_memory:\n     \
+          \   ctx.append(f'user_memory={eff_memory}')\n    if ctx:\n        parts.append('[上下文:\
+          \ ' + ', '.join(ctx) + ']')\n\n    return {\n        'enriched_query': '\
+          \ '.join(parts),\n        'effective_card_id': eff_card,\n        'effective_machine_id':\
+          \ eff_machine,\n    }\n"
+        code_language: python3
+        desc: 把 card_id/machine_id 等上下文拼入 query，确保 LangGraph 能拿到
+        outputs:
+          effective_card_id:
+            children: null
+            type: string
+          effective_machine_id:
+            children: null
+            type: string
+          enriched_query:
+            children: null
+            type: string
+        selected: false
+        title: 拼接上下文
+        type: code
+        variables:
+        - value_selector:
+          - sys
+          - query
+          variable: query
+        - value_selector:
+          - node_start
+          - card_id
+          variable: card_id
+        - value_selector:
+          - node_start
+          - machine_id
+          variable: machine_id
+        - value_selector:
+          - node_start
+          - user_id
+          variable: user_id
+        - value_selector:
+          - node_start
+          - store_id
+          variable: store_id
+        - value_selector:
+          - conversation
+          - user_memory
+          variable: user_memory
+        - value_selector:
+          - conversation
+          - card_id
+          variable: conv_card_id
+        - value_selector:
+          - conversation
+          - machine_id
+          variable: conv_machine_id
+        - value_selector:
+          - conversation
+          - user_id
+          variable: conv_user_id
+        - value_selector:
+          - conversation
+          - store_id
+          variable: conv_store_id
+      height: 96
+      id: node_context
+      position:
+        x: 424
+        y: 282
+      positionAbsolute:
+        x: 424
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: 你是 8PClaw 网吧 AI 助手。收到消息后直接调用 multi_agent_run 工具，把 enriched_query
+              传给 query 参数即可。工具返回什么你就回复什么，不要修改。
+          maximum_iterations:
+            type: constant
+            value: 3
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#node_context.enriched_query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 全能 Agent 编排。传入用户消息（含上下文），自动识别意图、分派 Agent、返回回复。query 参数已包含
+                  card_id 等上下文信息。
+              parameters:
+                query:
+                  auto: 1
+                  value: null
+              provider_name: langgraph-mcp-server
+              provider_show_name: LangGraph
+              settings: {}
+              tool_description: 全能 Agent 编排。传入用户消息（含上下文），自动识别意图、分派 Agent、返回回复。
+              tool_label: multi_agent_run
+              tool_name: multi_agent_run
+              type: mcp
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        plugin_unique_identifier: langgenius/agent:0.0.33@fb9f8a19f25e22e0eefb8b62241c004fe237f00f015b4e1b653be2fd6bbac2e9
+        selected: false
+        title: 小八（LangGraph）
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_langgraph
+      position:
+        x: 768
+        y: 282
+      positionAbsolute:
+        x: 768
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_langgraph.text#}}'
+        desc: LangGraph 处理结果
+        selected: false
+        title: 回复
+        type: answer
+      height: 131
+      id: node_answer
+      position:
+        x: 1112
+        y: 282
+      positionAbsolute:
+        x: 1112
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: -14.399999999999977
+      y: 338.5
+      zoom: 0.8
+  rag_pipeline_variables: []
