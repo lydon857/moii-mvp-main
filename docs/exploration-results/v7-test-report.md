@@ -1,6 +1,6 @@
 # 8PClaw v7.0 测试报告
 
-> **日期:** 2026-03-27 | **API Key:** app-fiMCvvR5V9CO91jyRv6oPd9Y
+> **日期:** 2026-03-27 | **API Key:** <YOUR_DIFY_API_KEY>
 > **模型:** DeepSeek Chat (云端) | **数据源:** PostgreSQL (Mock 种子数据)
 > **测试脚本:** scripts/test_v7_api.py
 

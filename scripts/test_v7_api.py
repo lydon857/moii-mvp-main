@@ -15,7 +15,7 @@ import urllib.request
 for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"):
     os.environ.pop(k, None)
 
-API_KEY = os.environ.get("DIFY_API_KEY", "app-fiMCvvR5V9CO91jyRv6oPd9Y")
+API_KEY = os.environ.get("DIFY_API_KEY", "")
 BASE_URL = os.environ.get("DIFY_API_BASE", "http://localhost/v1")
 
 

@@ -2,7 +2,7 @@
 
 > **日期:** 2026-03-30 | **架构:** Dify(入口+KB) → MCP → LangGraph(5 ReAct Agent)
 > **LLM:** DeepSeek 云端优先，Ollama 本地兜底
-> **Dify API Key:** app-aWPoiOoCNgMOHwiOI9kCQAND
+> **Dify API Key:** <YOUR_DIFY_API_KEY>
 > **测试脚本:** scripts/test_v9_api.py
 
 ---

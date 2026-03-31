@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -34,13 +35,28 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localhost").split(",")
+API_AUTH_TOKEN = os.getenv("LANGGRAPH_API_TOKEN", "")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    """简单 Bearer Token 认证，health 端点免认证"""
+    if request.url.path in ("/health", "/docs", "/openapi.json"):
+        return await call_next(request)
+    if API_AUTH_TOKEN:
+        auth = request.headers.get("Authorization", "")
+        if not auth.startswith("Bearer ") or auth[7:] != API_AUTH_TOKEN:
+            return JSONResponse({"error": "Unauthorized"}, status_code=401)
+    return await call_next(request)
 
 
 # ── MCP 路由 ──────────────────────────────────────────────

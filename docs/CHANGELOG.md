@@ -59,7 +59,7 @@
 | Mock API | `mock-api-billing/` `mock-api-maintenance/` `mock-api-menu/` `mock-api-memory/` |
 | 知识库 | `knowledge-base/game/`(11文件) + `knowledge-base/faq/`(13文件) |
 | 部署指南 | `docs/mvp-deployment-guide.md` |
-| API Key | `app-fiMCvvR5V9CO91jyRv6oPd9Y` |
+| API Key | `<YOUR_DIFY_API_KEY>` |
 
 ### 已知问题
 | 问题 | 优先级 |
