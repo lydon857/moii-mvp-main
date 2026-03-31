@@ -812,12 +812,6 @@ workflow:
           maximum_iterations:
             type: constant
             value: 5
-          mcp_servers_config:
-            type: constant
-            value: "{\n  \"server_name1\": {\n    \"transport\": \"sse\",\n    \"\
-              url\": \"http://127.0.0.1:8000/sse\"\n  }, \n  \"server_name2\": {\n\
-              \    \"transport\": \"streamable_http\",\n    \"url\": \"http://127.0.0.1:8000/mcp\"\
-              \n  }\n}"
           model:
             type: constant
             value:
@@ -938,14 +932,14 @@ workflow:
               tool_label: get_user_memory
               tool_name: get_user_memory
               type: api
-        agent_strategy_label: FunctionCalling (支持 MCP 工具)
-        agent_strategy_name: mcp_sse_function_calling
-        agent_strategy_provider_name: junjiem/mcp_see_agent/mcp_see_agent
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
         meta:
-          minimum_dify_version: null
-          version: 0.0.1
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
         output_schema: {}
-        plugin_unique_identifier: junjiem/mcp_see_agent:0.2.4@82caf96890992e9dec2c43c3fac82bfce8bd18a41de7c2b6948151b2d7f7b7a2
+        plugin_unique_identifier: langgenius/agent:0.0.33@fb9f8a19f25e22e0eefb8b62241c004fe237f00f015b4e1b653be2fd6bbac2e9
         selected: false
         title: 运维Agent
         tool_node_version: '2'
