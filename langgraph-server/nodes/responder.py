@@ -68,20 +68,42 @@ async def responder_node(state: AgentState) -> dict:
         for tr in tool_results:
             tool = tr.get("tool", "")
             if tr.get("success"):
-                data_str = json.dumps(tr.get("data", {}), ensure_ascii=False, default=str)
-                # 截断过长数据
-                if len(data_str) > 1000:
-                    data_str = data_str[:1000] + "..."
-                context_parts.append(f"  [{tool}] 成功: {data_str}")
+                data = tr.get("data", {})
+                # 优先用 summary 字段（Adapter 生成的自然语言摘要）
+                summary = data.get("summary", "")
+                if summary:
+                    context_parts.append(f"  [{tool}] {summary}")
+                else:
+                    data_str = json.dumps(data, ensure_ascii=False, default=str)
+                    if len(data_str) > 800:
+                        data_str = data_str[:800] + "..."
+                    context_parts.append(f"  [{tool}] 成功: {data_str}")
+
+                # 特殊状态标注（让 LLM 知道具体情况）
+                if data.get("online") is False:
+                    context_parts.append(f"  ⚠️ 注意：用户当前不在线，需要先上机才能查余额。这不是系统故障，是业务状态。")
+                if data.get("found") is False:
+                    context_parts.append(f"  ⚠️ 注意：用户不存在，可能卡号输错了。引导用户确认卡号。")
             else:
-                context_parts.append(f"  [{tool}] 失败: {tr.get('error', '未知错误')}")
+                error = tr.get("error", "未知错误")
+                # 区分系统故障和业务异常
+                if "连接失败" in error or "超时" in error or "Connection" in error:
+                    context_parts.append(f"  [{tool}] ❌ 系统故障: {error}")
+                    context_parts.append(f"  → 建议告诉用户：系统暂时有点问题，可以去前台处理")
+                elif "不在线" in error or "not found" in error or "不存在" in error:
+                    context_parts.append(f"  [{tool}] ⚠️ 业务状态: {error}")
+                    context_parts.append(f"  → 这不是故障，是正常的业务限制。向用户解释原因即可。")
+                else:
+                    context_parts.append(f"  [{tool}] 失败: {error}")
     else:
         if intent == "billing" and not card_id:
-            context_parts.append("提示: 用户没有提供卡号，需要询问")
+            context_parts.append("提示: 用户没有提供卡号(paper_id)，用自然语言询问")
         elif intent == "fault" and not machine_id:
-            context_parts.append("提示: 用户没有提供机器号，需要询问")
+            context_parts.append("提示: 用户没有提供机器号，问一下机器号在显示器右下角")
+        elif intent in ("game", "faq"):
+            context_parts.append("提示: 无工具结果，用你的知识回答")
         else:
-            context_parts.append("提示: 无工具调用结果")
+            context_parts.append("提示: 无工具调用结果，尝试用已知信息回答或引导用户提供更多信息")
 
     context = "\n".join(context_parts)
 
