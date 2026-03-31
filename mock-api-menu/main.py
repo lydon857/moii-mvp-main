@@ -117,7 +117,7 @@ def _format_products(products: list[dict]) -> str:
 
 # ── API 端点 ────────────────────────────────────────────
 
-@app.get("/api/products")
+@app.get("/api/products", operation_id="product_list")
 async def product_list(category: str = "all"):
     """
     商品列表，按分类过滤。category 传 all 返回全部。
@@ -142,7 +142,7 @@ async def product_list(category: str = "all"):
     }
 
 
-@app.get("/api/products/hot")
+@app.get("/api/products/hot", operation_id="hot_products")
 async def hot_products(category: str = "all"):
     """
     热销商品，按分类过滤。category 传 all 返回全部热销。
@@ -173,7 +173,7 @@ class OrderRequest(BaseModel):
     seat_no: str = ""
 
 
-@app.post("/api/order")
+@app.post("/api/order", operation_id="create_order")
 async def create_order(order: OrderRequest):
     """
     下单点餐。创建订单 + 扣减余额 + 记录消费。

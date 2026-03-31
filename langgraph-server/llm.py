@@ -95,21 +95,21 @@ async def get_llm(
 ) -> BaseChatModel:
     """
     获取 LLM 实例。策略:
-    1. 优先尝试本地 Ollama
-    2. Ollama 不可用 → 使用 DeepSeek 云端（需要 DEEPSEEK_API_KEY）
-    3. 都不可用 → 抛异常
+    1. 优先 DeepSeek 云端（速度快、质量高）
+    2. DeepSeek 不可用 → 本地 Ollama 兜底
+    3. 都不可用 → 强制尝试 Ollama
     """
-    # 优先 Ollama
-    if await _check_ollama():
-        return _get_ollama_llm(temperature=temperature, json_mode=json_mode)
-
-    # 兜底 DeepSeek
+    # 优先 DeepSeek 云端
     if DEEPSEEK_API_KEY:
-        logger.info("🔄 使用 DeepSeek 云端兜底")
         return _get_deepseek_llm(temperature=temperature, json_mode=json_mode)
 
-    # 都不行，仍然尝试 Ollama（可能刚启动还没探测到）
-    logger.warning("⚠️ Ollama 和 DeepSeek 均不可用，强制尝试 Ollama")
+    # 兜底 Ollama 本地
+    if await _check_ollama():
+        logger.info("🔄 DeepSeek 未配置，使用本地 Ollama 兜底")
+        return _get_ollama_llm(temperature=temperature, json_mode=json_mode)
+
+    # 都不行，强制尝试 Ollama
+    logger.warning("⚠️ DeepSeek 和 Ollama 均不可用，强制尝试 Ollama")
     return _get_ollama_llm(temperature=temperature, json_mode=json_mode)
 
 

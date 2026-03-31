@@ -44,6 +44,8 @@ _FOLLOWUP_KW = [
     "要等多久", "好了吗", "修好了", "怎么还没", "进度", "还要多久",
     "然后呢", "记录呢", "套餐呢", "还有呢", "就这些",
     "确认", "好的", "需要", "要的", "对", "是的", "嗯", "行", "可以",
+    "个人", "那个", "第一个", "第二个", "都行", "随便",
+    "看看", "换一个", "其他的", "还有别的",
 ]
 
 # ── LLM Router Prompt ────────────────────────────────────
@@ -86,27 +88,43 @@ async def router_node(state: AgentState) -> dict:
                 matched_intents.append(intent)
                 break
 
-    # 单一意图命中 → 高置信度直接返回
-    if len(matched_intents) == 1:
-        return {
-            "intent": matched_intents[0],
-            "confidence": 0.95,
-        }
-
     # 多意图命中 → 标记为 multi
     if len(matched_intents) > 1:
         return {
             "intent": "multi",
             "confidence": 0.85,
-            "plan": [],  # planner 会填充
         }
 
-    # 追问检测
-    for kw in _FOLLOWUP_KW:
-        if kw in q and last_intent:
+    # 单一意图命中，但检查是否有连接词暗示多意图
+    if len(matched_intents) == 1:
+        multi_connectors = [
+            "再", "还有", "另外", "顺便", "然后", "同时",
+            "对了", "还要", "还想", "以及", "并且",
+            "...的话", "如果", "够的话",
+        ]
+        has_connector = any(c in q for c in multi_connectors)
+        if has_connector and len(q) > 15:
+            # 有连接词且消息较长 → 可能是多意图，交给 LLM 判断
+            pass  # 落入阶段2 LLM 分类
+        else:
+            return {
+                "intent": matched_intents[0],
+                "confidence": 0.95,
+            }
+
+    # 追问检测（增强：短消息+数量回复也算追问）
+    if last_intent:
+        for kw in _FOLLOWUP_KW:
+            if kw in q:
+                return {
+                    "intent": last_intent,
+                    "confidence": 0.8,
+                }
+        # 短消息兜底：<=15字且有上轮意图，大概率是追问（如"4个人""射击类""便宜的"）
+        if len(q) <= 15:
             return {
                 "intent": last_intent,
-                "confidence": 0.8,
+                "confidence": 0.75,
             }
 
     # ── 阶段2: LLM 分类 ──

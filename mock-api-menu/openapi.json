@@ -9,7 +9,7 @@
       "get": {
         "summary": "Product List",
         "description": "商品列表，按分类过滤。category 传 all 返回全部。\noperationId: product_list",
-        "operationId": "product_list_api_products_get",
+        "operationId": "product_list",
         "parameters": [
           {
             "name": "category",
@@ -48,7 +48,7 @@
       "get": {
         "summary": "Hot Products",
         "description": "热销商品，按分类过滤。category 传 all 返回全部热销。\noperationId: hot_products",
-        "operationId": "hot_products_api_products_hot_get",
+        "operationId": "hot_products",
         "parameters": [
           {
             "name": "category",
@@ -87,7 +87,7 @@
       "post": {
         "summary": "Create Order",
         "description": "下单点餐。创建订单 + 扣减余额 + 记录消费。\noperationId: create_order",
-        "operationId": "create_order_api_order_post",
+        "operationId": "create_order",
         "requestBody": {
           "content": {
             "application/json": {
@@ -220,7 +220,7 @@
   "servers": [
     {
       "url": "http://mock-api-menu:8003",
-      "description": "Docker 内网"
+      "description": "mock-api-menu"
     }
   ]
 }

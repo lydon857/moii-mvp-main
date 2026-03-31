@@ -18,13 +18,13 @@ services:
     environment:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
-      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-sk-62a2d17525884b60a51324c528a4ae49}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       DIFY_API_BASE: http://nginx/v1
-      DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
-      DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-}
-      DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
+      DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-dataset-Qqbzwwn0OitKxElgy3MTZuEt}
+      DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-dcd1ddf9-6763-4014-8258-a3ef26b55a1e}
+      DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-08542f18-dd3b-4000-b5f9-57145d0137da}
       BILLING_API_URL: http://mock-api-billing:8001
       MAINTENANCE_API_URL: http://mock-api-maintenance:8002
       MENU_API_URL: http://mock-api-menu:8003
