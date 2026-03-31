@@ -14,6 +14,9 @@ from pydantic import BaseModel, Field
 
 from config import SERVER_HOST, SERVER_PORT
 from dify_compat import handle_chat_blocking, handle_chat_streaming
+from conversation_store import learn_from_session, get_conversation_history, close_pool as close_conv_pool
+from mcp_server import router as mcp_router
+from mcp_sse import router as mcp_sse_router
 from tools import close_client
 
 
@@ -21,6 +24,7 @@ from tools import close_client
 async def lifespan(app: FastAPI):
     yield
     await close_client()
+    await close_conv_pool()
 
 
 app = FastAPI(
@@ -37,6 +41,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ── MCP 路由 ──────────────────────────────────────────────
+app.include_router(mcp_router)       # REST 风格 MCP (/mcp/tools, /mcp/tools/call)
+app.include_router(mcp_sse_router)   # 标准 MCP SSE 协议 (/sse, /messages)
 
 
 # ── 请求模型 ─────────────────────────────────────────────
@@ -78,6 +87,28 @@ async def chat_messages(req: ChatRequest):
 
 
 # ── 健康检查 ─────────────────────────────────────────────
+
+@app.post("/v1/session/{session_id}/learn")
+async def session_learn(session_id: int, paper_id: str = ""):
+    """
+    会话结束时触发画像学习。
+    从对话历史中提取用户偏好，增量更新 user_profiles。
+    """
+    if not paper_id:
+        return JSONResponse({"error": "paper_id 必填"}, status_code=400)
+    try:
+        result = await learn_from_session(session_id, paper_id)
+        return result
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+
+@app.get("/v1/session/{session_id}/history")
+async def session_history(session_id: int):
+    """获取会话对话历史"""
+    messages = await get_conversation_history(session_id)
+    return {"session_id": session_id, "messages": messages, "count": len(messages)}
+
 
 @app.get("/health")
 async def health():

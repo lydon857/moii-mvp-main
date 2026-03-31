@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage
 
 from graph import compiled_graph
 from state import AgentState
+from conversation_store import save_message, learn_from_session, get_pool, close_pool
 
 
 def _make_id() -> str:
@@ -29,19 +30,43 @@ async def handle_chat_blocking(
 ) -> dict:
     """同步（blocking）模式：等待完整结果后一次性返回"""
 
+    inputs = inputs or {}
+    paper_id = inputs.get("card_id", inputs.get("paper_id", ""))
+    session_id = inputs.get("session_id")
+    if isinstance(session_id, str) and session_id.isdigit():
+        session_id = int(session_id)
+    elif not isinstance(session_id, int):
+        session_id = None
+
     state = _build_initial_state(query, conversation_id, user, inputs)
     result = await compiled_graph.ainvoke(state)
     answer = result.get("response", "抱歉，我没理解你的意思，能再说一次吗？")
+    intent = result.get("intent", "")
+    tools_used = []
+    for tr in result.get("tool_results", []):
+        if tr.get("tool"):
+            tools_used.append(tr["tool"])
+
+    # ── 持久化对话消息 ──
+    if paper_id and session_id:
+        try:
+            await save_message(session_id, paper_id, "human", query, intent=intent)
+            await save_message(session_id, paper_id, "ai", answer, intent=intent, tools_called=tools_used)
+        except Exception:
+            pass  # 持久化失败不影响回复
+
+    conv_id = conversation_id or _make_id()
 
     return {
         "event": "message",
         "message_id": _make_id(),
-        "conversation_id": conversation_id or _make_id(),
+        "conversation_id": conv_id,
         "mode": "chat",
         "answer": answer,
         "metadata": {
             "usage": {},
             "retriever_resources": [],
+            "intent": intent,
         },
         "created_at": int(time.time()),
     }
