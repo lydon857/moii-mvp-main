@@ -4,6 +4,7 @@
 - 会话结束时从历史中提取用户偏好，增量更新 user_profiles
 """
 
+import asyncio
 import json
 import re
 from datetime import datetime
@@ -15,16 +16,19 @@ from config import DB_HOST, DB_PORT, DB_USER, DB_PASSWORD
 DB_NAME = "pclaw"
 
 pool: asyncpg.Pool | None = None
+_pool_lock = asyncio.Lock()
 
 
 async def get_pool() -> asyncpg.Pool:
     global pool
     if pool is None:
-        pool = await asyncpg.create_pool(
-            host=DB_HOST, port=DB_PORT,
-            user=DB_USER, password=DB_PASSWORD,
-            database=DB_NAME, min_size=2, max_size=10,
-        )
+        async with _pool_lock:
+            if pool is None:
+                pool = await asyncpg.create_pool(
+                    host=DB_HOST, port=DB_PORT,
+                    user=DB_USER, password=DB_PASSWORD,
+                    database=DB_NAME, min_size=2, max_size=10,
+                )
     return pool
 
 

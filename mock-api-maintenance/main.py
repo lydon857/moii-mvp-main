@@ -148,9 +148,14 @@ async def get_machine_status(machine_id: str):
     }
 
 
-@app.get("/api/machine/{machine_id}/report", operation_id="report_issue")
-async def report_issue(machine_id: str, reason: str = "未说明"):
+class ReportRequest(BaseModel):
+    reason: str = "未说明"
+
+
+@app.post("/api/machine/{machine_id}/report", operation_id="report_issue")
+async def report_issue(machine_id: str, body: ReportRequest = None):
     """报障。传入 machine_id 和 reason（故障原因）。"""
+    reason = body.reason if body else "未说明"
     async with pool.acquire() as conn:
         machine = await conn.fetchrow(
             "SELECT machine_id FROM pclaw_machines WHERE machine_id = $1", machine_id
@@ -188,7 +193,7 @@ async def report_issue(machine_id: str, reason: str = "未说明"):
     }
 
 
-@app.get("/api/machine/{machine_id}/restart", operation_id="machine_restart")
+@app.post("/api/machine/{machine_id}/restart", operation_id="machine_restart")
 async def restart_machine(machine_id: str):
     """重启请求。传入 machine_id 即可。"""
     async with pool.acquire() as conn:

@@ -1,7 +1,9 @@
 """餐饮域工具 — 菜单、热销、下单"""
 
+import re
+
 from config import MENU_API_URL
-from tools.registry import register_tool
+from tools.registry import register_tool, BusinessError
 
 
 @register_tool(
@@ -32,9 +34,15 @@ async def hot_query(args: dict, client) -> dict:
     required_args=["card_id", "items"],
 )
 async def food_order(args: dict, client) -> dict:
+    card_id = args["card_id"]
+    if not re.fullmatch(r'[A-Za-z0-9\-_]{4,80}', card_id):
+        raise BusinessError("卡号格式不对", tool_name="food.order")
+    items = args["items"]
+    if not isinstance(items, list) or not items:
+        raise BusinessError("请告诉我你要点什么", tool_name="food.order")
     resp = await client.post(
         f"{MENU_API_URL}/api/order",
-        json={"card_id": args["card_id"], "items": args["items"]},
+        json={"card_id": card_id, "items": items},
     )
     resp.raise_for_status()
     return resp.json()

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import asyncpg
@@ -41,18 +42,22 @@ PERSIST_FIELDS = [
 ]
 
 
+_pool_lock = asyncio.Lock()
+
+
 async def get_pool() -> asyncpg.Pool:
     global _pool
     if _pool is None or _pool._closed:
-        _pool = await asyncpg.create_pool(
-            host=DB_HOST, port=DB_PORT,
-            user=DB_USER, password=DB_PASSWORD,
-            database=DB_NAME, min_size=2, max_size=10,
-        )
-        # 自动建表
-        async with _pool.acquire() as conn:
-            await conn.execute(_DDL)
-        logger.info("langgraph_sessions 表已就绪")
+        async with _pool_lock:
+            if _pool is None or _pool._closed:
+                _pool = await asyncpg.create_pool(
+                    host=DB_HOST, port=DB_PORT,
+                    user=DB_USER, password=DB_PASSWORD,
+                    database=DB_NAME, min_size=2, max_size=10,
+                )
+                async with _pool.acquire() as conn:
+                    await conn.execute(_DDL)
+                logger.info("langgraph_sessions 表已就绪")
     return _pool
 
 

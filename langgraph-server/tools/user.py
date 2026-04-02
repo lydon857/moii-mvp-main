@@ -1,7 +1,9 @@
 """用户域工具 — 身份解析、画像初始化"""
 
+import re
+
 from config import MEMORY_API_URL, USER_API_URL
-from tools.registry import register_tool
+from tools.registry import register_tool, BusinessError
 
 
 @register_tool(
@@ -30,6 +32,9 @@ async def user_init(args: dict, client) -> dict:
     retries=2,
 )
 async def user_info(args: dict, client) -> dict:
-    resp = await client.get(f"{USER_API_URL}/api/client-user/{args['client_id']}")
+    cid = args['client_id']
+    if not re.fullmatch(r'(?:PC|VIP)\d{1,5}', cid, re.IGNORECASE):
+        raise BusinessError("机器号格式不对", tool_name="user.info")
+    resp = await client.get(f"{USER_API_URL}/api/client-user/{cid.upper()}")
     resp.raise_for_status()
     return resp.json()

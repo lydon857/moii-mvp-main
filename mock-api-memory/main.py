@@ -561,19 +561,19 @@ async def _auto_learn_loop():
         try:
             async with pool.acquire() as conn:
                 # 找空闲超过 AUTO_LEARN_IDLE 秒、有消息但未结束的会话
-                idle_sessions = await conn.fetch(f"""
+                idle_sessions = await conn.fetch("""
                     SELECT s.id, s.paper_id
                     FROM user_sessions s
                     WHERE s.ended_at IS NULL
                       AND s.message_count > 0
-                      AND s.created_at < NOW() - INTERVAL '{AUTO_LEARN_IDLE} seconds'
+                      AND s.created_at < NOW() - ($1 * INTERVAL '1 second')
                       AND NOT EXISTS (
                           SELECT 1 FROM conversation_messages cm
                           WHERE cm.session_id = s.id
-                            AND cm.created_at > NOW() - INTERVAL '{AUTO_LEARN_IDLE} seconds'
+                            AND cm.created_at > NOW() - ($1 * INTERVAL '1 second')
                       )
                     LIMIT 10
-                """)
+                """, AUTO_LEARN_IDLE)
 
                 for s in idle_sessions:
                     try:
