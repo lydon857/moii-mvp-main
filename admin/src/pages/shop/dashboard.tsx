@@ -1,18 +1,16 @@
 import { Header } from "@/components/layout/header";
 import { KPICard } from "@/components/dashboard/kpi-card";
-import {
-  getDashboardKPI,
-  getHourlyData,
-  getRevenueBreakdown,
-  getConversationLogs,
-  getFaultTickets,
-} from "@/lib/mock-data";
+import { useApi } from "@/hooks/use-api";
+import { getRevenueStats, getOccupancyStats, getMenuList } from "@/lib/api";
+import { getFaultTickets, getConversationLogs } from "@/lib/mock-data";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell,
 } from "recharts";
 
 const COLORS = ["#c0c1ff", "#d0bcff", "#adc6ff"];
+const SAMPLE_CARDS = ["CARD001", "CARD002", "CARD003", "CARD004", "CARD005"];
+const SAMPLE_MACHINES = Array.from({ length: 20 }, (_, i) => `PC${String(i + 1).padStart(3, "0")}`);
 
 const skillLabels: Record<string, string> = {
   billing: "余额查询",
@@ -31,11 +29,24 @@ const tooltipStyle = {
 };
 
 export default function ShopDashboard() {
-  const kpi = getDashboardKPI();
-  const hourly = getHourlyData();
-  const revenue = getRevenueBreakdown();
+  // 真实 API 数据
+  const revenue = useApi(() => getRevenueStats(SAMPLE_CARDS, 1));
+  const occupancy = useApi(() => getOccupancyStats(SAMPLE_MACHINES));
+
+  // 仍用 mock（暂无对应 API）
   const conversations = getConversationLogs();
   const tickets = getFaultTickets();
+
+  const revenueBreakdown = revenue.data
+    ? [
+        { category: "上网费", amount: revenue.data.internetFee },
+        { category: "餐饮", amount: revenue.data.foodFee },
+        { category: "其他", amount: revenue.data.otherFee },
+      ]
+    : [];
+
+  const totalRevenue = revenue.data?.total ?? 0;
+  const occRate = occupancy.data?.rate ?? 0;
 
   return (
     <div className="pb-8">
@@ -43,52 +54,87 @@ export default function ShopDashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-5 px-8 sm:grid-cols-2 xl:grid-cols-4">
-        <KPICard title="上座率" value={`${kpi.occupancyRate}%`} icon="event_seat" trend={5.2} />
-        <KPICard title="今日营收" value={`¥${kpi.revenueToday.toLocaleString()}`} icon="payments" trend={kpi.revenueTrend} />
-        <KPICard title="AI 对话数" value={String(kpi.conversationsToday)} icon="smart_toy" trend={kpi.conversationsTrend} />
-        <KPICard title="待处理工单" value={String(kpi.openTickets)} icon="build" alert={kpi.openTickets > 0} />
+        <KPICard
+          title="上座率"
+          value={occupancy.loading ? "..." : `${occRate}%`}
+          icon="event_seat"
+        />
+        <KPICard
+          title="今日营收"
+          value={revenue.loading ? "..." : `¥${totalRevenue.toLocaleString()}`}
+          icon="payments"
+        />
+        <KPICard title="AI 对话数" value={String(conversations.length)} icon="smart_toy" />
+        <KPICard title="待处理工单" value={String(tickets.filter((t) => t.status !== "resolved").length)} icon="build" alert={tickets.some((t) => t.status === "pending")} />
       </div>
+
+      {/* Error banner */}
+      {(revenue.error || occupancy.error) && (
+        <div className="mx-8 mt-4 rounded-lg bg-destructive/10 px-4 py-2 text-xs text-destructive">
+          {revenue.error && <p>营收数据加载失败: {revenue.error}</p>}
+          {occupancy.error && <p>上座率数据加载失败: {occupancy.error}</p>}
+        </div>
+      )}
 
       {/* Charts Row */}
       <div className="mt-8 grid grid-cols-1 gap-5 px-8 lg:grid-cols-3">
-        {/* Occupancy Line Chart */}
+        {/* Occupancy info */}
         <div className="neon-path glass col-span-1 overflow-hidden rounded-2xl bg-surface-mid/60 p-6 lg:col-span-2">
-          <h3 className="mb-4 text-sm font-bold text-on-surface">今日上座率趋势</h3>
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={hourly}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(70,69,84,0.2)" />
-              <XAxis dataKey="hour" tick={{ fill: "#c7c4d7", fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: "#c7c4d7", fontSize: 11 }} axisLine={false} tickLine={false} domain={[0, 100]} />
-              <Tooltip contentStyle={tooltipStyle} />
-              <Line type="monotone" dataKey="occupancy" stroke="#8083ff" strokeWidth={2} dot={false} name="上座率 %" />
-            </LineChart>
-          </ResponsiveContainer>
+          <h3 className="mb-4 text-sm font-bold text-on-surface">上座概况</h3>
+          {occupancy.data ? (
+            <div className="grid grid-cols-3 gap-4">
+              <div className="rounded-lg bg-surface-low/50 p-4 text-center">
+                <p className="text-2xl font-black text-primary">{occupancy.data.online}</p>
+                <p className="text-xs text-on-surface-variant mt-1">在线机器</p>
+              </div>
+              <div className="rounded-lg bg-surface-low/50 p-4 text-center">
+                <p className="text-2xl font-black text-on-surface">{occupancy.data.total - occupancy.data.online}</p>
+                <p className="text-xs text-on-surface-variant mt-1">空闲机器</p>
+              </div>
+              <div className="rounded-lg bg-surface-low/50 p-4 text-center">
+                <p className="text-2xl font-black text-secondary">{occRate}%</p>
+                <p className="text-xs text-on-surface-variant mt-1">上座率</p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex h-40 items-center justify-center text-sm text-on-surface-variant/40">
+              {occupancy.loading ? "加载中..." : "暂无数据"}
+            </div>
+          )}
         </div>
 
         {/* Revenue Pie Chart */}
         <div className="neon-path glass overflow-hidden rounded-2xl bg-surface-mid/60 p-6">
           <h3 className="mb-4 text-sm font-bold text-on-surface">营收构成</h3>
-          <ResponsiveContainer width="100%" height={180}>
-            <PieChart>
-              <Pie data={revenue} dataKey="amount" nameKey="category" cx="50%" cy="50%" innerRadius={50} outerRadius={75} strokeWidth={0}>
-                {revenue.map((_, index) => (
-                  <Cell key={index} fill={COLORS[index % COLORS.length]} />
+          {revenueBreakdown.length > 0 && totalRevenue > 0 ? (
+            <>
+              <ResponsiveContainer width="100%" height={180}>
+                <PieChart>
+                  <Pie data={revenueBreakdown} dataKey="amount" nameKey="category" cx="50%" cy="50%" innerRadius={50} outerRadius={75} strokeWidth={0}>
+                    {revenueBreakdown.map((_, index) => (
+                      <Cell key={index} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} formatter={(value) => `¥${Number(value).toLocaleString()}`} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="mt-2 space-y-2">
+                {revenueBreakdown.map((item, i) => (
+                  <div key={item.category} className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLORS[i] }} />
+                      <span className="text-on-surface-variant">{item.category}</span>
+                    </div>
+                    <span className="font-bold text-on-surface">¥{item.amount.toLocaleString()}</span>
+                  </div>
                 ))}
-              </Pie>
-              <Tooltip contentStyle={tooltipStyle} formatter={(value) => `¥${Number(value).toLocaleString()}`} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="mt-2 space-y-2">
-            {revenue.map((item, i) => (
-              <div key={item.category} className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="inline-block h-2 w-2 rounded-full" style={{ background: COLORS[i] }} />
-                  <span className="text-on-surface-variant">{item.category}</span>
-                </div>
-                <span className="font-bold text-on-surface">¥{item.amount.toLocaleString()}</span>
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <div className="flex h-40 items-center justify-center text-sm text-on-surface-variant/40">
+              {revenue.loading ? "加载中..." : "暂无营收数据"}
+            </div>
+          )}
         </div>
       </div>
 
