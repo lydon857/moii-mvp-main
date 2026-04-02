@@ -32,10 +32,11 @@ fn create_chat_window(app: &tauri::AppHandle) {
     .title("8PClaw 智能助手")
     .inner_size(420.0, 680.0)
     .center()
-    .decorations(false)
+    .decorations(true)
     .resizable(true)
     .minimizable(true)
-    .min_inner_size(360.0, 400.0)
+    .maximizable(true)
+    .min_inner_size(320.0, 400.0)
     .build();
 }
 

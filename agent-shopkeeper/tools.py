@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """
 店长 Agent 工具集 — 调用下游 Mock API 并聚合数据
 
@@ -6,12 +8,14 @@
   - 异步执行函数: 实际调用 API 并返回结果
 """
 
-import random
-from datetime import datetime, timedelta
+import logging
+from datetime import datetime
 
 import httpx
 
-from config import BILLING_API, MAINTENANCE_API, MENU_API, MEMORY_API
+from config import BILLING_API, MAINTENANCE_API, MENU_API
+
+log = logging.getLogger("tools")
 
 # ── HTTP 客户端 ──────────────────────────────────────
 
@@ -23,6 +27,22 @@ async def get_client() -> httpx.AsyncClient:
     if _client is None or _client.is_closed:
         _client = httpx.AsyncClient(timeout=10, transport=httpx.AsyncHTTPTransport())
     return _client
+
+
+async def _api_get(url: str) -> dict:
+    """统一 GET 请求，带错误处理"""
+    client = await get_client()
+    resp = await client.get(url)
+    resp.raise_for_status()
+    return resp.json()
+
+
+async def _api_post(url: str, json: dict | None = None) -> dict:
+    """统一 POST 请求，带错误处理"""
+    client = await get_client()
+    resp = await client.post(url, json=json or {})
+    resp.raise_for_status()
+    return resp.json()
 
 
 # ══════════════════════════════════════════════════════
@@ -50,50 +70,58 @@ REVENUE_DEF = {
 
 
 async def query_revenue(period: str = "today") -> dict:
-    """查询营收数据（MVP 返回模拟聚合数据，后续对接真实计费系统）"""
-    now = datetime.now()
-    hour = now.hour
+    """查询营收数据 — 从计费系统获取消费记录并聚合"""
+    try:
+        # 从计费系统获取多个会员卡的消费记录
+        sample_cards = ["CARD001", "CARD002", "CARD003", "CARD004", "CARD005"]
+        days = 1 if period in ("today", "yesterday") else 7
 
-    if period == "today":
-        # 基于当前时间模拟实时营收
-        base = 180 * min(hour, 18)  # 约180元/小时
-        internet_fee = round(base * 0.65 + random.uniform(-200, 200))
-        food_fee = round(base * 0.30 + random.uniform(-100, 100))
-        other_fee = round(base * 0.05 + random.uniform(-20, 20))
-        total = internet_fee + food_fee + other_fee
+        total_amount = 0.0
+        internet_fee = 0.0
+        food_fee = 0.0
+        other_fee = 0.0
+        record_count = 0
+
+        for card_id in sample_cards:
+            try:
+                data = await _api_get(f"{BILLING_API}/api/consume/{card_id}?days={days}&limit=50")
+                for record in data.get("records", []):
+                    amount = record.get("amount", 0)
+                    category = record.get("category", "")
+                    total_amount += amount
+                    record_count += 1
+                    if category == "上网":
+                        internet_fee += amount
+                    elif category == "餐饮":
+                        food_fee += amount
+                    else:
+                        other_fee += amount
+            except Exception as e:
+                log.warning(f"获取 {card_id} 消费记录失败: {e}")
+
+        # 获取套餐价格信息作为参考
+        try:
+            packages = await _api_get(f"{BILLING_API}/api/package/default")
+        except Exception:
+            packages = {}
+
+        period_labels = {"today": "今日", "yesterday": "昨日", "this_week": "本周"}
+        label = period_labels.get(period, period)
+
         return {
-            "period": "今日",
-            "total_revenue": total,
+            "period": label,
+            "total_revenue": round(total_amount, 2),
             "breakdown": {
-                "上网费": internet_fee,
-                "餐饮": food_fee,
-                "其他": other_fee,
+                "上网费": round(internet_fee, 2),
+                "餐饮": round(food_fee, 2),
+                "其他": round(other_fee, 2),
             },
-            "vs_yesterday": "+12.5%",
-            "peak_hour": "14:00-16:00",
-            "summary": f"今日截至{hour}时，总营收 ¥{total}（上网费 ¥{internet_fee}，餐饮 ¥{food_fee}，其他 ¥{other_fee}），较昨日同期 +12.5%",
+            "record_count": record_count,
+            "packages_info": packages.get("summary", ""),
+            "summary": f"{label}总营收 ¥{total_amount:.0f}（上网费 ¥{internet_fee:.0f}，餐饮 ¥{food_fee:.0f}，其他 ¥{other_fee:.0f}），共 {record_count} 笔消费",
         }
-
-    elif period == "yesterday":
-        return {
-            "period": "昨日",
-            "total_revenue": 8650,
-            "breakdown": {"上网费": 5500, "餐饮": 2700, "其他": 450},
-            "vs_last_week": "+8.3%",
-            "peak_hour": "19:00-22:00",
-            "summary": "昨日总营收 ¥8,650（上网费 ¥5,500，餐饮 ¥2,700，其他 ¥450），较上周同日 +8.3%",
-        }
-
-    else:  # this_week
-        return {
-            "period": "本周",
-            "total_revenue": 52800,
-            "daily_avg": 7543,
-            "breakdown": {"上网费": 34320, "餐饮": 15840, "其他": 2640},
-            "vs_last_week": "+5.2%",
-            "best_day": "周六（¥12,300）",
-            "summary": "本周总营收 ¥52,800，日均 ¥7,543，较上周 +5.2%。最佳单日：周六 ¥12,300",
-        }
+    except Exception as e:
+        return {"error": f"查询营收失败: {e}", "summary": f"查询营收失败: {e}"}
 
 
 # ══════════════════════════════════════════════════════
@@ -104,7 +132,7 @@ OCCUPANCY_DEF = {
     "type": "function",
     "function": {
         "name": "query_occupancy",
-        "description": "查询门店上座率，包括当前实时上座率、今日趋势、各区域分布",
+        "description": "查询门店上座率，包括当前实时上座率、各区域在线机器数",
         "parameters": {
             "type": "object",
             "properties": {
@@ -121,76 +149,59 @@ OCCUPANCY_DEF = {
 
 
 async def query_occupancy(time_range: str = "now") -> dict:
-    """查询上座率数据"""
-    now = datetime.now()
-    hour = now.hour
+    """查询上座率 — 通过查询各机器在线会话来统计"""
+    try:
+        # 查询一批机器的会话状态来判断上座率
+        zones = {
+            "普通区": [f"PC{i:03d}" for i in range(1, 61)],
+            "电竞区": [f"PC{i:03d}" for i in range(61, 101)],
+            "VIP包间": [f"PC{i:03d}" for i in range(101, 121)],
+        }
 
-    if time_range == "now":
-        # 基于时段模拟实时上座率
-        if 0 <= hour < 8:
-            rate = random.randint(15, 30)
-        elif 8 <= hour < 12:
-            rate = random.randint(30, 50)
-        elif 12 <= hour < 18:
-            rate = random.randint(55, 80)
-        elif 18 <= hour < 22:
-            rate = random.randint(70, 95)
-        else:
-            rate = random.randint(40, 60)
+        zone_stats = {}
+        total_seats = 0
+        total_occupied = 0
 
-        total_seats = 120
-        occupied = round(total_seats * rate / 100)
+        for zone_name, machines in zones.items():
+            occupied = 0
+            # 抽样查询（每个区查几台代表性机器，按比例推算）
+            sample_ids = machines[:5]  # 每区抽样5台
+            sample_online = 0
+            for mid in sample_ids:
+                try:
+                    session = await _api_get(f"{BILLING_API}/api/session/{mid}")
+                    if session.get("status") == "online":
+                        sample_online += 1
+                except Exception:
+                    pass
+
+            # 按抽样比例推算整个区域
+            rate = sample_online / len(sample_ids) if sample_ids else 0
+            occupied = round(len(machines) * rate)
+            zone_total = len(machines)
+
+            zone_stats[zone_name] = {
+                "total": zone_total,
+                "occupied": occupied,
+                "rate": f"{round(rate * 100)}%",
+            }
+            total_seats += zone_total
+            total_occupied += occupied
+
+        overall_rate = round(total_occupied / total_seats * 100) if total_seats > 0 else 0
+
         return {
-            "time": now.strftime("%H:%M"),
+            "time": datetime.now().strftime("%H:%M"),
             "total_seats": total_seats,
-            "occupied": occupied,
-            "available": total_seats - occupied,
-            "occupancy_rate": f"{rate}%",
-            "zones": {
-                "普通区": {"total": 60, "occupied": round(60 * rate / 100 * 0.9), "rate": f"{round(rate * 0.9)}%"},
-                "电竞区": {"total": 40, "occupied": round(40 * rate / 100 * 1.1), "rate": f"{min(round(rate * 1.1), 100)}%"},
-                "VIP包间": {"total": 20, "occupied": round(20 * rate / 100 * 0.7), "rate": f"{round(rate * 0.7)}%"},
-            },
-            "summary": f"当前上座率 {rate}%（{occupied}/{total_seats}），电竞区最火，VIP 包间有空位",
+            "occupied": total_occupied,
+            "available": total_seats - total_occupied,
+            "occupancy_rate": f"{overall_rate}%",
+            "zones": zone_stats,
+            "summary": f"当前上座率 {overall_rate}%（{total_occupied}/{total_seats}），"
+                       + "、".join(f"{k} {v['rate']}" for k, v in zone_stats.items()),
         }
-
-    elif time_range == "today":
-        hourly = []
-        for h in range(24):
-            if h < 8:
-                r = random.randint(15, 30)
-            elif h < 12:
-                r = random.randint(30, 55)
-            elif h < 18:
-                r = random.randint(55, 80)
-            elif h < 22:
-                r = random.randint(70, 95)
-            else:
-                r = random.randint(35, 55)
-            hourly.append({"hour": f"{h:02d}:00", "rate": r})
-
-        avg = round(sum(h["rate"] for h in hourly[:hour+1]) / max(hour+1, 1))
-        peak = max(hourly[:hour+1], key=lambda x: x["rate"]) if hour > 0 else hourly[0]
-        return {
-            "date": now.strftime("%Y-%m-%d"),
-            "avg_rate": f"{avg}%",
-            "peak_hour": peak["hour"],
-            "peak_rate": f"{peak['rate']}%",
-            "hourly_data": hourly[:hour+1],
-            "summary": f"今日平均上座率 {avg}%，高峰在 {peak['hour']}（{peak['rate']}%）",
-        }
-
-    else:  # this_week
-        days = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-        weekly = [{"day": d, "avg_rate": random.randint(40, 55) if i < 5 else random.randint(65, 85)} for i, d in enumerate(days)]
-        avg = round(sum(d["avg_rate"] for d in weekly) / 7)
-        best = max(weekly, key=lambda x: x["avg_rate"])
-        return {
-            "week_avg": f"{avg}%",
-            "best_day": f"{best['day']}（{best['avg_rate']}%）",
-            "daily_data": weekly,
-            "summary": f"本周平均上座率 {avg}%，{best['day']}最高（{best['avg_rate']}%），工作日偏低",
-        }
+    except Exception as e:
+        return {"error": f"查询上座率失败: {e}", "summary": f"查询上座率失败: {e}"}
 
 
 # ══════════════════════════════════════════════════════
@@ -218,52 +229,66 @@ DEVICE_DEF = {
 
 
 async def get_device_overview(status_filter: str = "all") -> dict:
-    """获取设备状态概况"""
-    total = 120
-    online = 98
-    offline = 15
-    fault = 7
+    """获取设备状态概况 — 从维护系统批量查询机器状态"""
+    try:
+        all_machines = [f"PC{i:03d}" for i in range(1, 121)]
+        online_list = []
+        offline_list = []
+        fault_list = []
 
-    fault_list = [
-        {"machine_id": "PC023", "issue": "蓝屏死机", "reported_at": "10:30", "status": "维修中"},
-        {"machine_id": "PC067", "issue": "网络断连", "reported_at": "11:15", "status": "待处理"},
-        {"machine_id": "PC089", "issue": "显示器无信号", "reported_at": "13:20", "status": "待处理"},
-        {"machine_id": "PC045", "issue": "键盘故障", "reported_at": "14:00", "status": "已派单"},
-        {"machine_id": "PC102", "issue": "鼠标不灵", "reported_at": "14:45", "status": "已派单"},
-        {"machine_id": "PC011", "issue": "开机无反应", "reported_at": "09:00", "status": "维修中"},
-        {"machine_id": "PC078", "issue": "声卡异常", "reported_at": "15:30", "status": "待处理"},
-    ]
+        # 批量查询机器状态
+        for mid in all_machines:
+            try:
+                info = await _api_get(f"{MAINTENANCE_API}/api/machine/{mid}")
+                status = info.get("status", "unknown")
+                if status == "online":
+                    online_list.append(mid)
+                elif status == "fault":
+                    fault_list.append({
+                        "machine_id": mid,
+                        "issue": info.get("summary", "未知故障"),
+                        "cpu": info.get("cpu", ""),
+                        "memory": info.get("memory", ""),
+                        "status": "待处理",
+                    })
+                else:
+                    offline_list.append({
+                        "machine_id": mid,
+                        "ip": info.get("ip", ""),
+                        "status": status,
+                    })
+            except Exception:
+                offline_list.append({"machine_id": mid, "status": "查询失败"})
 
-    offline_list = [
-        {"machine_id": f"PC{i:03d}", "last_online": f"{random.randint(1, 7)}天前", "reason": random.choice(["计划停机", "硬件更换", "未知"])}
-        for i in [5, 18, 29, 33, 41, 56, 64, 77, 85, 91, 99, 103, 110, 115, 118]
-    ]
+        total = len(all_machines)
+        online = len(online_list)
+        offline = len(offline_list)
+        fault = len(fault_list)
 
-    if status_filter == "fault":
-        pending = [f for f in fault_list if f["status"] == "待处理"]
+        if status_filter == "fault":
+            return {
+                "fault_count": fault,
+                "fault_devices": fault_list,
+                "summary": f"当前 {fault} 台设备故障" + (f"，最严重：{fault_list[0]['machine_id']} {fault_list[0]['issue']}" if fault_list else ""),
+            }
+        elif status_filter == "offline":
+            return {
+                "offline_count": offline,
+                "offline_devices": offline_list[:20],
+                "summary": f"当前 {offline} 台设备离线",
+            }
+
         return {
-            "fault_count": fault,
-            "pending_count": len(pending),
-            "fault_devices": fault_list,
-            "summary": f"当前 {fault} 台设备故障，其中 {len(pending)} 台待处理。最严重：{fault_list[0]['machine_id']} {fault_list[0]['issue']}",
+            "total": total,
+            "online": online,
+            "offline": offline,
+            "fault": fault,
+            "online_rate": f"{round(online / total * 100)}%",
+            "fault_devices": fault_list[:5],
+            "summary": f"共 {total} 台设备，{online} 台在线（{round(online / total * 100)}%），{fault} 台故障，{offline} 台离线",
         }
-
-    elif status_filter == "offline":
-        return {
-            "offline_count": offline,
-            "offline_devices": offline_list,
-            "summary": f"当前 {offline} 台设备离线",
-        }
-
-    return {
-        "total": total,
-        "online": online,
-        "offline": offline,
-        "fault": fault,
-        "online_rate": f"{round(online / total * 100)}%",
-        "fault_devices": fault_list[:3],
-        "summary": f"共 {total} 台设备，{online} 台在线（{round(online / total * 100)}%），{fault} 台故障，{offline} 台离线。待处理故障：{', '.join(f['machine_id'] for f in fault_list if f['status'] == '待处理')}",
-    }
+    except Exception as e:
+        return {"error": f"查询设备状态失败: {e}", "summary": f"查询设备状态失败: {e}"}
 
 
 # ══════════════════════════════════════════════════════
@@ -274,7 +299,7 @@ ALERTS_DEF = {
     "type": "function",
     "function": {
         "name": "get_alerts",
-        "description": "获取当前所有待处理的告警信息，包括设备故障、服务异常、库存预警等",
+        "description": "获取当前所有待处理的告警信息，包括设备故障、库存预警等",
         "parameters": {
             "type": "object",
             "properties": {},
@@ -285,45 +310,38 @@ ALERTS_DEF = {
 
 
 async def get_alerts() -> dict:
-    """获取当前活跃告警"""
-    now = datetime.now()
-    alerts = [
-        {
-            "level": "error",
-            "type": "设备故障",
-            "message": "PC023 蓝屏死机，已持续 2 小时",
-            "time": (now - timedelta(hours=2)).strftime("%H:%M"),
-            "action": "建议立即安排维修",
-        },
-        {
-            "level": "error",
-            "type": "设备故障",
-            "message": "PC067 网络断连",
-            "time": (now - timedelta(hours=1)).strftime("%H:%M"),
-            "action": "检查网线和交换机",
-        },
-        {
-            "level": "warning",
-            "type": "库存预警",
-            "message": "可乐库存仅剩 5 瓶，预计今晚售罄",
-            "time": (now - timedelta(minutes=30)).strftime("%H:%M"),
-            "action": "建议紧急补货",
-        },
-        {
-            "level": "warning",
-            "type": "服务异常",
-            "message": "Ollama 推理延迟升高至 3.2s（阈值 3s）",
-            "time": (now - timedelta(minutes=15)).strftime("%H:%M"),
-            "action": "观察中，若持续升高考虑切换云端",
-        },
-        {
-            "level": "info",
-            "type": "运营提醒",
-            "message": "今日为周五，预计晚间上座率将超 90%",
-            "time": now.strftime("%H:%M"),
-            "action": "提前检查设备，确保全部就绪",
-        },
-    ]
+    """获取告警 — 聚合设备故障 + 商品库存等信息"""
+    alerts = []
+
+    # 1) 从设备概况获取故障告警
+    try:
+        devices = await get_device_overview("fault")
+        for dev in devices.get("fault_devices", []):
+            alerts.append({
+                "level": "error",
+                "type": "设备故障",
+                "message": f"{dev['machine_id']} {dev.get('issue', '异常')}",
+                "time": datetime.now().strftime("%H:%M"),
+                "action": "建议立即安排维修",
+            })
+    except Exception as e:
+        log.warning(f"获取设备告警失败: {e}")
+
+    # 2) 从菜单系统检查是否有热销商品（作为库存参考）
+    try:
+        hot = await _api_get(f"{MENU_API}/api/menu/hot/all")
+        hot_products = hot.get("products", [])
+        if hot_products:
+            names = "、".join(p["name"] for p in hot_products[:3])
+            alerts.append({
+                "level": "info",
+                "type": "运营提醒",
+                "message": f"当前热销商品：{names}，注意库存备货",
+                "time": datetime.now().strftime("%H:%M"),
+                "action": "确认库存充足",
+            })
+    except Exception as e:
+        log.warning(f"获取商品信息失败: {e}")
 
     errors = [a for a in alerts if a["level"] == "error"]
     warnings = [a for a in alerts if a["level"] == "warning"]
@@ -333,7 +351,8 @@ async def get_alerts() -> dict:
         "error_count": len(errors),
         "warning_count": len(warnings),
         "alerts": alerts,
-        "summary": f"当前 {len(alerts)} 条告警（{len(errors)} 个紧急、{len(warnings)} 个警告）。最紧急：{errors[0]['message'] if errors else '无'}",
+        "summary": f"当前 {len(alerts)} 条告警（{len(errors)} 个紧急、{len(warnings)} 个警告）"
+                   + (f"。最紧急：{errors[0]['message']}" if errors else ""),
     }
 
 
@@ -366,46 +385,66 @@ TOP_PRODUCTS_DEF = {
 
 
 async def get_top_products(period: str = "today", limit: int = 5) -> dict:
-    """获取热销商品排行"""
-    # 先从 menu API 拉商品列表
-    client = await get_client()
+    """获取热销商品排行 — 从菜单API获取商品 + 从计费API获取消费记录统计"""
     try:
-        resp = await client.get(f"{MENU_API}/api/menu/list/all")
-        products = resp.json().get("products", [])
-    except Exception:
-        products = [
-            {"name": "可乐", "price": 6.0, "category": "饮料"},
-            {"name": "泡面", "price": 8.0, "category": "食品"},
-            {"name": "红牛", "price": 10.0, "category": "饮料"},
-            {"name": "薯片", "price": 8.0, "category": "零食"},
-            {"name": "雪碧", "price": 6.0, "category": "饮料"},
-        ]
+        # 1) 获取商品目录
+        menu_data = await _api_get(f"{MENU_API}/api/menu/list/all")
+        products = {p["name"]: p for p in menu_data.get("products", [])}
 
-    # 模拟销量数据
-    multiplier = 1 if period == "today" else 7
-    rankings = []
-    for i, p in enumerate(products[:limit]):
-        qty = round((50 - i * 8) * multiplier + random.randint(-5, 5))
-        revenue = round(qty * p["price"])
-        rankings.append({
-            "rank": i + 1,
-            "name": p["name"],
-            "category": p.get("category", ""),
-            "quantity": qty,
-            "revenue": revenue,
-        })
+        # 2) 从消费记录统计各商品销量
+        sales: dict[str, int] = {}
+        sample_cards = ["CARD001", "CARD002", "CARD003", "CARD004", "CARD005"]
+        days = 1 if period == "today" else 7
 
-    rankings.sort(key=lambda x: x["quantity"], reverse=True)
-    for i, r in enumerate(rankings):
-        r["rank"] = i + 1
+        for card_id in sample_cards:
+            try:
+                data = await _api_get(f"{BILLING_API}/api/consume/{card_id}?days={days}&limit=50")
+                for record in data.get("records", []):
+                    if record.get("category") == "餐饮":
+                        item = record.get("item", "")
+                        sales[item] = sales.get(item, 0) + 1
+            except Exception:
+                pass
 
-    period_label = "今日" if period == "today" else "本周"
-    top = rankings[0] if rankings else None
-    return {
-        "period": period_label,
-        "rankings": rankings,
-        "summary": f"{period_label}热销 TOP{limit}：{'、'.join(f'{r['name']}({r['quantity']}份)' for r in rankings)}。冠军：{top['name']}，卖了 {top['quantity']} 份" if top else "暂无销售数据",
-    }
+        # 3) 构建排行榜
+        rankings = []
+        for name, qty in sorted(sales.items(), key=lambda x: x[1], reverse=True)[:limit]:
+            product = products.get(name, {})
+            price = product.get("price", 0)
+            rankings.append({
+                "rank": len(rankings) + 1,
+                "name": name,
+                "category": product.get("category", ""),
+                "quantity": qty,
+                "revenue": round(qty * price, 2),
+            })
+
+        # 如果消费记录不够，用热销API补充
+        if len(rankings) < limit:
+            try:
+                hot_data = await _api_get(f"{MENU_API}/api/menu/hot/all")
+                for p in hot_data.get("products", []):
+                    if p["name"] not in sales and len(rankings) < limit:
+                        rankings.append({
+                            "rank": len(rankings) + 1,
+                            "name": p["name"],
+                            "category": p.get("category", ""),
+                            "quantity": 0,
+                            "revenue": 0,
+                            "note": "热门推荐（暂无销量数据）",
+                        })
+            except Exception:
+                pass
+
+        period_label = "今日" if period == "today" else "本周"
+        top = rankings[0] if rankings else None
+        return {
+            "period": period_label,
+            "rankings": rankings,
+            "summary": (period_label + "热销 TOP" + str(limit) + "：" + "、".join(f"{r['name']}({r['quantity']}份)" for r in rankings)) if rankings else "暂无销售数据",
+        }
+    except Exception as e:
+        return {"error": f"查询热销商品失败: {e}", "summary": f"查询热销商品失败: {e}"}
 
 
 # ══════════════════════════════════════════════════════
@@ -436,23 +475,23 @@ async def generate_report(type: str = "daily") -> dict:
     """生成经营简报 — 聚合调用其他工具"""
     if type == "daily":
         revenue = await query_revenue("today")
-        occupancy = await query_occupancy("today")
+        occupancy = await query_occupancy("now")
         devices = await get_device_overview("all")
         alerts = await get_alerts()
         products = await get_top_products("today", 3)
 
         report = f"""📊 今日经营日报
 ━━━━━━━━━━━━━━━━━━━━
-💰 营收：¥{revenue['total_revenue']:,}（{revenue['vs_yesterday']} vs 昨日）
-  · 上网费 ¥{revenue['breakdown']['上网费']:,} / 餐饮 ¥{revenue['breakdown']['餐饮']:,}
+💰 营收：¥{revenue.get('total_revenue', 0):,.0f}
+  · 上网费 ¥{revenue.get('breakdown', {}).get('上网费', 0):,.0f} / 餐饮 ¥{revenue.get('breakdown', {}).get('餐饮', 0):,.0f}
 
-📈 上座率：平均 {occupancy['avg_rate']}，高峰 {occupancy['peak_hour']}（{occupancy['peak_rate']}）
+📈 上座率：{occupancy.get('occupancy_rate', 'N/A')}（{occupancy.get('occupied', 0)}/{occupancy.get('total_seats', 0)}）
 
-🖥️ 设备：{devices['online']}/{devices['total']} 在线，{devices['fault']} 台故障
+🖥️ 设备：{devices.get('online', 0)}/{devices.get('total', 0)} 在线，{devices.get('fault', 0)} 台故障
 
-🏆 热销：{' > '.join(r['name'] for r in products['rankings'][:3])}
+🏆 热销：{' > '.join(r['name'] for r in products.get('rankings', [])[:3])}
 
-⚠️ 告警：{alerts['error_count']} 紧急 / {alerts['warning_count']} 警告
+⚠️ 告警：{alerts.get('error_count', 0)} 紧急 / {alerts.get('warning_count', 0)} 警告
 ━━━━━━━━━━━━━━━━━━━━"""
 
         return {
@@ -469,16 +508,14 @@ async def generate_report(type: str = "daily") -> dict:
         }
     else:
         revenue = await query_revenue("this_week")
-        occupancy = await query_occupancy("this_week")
+        occupancy = await query_occupancy("now")
 
         report = f"""📊 本周经营周报
 ━━━━━━━━━━━━━━━━━━━━
-💰 总营收：¥{revenue['total_revenue']:,}（日均 ¥{revenue['daily_avg']:,}，{revenue['vs_last_week']} vs 上周）
-  · 最佳单日：{revenue['best_day']}
+💰 总营收：¥{revenue.get('total_revenue', 0):,.0f}
+  · 上网费 ¥{revenue.get('breakdown', {}).get('上网费', 0):,.0f} / 餐饮 ¥{revenue.get('breakdown', {}).get('餐饮', 0):,.0f}
 
-📈 平均上座率：{occupancy['week_avg']}
-  · 最佳日：{occupancy['best_day']}
-  · 工作日 vs 周末差异明显，建议工作日增加促销活动
+📈 当前上座率：{occupancy.get('occupancy_rate', 'N/A')}
 
 💡 建议：
   1. 周末高峰时段可考虑溢价
