@@ -1706,6 +1706,31 @@ services:
     networks:
       - default
 
+  # 聆思硬件机器人 MCP 接入网关
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    container_name: 8claw-mcp-server
+    restart: always
+    ports:
+      - "8007:8007"
+    environment:
+      BILLING_API: http://mock-api-billing:8001
+      MAINTENANCE_API: http://mock-api-maintenance:8002
+      MENU_API: http://mock-api-menu:8003
+      MEMORY_API: http://mock-api-memory:8004
+      SHOPKEEPER_API: http://agent-shopkeeper:8005
+      DIFY_API_URL: http://api:5001/v1
+      DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
+    depends_on:
+      - mock-api-billing
+      - mock-api-maintenance
+      - mock-api-menu
+      - agent-shopkeeper
+    networks:
+      - default
+
   qq-adapter:
     build:
       context: ./qq-adapter
