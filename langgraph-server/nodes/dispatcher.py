@@ -48,6 +48,27 @@ async def dispatcher_node(state: AgentState) -> dict:
         "user_memory": state.get("user_memory", ""),
     }
 
+    auth_level = state.get("auth_level", "anonymous")
+
+    # ── 需要身份的意图：未识别时降级引导，不调 Agent ──
+    _NEEDS_IDENTITY = {"billing"}       # 必须 identified
+    _NEEDS_MACHINE = {"fault"}          # 至少 machine_only
+    _NEEDS_MACHINE_FOR_ORDER = {"food"} # 浏览免身份，下单需 machine
+
+    if intent in _NEEDS_IDENTITY and auth_level != "identified":
+        agent_results = [{"intent": intent, "result": {
+            "answer": "查余额、消费记录这些需要先确认你的身份。你在哪台机器上？告诉我显示器右下角的编号（比如PC017），我帮你查~",
+            "tool_calls": [], "success": True,
+        }}]
+        return {"agent_results": agent_results}
+
+    if intent in _NEEDS_MACHINE and auth_level == "anonymous":
+        agent_results = [{"intent": intent, "result": {
+            "answer": "报障需要知道是哪台机器有问题，告诉我机器编号就行~",
+            "tool_calls": [], "success": True,
+        }}]
+        return {"agent_results": agent_results}
+
     if intent == "security_denial":
         # ── 安全拦截：拒绝越权/危险操作 ──
         agent_results = [{"intent": "security_denial", "result": {

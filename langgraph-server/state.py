@@ -52,6 +52,7 @@ class AgentState(TypedDict, total=False):
     site_id: str              # 门店/场所ID
     session_id: int           # 画像服务的会话ID（用于行为记录+会话结束学习）
     user_memory: str          # 自然语言画像摘要，从 user.init 加载
+    auth_level: str           # identified / machine_only / anonymous
 
     # ── 路由结果（每轮更新） ──
     intent: str               # billing / fault / food / game / faq / multi / unknown
