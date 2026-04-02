@@ -54,13 +54,14 @@ TOOLS = [
 
 @register_agent("billing")
 async def billing_agent(user_message: str, context: dict) -> dict:
-    # 把内部 card_id 映射为 paper_id 给工具用
-    if "card_id" in context and context["card_id"]:
-        context["paper_id"] = context["card_id"]
+    # 把内部 card_id 映射为 paper_id 给工具用（拷贝，不修改共享 context）
+    ctx = dict(context)
+    if ctx.get("card_id"):
+        ctx["paper_id"] = ctx["card_id"]
     return await run_react_agent(
         system_prompt=SYSTEM_PROMPT,
         user_message=user_message,
         available_tools=TOOLS,
-        context=context,
+        context=ctx,
         intent="billing",
     )

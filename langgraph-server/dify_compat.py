@@ -100,12 +100,15 @@ async def handle_chat_streaming(
 
                 if node_name == "dispatcher":
                     # dispatcher 完成 = 所有 Agent 执行完毕
-                    # 拦截 agent_results，直接开始流式推送
+                    # 拦截 agent_results，流式推送前过护栏
                     agent_results = node_output.get("agent_results", [])
 
                     if len(agent_results) == 1:
-                        # 单 Agent → answer 已就绪，逐字推送
+                        # 单 Agent → answer 过护栏后逐字推送
                         answer = agent_results[0].get("result", {}).get("answer", "")
+                        # ── 流式护栏：检查危险声称 ──
+                        from guardrail import sanitize_core_answer
+                        answer = sanitize_core_answer(answer)
                         for char in answer:
                             yield _sse_event("message", {
                                 "event": "message",

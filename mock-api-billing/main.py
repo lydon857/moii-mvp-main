@@ -6,7 +6,7 @@
       Adapter 负责：分→元转换 + 生成自然语言 summary + 错误兜底
 
 环境变量：
-  FEE_API_HOST: 8 圈计费服务地址（测试：http://192.168.1.143:4544，正式环境替换即可）
+  FEE_API_HOST: 8 圈计费服务地址（从 .env 配置）
 """
 
 import os

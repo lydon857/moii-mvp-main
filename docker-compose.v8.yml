@@ -45,6 +45,8 @@ services:
       - mock-api-menu
       - mock-api-memory
       - mock-api-user
+    volumes:
+      - ./langgraph-server:/app
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
@@ -58,4 +60,4 @@ services:
     ports:
       - "8005:8005"
     environment:
-      FEE_API_HOST: ${FEE_API_HOST:-http://192.168.1.143:4544}
+      FEE_API_HOST: ${FEE_API_HOST:?请在 .env 中设置 FEE_API_HOST}

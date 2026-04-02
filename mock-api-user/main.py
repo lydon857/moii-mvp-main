@@ -6,7 +6,7 @@
       Adapter 负责：字段友好化 + 年龄/性别可读 + 生成自然语言 summary + 错误兜底
 
 环境变量：
-  FEE_API_HOST: 8 圈计费服务地址（测试：http://192.168.1.143:4544，正式环境替换即可）
+  FEE_API_HOST: 8 圈计费服务地址（从 .env 配置）
 """
 
 import os
@@ -64,7 +64,7 @@ async def call_fee_api(path: str, body: dict, retries: int = 3) -> dict:
         except httpx.ConnectError:
             if attempt < retries - 1:
                 continue
-            return {"code": 500, "msg": f"8圈服务连接失败({FEE_API_HOST})", "data": None}
+            return {"code": 500, "msg": "8圈服务连接失败", "data": None}
         except httpx.TimeoutException:
             return {"code": 500, "msg": "8圈服务响应超时", "data": None}
         except Exception as e:
@@ -141,7 +141,7 @@ async def proxy_query_client_user(body: dict):
 @app.get("/health", operation_id="health")
 async def health():
     """健康检查，同时验证 8 圈接口连通性"""
-    result = {"status": "ok", "service": "user-adapter", "fee_api_host": FEE_API_HOST}
+    result = {"status": "ok", "service": "user-adapter"}
     try:
         client = await _get_client()
         resp = await client.post(
