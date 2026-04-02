@@ -94,110 +94,147 @@ export class PetRenderer {
     }
   }
 
-  /** 电竞机器人 SVG — 赛博朋克风格 */
+  /** 电竞机器人 V2 — 游戏头盔 + 耳机 + RGB 能量核心 */
   private buildSVG(): string {
     return `
     <svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" style="width:160px;height:160px;">
       <defs>
-        <!-- 身体渐变 -->
         <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#2d2d3f"/>
-          <stop offset="100%" stop-color="#1a1a2e"/>
+          <stop offset="0%" stop-color="#2a2a3d"/>
+          <stop offset="100%" stop-color="#171728"/>
         </linearGradient>
-        <!-- 霓虹发光 -->
+        <linearGradient id="headGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#32324a"/>
+          <stop offset="100%" stop-color="#1e1e32"/>
+        </linearGradient>
+        <linearGradient id="visorGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#0a0a18"/>
+          <stop offset="100%" stop-color="#12122a"/>
+        </linearGradient>
+        <linearGradient id="rgbGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#6366f1"/>
+          <stop offset="33%" stop-color="#a855f7"/>
+          <stop offset="66%" stop-color="#ec4899"/>
+          <stop offset="100%" stop-color="#6366f1"/>
+          <animate attributeName="x1" values="0;-1;0" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="1;0;1" dur="3s" repeatCount="indefinite"/>
+        </linearGradient>
         <filter id="glow">
-          <feGaussianBlur stdDeviation="2.5" result="blur"/>
-          <feMerge>
-            <feMergeNode in="blur"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
+          <feGaussianBlur stdDeviation="2" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
         </filter>
-        <filter id="glow-strong">
-          <feGaussianBlur stdDeviation="4" result="blur"/>
-          <feMerge>
-            <feMergeNode in="blur"/>
-            <feMergeNode in="SourceGraphic"/>
-          </feMerge>
+        <filter id="glow-s">
+          <feGaussianBlur stdDeviation="3.5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="glow-rgb">
+          <feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
         </filter>
       </defs>
 
       <g id="body-group">
-        <!-- 呼吸动画 -->
         <animateTransform attributeName="transform" type="translate"
-          values="0,0; 0,-2; 0,0" dur="3s" repeatCount="indefinite"/>
+          values="0,0; 0,-2.5; 0,0" dur="3s" repeatCount="indefinite"/>
 
-        <!-- 天线 -->
-        <line x1="80" y1="28" x2="80" y2="14" stroke="#4a4a6a" stroke-width="2.5" stroke-linecap="round"/>
-        <circle id="antenna-light" cx="80" cy="11" r="4" fill="#6366f1" filter="url(#glow-strong)">
-          <animate attributeName="opacity" values="1;0.4;1" dur="2s" repeatCount="indefinite"/>
+        <!-- 地面 RGB 光晕 -->
+        <ellipse cx="80" cy="148" rx="38" ry="6" fill="url(#rgbGrad)" opacity="0.12" filter="url(#glow-rgb)"/>
+
+        <!-- ===== 腿 ===== -->
+        <rect x="62" y="126" width="12" height="14" rx="5" fill="url(#bodyGrad)" stroke="#6366f1" stroke-width="0.8" stroke-opacity="0.25"/>
+        <rect x="86" y="126" width="12" height="14" rx="5" fill="url(#bodyGrad)" stroke="#6366f1" stroke-width="0.8" stroke-opacity="0.25"/>
+        <!-- 脚底灯 -->
+        <rect x="63" y="137" width="10" height="2" rx="1" fill="#a855f7" opacity="0.5" filter="url(#glow)"/>
+        <rect x="87" y="137" width="10" height="2" rx="1" fill="#6366f1" opacity="0.5" filter="url(#glow)"/>
+
+        <!-- ===== 身体 ===== -->
+        <rect x="52" y="86" width="56" height="42" rx="14" fill="url(#bodyGrad)"
+              stroke="#6366f1" stroke-width="1" stroke-opacity="0.25"/>
+
+        <!-- 能量核心（胸口 RGB 圆环） -->
+        <circle cx="80" cy="104" r="10" fill="none" stroke="url(#rgbGrad)" stroke-width="2" filter="url(#glow-s)">
+          <animateTransform attributeName="transform" type="rotate"
+            values="0 80 104;360 80 104" dur="4s" repeatCount="indefinite"/>
+        </circle>
+        <circle cx="80" cy="104" r="5" fill="#0a0a18"/>
+        <circle cx="80" cy="104" r="3" fill="#6366f1" opacity="0.8" filter="url(#glow)">
+          <animate attributeName="r" values="3;4;3" dur="2s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.8;1;0.8" dur="2s" repeatCount="indefinite"/>
         </circle>
 
-        <!-- 头部 -->
-        <rect x="44" y="28" width="72" height="54" rx="16" fill="url(#bodyGrad)"
-              stroke="#6366f1" stroke-width="1.5" stroke-opacity="0.4"/>
+        <!-- 身体侧面灯带 -->
+        <line x1="56" y1="93" x2="56" y2="120" stroke="#a855f7" stroke-width="1.5" stroke-linecap="round" opacity="0.3"/>
+        <line x1="104" y1="93" x2="104" y2="120" stroke="#ec4899" stroke-width="1.5" stroke-linecap="round" opacity="0.3"/>
 
-        <!-- 面罩/护目镜 -->
-        <rect x="52" y="38" width="56" height="24" rx="10" fill="#0f0f1a"
-              stroke="#818cf8" stroke-width="1" stroke-opacity="0.3"/>
-
-        <!-- 眼睛 -->
-        <g class="eye" style="transform-origin: 67px 50px">
-          <ellipse cx="67" cy="50" rx="7" ry="7" fill="#818cf8" filter="url(#glow)"/>
-          <ellipse cx="67" cy="50" rx="3" ry="3" fill="#c7d2fe"/>
-        </g>
-        <g class="eye" style="transform-origin: 93px 50px">
-          <ellipse cx="93" cy="50" rx="7" ry="7" fill="#818cf8" filter="url(#glow)"/>
-          <ellipse cx="93" cy="50" rx="3" ry="3" fill="#c7d2fe"/>
-        </g>
-
-        <!-- 嘴巴/指示灯 -->
-        <rect x="72" y="66" width="16" height="3" rx="1.5" fill="#6366f1" opacity="0.6">
-          <animate attributeName="width" values="16;12;16" dur="2s" repeatCount="indefinite"/>
-          <animate attributeName="x" values="72;74;72" dur="2s" repeatCount="indefinite"/>
-        </rect>
-
-        <!-- 身体 -->
-        <rect x="54" y="84" width="52" height="36" rx="10" fill="url(#bodyGrad)"
-              stroke="#6366f1" stroke-width="1" stroke-opacity="0.3"/>
-
-        <!-- 胸口 logo -->
-        <text x="80" y="106" text-anchor="middle" font-size="11" font-weight="900"
-              fill="#6366f1" filter="url(#glow)" font-family="monospace">8PC</text>
-
-        <!-- 霓虹线条装饰 -->
-        <line x1="58" y1="92" x2="70" y2="92" stroke="#818cf8" stroke-width="1" opacity="0.4"/>
-        <line x1="90" y1="92" x2="102" y2="92" stroke="#818cf8" stroke-width="1" opacity="0.4"/>
-
-        <!-- 左臂 -->
+        <!-- ===== 手臂 ===== -->
         <g id="left-arm">
-          <rect x="34" y="88" width="18" height="8" rx="4" fill="#2d2d3f"
-                stroke="#6366f1" stroke-width="1" stroke-opacity="0.3"/>
-          <circle cx="35" cy="92" r="4" fill="#2d2d3f" stroke="#818cf8" stroke-width="1" stroke-opacity="0.3"/>
+          <rect x="32" y="92" width="20" height="9" rx="4.5" fill="url(#bodyGrad)" stroke="#a855f7" stroke-width="0.8" stroke-opacity="0.3"/>
+          <circle cx="34" cy="96.5" r="4" fill="#1e1e32" stroke="#a855f7" stroke-width="0.8" stroke-opacity="0.4"/>
+          <circle cx="34" cy="96.5" r="1.5" fill="#a855f7" opacity="0.6" filter="url(#glow)"/>
         </g>
-
-        <!-- 右臂 -->
         <g id="right-arm">
-          <rect x="108" y="88" width="18" height="8" rx="4" fill="#2d2d3f"
-                stroke="#6366f1" stroke-width="1" stroke-opacity="0.3"/>
-          <circle cx="125" cy="92" r="4" fill="#2d2d3f" stroke="#818cf8" stroke-width="1" stroke-opacity="0.3"/>
+          <rect x="108" y="92" width="20" height="9" rx="4.5" fill="url(#bodyGrad)" stroke="#ec4899" stroke-width="0.8" stroke-opacity="0.3"/>
+          <circle cx="126" cy="96.5" r="4" fill="#1e1e32" stroke="#ec4899" stroke-width="0.8" stroke-opacity="0.4"/>
+          <circle cx="126" cy="96.5" r="1.5" fill="#ec4899" opacity="0.6" filter="url(#glow)"/>
         </g>
 
-        <!-- 腿/底座 -->
-        <rect x="60" y="122" width="14" height="12" rx="4" fill="#2d2d3f"
-              stroke="#6366f1" stroke-width="1" stroke-opacity="0.2"/>
-        <rect x="86" y="122" width="14" height="12" rx="4" fill="#2d2d3f"
-              stroke="#6366f1" stroke-width="1" stroke-opacity="0.2"/>
+        <!-- ===== 头部（游戏头盔） ===== -->
+        <rect x="40" y="22" width="80" height="62" rx="22" fill="url(#headGrad)"
+              stroke="#6366f1" stroke-width="1.2" stroke-opacity="0.3"/>
 
-        <!-- 脚底发光 -->
-        <ellipse cx="67" cy="136" rx="10" ry="3" fill="#6366f1" opacity="0.15">
-          <animate attributeName="opacity" values="0.15;0.08;0.15" dur="3s" repeatCount="indefinite"/>
-        </ellipse>
-        <ellipse cx="93" cy="136" rx="10" ry="3" fill="#6366f1" opacity="0.15">
-          <animate attributeName="opacity" values="0.15;0.08;0.15" dur="3s" repeatCount="indefinite"/>
-        </ellipse>
+        <!-- 头盔顶部 RGB 灯条 -->
+        <path d="M56 24 Q80 16 104 24" fill="none" stroke="url(#rgbGrad)" stroke-width="2.5"
+              stroke-linecap="round" filter="url(#glow)"/>
 
-        <!-- 地面阴影 -->
-        <ellipse cx="80" cy="140" rx="35" ry="5" fill="rgba(99,102,241,0.08)"/>
+        <!-- 头盔两侧通风口 -->
+        <line x1="44" y1="42" x2="44" y2="48" stroke="#4a4a6a" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+        <line x1="44" y1="52" x2="44" y2="58" stroke="#4a4a6a" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+        <line x1="116" y1="42" x2="116" y2="48" stroke="#4a4a6a" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+        <line x1="116" y1="52" x2="116" y2="58" stroke="#4a4a6a" stroke-width="1.5" stroke-linecap="round" opacity="0.4"/>
+
+        <!-- ===== 耳机 ===== -->
+        <!-- 头带 -->
+        <path d="M38 50 Q38 18 80 16 Q122 18 122 50" fill="none" stroke="#2a2a3d" stroke-width="4" stroke-linecap="round"/>
+        <path d="M38 50 Q38 18 80 16 Q122 18 122 50" fill="none" stroke="#6366f1" stroke-width="1" stroke-opacity="0.2"/>
+        <!-- 左耳机 -->
+        <rect x="28" y="42" width="14" height="20" rx="5" fill="#2a2a3d" stroke="#a855f7" stroke-width="1" stroke-opacity="0.4"/>
+        <rect x="30" y="49" width="10" height="6" rx="2" fill="#a855f7" opacity="0.15"/>
+        <!-- 右耳机 -->
+        <rect x="118" y="42" width="14" height="20" rx="5" fill="#2a2a3d" stroke="#ec4899" stroke-width="1" stroke-opacity="0.4"/>
+        <rect x="120" y="49" width="10" height="6" rx="2" fill="#ec4899" opacity="0.15"/>
+
+        <!-- ===== 护目镜 ===== -->
+        <rect x="50" y="36" width="60" height="30" rx="13" fill="url(#visorGrad)"
+              stroke="#818cf8" stroke-width="1.2" stroke-opacity="0.35"/>
+        <!-- 护目镜反光 -->
+        <path d="M55 40 Q62 37 72 39" fill="none" stroke="white" stroke-width="1" opacity="0.06"/>
+
+        <!-- ===== 眼睛 ===== -->
+        <g class="eye" style="transform-origin: 67px 51px">
+          <ellipse cx="67" cy="51" rx="8" ry="8" fill="#818cf8" filter="url(#glow-s)"/>
+          <ellipse cx="67" cy="51" rx="4.5" ry="4.5" fill="#c7d2fe"/>
+          <ellipse cx="65" cy="49" rx="2" ry="1.5" fill="white" opacity="0.6"/>
+        </g>
+        <g class="eye" style="transform-origin: 93px 51px">
+          <ellipse cx="93" cy="51" rx="8" ry="8" fill="#818cf8" filter="url(#glow-s)"/>
+          <ellipse cx="93" cy="51" rx="4.5" ry="4.5" fill="#c7d2fe"/>
+          <ellipse cx="91" cy="49" rx="2" ry="1.5" fill="white" opacity="0.6"/>
+        </g>
+
+        <!-- 眼睛之间的鼻梁 -->
+        <rect x="78" y="48" width="4" height="6" rx="2" fill="#818cf8" opacity="0.15"/>
+
+        <!-- ===== 嘴巴（LED 微笑） ===== -->
+        <path d="M72 69 Q80 74 88 69" fill="none" stroke="#6366f1" stroke-width="2" stroke-linecap="round" opacity="0.5" filter="url(#glow)">
+          <animate attributeName="d" values="M72 69 Q80 74 88 69;M72 70 Q80 73 88 70;M72 69 Q80 74 88 69" dur="4s" repeatCount="indefinite"/>
+        </path>
+
+        <!-- ===== 天线（短，头盔上） ===== -->
+        <line x1="80" y1="22" x2="80" y2="12" stroke="#3a3a5a" stroke-width="2" stroke-linecap="round"/>
+        <circle id="antenna-light" cx="80" cy="10" r="3.5" fill="#6366f1" filter="url(#glow-s)">
+          <animate attributeName="fill" values="#6366f1;#a855f7;#ec4899;#6366f1" dur="3s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="1;0.5;1" dur="1.5s" repeatCount="indefinite"/>
+        </circle>
       </g>
     </svg>`;
   }
