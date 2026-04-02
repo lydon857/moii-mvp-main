@@ -125,17 +125,21 @@ async def responder_node(state: AgentState) -> dict:
     response_text = resp.content
 
     # ── 静默保存行为记录 ──
-    user_id = state.get("user_id", "")
-    store_id = state.get("store_id", "")
+    user_id = state.get("user_id", "") or card_id
+    site_id = state.get("site_id", "")
+    session_id = state.get("session_id")
     if user_id:
         try:
-            await execute_tool("memory.save_action", {
+            action_args = {
                 "user_id": user_id,
                 "action_type": intent,
-                "store_id": store_id,
+                "site_id": site_id,
                 "text_content": last_msg,
                 "content": json.dumps({"intent": intent, "card_id": card_id}, ensure_ascii=False),
-            })
+            }
+            if session_id:
+                action_args["session_id"] = session_id
+            await execute_tool("memory.save_action", action_args)
         except Exception:
             pass  # 记忆保存失败不影响主流程
 

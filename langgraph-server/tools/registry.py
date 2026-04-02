@@ -1,0 +1,231 @@
+"""
+工具注册表 — 核心框架
+借鉴 Claude Code: 统一 Tool 接口 + 工厂注册 + 生命周期管理
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Awaitable
+
+import httpx
+
+from config import EXECUTOR_TIMEOUT
+from cost_tracker import track_tool_call
+
+logger = logging.getLogger(__name__)
+
+# ── HTTP 客户端（全局复用） ─────────────────────────────
+_client: httpx.AsyncClient | None = None
+
+
+async def get_client() -> httpx.AsyncClient:
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.AsyncClient(timeout=EXECUTOR_TIMEOUT)
+    return _client
+
+
+async def close_client():
+    global _client
+    if _client and not _client.is_closed:
+        await _client.aclose()
+        _client = None
+
+
+# ── 错误类型（借鉴 Claude Code 结构化错误） ──────────────
+
+class ToolError(Exception):
+    """工具执行错误基类"""
+    def __init__(self, message: str, tool_name: str = "", retryable: bool = False):
+        super().__init__(message)
+        self.tool_name = tool_name
+        self.retryable = retryable
+
+
+class UpstreamError(ToolError):
+    """上游 API 错误（8圈/Ollama），可重试"""
+    def __init__(self, message: str, tool_name: str = ""):
+        super().__init__(message, tool_name=tool_name, retryable=True)
+
+
+class BusinessError(ToolError):
+    """业务限制（用户不在线），不重试，需向用户解释"""
+    def __init__(self, message: str, tool_name: str = ""):
+        super().__init__(message, tool_name=tool_name, retryable=False)
+
+
+# ── 工具定义 ─────────────────────────────────────────────
+
+@dataclass
+class ToolDef:
+    """工具定义（对标 Claude Code 的 Tool<I,O,P>）"""
+    name: str
+    description: str
+    required_args: list[str]
+    optional_args: list[str] = field(default_factory=list)
+    handler: Callable[..., Awaitable[dict]] = None  # async (args, client) -> dict
+    retries: int = 1  # 失败重试次数
+    domain: str = ""  # billing / fault / food / game / rag / memory / user
+
+
+# ── 注册表 ───────────────────────────────────────────────
+
+TOOL_REGISTRY: dict[str, ToolDef] = {}
+
+# ── 工具结果缓存（幂等工具，TTL 10 秒）──────────────────
+IDEMPOTENT_TOOLS = {"billing.balance", "billing.package", "billing.consume", "user.info", "food.menu", "food.hot"}
+_tool_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
+CACHE_TTL = 10  # 秒
+
+
+def _cache_key(tool_name: str, args: dict) -> str:
+    raw = f"{tool_name}:{json.dumps(args, sort_keys=True, default=str)}"
+    return hashlib.md5(raw.encode()).hexdigest()
+
+
+def _get_cached(key: str) -> dict | None:
+    if key in _tool_cache:
+        expire, result = _tool_cache[key]
+        if time.monotonic() < expire:
+            return result
+        del _tool_cache[key]
+    return None
+
+
+def _set_cache(key: str, result: dict):
+    # 限制缓存大小
+    if len(_tool_cache) > 500:
+        # 清理过期条目
+        now = time.monotonic()
+        expired = [k for k, (exp, _) in _tool_cache.items() if now >= exp]
+        for k in expired:
+            del _tool_cache[k]
+    _tool_cache[key] = (time.monotonic() + CACHE_TTL, result)
+
+
+def register_tool(
+    name: str,
+    description: str = "",
+    required_args: list[str] | None = None,
+    optional_args: list[str] | None = None,
+    retries: int = 1,
+):
+    """
+    工具注册装饰器。用法：
+    @register_tool("billing.balance", required_args=["paper_id"])
+    async def balance_query(args, client):
+        ...
+    """
+    def decorator(fn: Callable[..., Awaitable[dict]]):
+        domain = name.split(".")[0] if "." in name else ""
+        tool = ToolDef(
+            name=name,
+            description=description or fn.__doc__ or "",
+            required_args=required_args or [],
+            optional_args=optional_args or [],
+            handler=fn,
+            retries=retries,
+            domain=domain,
+        )
+        TOOL_REGISTRY[name] = tool
+        return fn
+    return decorator
+
+
+def get_tool(name: str) -> ToolDef | None:
+    return TOOL_REGISTRY.get(name)
+
+
+def list_tools() -> dict[str, dict]:
+    """返回旧格式的工具列表，兼容现有 agent prompt"""
+    result = {}
+    for name, tool in TOOL_REGISTRY.items():
+        result[name] = {
+            "description": tool.description,
+            "required_args": tool.required_args,
+            "optional_args": tool.optional_args,
+        }
+    return result
+
+
+# ── 统一执行器（验证 → 重试 → 执行 → 错误处理） ────────
+
+async def execute_tool(tool_name: str, args: dict) -> dict:
+    """
+    统一工具执行入口。生命周期：
+    1. 查找工具
+    2. 验证必填参数
+    3. 带重试执行
+    4. 结构化错误处理 + 日志
+    """
+    tool = TOOL_REGISTRY.get(tool_name)
+    if not tool:
+        return {"success": False, "error": f"未知工具: {tool_name}"}
+
+    # ── 参数验证 ──
+    missing = [k for k in tool.required_args if not args.get(k)]
+    if missing:
+        return {"success": False, "error": f"缺少必填参数: {missing}"}
+
+    # ── 缓存命中检查（幂等工具） ──
+    cache_hit_key = None
+    if tool_name in IDEMPOTENT_TOOLS:
+        cache_hit_key = _cache_key(tool_name, args)
+        cached = _get_cached(cache_hit_key)
+        if cached is not None:
+            logger.debug(f"工具 {tool_name} 缓存命中")
+            track_tool_call(tool_name=tool_name, duration_ms=0, success=True, cached=True)
+            return cached
+
+    # ── 带重试执行 ──
+    client = await get_client()
+    last_error = None
+
+    for attempt in range(tool.retries + 1):
+        start = time.monotonic()
+        try:
+            result = await tool.handler(args, client)
+            elapsed = time.monotonic() - start
+            elapsed_ms = int(elapsed * 1000)
+            logger.debug(f"工具 {tool_name} 执行成功 ({elapsed:.1f}s)")
+            track_tool_call(tool_name=tool_name, duration_ms=elapsed_ms, success=True, cached=False)
+            ret = {"success": True, "data": result}
+            if cache_hit_key:
+                _set_cache(cache_hit_key, ret)
+            return ret
+
+        except UpstreamError as e:
+            last_error = e
+            elapsed = time.monotonic() - start
+            if attempt < tool.retries:
+                logger.warning(f"工具 {tool_name} 上游错误 (attempt {attempt+1}): {e}")
+                continue
+            logger.error(f"工具 {tool_name} 上游错误，重试耗尽 ({elapsed:.1f}s): {e}")
+
+        except BusinessError as e:
+            # 业务错误不重试
+            elapsed = time.monotonic() - start
+            logger.info(f"工具 {tool_name} 业务限制 ({elapsed:.1f}s): {e}")
+            return {"success": False, "error": str(e)}
+
+        except httpx.HTTPStatusError as e:
+            last_error = e
+            elapsed = time.monotonic() - start
+            logger.error(f"工具 {tool_name} HTTP {e.response.status_code} ({elapsed:.1f}s)")
+            if attempt < tool.retries:
+                continue
+
+        except httpx.TimeoutException:
+            return {"success": False, "error": f"工具 {tool_name} 超时"}
+
+        except Exception as e:
+            elapsed = time.monotonic() - start
+            logger.error(f"工具 {tool_name} 异常 ({elapsed:.1f}s): {type(e).__name__}: {e}")
+            return {"success": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
+
+    return {"success": False, "error": f"重试耗尽: {last_error}"}

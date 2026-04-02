@@ -1,0 +1,64 @@
+"""RAG 检索工具 — Dify Knowledge Base"""
+
+from config import (
+    DIFY_API_BASE, DIFY_DATASET_API_KEY,
+    DIFY_GAME_KB_ID, DIFY_FAQ_KB_ID,
+    DIFY_RAG_TOP_K, DIFY_RAG_SCORE_THRESHOLD,
+)
+from tools.registry import register_tool, UpstreamError
+
+
+async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
+    """调用 Dify Knowledge Base Retrieval API"""
+    if not dataset_id or not DIFY_DATASET_API_KEY:
+        raise UpstreamError("Dify KB 未配置 (dataset_id 或 api_key 为空)", tool_name="rag")
+
+    resp = await client.post(
+        f"{DIFY_API_BASE}/datasets/{dataset_id}/retrieve",
+        headers={"Authorization": f"Bearer {DIFY_DATASET_API_KEY}"},
+        json={
+            "query": query[:250],
+            "retrieval_model": {
+                "search_method": "hybrid_search",
+                "reranking_enable": False,
+                "top_k": DIFY_RAG_TOP_K,
+                "score_threshold_enabled": True,
+                "score_threshold": DIFY_RAG_SCORE_THRESHOLD,
+            },
+        },
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    records = data.get("records", [])
+
+    chunks = []
+    for r in records:
+        segment = r.get("segment", {})
+        content = segment.get("content", "")
+        score = r.get("score", 0)
+        doc_name = segment.get("document", {}).get("name", "")
+        if content:
+            chunks.append({"content": content, "score": round(score, 3), "source": doc_name})
+
+    chunks.sort(key=lambda x: x["score"], reverse=True)
+    return {"chunks": chunks, "total": len(chunks)}
+
+
+@register_tool(
+    "rag.game",
+    description="从游戏推荐知识库检索相关内容",
+    required_args=["query"],
+    retries=1,
+)
+async def rag_game(args: dict, client) -> dict:
+    return await _dify_retrieve(DIFY_GAME_KB_ID, args["query"], client)
+
+
+@register_tool(
+    "rag.faq",
+    description="从网吧FAQ知识库检索相关内容",
+    required_args=["query"],
+    retries=1,
+)
+async def rag_faq(args: dict, client) -> dict:
+    return await _dify_retrieve(DIFY_FAQ_KB_ID, args["query"], client)

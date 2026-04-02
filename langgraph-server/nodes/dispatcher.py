@@ -14,16 +14,7 @@ from langchain_core.messages import HumanMessage
 
 from llm import get_llm
 from state import AgentState
-from agents import billing_agent, fault_agent, food_agent, game_agent, faq_agent
-
-# 意图 → Agent 映射
-_AGENT_MAP = {
-    "billing": billing_agent,
-    "fault": fault_agent,
-    "food": food_agent,
-    "game": game_agent,
-    "faq": faq_agent,
-}
+from agents import AGENT_REGISTRY, get_agent
 
 _DECOMPOSE_SYSTEM = """你是意图分解器。把用户的多意图消息拆分成独立的子任务。
 
@@ -53,17 +44,43 @@ async def dispatcher_node(state: AgentState) -> dict:
         "card_id": state.get("card_id", ""),
         "machine_id": state.get("machine_id", ""),
         "user_id": state.get("user_id", ""),
-        "store_id": state.get("store_id", ""),
+        "site_id": state.get("site_id", ""),
         "user_memory": state.get("user_memory", ""),
     }
 
-    if intent == "multi":
+    if intent == "security_denial":
+        # ── 安全拦截：拒绝越权/危险操作 ──
+        agent_results = [{"intent": "security_denial", "result": {
+            "answer": "抱歉，我没有权限执行这个操作哦。如果有需要，你可以去前台找工作人员处理~",
+            "tool_calls": [], "success": True,
+        }}]
+    elif intent == "negative_feedback":
+        # ── 负反馈：直接回应，不调 Agent ──
+        agent_results = [{"intent": "negative_feedback", "result": {
+            "answer": "好的，不推了~有需要随时找我",
+            "tool_calls": [], "success": True,
+        }}]
+    elif intent == "clarify":
+        # ── 质量控制：问题模糊，根据上轮意图智能追问 ──
+        last_intent = state.get("last_intent", "")
+        clarify_map = {
+            "billing": "你是想查余额、消费记录、还是套餐？",
+            "fault": "电脑啥问题？卡了、没声音、还是别的？",
+            "food": "想吃点啥？看看菜单还是直接点？",
+            "game": "想玩什么类型的？射击、竞技还是休闲？",
+        }
+        clarify_msg = clarify_map.get(last_intent, "嘿，你是想查余额、推荐游戏、点吃的、还是电脑有问题？说具体点我好帮你~")
+        agent_results = [{"intent": "clarify", "result": {
+            "answer": clarify_msg,
+            "tool_calls": [], "success": True,
+        }}]
+    elif intent == "multi":
         # ── 多意图：先分解，再并行分派 ──
         sub_tasks = await _decompose_intents(last_msg)
         agent_results = await _run_agents_parallel(sub_tasks, context)
     else:
         # ── 单意图：直接分派 ──
-        agent_fn = _AGENT_MAP.get(intent, faq_agent)
+        agent_fn = get_agent(intent) or get_agent("faq")
         result = await agent_fn(last_msg, context)
         agent_results = [{"intent": intent, "result": result}]
 
@@ -87,7 +104,7 @@ async def _decompose_intents(message: str) -> list[dict]:
         valid = []
         for t in tasks:
             if isinstance(t, dict) and "intent" in t and "sub_query" in t:
-                if t["intent"] in _AGENT_MAP:
+                if t["intent"] in AGENT_REGISTRY:
                     valid.append(t)
         return valid if valid else [{"intent": "faq", "sub_query": message}]
     except (json.JSONDecodeError, ValueError):
@@ -102,7 +119,7 @@ async def _run_agents_parallel(
     async def _run_one(task: dict) -> dict:
         intent = task["intent"]
         sub_query = task["sub_query"]
-        agent_fn = _AGENT_MAP.get(intent, faq_agent)
+        agent_fn = get_agent(intent) or get_agent("faq")
         result = await agent_fn(sub_query, context)
         return {"intent": intent, "sub_query": sub_query, "result": result}
 

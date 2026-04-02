@@ -5,8 +5,12 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from contextlib import asynccontextmanager
+
+# 配置日志级别，让 middleware 和 tools 的日志可见
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +20,7 @@ from pydantic import BaseModel, Field
 from config import SERVER_HOST, SERVER_PORT
 from dify_compat import handle_chat_blocking, handle_chat_streaming
 from conversation_store import learn_from_session, get_conversation_history, close_pool as close_conv_pool
+from session_store import close_pool as close_session_pool
 from mcp_server import router as mcp_router
 from mcp_sse import router as mcp_sse_router
 from tools import close_client
@@ -26,6 +31,7 @@ async def lifespan(app: FastAPI):
     yield
     await close_client()
     await close_conv_pool()
+    await close_session_pool()
 
 
 app = FastAPI(
@@ -100,6 +106,26 @@ async def chat_messages(req: ChatRequest):
             inputs=req.inputs,
         )
         return JSONResponse(content=result)
+
+
+# ── Dify Function Calling 工具接口 ────────────────────────
+
+class AgentChatRequest(BaseModel):
+    query: str
+
+@app.post("/v1/agent/chat")
+async def agent_chat(req: AgentChatRequest):
+    """
+    Dify Agent 通过 Function Calling 调用此接口。
+    接收用户消息（含上下文），执行完整 LangGraph 编排，返回回复。
+    """
+    result = await handle_chat_blocking(
+        query=req.query,
+        conversation_id="",
+        user="dify-agent",
+        inputs={},
+    )
+    return {"answer": result.get("answer", "抱歉，我没理解你的意思")}
 
 
 # ── 健康检查 ─────────────────────────────────────────────

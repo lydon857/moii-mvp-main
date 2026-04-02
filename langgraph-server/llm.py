@@ -83,6 +83,7 @@ def _get_ollama_llm(
         "base_url": OLLAMA_BASE_URL,
         "model": LLM_MODEL,
         "temperature": temperature if temperature is not None else LLM_TEMPERATURE,
+        "keep_alive": "1h",  # 模型常驻内存，避免冷启动
     }
     if json_mode:
         kwargs["format"] = "json"
@@ -95,7 +96,7 @@ async def get_llm(
 ) -> BaseChatModel:
     """
     获取 LLM 实例。策略:
-    1. 优先 DeepSeek 云端（速度快、质量高）
+    1. 优先 DeepSeek 云端（质量高、速度快）
     2. DeepSeek 不可用 → 本地 Ollama 兜底
     3. 都不可用 → 强制尝试 Ollama
     """

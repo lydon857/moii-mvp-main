@@ -17,6 +17,9 @@ export const promptTemplate = 'I want you to act as a javascript console.'
 
 export const API_PREFIX = '/api'
 
+// 画像学习服务地址（关窗/离开页面时触发）
+export const LEARN_API_URL = `${process.env.NEXT_PUBLIC_LEARN_API_URL || 'http://localhost:8004'}`
+
 export const LOCALE_COOKIE_NAME = 'locale'
 
 export const DEFAULT_VALUE_MAX_LEN = 48

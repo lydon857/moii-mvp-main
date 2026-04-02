@@ -1,0 +1,138 @@
+"""
+统一后处理 Pipeline — aggregator 的唯一注入点
+增强器 → 决策引擎 → 模板渲染 → LLM 润色(可选) → 护栏
+
+所有路径（fast_path / single_shot / react / multi）的最终回复都经过这里。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from reply_enhancer import enhance
+from decision_engine import decide, DecisionContext, Suggestion
+from suggestion_templates import render_suggestions
+from guardrail import guardrail_check, sanitize_core_answer
+from llm import get_llm
+from cost_tracker import track_suggestions
+
+logger = logging.getLogger("post_process")
+
+# ── LLM 润色 Prompt ──
+_RENDER_PROMPT = """你是小八，8PClaw网吧的搭子。用下面的信息回复用户。
+
+1. 先回答 core_answer（这是用户问的）
+2. facts 自然融入（比如"还能玩到明早6点"）
+3. suggestion_texts 里的文案照用，不要改变数字和金额
+4. strong 文案可以说得更明确，soft 轻轻带过
+5. 用"你"不用"您"，像朋友聊天
+6. 不超过3句话
+7. 不要说"根据系统""根据画像"这种话"""
+
+
+async def post_process_pipeline(
+    core_answer: str,
+    intent: str,
+    tool_calls: list[dict],
+    user_memory: str,
+    session_id: str = "",
+    user_id: str = "",
+    user_message: str = "",
+) -> str:
+    """
+    统一后处理入口。
+    输入: agent 的 core_answer + tool_calls + state 信息
+    输出: 增强后的最终回复
+    """
+    try:
+        # ── 1. 增强 ──
+        enhanced = enhance(
+            intent=intent,
+            tool_results=tool_calls,
+            user_memory=user_memory,
+            user_message=user_message,
+        )
+
+        # ── 2. 决策 ──
+        ctx = DecisionContext(
+            intent=intent,
+            session_id=session_id,
+            user_id=user_id,
+            user_message=user_message,
+            balance=enhanced.facts.get("balance"),
+            hour=enhanced.facts.get("hour", __import__("datetime").datetime.now().hour),
+            features=enhanced.features,
+            profile=enhanced.profile,
+        )
+        approved = decide(enhanced.suggestions, ctx)
+
+        # ── 3. 模板渲染 ──
+        rendered = render_suggestions(approved)
+
+        # 埋点
+        track_suggestions(
+            generated=len(enhanced.suggestions),
+            approved=len(approved),
+            rendered=[r["text"] for r in rendered],
+        )
+
+        # 没有建议也没有 facts → 直接返回 core_answer
+        if not rendered and not enhanced.facts:
+            return sanitize_core_answer(core_answer)
+
+        # ── 4. 分离 money 和 non-money ──
+        money_texts = [r for r in rendered if r.get("is_money")]
+        non_money_texts = [r for r in rendered if not r.get("is_money")]
+
+        # ── 5. 如果只有 money 建议（不需要 LLM）──
+        if not non_money_texts and not enhanced.facts:
+            parts = [sanitize_core_answer(core_answer)]
+            for mt in money_texts:
+                parts.append(mt["text"])
+            return "\n".join(parts)
+
+        # ── 6. 有 facts 或 non-money 建议 → LLM 润色 ──
+        llm_input = {
+            "core_answer": core_answer,
+            "facts": enhanced.facts,
+            "suggestion_texts": non_money_texts,
+            "profile": {k: v for k, v in enhanced.profile.items() if v},
+        }
+
+        try:
+            llm = await get_llm(temperature=0.4, json_mode=False)
+            prompt_content = f"{_RENDER_PROMPT}\n\n输入:\n{json.dumps(llm_input, ensure_ascii=False, default=str)}"
+            resp = await llm.ainvoke([
+                {"role": "system", "content": prompt_content},
+                {"role": "user", "content": user_message or "回复用户"},
+            ])
+            answer = resp.content.strip()
+        except Exception as e:
+            logger.warning(f"LLM 润色失败: {e}")
+            # 降级：core_answer + facts 手动拼接
+            parts = [sanitize_core_answer(core_answer)]
+            if enhanced.facts.get("time_desc"):
+                parts.append(enhanced.facts["time_desc"])
+            answer = "，".join(parts)
+
+        # ── 7. 护栏 ──
+        checked = guardrail_check(answer, approved, rendered)
+        if checked is None:
+            # 硬拦截 → 降级到 core_answer（不含建议）
+            return sanitize_core_answer(core_answer)
+
+        # ── 8. money 文案拼接（不经 LLM，去重后追加）──
+        import re as _re
+        if money_texts:
+            for mt in money_texts:
+                key_nums = set(_re.findall(r'\d+', mt["text"]))
+                already_in = key_nums and all(n in checked for n in key_nums if len(n) >= 2)
+                if not already_in:
+                    checked += "\n" + mt["text"]
+
+        return checked
+
+    except Exception as e:
+        logger.error(f"post_process_pipeline 异常: intent={intent} error={type(e).__name__}: {e}")
+        return sanitize_core_answer(core_answer)

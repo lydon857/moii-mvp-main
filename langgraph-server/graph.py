@@ -30,6 +30,7 @@ from nodes.intake import intake_node
 from nodes.router import router_node
 from nodes.dispatcher import dispatcher_node
 from nodes.aggregator import aggregator_node
+from middleware import with_logging
 
 
 def build_graph() -> StateGraph:
@@ -37,11 +38,11 @@ def build_graph() -> StateGraph:
 
     graph = StateGraph(AgentState)
 
-    # ── 添加节点 ──
-    graph.add_node("intake", intake_node)
-    graph.add_node("router", router_node)
-    graph.add_node("dispatcher", dispatcher_node)
-    graph.add_node("aggregator", aggregator_node)
+    # ── 添加节点（带日志中���件） ──
+    graph.add_node("intake", with_logging("intake")(intake_node))
+    graph.add_node("router", with_logging("router")(router_node))
+    graph.add_node("dispatcher", with_logging("dispatcher")(dispatcher_node))
+    graph.add_node("aggregator", with_logging("aggregator")(aggregator_node))
 
     # ── 线性边 ──
     graph.set_entry_point("intake")

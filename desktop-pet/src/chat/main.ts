@@ -5,6 +5,20 @@
  */
 
 const CHAT_URL = "http://localhost:3001"; // webapp-conversation 地址
+const LEARN_API = "http://localhost:8004/api/learn/by-machine"; // 画像学习接口
+
+/** 关窗时触发画像学习 */
+async function triggerLearn() {
+  // 从 URL 参数或默认值取 machine_id
+  const params = new URLSearchParams(window.location.search);
+  const machineId = params.get("machine_id") || "";
+  if (!machineId) return;
+  try {
+    await fetch(`${LEARN_API}/${machineId}`, { method: "POST" });
+  } catch {
+    // 学习失败不阻塞关窗
+  }
+}
 
 const frame = document.getElementById("chat-frame") as HTMLIFrameElement;
 const loading = document.getElementById("loading") as HTMLElement;
@@ -33,8 +47,9 @@ setTimeout(() => {
   }
 }, 10000);
 
-// 关闭按钮 — 调用 Rust close_chat 命令
+// 关闭按钮 — 触发画像学习 + 关闭窗口
 closeBtn.addEventListener("click", async () => {
+  await triggerLearn();
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await invoke("close_chat");

@@ -13,9 +13,15 @@ from typing import AsyncGenerator
 
 from langchain_core.messages import HumanMessage
 
+import logging
+
 from graph import compiled_graph
 from state import AgentState
 from conversation_store import save_message, learn_from_session, get_pool, close_pool
+from session_store import load_session, save_session
+from cost_tracker import start_tracking, finish_tracking
+
+logger = logging.getLogger(__name__)
 
 
 def _make_id() -> str:
@@ -31,14 +37,9 @@ async def handle_chat_blocking(
     """同步（blocking）模式：等待完整结果后一次性返回"""
 
     inputs = inputs or {}
-    paper_id = inputs.get("card_id", inputs.get("paper_id", ""))
-    session_id = inputs.get("session_id")
-    if isinstance(session_id, str) and session_id.isdigit():
-        session_id = int(session_id)
-    elif not isinstance(session_id, int):
-        session_id = None
-
-    state = _build_initial_state(query, conversation_id, user, inputs)
+    conv_id = conversation_id or _make_id()
+    start_tracking(conv_id)
+    state = await _build_initial_state(query, conv_id, user, inputs)
     result = await compiled_graph.ainvoke(state)
     answer = result.get("response", "抱歉，我没理解你的意思，能再说一次吗？")
     intent = result.get("intent", "")
@@ -47,15 +48,12 @@ async def handle_chat_blocking(
         if tr.get("tool"):
             tools_used.append(tr["tool"])
 
-    # ── 持久化对话消息 ──
-    if paper_id and session_id:
-        try:
-            await save_message(session_id, paper_id, "human", query, intent=intent)
-            await save_message(session_id, paper_id, "ai", answer, intent=intent, tools_called=tools_used)
-        except Exception:
-            pass  # 持久化失败不影响回复
+    # ── 成本追踪 ──
+    cost_data = finish_tracking()
 
-    conv_id = conversation_id or _make_id()
+    # ── 异步持久化（不阻塞响应返回） ──
+    import asyncio
+    asyncio.create_task(_persist_after_response(conv_id, result, query, answer, intent, tools_used, inputs))
 
     return {
         "event": "message",
@@ -79,32 +77,124 @@ async def handle_chat_streaming(
     inputs: dict | None = None,
 ) -> AsyncGenerator[str, None]:
     """
-    流式（streaming）模式：模拟 Dify 的 SSE 事件格式。
-    由于多 Agent 架构中 LLM 调用分散在各子 Agent 内部，
-    采用"先完整执行，再分块推送"的方式模拟流式输出。
+    流式（streaming）模式：Dify SSE 格式。
+    用 astream(stream_mode="updates") 拿到 dispatcher 输出后立即推流，
+    不等 aggregator 的 LLM 调用完成。
     """
 
     conv_id = conversation_id or _make_id()
     msg_id = _make_id()
     task_id = _make_id()
+    inputs = inputs or {}
+    state = await _build_initial_state(query, conv_id, user, inputs)
 
-    # ── 执行图（完整执行） ──
-    state = _build_initial_state(query, conv_id, user, inputs)
-    result = await compiled_graph.ainvoke(state)
-    answer = result.get("response", "抱歉，我没理解你的意思，能再说一次吗？")
+    # ── 流式执行图，逐节点拿结果 ──
+    accumulated = {}
+    answer = ""
+    streamed = False
 
-    # ── 模拟流式推送：按句子/标点拆分 ──
-    chunks = _split_into_chunks(answer)
+    try:
+        async for chunk in compiled_graph.astream(state, stream_mode="updates"):
+            for node_name, node_output in chunk.items():
+                accumulated.update(node_output)
 
-    for chunk in chunks:
-        yield _sse_event("message", {
-            "event": "message",
-            "message_id": msg_id,
-            "conversation_id": conv_id,
-            "task_id": task_id,
-            "answer": chunk,
-            "created_at": int(time.time()),
-        })
+                if node_name == "dispatcher":
+                    # dispatcher 完成 = 所有 Agent 执行完毕
+                    # 拦截 agent_results，直接开始流式推送
+                    agent_results = node_output.get("agent_results", [])
+
+                    if len(agent_results) == 1:
+                        # 单 Agent → answer 已就绪，逐字推送
+                        answer = agent_results[0].get("result", {}).get("answer", "")
+                        for char in answer:
+                            yield _sse_event("message", {
+                                "event": "message",
+                                "message_id": msg_id,
+                                "conversation_id": conv_id,
+                                "task_id": task_id,
+                                "answer": char,
+                                "created_at": int(time.time()),
+                            })
+                        streamed = True
+
+                    elif len(agent_results) > 1:
+                        # 多 Agent → 用 llm.astream() 流式融合
+                        from llm import get_llm
+                        llm = await get_llm()
+                        user_memory = accumulated.get("user_memory", "")
+                        parts = []
+                        for r in agent_results:
+                            ans = r.get("result", {}).get("answer", "")
+                            if ans:
+                                parts.append(f"[{r.get('intent', '')}子系统回复]: {ans}")
+                        merge_input = "\n\n".join(parts)
+                        if user_memory:
+                            merge_input = f"[用户画像]: {user_memory}\n\n" + merge_input
+
+                        merge_system = (
+                            "你是小八，8PClaw网吧的AI助手。把多个回复合并成一段自然、连贯的回复。"
+                            "用'你'不用'您'，口语化，不暴露子系统概念，总长度不超过250字。"
+                        )
+
+                        async for llm_chunk in llm.astream([
+                            {"role": "system", "content": merge_system},
+                            {"role": "user", "content": f"用户: {query}\n\n{merge_input}"},
+                        ]):
+                            token = llm_chunk.content
+                            answer += token
+                            yield _sse_event("message", {
+                                "event": "message",
+                                "message_id": msg_id,
+                                "conversation_id": conv_id,
+                                "task_id": task_id,
+                                "answer": token,
+                                "created_at": int(time.time()),
+                            })
+                        streamed = True
+
+                elif node_name == "aggregator" and not streamed:
+                    # 兜底：如果上面没成功流式，用 aggregator 的结果
+                    answer = node_output.get("response", "")
+                    for char in answer:
+                        yield _sse_event("message", {
+                            "event": "message",
+                            "message_id": msg_id,
+                            "conversation_id": conv_id,
+                            "task_id": task_id,
+                            "answer": char,
+                            "created_at": int(time.time()),
+                        })
+                    streamed = True
+
+    except Exception as e:
+        logger.error(f"流式执行失败: {e}", exc_info=True)
+        if not streamed:
+            answer = "系统开小差了，你去前台问一下吧"
+            yield _sse_event("message", {
+                "event": "message",
+                "message_id": msg_id,
+                "conversation_id": conv_id,
+                "task_id": task_id,
+                "answer": answer,
+                "created_at": int(time.time()),
+            })
+
+    # ── 持久化 ──
+    intent = accumulated.get("intent", accumulated.get("last_intent", ""))
+    try:
+        accumulated["response"] = answer
+        await save_session(conv_id, accumulated)
+    except Exception:
+        logger.warning("会话状态持久化失败", exc_info=True)
+
+    paper_id = accumulated.get("card_id", "")
+    session_id = accumulated.get("session_id")
+    if paper_id and session_id:
+        try:
+            await save_message(session_id, paper_id, "human", query, intent=intent)
+            await save_message(session_id, paper_id, "ai", answer, intent=intent)
+        except Exception:
+            pass
 
     # ── message_end ──
     yield _sse_event("message_end", {
@@ -136,21 +226,55 @@ def _split_into_chunks(text: str, max_chunk: int = 20) -> list[str]:
     return chunks
 
 
-def _build_initial_state(
+async def _build_initial_state(
     query: str,
     conversation_id: str,
     user: str,
     inputs: dict | None = None,
 ) -> dict:
-    """从请求参数构建 LangGraph 初始状态"""
+    """从请求参数 + 持久化状态构建 LangGraph 初始状态"""
     inputs = inputs or {}
+
+    # 加载上一轮的持久化状态
+    prior = {}
+    if conversation_id:
+        try:
+            prior = await load_session(conversation_id) or {}
+        except Exception:
+            logger.warning("加载会话状态失败", exc_info=True)
+
+    # 合并优先级：当前轮 inputs > 持久化 prior > 空值
     return {
         "messages": [HumanMessage(content=query)],
-        "card_id": inputs.get("card_id", ""),
-        "machine_id": inputs.get("machine_id", ""),
-        "user_id": inputs.get("user_id", user or ""),
-        "store_id": inputs.get("store_id", ""),
+        "card_id": inputs.get("card_id") or prior.get("card_id", ""),
+        "machine_id": inputs.get("machine_id") or prior.get("machine_id", ""),
+        "user_id": inputs.get("user_id") or prior.get("user_id", user or ""),
+        "user_name": prior.get("user_name", ""),
+        "site_id": inputs.get("site_id") or prior.get("site_id", ""),
+        "session_id": prior.get("session_id"),
+        "user_memory": prior.get("user_memory", ""),
+        "last_intent": prior.get("last_intent", ""),
     }
+
+
+async def _persist_after_response(
+    conv_id: str, result: dict, query: str, answer: str,
+    intent: str, tools_used: list, inputs: dict,
+):
+    """异步持久化：不阻塞响应返回"""
+    try:
+        await save_session(conv_id, result)
+    except Exception:
+        logger.warning("会话状态持久化失败", exc_info=True)
+
+    paper_id = result.get("card_id") or inputs.get("card_id", inputs.get("paper_id", ""))
+    session_id = result.get("session_id")
+    if paper_id and session_id:
+        try:
+            await save_message(session_id, paper_id, "human", query, intent=intent)
+            await save_message(session_id, paper_id, "ai", answer, intent=intent, tools_called=tools_used)
+        except Exception:
+            logger.warning("消息持久化失败", exc_info=True)
 
 
 def _sse_event(event_type: str, data: dict) -> str:

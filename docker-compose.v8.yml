@@ -23,12 +23,13 @@ services:
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       DIFY_API_BASE: http://nginx/v1
       DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-dataset-Qqbzwwn0OitKxElgy3MTZuEt}
-      DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-dcd1ddf9-6763-4014-8258-a3ef26b55a1e}
-      DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-08542f18-dd3b-4000-b5f9-57145d0137da}
+      DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-b861f8bc-899a-475d-9547-682b212526f2}
+      DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-55ff6279-a18e-40b0-a3a1-97f1aa4d5613}
       BILLING_API_URL: http://mock-api-billing:8001
       MAINTENANCE_API_URL: http://mock-api-maintenance:8002
       MENU_API_URL: http://mock-api-menu:8003
       MEMORY_API_URL: http://mock-api-memory:8004
+      USER_API_URL: http://mock-api-user:8005
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
@@ -41,5 +42,18 @@ services:
       - mock-api-maintenance
       - mock-api-menu
       - mock-api-memory
+      - mock-api-user
     extra_hosts:
       - "host.docker.internal:host-gateway"
+
+  # 用户信息 Adapter（代理 8 圈 queryClientUser）
+  mock-api-user:
+    build:
+      context: ./mock-api-user
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-user
+    restart: always
+    ports:
+      - "8005:8005"
+    environment:
+      FEE_API_HOST: ${FEE_API_HOST:-http://192.168.1.143:4544}

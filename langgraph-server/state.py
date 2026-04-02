@@ -45,11 +45,13 @@ class AgentState(TypedDict, total=False):
     messages: Annotated[list[BaseMessage], add_messages]
 
     # ── 用户上下文（跨轮次保持） ──
-    card_id: str
-    machine_id: str
+    card_id: str              # paper_id（8圈会员ID）
+    machine_id: str           # 客户机ID（如 PC017）
     user_id: str
-    store_id: str
-    user_memory: str          # 自然语言画像摘要，从 memory API 拉取
+    user_name: str            # 用户姓名（来自 queryClientUser）
+    site_id: str              # 门店/场所ID
+    session_id: int           # 画像服务的会话ID（用于行为记录+会话结束学习）
+    user_memory: str          # 自然语言画像摘要，从 user.init 加载
 
     # ── 路由结果（每轮更新） ──
     intent: str               # billing / fault / food / game / faq / multi / unknown

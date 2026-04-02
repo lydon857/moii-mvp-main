@@ -1,0 +1,138 @@
+# 建议模板配置 — 运营可编辑
+# valid_until: "permanent" 或 "2026-06-30" 格式的日期
+# is_money: true 的模板直出不经 LLM，金额不会被篡改
+
+# ── 充值/套餐（money 类）──
+recharge_100_20:
+  strong: "充100送20，挺划算的"
+  soft: "要是准备多玩会儿，可以考虑充点"
+  valid_until: "2026-06-30"
+  is_money: true
+
+all_night_45:
+  strong: "通宵场45块，比按小时算划算不少"
+  soft: "快到通宵时间了"
+  valid_until: "permanent"
+  is_money: true
+
+night_info:
+  soft: "通宵场22:00开始"
+  valid_until: "permanent"
+  is_money: true
+
+card_promo:
+  soft: "办卡充100送20，挺划算"
+  valid_until: "2026-06-30"
+  is_money: true
+
+# ── 游戏延续（entertainment 类）──
+continue_CS2:
+  soft: "你上次玩CS2来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_APEX:
+  soft: "上次玩APEX挺久的，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_VALORANT:
+  soft: "上次玩VALORANT来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_英雄联盟:
+  soft: "上次玩LOL来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_PUBG:
+  soft: "上次吃鸡来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_永劫无间:
+  soft: "上次玩永劫来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_原神:
+  soft: "上次玩原神来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_黑神话悟空:
+  soft: "上次玩黑神话来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+continue_DOTA2:
+  soft: "上次玩DOTA来着，今天继续？"
+  valid_until: "permanent"
+  is_money: false
+
+overnight_tip:
+  soft: "这个时间通宵打挺合适"
+  valid_until: "permanent"
+  is_money: false
+
+# ── 饮品/零食搭配（consumption 类）──
+pair_红牛:
+  soft: "打累了来杯红牛？"
+  valid_until: "permanent"
+  is_money: false
+
+pair_可乐:
+  soft: "渴了来杯可乐？"
+  valid_until: "permanent"
+  is_money: false
+
+pair_雪碧:
+  soft: "渴了来杯雪碧？"
+  valid_until: "permanent"
+  is_money: false
+
+pair_咖啡:
+  soft: "来杯咖啡提提神？"
+  valid_until: "permanent"
+  is_money: false
+
+pair_奶茶:
+  soft: "来杯奶茶？"
+  valid_until: "permanent"
+  is_money: false
+
+pair_泡面:
+  soft: "饿了来碗泡面？"
+  valid_until: "permanent"
+  is_money: false
+
+fav_红牛:
+  soft: "老样子来杯红牛？"
+  valid_until: "permanent"
+  is_money: false
+
+fav_可乐:
+  soft: "老样子来杯可乐？"
+  valid_until: "permanent"
+  is_money: false
+
+fav_雪碧:
+  soft: "老样子来杯雪碧？"
+  valid_until: "permanent"
+  is_money: false
+
+fav_咖啡:
+  soft: "老样子来杯咖啡？"
+  valid_until: "permanent"
+  is_money: false
+
+fav_奶茶:
+  soft: "老样子来杯奶茶？"
+  valid_until: "permanent"
+  is_money: false
+
+fav_泡面:
+  soft: "老样子来碗泡面？"
+  valid_until: "permanent"
+  is_money: false

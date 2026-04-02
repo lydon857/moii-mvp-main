@@ -80,7 +80,7 @@ async def mcp_list_tools():
                             "description": "跨店用户ID",
                             "default": "",
                         },
-                        "store_id": {
+                        "site_id": {
                             "type": "string",
                             "description": "门店ID",
                             "default": "",
@@ -153,7 +153,7 @@ async def _handle_multi_agent_run(args: dict) -> MCPToolCallResponse:
         "card_id": args.get("card_id", ""),
         "machine_id": args.get("machine_id", ""),
         "user_id": args.get("user_id", ""),
-        "store_id": args.get("store_id", ""),
+        "site_id": args.get("site_id", ""),
         "user_memory": args.get("user_memory", ""),
     }
 

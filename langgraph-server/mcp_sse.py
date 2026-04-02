@@ -26,6 +26,7 @@ from graph import compiled_graph
 from langchain_core.messages import HumanMessage
 from nodes.intake import intake_node
 from nodes.router import router_node
+from session_store import save_session
 
 logger = logging.getLogger(__name__)
 
@@ -207,7 +208,7 @@ async def _run_multi_agent(args: dict) -> dict:
         "card_id": str(args.get("card_id", "") or ""),
         "machine_id": str(args.get("machine_id", "") or ""),
         "user_id": str(args.get("user_id", "") or ""),
-        "store_id": str(args.get("store_id", "") or ""),
+        "site_id": str(args.get("site_id", "") or ""),
         "user_memory": str(args.get("user_memory", "") or ""),
     }
 
@@ -217,6 +218,26 @@ async def _run_multi_agent(args: dict) -> dict:
     except Exception as e:
         logger.error(f"Graph invoke error: {e}", exc_info=True)
         answer = "系统开小差了，你去前台问一下吧"
+        return {"content": [{"type": "text", "text": str(answer)}]}
+
+    # ── 持久化会话状态 ──
+    try:
+        await save_session(query[:24], result)  # MCP 路径没有 conversation_id，用 query hash 代替
+    except Exception:
+        pass
+
+    # ── 持久化对话消息（MCP 路径也要存）──
+    paper_id = result.get("card_id", "")
+    session_id = result.get("session_id")
+    intent = result.get("intent", "")
+    if paper_id and session_id:
+        try:
+            from conversation_store import save_message
+            tools_used = [tr["tool"] for tr in result.get("tool_results", []) if tr.get("tool")]
+            await save_message(session_id, paper_id, "human", query, intent=intent)
+            await save_message(session_id, paper_id, "ai", answer, intent=intent, tools_called=tools_used)
+        except Exception as e:
+            logger.warning(f"MCP 消息持久化失败: {e}")
 
     return {"content": [{"type": "text", "text": str(answer)}]}
 

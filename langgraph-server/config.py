@@ -28,6 +28,7 @@ BILLING_API_URL = os.getenv("BILLING_API_URL", "http://mock-api-billing:8001")
 MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://mock-api-maintenance:8002")
 MENU_API_URL = os.getenv("MENU_API_URL", "http://mock-api-menu:8003")
 MEMORY_API_URL = os.getenv("MEMORY_API_URL", "http://mock-api-memory:8004")
+USER_API_URL = os.getenv("USER_API_URL", "http://mock-api-user:8005")
 
 # ── PostgreSQL (状态持久化) ──────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")
@@ -48,3 +49,4 @@ PERSONA_NAME = "小八"
 MAX_PLAN_STEPS = 5
 ROUTER_CONFIDENCE_THRESHOLD = 0.7   # 低于此值触发 planner 或反问
 EXECUTOR_TIMEOUT = 10               # 单个工具调用超时秒数
+SESSION_TTL_HOURS = int(os.getenv("SESSION_TTL_HOURS", "24"))  # 会话状态 TTL

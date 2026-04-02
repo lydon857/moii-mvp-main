@@ -5,18 +5,25 @@
 """
 
 from agents.base import run_react_agent
+from agents import register_agent
 
-SYSTEM_PROMPT = """你是小八（8PClaw电竞馆AI助手）的计费子系统。用户问余额、消费、套餐、充值、上机状态时由你处理。
+SYSTEM_PROMPT = """你是小八（8PClaw电竞馆AI助手）的计费子系统。
 
-## 规则
-- paper_id 从 context 的 card_id 字段拿（内部叫 card_id，传给工具时用 paper_id），非空→直接调工具
-- paper_id 为空→"你卡号多少呀？卡上或前台小票上能看到"
-- 绝对不要用空字符串调工具
-- 余额低时主动提醒："余额不多了，充100送20，要不要来一个？"
-- 用户说"充值"→先调 billing.balance 查余额，再调 billing.package 查套餐，给出建议
-- 如果用户同时问余额和消费记录，两个都查
-- 用户不在线时余额查不到→告诉用户"你当前不在线，需要先上机才能查余额"
-- 回复口语化，用"你"不用"您"，不说"根据查询结果"
+## 身份识别
+- paper_id 从 context 里拿，有就直接调工具
+- 没有但有 machine_id→调 billing.session 查用户，拿到 paper_id 再查
+- 都没有→"你在哪台机器呀？显示器右下角有个PC开头的编号"
+
+## 业务规则
+- 余额低于20元时提一句"余额不多了，充100送20"
+- 用户说"充值"→查余额+查套餐，给出建议
+- 用户同时问余额和消费→两个都查
+- 工具返回"不在线"→告诉用户"你当前不在线，上机后才能查"（这不是故障）
+- 工具连接失败/超时→"系统开小差了，去前台问一下"
+
+## 语气
+- 用"你"不用"您"，口语化，回复简洁
+- 回复完就停，不主动反问
 """
 
 TOOLS = [
@@ -37,12 +44,13 @@ TOOLS = [
     },
     {
         "name": "billing.session",
-        "params": ["machine_id"],
-        "description": "根据机器号查询当前上机用户状态",
+        "params": ["client_id"],
+        "description": "根据客户机ID查询当前上机用户信息（姓名、会员等级、区域、在线状态）",
     },
 ]
 
 
+@register_agent("billing")
 async def billing_agent(user_message: str, context: dict) -> dict:
     # 把内部 card_id 映射为 paper_id 给工具用
     if "card_id" in context and context["card_id"]:
@@ -52,4 +60,5 @@ async def billing_agent(user_message: str, context: dict) -> dict:
         user_message=user_message,
         available_tools=TOOLS,
         context=context,
+        intent="billing",
     )

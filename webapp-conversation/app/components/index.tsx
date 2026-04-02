@@ -19,7 +19,7 @@ import useBreakpoints, { MediaType } from '@/hooks/use-breakpoints'
 import Loading from '@/app/components/base/loading'
 import { replaceVarWithValues, userInputsFormToPromptVariables } from '@/utils/prompt'
 import AppUnavailable from '@/app/components/app-unavailable'
-import { APP_ID, APP_INFO, isShowPrompt, promptTemplate } from '@/config'
+import { APP_ID, APP_INFO, LEARN_API_URL, isShowPrompt, promptTemplate } from '@/config'
 import type { Annotation as AnnotationType } from '@/types/log'
 import { addFileInfos, sortAgentSorts } from '@/utils/tools'
 
@@ -60,6 +60,22 @@ const Main: FC<IMainProps> = () => {
     return () => {
       setAutoFreeze(true)
     }
+  }, [])
+
+  // 页面离开时触发画像学习
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      const params = new URLSearchParams(window.location.search)
+      const machineId = params.get('machine_id') || ''
+      if (machineId && LEARN_API_URL) {
+        // 用 sendBeacon 确保页面关闭时请求能发出
+        navigator.sendBeacon(
+          `${LEARN_API_URL}/api/learn/by-machine/${machineId}`,
+        )
+      }
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [])
 
   /*
