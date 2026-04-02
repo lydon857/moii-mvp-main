@@ -17,6 +17,7 @@
 > 11. **用户端形态调整**：PC端从Qt+WebUI改为**桌宠**形式；移动端通过**趣上网APP IM**对话入口接入
 > 12. **渠道变更**：去掉微信机器人，新增趣上网APP IM、掌上8圈APP IM、8+微信小程序三个渠道入口
 > 13. **技术栈精简**：移除vue-pure-admin、Naive UI+ECharts、dompdf（不再需要独立Web后台）
+> 14. **记忆系统升级**：从dify-tool-LongTermMemory改为**LangGraph记忆栈**（langmem+Store+Checkpointer），三层架构：对话级持久化、用户级跨对话长期记忆、语义向量检索
 >
 > **V3.1 变更记录（3/27）：**
 > 1. 技术栈新增：**vue-pure-admin**（店长端）、**Naive UI + ECharts**（组件+可视化）、**dompdf**（报表导出）、**jieba**（中文分词）、**SnowNLP**（情感分析）、**promptfoo**（Prompt测试）
@@ -65,9 +66,10 @@
 | **QQ机器人**          | **NapCatQQ**（8k stars）           | 最新NTQQ协议框架                                                  | —                                                         |
 | **APP IM对接**         | **Dify API + 自研适配层**           | 趣上网APP/掌上8圈APP/8+小程序的IM对话入口对接Dify API                      | chatgpt-on-wechat                                         |
 | **知识库/RAG**        | **Dify内置 + BGE-M3**              | BGE-M3中文embedding替换默认，混合检索+reranker                         | **RAGFlow**（76k stars，文档解析最强）                             |
+| **用户记忆**           | **LangGraph 记忆栈（langmem + Store + Checkpointer）** | 三层记忆架构：Checkpointer对话状态持久化、Store跨对话长期记忆、langmem自动提取/合并/语义召回 | dify-tool-LongTermMemory                                  |
 | **语义缓存**           | **GPTCache**（8k stars）           | 缓存高频相似问题，减轻GPU负载50-70%                                      | LiteLLM                                                   |
-| **向量数据库**          | **Dify内置（Weaviate/Qdrant）**      | Dify Docker Compose自带                                       | —                                                         |
-| **数据库**            | **PostgreSQL**                   | Dify自带，Custom Tool也用它                                       | —                                                         |
+| **向量数据库**          | **PostgreSQL + pgvector**         | 记忆语义检索 + Dify RAG向量存储，复用同一套PG                               | Weaviate / Qdrant                                         |
+| **数据库**            | **PostgreSQL**                   | Dify自带，Custom Tool、记忆Store、Checkpointer统一用PG               | —                                                         |
 | **设备采集**          | **psutil + WMI（Windows客户机）**       | 每台客户机运行轻量采集脚本，上报CPU/内存/GPU/运行游戏/在线状态，替代无盘系统API             | 无盘系统API（暂不可用）                                      |
 | **部署**             | **每店本地服务器 + Docker Compose**     | 每家电竞馆一台本地服务器，内网直连8圈/菜单系统，免去内网穿透                              | —                                                         |
 | **监控**             | **Langfuse**（24k stars）          | LLM全链路可观测，Dify原生集成，对话质量分析                                   | Uptime Kuma                                               |
@@ -530,7 +532,7 @@ tests:
 | 功能 | 说明 |
 |------|------|
 | **主动推送** | 余额不足、订单完成、即将到期等事件通过桌宠气泡通知，不遮挡游戏 |
-| **用户记忆** | 基于 dify-tool-LongTermMemory，记住老顾客偏好和历史 |
+| **用户记忆** | 基于 LangGraph 记忆栈（langmem + Store + Checkpointer），三层记忆：对话级状态持久化、用户级跨对话长期记忆、语义向量检索。自动提取偏好、记忆合并、语义召回，记住老顾客偏好和历史 |
 | **语义缓存** | GPTCache 缓存高频相似问题，减轻GPU负载50-70% |
 | **店长AI助手** | 通过掌上8圈APP IM / 8+小程序对话完成经营管理，AI即后台 |
 | **Langfuse监控** | 对话全链路追踪 + 质量分析，Dify原生集成 |
