@@ -392,15 +392,11 @@ async def learn_by_machine(machine_id: str):
     if not re.fullmatch(r'(?:PC|VIP)\d{1,5}', machine_id, re.IGNORECASE):
         return {"summary": "机器号格式不对", "machine_id": machine_id}
     async with pool.acquire() as conn:
-        # 通过 user_actions 找到该 machine_id 对应用户的最近活跃会话
+        # store_id 存的就是 machine_id（user.init 时写入）
         session = await conn.fetchrow("""
             SELECT s.id, s.paper_id FROM user_sessions s
             WHERE s.ended_at IS NULL AND s.message_count > 0
-              AND s.paper_id IN (
-                  SELECT DISTINCT ua.user_id FROM user_actions ua
-                  WHERE ua.content LIKE '%' || $1 || '%'
-                    AND ua.created_at > NOW() - INTERVAL '2 hours'
-              )
+              AND s.store_id = $1
             ORDER BY s.created_at DESC LIMIT 1
         """, machine_id.upper())
         if not session:
