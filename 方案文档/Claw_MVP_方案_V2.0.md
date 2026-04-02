@@ -276,7 +276,7 @@ V1.0 阶段 Dify 内置 RAG + BGE-M3 够用。当知识库规模增长或文档�
 | 要写的 | 工作量 | 负责人 | 说明 |
 |--------|--------|--------|------|
 | 8圈计费 Custom Tool API | 3-4天 | 陈雪松 | FastAPI写HTTP接口：查余额、查套餐、查消费记录 |
-| Windows 采集脚本 + 设备监控 API | 3-4天 | 肖仕华 | 客户机 psutil+WMI 上报状态（替代无盘 API）、报障工单系统 |
+| Windows 采集脚本 + 设备监控 API | 3-4天 | 邓晖 | 客户机 psutil+WMI 上报状态（替代无盘 API）、报障工单系统 |
 | 菜单/商品 Custom Tool API | 2-3天 | 陈雪松 | 商品列表、价格查询、热销推荐 |
 | PC桌宠客户端（Qt） | 5-7天 | 何建峰 | 桌宠形态+点击唤起对话+主动推送+语音交互 |
 | Dify WebApp 品牌定制 | 1-2天 | 何建峰 | Logo、主题色、欢迎语 |
@@ -498,7 +498,7 @@ tests:
 | 8圈计费 Custom Tool API | 陈雪松 | 邓晖 |
 | 商品/菜单 Custom Tool API | 陈雪松 | 邓晖 |
 | 知识库数据整理+灌入（游戏/FAQ/门店/活动/计费） | 陈雪松 | 陈洪印 |
-| Windows采集脚本 + 设备监控API + 报障工单 | 肖仕华 | 邓晖 |
+| Windows采集脚本 + 设备监控API + 报障工单 | 邓晖 | 何建峰 |
 | Dify平台部署 + Agent配置 + Prompt | 陈洪印 | 邓晖 |
 | RAG知识库配置（BGE-M3+检索） | 陈洪印 | 陈雪松 |
 | PC桌宠客户端（Qt） | 何建峰 | 邓晖 |
@@ -652,7 +652,7 @@ tests:
 | Docker Compose 整合全部服务 | 邓晖 | Dify+Ollama+CustomTool+Langfuse一键启动 |
 | 8圈计费 Custom Tool API | 陈雪松 | 查余额/套餐/消费记录/座位状态 |
 | 商品/菜单 Custom Tool API | 陈雪松 | 商品查询/热销排行/库存状态 |
-| Windows采集脚本 + 设备监控API | 肖仕华 | psutil+WMI上报状态/报障/工单 |
+| Windows采集脚本 + 设备监控API | 邓晖 | psutil+WMI上报状态/报障/工单 |
 | 计费Agent配置 + 接入Dify | 陈洪印 | "我还剩多少钱"返回真实数据 |
 | PC桌宠客户端骨架（Qt） | 何建峰 | 桌宠形态+点击唤起对话+系统托盘 |
 | Dify WebApp 品牌定制 | 何建峰 | 8pclaw品牌主题 |
