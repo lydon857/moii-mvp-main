@@ -56,9 +56,13 @@ async def chat(req: ChatRequest):
     session_id = req.session_id or str(uuid.uuid4())[:8]
     logger.info(f"[{session_id}] User: {req.message}")
 
-    reply = await agent.chat(session_id, req.message)
-    logger.info(f"[{session_id}] Agent: {reply[:100]}...")
+    try:
+        reply = await agent.chat(session_id, req.message)
+    except Exception as e:
+        logger.error(f"[{session_id}] Agent error: {e}")
+        reply = f"抱歉，处理请求时出错了：{e}"
 
+    logger.info(f"[{session_id}] Agent: {reply[:100]}...")
     return ChatResponse(reply=reply, session_id=session_id)
 
 
@@ -85,7 +89,11 @@ async def websocket_chat(ws: WebSocket, session_id: str):
             # 发送 "thinking" 状态
             await ws.send_json({"type": "status", "status": "thinking"})
 
-            reply = await agent.chat(session_id, user_message)
+            try:
+                reply = await agent.chat(session_id, user_message)
+            except Exception as e:
+                logger.error(f"[WS:{session_id}] Agent error: {e}")
+                reply = f"抱歉，处理请求时出错了：{e}"
 
             logger.info(f"[WS:{session_id}] Agent: {reply[:100]}...")
             await ws.send_json({"type": "reply", "content": reply})
