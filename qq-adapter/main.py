@@ -12,14 +12,16 @@
 """
 
 import re
+import html as _html
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 
-from config import HOST, PORT, CORS_ORIGINS
+from config import HOST, PORT, CORS_ORIGINS, ADMIN_TOKEN
 from dify_client import BackendClient
 from cqhttp import send_private_msg, send_group_msg
 from store_registry import registry, StoreConfig
@@ -41,13 +43,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── 管理 API 鉴权 ────────────────────────────────────
+_bearer = HTTPBearer()
+
+
+async def require_admin(
+    credentials: HTTPAuthorizationCredentials = Depends(_bearer),
+):
+    if not ADMIN_TOKEN:
+        raise HTTPException(503, "ADMIN_TOKEN not configured")
+    if credentials.credentials != ADMIN_TOKEN:
+        raise HTTPException(403, "Invalid admin token")
+
+
 # 每个门店一个独立的 BackendClient 实例（独立会话管理）
 _clients: dict[str, BackendClient] = {}
 
 
-def _get_client(store_id: str) -> BackendClient:
+def _get_client(store_id: str, dify_api_key: str = "") -> BackendClient:
     if store_id not in _clients:
-        _clients[store_id] = BackendClient()
+        _clients[store_id] = BackendClient(dify_api_key=dify_api_key)
     return _clients[store_id]
 
 
@@ -103,7 +118,7 @@ async def handle_event(request: Request):
     if str(user_id) == store.bot_qq:
         return JSONResponse(content={}, status_code=200)
 
-    client = _get_client(store.store_id)
+    client = _get_client(store.store_id, dify_api_key=store.dify_api_key)
 
     # ── 私聊 ──
     if message_type == "private":
@@ -148,7 +163,7 @@ class StoreRegisterRequest(BaseModel):
     bot_name: str = "小助手"
 
 
-@app.get("/api/stores")
+@app.get("/api/stores", dependencies=[Depends(require_admin)])
 async def list_stores():
     """列出所有已接入的门店"""
     stores = registry.list_all()
@@ -169,7 +184,7 @@ async def list_stores():
     }
 
 
-@app.post("/api/stores")
+@app.post("/api/stores", dependencies=[Depends(require_admin)])
 async def register_store(req: StoreRegisterRequest):
     """注册新门店（店长在后台提交 QQ 号后调用）"""
     config = StoreConfig(
@@ -184,7 +199,7 @@ async def register_store(req: StoreRegisterRequest):
     return {"status": "ok", "message": f"门店 {req.store_name} 已注册"}
 
 
-@app.put("/api/stores/{store_id}")
+@app.put("/api/stores/{store_id}", dependencies=[Depends(require_admin)])
 async def update_store(store_id: str, req: StoreRegisterRequest):
     """更新门店配置"""
     config = StoreConfig(
@@ -199,7 +214,7 @@ async def update_store(store_id: str, req: StoreRegisterRequest):
     return {"status": "ok", "message": f"门店 {req.store_name} 已更新"}
 
 
-@app.delete("/api/stores/{store_id}")
+@app.delete("/api/stores/{store_id}", dependencies=[Depends(require_admin)])
 async def remove_store(store_id: str):
     """移除门店"""
     registry.remove(store_id)
@@ -219,17 +234,23 @@ async def connect_page(store_id: str):
     if not store:
         return HTMLResponse("<h1>门店不存在</h1>", status_code=404)
 
+    # 转义所有用户可控字段，防止 XSS
+    safe_store_name = _html.escape(store.store_name)
+    safe_bot_name = _html.escape(store.bot_name)
+    safe_bot_qq = _html.escape(store.bot_qq)
+    safe_group_0 = _html.escape(store.allowed_groups[0]) if store.allowed_groups else ""
+
     # QQ 加好友链接（移动端打开直接跳转 QQ 加好友）
-    qq_add_link = f"https://qm.qq.com/cgi-bin/qm/qr?k=&jump=1&uin={store.bot_qq}"
+    qq_add_link = f"https://qm.qq.com/cgi-bin/qm/qr?k=&jump=1&uin={safe_bot_qq}"
     # QQ 群链接（如果有群）
-    group_link = f"https://qm.qq.com/cgi-bin/qm/qr?k=&jump=1&chat_type=group&uin={store.allowed_groups[0]}" if store.allowed_groups else ""
+    group_link = f"https://qm.qq.com/cgi-bin/qm/qr?k=&jump=1&chat_type=group&uin={safe_group_0}" if store.allowed_groups else ""
 
     html = f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{store.store_name} · AI 小助手</title>
+<title>{safe_store_name} · AI 小助手</title>
 <style>
   * {{ margin: 0; padding: 0; box-sizing: border-box; }}
   body {{
@@ -317,13 +338,13 @@ async def connect_page(store_id: str):
 <body>
 <div class="card">
   <div class="logo">🤖</div>
-  <div class="title">{store.bot_name}</div>
-  <div class="store">{store.store_name} · AI 智能助手</div>
+  <div class="title">{safe_bot_name}</div>
+  <div class="store">{safe_store_name} · AI 智能助手</div>
 
   <div class="divider"></div>
 
   <div class="section-title">QQ 搜索添加好友</div>
-  <div class="qq-number">{store.bot_qq}</div>
+  <div class="qq-number">{safe_bot_qq}</div>
   <div class="hint">打开 QQ → 搜索上方号码 → 添加好友 → 直接发消息</div>
 
   <a href="{qq_add_link}" class="btn">一键添加好友</a>
@@ -331,7 +352,7 @@ async def connect_page(store_id: str):
   {f'''
   <div class="divider"></div>
   <div class="section-title">或扫码加入顾客群</div>
-  <div class="hint">群里 @{store.bot_name} 即可对话，也能看到其他人的问答</div>
+  <div class="hint">群里 @{safe_bot_name} 即可对话，也能看到其他人的问答</div>
   ''' if group_link else ''}
 
   <div class="divider"></div>
@@ -375,7 +396,7 @@ async def connect_page(store_id: str):
 
 # ── 测试端点 ──────────────────────────────────────────
 
-@app.post("/test")
+@app.post("/test", dependencies=[Depends(require_admin)])
 async def test_chat(store_id: str = "", user_id: str = "test_user", message: str = "你好"):
     """模拟对话测试"""
     stores = registry.list_all()
@@ -392,7 +413,7 @@ async def test_chat(store_id: str = "", user_id: str = "test_user", message: str
     if not store:
         return {"error": f"门店 {store_id} 不存在"}
 
-    client = _get_client(store.store_id)
+    client = _get_client(store.store_id, dify_api_key=store.dify_api_key)
     reply = await client.chat(user_id=user_id, message=message)
     return {"store": store.store_name, "user_id": user_id, "message": message, "reply": reply}
 

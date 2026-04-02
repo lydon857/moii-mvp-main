@@ -22,8 +22,12 @@ DIFY_API_BASE = os.getenv("DIFY_API_BASE", "http://nginx/v1")
 DIFY_DATASET_API_KEY = os.getenv("DIFY_DATASET_API_KEY", "")
 if not DIFY_DATASET_API_KEY:
     _logger.warning("DIFY_DATASET_API_KEY 未设置，RAG 功能将不可用")
-DIFY_GAME_KB_ID = os.getenv("DIFY_GAME_KB_ID", "b861f8bc-899a-475d-9547-682b212526f2")  # Game-RAG (text-embedding-v4)
-DIFY_FAQ_KB_ID = os.getenv("DIFY_FAQ_KB_ID", "55ff6279-a18e-40b0-a3a1-97f1aa4d5613")    # FAQ-RAG (text-embedding-v4)
+DIFY_GAME_KB_ID = os.getenv("DIFY_GAME_KB_ID", "")
+if not DIFY_GAME_KB_ID:
+    _logger.warning("DIFY_GAME_KB_ID 未设置，Game-RAG 知识库查询将不可用")
+DIFY_FAQ_KB_ID = os.getenv("DIFY_FAQ_KB_ID", "")
+if not DIFY_FAQ_KB_ID:
+    _logger.warning("DIFY_FAQ_KB_ID 未设置，FAQ-RAG 知识库查询将不可用")
 DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
 DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
 

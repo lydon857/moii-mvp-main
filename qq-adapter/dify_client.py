@@ -16,8 +16,9 @@ logger = logging.getLogger("backend")
 class BackendClient:
     """管理 QQ 用户会话，转发消息到后端"""
 
-    def __init__(self):
+    def __init__(self, dify_api_key: str = ""):
         self.sessions: dict[str, dict] = {}
+        self._dify_api_key = dify_api_key or DIFY_API_KEY
         logger.info(f"Backend mode: {BACKEND_MODE}")
 
     def _get_session(self, user_id: str) -> dict | None:
@@ -93,7 +94,7 @@ class BackendClient:
             payload["conversation_id"] = conversation_id
 
         headers = {
-            "Authorization": f"Bearer {DIFY_API_KEY}",
+            "Authorization": f"Bearer {self._dify_api_key}",
             "Content-Type": "application/json",
         }
 

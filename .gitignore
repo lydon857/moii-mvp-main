@@ -57,3 +57,6 @@ test-v4.sh
 
 # Monaco Editor compiled assets
 webapp-conversation/public/vs/
+
+# QQ adapter runtime data (contains per-store Dify API keys)
+qq-adapter/data/
