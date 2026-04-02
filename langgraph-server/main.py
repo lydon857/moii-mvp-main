@@ -201,13 +201,15 @@ async def health():
 
 # ── 调试接口：查看图结构 ─────────────────────────────────
 
-@app.get("/v1/graph")
-async def graph_info():
-    from graph import compiled_graph
-    return {
-        "nodes": list(compiled_graph.get_graph().nodes.keys()),
-        "description": "intake → router → dispatcher(多Agent并行) → aggregator",
-    }
+if not _is_production:
+    @app.get("/v1/graph")
+    async def graph_info():
+        """调试接口：查看图结构（仅开发模式）"""
+        from graph import compiled_graph
+        return {
+            "nodes": list(compiled_graph.get_graph().nodes.keys()),
+            "description": "intake → router → dispatcher(多Agent并行) → aggregator",
+        }
 
 
 # ── 入口 ─────────────────────────────────────────────────

@@ -6,8 +6,14 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# 非特权用户运行
+RUN useradd -m -s /bin/bash appuser
+
 # 复制代码
 COPY . .
+RUN chown -R appuser:appuser /app
+
+USER appuser
 
 EXPOSE 8100
 
