@@ -19,6 +19,7 @@
 > 13. **技术栈精简**：移除vue-pure-admin、Naive UI+ECharts、dompdf（不再需要独立Web后台）
 > 14. **记忆系统升级**：从dify-tool-LongTermMemory改为**LangGraph记忆栈**（langmem+Store+Checkpointer），三层架构：对话级持久化、用户级跨对话长期记忆、语义向量检索
 > 15. **四大产品原则**：极速响应（本地推理P95<3秒）、用户免费（本地部署零API费）、垂直专业（网吧领域专用）、记忆跟人走（跨设备/跨网吧/跨渠道记忆持久化）
+> 16. **第十章深度重写**：基于claw-code开源复刻项目源码分析，从6个设计点扩展为10个模式（P0: Tool动态发现+上下文压缩+结果摘要；P1: KAIROS桌宠主动助手+Fallback容错+并行调用；P2/P3: GPU追踪+夜间分析+autoDream自我优化）
 >
 > **V3.1 变更记录（3/27）：**
 > 1. 技术栈新增：**vue-pure-admin**（店长端）、**Naive UI + ECharts**（组件+可视化）、**dompdf**（报表导出）、**jieba**（中文分词）、**SnowNLP**（情感分析）、**promptfoo**（Prompt测试）
@@ -798,37 +799,54 @@ tests:
 
 ---
 
-## 十、架构优化参考 — Claude Code 源码泄露借鉴
+## 十、架构优化参考 — Claude Code 源码深度借鉴
 
-> **背景：** 2026-03-31，Anthropic 的 Claude Code 51.2 万行 TypeScript 源码通过 npm source map 意外泄露。经分析，以下 6 个设计思路可借鉴到 8pclaw 项目。
+> **背景：** Anthropic 的 Claude Code 源码通过 npm source map 泄露（51.2万行 TypeScript），社区基于此创建了开源复刻项目 [claw-code](https://github.com/ultraworkers/claw-code)。经深度分析源码架构，提炼出 8 个可落地到 8pclaw 的设计模式。
 
-### 10.1 可借鉴的 6 个设计
+### 10.1 P0 — 核心体验必做（Qwen 7B 资源有限，这3个不做体验撑不住）
 
-| # | 设计点 | Claude Code 做法 | 8pclaw 落地方式 | 优先级 |
-|---|--------|-----------------|----------------|--------|
-| 1 | Agent 编排用 Prompt 而非硬编码 | coordinatorMode.ts 中编排逻辑为自然语言 Prompt | 升级 Dify 路由 Agent 的 Prompt，加入质量控制规则（模糊追问、结果校验、金额二次确认） | 中 |
-| 2 | 跨对话持久记忆（memdir） | memdir/ 模块记住用户项目习惯和偏好 | 给每个用户建记忆档案（常玩游戏、常坐座位、常点餐、过敏信息等），支持"老样子"语义 | **高** |
-| 3 | 大结果写磁盘，上下文只留摘要 | 工具返回大数据写入磁盘，上下文仅保留预览+引用 | Adapter 层先压缩 8圈返回数据（摘要+元数据），详情存缓存按需调取，节省 token 提升速度 | **高** |
-| 4 | 专用工具 > 通用工具 | 拆出 Grep、Glob、LSP 等专用工具 | Dify Custom Tool 拆成语义明确的小工具（check_balance、report_issue、place_order 等），提升工具选择准确率 | 中 |
-| 5 | 子 Agent 并行调用 | forked agents 并行工作，共享父级缓存不污染主循环 | 多意图同时处理（如"查余额+看菜单"），Dify Chatflow 并行节点实现，响应时间从 A+B 变为 max(A,B) | **高** |
-| 6 | 成本追踪（cost-tracker） | cost-tracker.ts 追踪每次调用的 token 消耗和费用 | Adapter 层记录 model、tokens、耗时、工具调用、是否 fallback，为模型选型和费用控制提供数据 | 中 |
+| # | 模式 | Claude Code 做法 | 8pclaw 落地方式 |
+|---|------|-----------------|----------------|
+| 1 | **Tool 动态发现+可见性控制** | `tools.py` JSON声明式工具定义，`tool_pool.py` 限制LLM可见工具≤15个，`PermissionPolicy` 权限分级 | 为 Qwen2.5-7B 设置更激进限制：**最多8个可见工具**减少Token消耗；用户端/店长端工具分离；JSON配置文件定义工具支持Dify热更新 |
+| 2 | **上下文压缩** | `compact_messages_if_needed()` 超12轮自动压缩，LLM总结保留关键信息，新上下文=摘要+最近消息 | 用户侧超5轮压缩（保留核心意图），店长侧超10轮压缩（保留精确数字）；在LangGraph Checkpointer层实现，存checkpoint前判断是否压缩 |
+| 3 | **大结果写磁盘+上下文只留摘要** | 工具返回大数据写入磁盘，上下文仅保留预览+引用路径 | 8圈API返回数据先压缩（摘要+元数据），详情存PG按需调取；节省token、提升速度，对7B小模型至关重要 |
 
-### 10.2 落地计划
+### 10.2 P1 — 差异化竞争力
 
-- **阶段一（3090 测试期）：** 先跑通核心链路，验证 Agent 路由准确率和模型质量
-- **阶段二（W2-W3）：** 挑选优先级高的 3 个点（用户记忆、结果摘要、并行调用）写成 Issue 落地开发
-- **阶段三（W4 后）：** 根据测试数据评估效果，决定是否纳入成本追踪和工具细化
+| # | 模式 | Claude Code 做法 | 8pclaw 落地方式 |
+|---|------|-----------------|----------------|
+| 4 | **KAIROS 桌宠主动助手** | 24/7后台守护进程，每几秒心跳检测"值得做什么？"，主动行动而非被动等待 | **桌宠杀手特性**：Qt定时器每30秒检查状态 → 余额<10元提醒充值 → 上网2小时推荐饮料 → 检测到玩LOL推送赛事 → 新活动主动推送 |
+| 5 | **多层 Fallback 容错** | Circuit Breaker→局部关闭→优雅降级，Fallback必须比原逻辑更简单 | Ollama挂了：重试3次(1s/2s/4s)→切云端API→返回静态FAQ；用户侧超时2秒/店长侧超时30秒；每用户令牌桶限流每分钟5次请求 |
+| 6 | **子Agent并行调用** | forked agents并行工作，共享父级缓存不污染主循环 | 多意图同时处理（"查余额+看菜单"），Dify Chatflow并行节点，响应时间从A+B变为max(A,B) |
+| 7 | **Agent编排用Prompt而非硬编码** | `coordinatorMode.ts` 编排逻辑为自然语言Prompt | 升级Dify路由Agent Prompt，加入质量控制规则（模糊追问、结果校验、金额二次确认） |
 
-### 10.3 不适用的部分
+### 10.3 P2/P3 — 长期增值
+
+| # | 模式 | Claude Code 做法 | 8pclaw 落地方式 | 优先级 |
+|---|------|-----------------|----------------|--------|
+| 8 | **GPU资源追踪** | `cost_tracker.py` 按模型按轮次累积Token消耗+预算上限 | 本地不花钱但GPU有限：追踪每用户Token消耗、高峰GPU使用率、云端fallback调用次数（这个真花钱）；Langfuse已有基础，补店长端查询入口 | P2 |
+| 9 | **夜间分析（ULTRAPLAN）** | 离线提交复杂规划任务到远程会话，长时间思考后推送结果 | 每晚11点自动提交"今日用户行为+收入+设备状态→明日优化建议"；本地Qwen跑简单汇总，复杂分析发云端；凌晨推送报告到店长掌上8圈 | P2 |
+| 10 | **自我优化（autoDream）** | 闲时后台Agent重组记忆、修剪陈旧上下文、强化关联、提取行为模式 | 每周一凌晨扫描对话日志：提取高频问题→补充FAQ、最热游戏→更新推荐、常见故障→优化排查；自动更新Dify知识库 | P3 |
+
+### 10.4 落地计划
+
+| 阶段 | 时间 | 内容 |
+|------|------|------|
+| **阶段一** | W1（3090测试期） | 跑通核心链路，验证Agent路由准确率和模型质量 |
+| **阶段二** | W2-W3 | 落地P0三件套（Tool动态发现+上下文压缩+结果摘要）+ P1桌宠KAIROS主动助手 |
+| **阶段三** | W3-W4 | 落地Fallback容错+并行调用，保障上线稳定性 |
+| **阶段四** | W5+ | 根据运行数据评估GPU资源追踪、夜间分析、autoDream |
+
+### 10.5 不适用的部分
 
 | 功能 | 不借鉴原因 |
 |------|-----------|
 | Anti-distillation（防蒸馏） | 8pclaw 非商业 AI 产品，无需防竞品训练 |
 | Undercover Mode（隐身模式） | 与网吧场景无关 |
-| 终端渲染优化 | 8pclaw 是 Web 界面，非终端应用 |
+| 终端渲染优化 | 8pclaw 是桌宠+APP IM，非终端应用 |
 | Prompt Cache 破坏检测 | Ollama 本地推理不按 token 计费，缓存优先级低 |
 
-> **参考来源：** Alex Kim Blog、Sebastian Raschka Blog、VentureBeat、53AI
+> **参考来源：** [claw-code](https://github.com/ultraworkers/claw-code) 源码、WaveSpeedAI 分析、Kingy AI KAIROS 分析、OpenClaw 文档
 
 ---
 
