@@ -265,8 +265,9 @@ def decide(suggestions: list[Suggestion], ctx: DecisionContext) -> list[Suggesti
     if filtered and len(filtered) > 1 and random.random() < 0.05:
         # 随机交换第 1 和随机位置
         idx = random.randint(1, len(filtered) - 1)
+        top_id, explore_id = filtered[0].id, filtered[idx].id
         filtered[0], filtered[idx] = filtered[idx], filtered[0]
-        logger.info(f"探索触发: {filtered[0].id} ↔ {filtered[idx].id}")
+        logger.info(f"探索触发: 提升 {explore_id} (原#{idx}) ↔ 降级 {top_id} (原#0)")
 
     # 7. 策略组互斥（每组只取最高分）
     seen_groups: set[str] = set()

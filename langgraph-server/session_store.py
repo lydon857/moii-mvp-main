@@ -5,18 +5,12 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 
-import asyncpg
-
-from config import DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, SESSION_TTL_HOURS
+from config import SESSION_TTL_HOURS
+from db_pool import get_pool, close_pool  # noqa: F401 — close_pool 供外部 import
 
 logger = logging.getLogger(__name__)
-
-DB_NAME = "pclaw"
-
-_pool: asyncpg.Pool | None = None
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS langgraph_sessions (
@@ -42,36 +36,26 @@ PERSIST_FIELDS = [
 ]
 
 
-_pool_lock = asyncio.Lock()
+_ddl_done = False
 
 
-async def get_pool() -> asyncpg.Pool:
-    global _pool
-    if _pool is None or _pool._closed:
-        async with _pool_lock:
-            if _pool is None or _pool._closed:
-                _pool = await asyncpg.create_pool(
-                    host=DB_HOST, port=DB_PORT,
-                    user=DB_USER, password=DB_PASSWORD,
-                    database=DB_NAME, min_size=2, max_size=10,
-                )
-                async with _pool.acquire() as conn:
-                    await conn.execute(_DDL)
-                logger.info("langgraph_sessions 表已就绪")
-    return _pool
-
-
-async def close_pool():
-    global _pool
-    if _pool and not _pool._closed:
-        await _pool.close()
-        _pool = None
+async def _ensure_table():
+    """首次调用时执行 DDL（幂等）"""
+    global _ddl_done
+    if _ddl_done:
+        return
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(_DDL)
+    _ddl_done = True
+    logger.info("langgraph_sessions 表已就绪")
 
 
 async def load_session(conversation_id: str) -> dict | None:
     """加载上一轮的持久化状态，TTL 过期返回 None"""
     if not conversation_id:
         return None
+    await _ensure_table()
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow("""
@@ -90,6 +74,7 @@ async def save_session(conversation_id: str, state: dict):
     """保存本轮状态，upsert 语义"""
     if not conversation_id:
         return
+    await _ensure_table()
     pool = await get_pool()
     # 只取需要持久化的字段
     fields = {}

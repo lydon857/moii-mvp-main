@@ -1,3 +1,4 @@
+# DEPRECATED: v8.0 遗留代码，v8.1 不再使用。保留供参考，后续可删除。
 """
 responder 节点 — 综合工具结果生成自然语言回复（小八人设）
 同时负责：更新 last_intent、触发 memory.save_action（静默）
@@ -6,14 +7,17 @@ responder 节点 — 综合工具结果生成自然语言回复（小八人设�
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage
 
 from config import PERSONA_NAME
 from llm import get_llm
-from state import AgentState
+from state import AgentState, get_last_user_message
 from tools import execute_tool
+
+logger = logging.getLogger("responder")
 
 # ── 加载 prompt 模板 ──────────────────────────────────────
 
@@ -108,11 +112,7 @@ async def responder_node(state: AgentState) -> dict:
     context = "\n".join(context_parts)
 
     # ── 取最后一条用户消息 ──
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     # ── 调 LLM 生成回复 ──
     llm = await get_llm()
@@ -141,7 +141,7 @@ async def responder_node(state: AgentState) -> dict:
                 action_args["session_id"] = session_id
             await execute_tool("memory.save_action", action_args)
         except Exception:
-            pass  # 记忆保存失败不影响主流程
+            logger.debug("memory save failed", exc_info=True)
 
     return {
         "response": response_text,

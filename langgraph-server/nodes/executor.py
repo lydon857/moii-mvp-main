@@ -1,3 +1,4 @@
+# DEPRECATED: v8.0 遗留代码，v8.1 不再使用。保留供参考，后续可删除。
 """
 executor 节点 — 执行计划中的每一步工具调用
 支持同 step 编号的步骤并行执行（asyncio.gather）

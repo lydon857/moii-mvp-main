@@ -4,39 +4,10 @@
 - 会话结束时从历史中提取用户偏好，增量更新 user_profiles
 """
 
-import asyncio
 import json
 import re
-from datetime import datetime
 
-import asyncpg
-
-from config import DB_HOST, DB_PORT, DB_USER, DB_PASSWORD
-
-DB_NAME = "pclaw"
-
-pool: asyncpg.Pool | None = None
-_pool_lock = asyncio.Lock()
-
-
-async def get_pool() -> asyncpg.Pool:
-    global pool
-    if pool is None:
-        async with _pool_lock:
-            if pool is None:
-                pool = await asyncpg.create_pool(
-                    host=DB_HOST, port=DB_PORT,
-                    user=DB_USER, password=DB_PASSWORD,
-                    database=DB_NAME, min_size=2, max_size=10,
-                )
-    return pool
-
-
-async def close_pool():
-    global pool
-    if pool:
-        await pool.close()
-        pool = None
+from db_pool import get_pool, close_pool  # noqa: F401 — close_pool 供外部 import
 
 
 # ── 消息存储 ──────────────────────────────────────────
@@ -212,50 +183,49 @@ async def learn_from_session(session_id: int, paper_id: str) -> dict:
     if learned:
         p = await get_pool()
         async with p.acquire() as conn:
-            if "favorite_games" in learned:
-                for game in learned["favorite_games"]:
-                    await conn.execute("""
-                        UPDATE user_profiles SET
-                            favorite_games = array_append(array_remove(favorite_games, $2), $2),
-                            updated_at = NOW(), sync_version = sync_version + 1
-                        WHERE paper_id = $1
-                    """, paper_id, game)
-
-                    await conn.execute("""
+            async with conn.transaction():
+                # 批量更新画像 + 记录学习日志（事务内，避免 N+1）
+                if "favorite_games" in learned:
+                    for game in learned["favorite_games"]:
+                        await conn.execute("""
+                            UPDATE user_profiles SET
+                                favorite_games = array_append(array_remove(favorite_games, $2), $2),
+                                updated_at = NOW(), sync_version = sync_version + 1
+                            WHERE paper_id = $1
+                        """, paper_id, game)
+                    await conn.executemany("""
                         INSERT INTO profile_learn_log (paper_id, session_id, field_name, new_value, confidence)
                         VALUES ($1, $2, 'favorite_games', $3, 0.7)
-                    """, paper_id, session_id, game)
+                    """, [(paper_id, session_id, g) for g in learned["favorite_games"]])
 
-            if "favorite_food" in learned:
-                for food in learned["favorite_food"]:
-                    await conn.execute("""
-                        UPDATE user_profiles SET
-                            favorite_food = array_append(array_remove(favorite_food, $2), $2),
-                            updated_at = NOW(), sync_version = sync_version + 1
-                        WHERE paper_id = $1
-                    """, paper_id, food)
-
-                    await conn.execute("""
+                if "favorite_food" in learned:
+                    for food in learned["favorite_food"]:
+                        await conn.execute("""
+                            UPDATE user_profiles SET
+                                favorite_food = array_append(array_remove(favorite_food, $2), $2),
+                                updated_at = NOW(), sync_version = sync_version + 1
+                            WHERE paper_id = $1
+                        """, paper_id, food)
+                    await conn.executemany("""
                         INSERT INTO profile_learn_log (paper_id, session_id, field_name, new_value, confidence)
                         VALUES ($1, $2, 'favorite_food', $3, 0.8)
-                    """, paper_id, session_id, food)
+                    """, [(paper_id, session_id, f) for f in learned["favorite_food"]])
 
-            if "preferred_time" in learned:
-                await conn.execute("""
-                    UPDATE user_profiles SET preferred_time = $2, updated_at = NOW(), sync_version = sync_version + 1
-                    WHERE paper_id = $1
-                """, paper_id, learned["preferred_time"])
+                if "preferred_time" in learned:
+                    await conn.execute("""
+                        UPDATE user_profiles SET preferred_time = $2, updated_at = NOW(), sync_version = sync_version + 1
+                        WHERE paper_id = $1
+                    """, paper_id, learned["preferred_time"])
+                    await conn.execute("""
+                        INSERT INTO profile_learn_log (paper_id, session_id, field_name, new_value, confidence)
+                        VALUES ($1, $2, 'preferred_time', $3, 0.6)
+                    """, paper_id, session_id, learned["preferred_time"])
 
-                await conn.execute("""
-                    INSERT INTO profile_learn_log (paper_id, session_id, field_name, new_value, confidence)
-                    VALUES ($1, $2, 'preferred_time', $3, 0.6)
-                """, paper_id, session_id, learned["preferred_time"])
-
-            if "avg_group_size" in learned:
-                await conn.execute("""
-                    UPDATE user_profiles SET avg_group_size = $2, updated_at = NOW(), sync_version = sync_version + 1
-                    WHERE paper_id = $1
-                """, paper_id, learned["avg_group_size"])
+                if "avg_group_size" in learned:
+                    await conn.execute("""
+                        UPDATE user_profiles SET avg_group_size = $2, updated_at = NOW(), sync_version = sync_version + 1
+                        WHERE paper_id = $1
+                    """, paper_id, learned["avg_group_size"])
 
     # ── 生成会话摘要 ──
     intent_summary = "、".join(set(intents)) if intents else "闲聊"

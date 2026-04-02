@@ -1,3 +1,4 @@
+# DEPRECATED: v8.0 遗留代码，v8.1 不再使用。保留供参考，后续可删除。
 """
 planner 节点 — 多步计划生成
 仅在 router 判定 intent=multi 或 confidence 较低需要拆解时触发。
@@ -8,11 +9,9 @@ from __future__ import annotations
 
 import json
 
-from langchain_core.messages import HumanMessage
-
 from config import MAX_PLAN_STEPS
 from llm import get_llm
-from state import AgentState
+from state import AgentState, get_last_user_message
 
 # ── 可用工具清单（给 LLM 参考） ──────────────────────────
 
@@ -73,11 +72,7 @@ async def planner_node(state: AgentState) -> dict:
         return {"plan": plan}
 
     # ── 多意图：用 LLM 生成计划 ──
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     system_prompt = _PLANNER_SYSTEM.replace("{{card_id}}", card_id or "未知").replace(
         "{{machine_id}}", machine_id or "未知"
@@ -108,11 +103,7 @@ def _make_simple_plan(
 ) -> list[dict]:
     """单一意图的固定计划模板，无需 LLM"""
 
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     if intent == "billing":
         if card_id:

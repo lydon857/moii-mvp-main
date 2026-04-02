@@ -19,8 +19,8 @@ from pydantic import BaseModel, Field
 
 from config import SERVER_HOST, SERVER_PORT
 from dify_compat import handle_chat_blocking, handle_chat_streaming
-from conversation_store import learn_from_session, get_conversation_history, close_pool as close_conv_pool
-from session_store import close_pool as close_session_pool
+from conversation_store import learn_from_session, get_conversation_history
+from db_pool import close_pool as close_db_pool
 from mcp_server import router as mcp_router
 from mcp_sse import router as mcp_sse_router
 from tools import close_client
@@ -30,8 +30,7 @@ from tools import close_client
 async def lifespan(app: FastAPI):
     yield
     await close_client()
-    await close_conv_pool()
-    await close_session_pool()
+    await close_db_pool()
 
 
 DEPLOY_ENV = os.getenv("DEPLOY_ENV", "DEVELOPMENT").upper()

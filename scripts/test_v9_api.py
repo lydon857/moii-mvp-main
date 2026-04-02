@@ -241,7 +241,7 @@ def main():
     print("=" * 75)
     print("  8PClaw v9 — Dify + LangGraph MCP 全链路测试")
     print(f"  Dify API: {BASE_URL}")
-    print(f"  API Key: {API_KEY[:15]}...")
+    print(f"  API Key: {API_KEY[:4]}{'*' * 8}...{API_KEY[-4:]}" if len(API_KEY) > 8 else "  API Key: ***")
     print(f"  时间: {time.strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 75)
 

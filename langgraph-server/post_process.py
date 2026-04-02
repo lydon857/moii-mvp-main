@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 
@@ -103,11 +104,20 @@ async def post_process_pipeline(
         try:
             llm = await get_llm(temperature=0.4, json_mode=False)
             prompt_content = f"{_RENDER_PROMPT}\n\n输入:\n{json.dumps(llm_input, ensure_ascii=False, default=str)}"
-            resp = await llm.ainvoke([
-                {"role": "system", "content": prompt_content},
-                {"role": "user", "content": user_message or "回复用户"},
-            ])
+            resp = await asyncio.wait_for(
+                llm.ainvoke([
+                    {"role": "system", "content": prompt_content},
+                    {"role": "user", "content": user_message or "回复用户"},
+                ]),
+                timeout=10,
+            )
             answer = resp.content.strip()
+        except asyncio.TimeoutError:
+            logger.warning("LLM 润色超时 (>10s)，降级拼接")
+            parts = [sanitize_core_answer(core_answer)]
+            if enhanced.facts.get("time_desc"):
+                parts.append(enhanced.facts["time_desc"])
+            answer = "，".join(parts)
         except Exception as e:
             logger.warning(f"LLM 润色失败: {e}")
             # 降级：core_answer + facts 手动拼接

@@ -54,5 +54,15 @@ def build_graph() -> StateGraph:
     return graph
 
 
-# 编译后的可执行图（单例）
-compiled_graph = build_graph().compile()
+# 延迟编译：首次使用时构建，不在 import 时触发（利于测试）
+class _LazyGraph:
+    """代理对象，首次访问属性时编译图"""
+    _instance = None
+
+    def __getattr__(self, name):
+        if _LazyGraph._instance is None:
+            _LazyGraph._instance = build_graph().compile()
+        return getattr(_LazyGraph._instance, name)
+
+
+compiled_graph = _LazyGraph()

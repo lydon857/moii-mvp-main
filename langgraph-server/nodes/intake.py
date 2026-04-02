@@ -17,9 +17,8 @@ import asyncio
 import logging
 import re
 
-from langchain_core.messages import HumanMessage
 
-from state import AgentState
+from state import AgentState, get_last_user_message
 from tools import execute_tool
 
 logger = logging.getLogger("intake")
@@ -29,11 +28,7 @@ async def intake_node(state: AgentState) -> dict:
     updates: dict = {}
 
     # ── 从最后一条用户消息提取信息 ──
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     # ── 从 [上下文: ...] 标记中解析（Dify Code 节点 / 服务端注入） ──
     # 安全: 对每个值做格式校验，防止通过消息注入恶意上下文

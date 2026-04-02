@@ -10,10 +10,10 @@ from __future__ import annotations
 import json
 import logging
 
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage
 
 from llm import get_llm
-from state import AgentState
+from state import AgentState, get_last_user_message
 from tools import execute_tool
 from post_process import post_process_pipeline
 
@@ -36,11 +36,7 @@ async def aggregator_node(state: AgentState) -> dict:
     agent_results = state.get("agent_results", [])
     user_memory = state.get("user_memory", "")
 
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     # ── 单 Agent → 直接使用 ──
     if len(agent_results) == 1:
@@ -136,7 +132,7 @@ async def aggregator_node(state: AgentState) -> dict:
                 action_args["session_id"] = session_id
             await execute_tool("memory.save_action", action_args)
         except Exception:
-            pass
+            logger.debug("memory save failed", exc_info=True)
 
     return {
         "response": answer,

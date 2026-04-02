@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import time as _time
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
@@ -25,13 +26,18 @@ logger = logging.getLogger(__name__)
 
 # 缓存 Ollama 可用状态，避免每次都探测
 _ollama_available: bool | None = None
+_ollama_probe_ts: float = 0.0  # 上次探测时间戳
+_OLLAMA_PROBE_TTL: float = 300.0  # 缓存有效期（秒）
 
 
 async def _check_ollama() -> bool:
-    """探测 Ollama 是否可用（带缓存）"""
-    global _ollama_available
-    if _ollama_available is not None:
+    """探测 Ollama 是否可用（带缓存，TTL 300s）"""
+    global _ollama_available, _ollama_probe_ts
+    now = _time.monotonic()
+    if _ollama_available is not None and (now - _ollama_probe_ts) < _OLLAMA_PROBE_TTL:
         return _ollama_available
+    # 缓存过期或首次探测，重新检查
+    _ollama_available = None
 
     import httpx
     try:
@@ -44,15 +50,18 @@ async def _check_ollama() -> bool:
                 available = any(model_base in m for m in models)
                 if available:
                     _ollama_available = True
+                    _ollama_probe_ts = now
                     logger.info(f"✅ Ollama 可用，模型 {LLM_MODEL} 已就绪")
                 else:
                     _ollama_available = False
+                    _ollama_probe_ts = now
                     logger.warning(f"⚠️ Ollama 在线但模型 {LLM_MODEL} 不存在，可用模型: {models}")
                 return _ollama_available
     except Exception as e:
         logger.warning(f"⚠️ Ollama 不可用: {e}")
 
     _ollama_available = False
+    _ollama_probe_ts = now
     return False
 
 
@@ -116,5 +125,6 @@ async def get_llm(
 
 def reset_ollama_cache():
     """重置 Ollama 可用性缓存（用于运行时 Ollama 恢复后重新探测）"""
-    global _ollama_available
+    global _ollama_available, _ollama_probe_ts
     _ollama_available = None
+    _ollama_probe_ts = 0.0

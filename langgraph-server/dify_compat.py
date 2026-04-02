@@ -17,7 +17,8 @@ import logging
 
 from graph import compiled_graph
 from state import AgentState
-from conversation_store import save_message, learn_from_session, get_pool, close_pool
+from conversation_store import save_message, learn_from_session
+from db_pool import get_pool
 from session_store import load_session, save_session
 from cost_tracker import start_tracking, finish_tracking
 
@@ -53,7 +54,8 @@ async def handle_chat_blocking(
 
     # ── 异步持久化（不阻塞响应返回） ──
     import asyncio
-    asyncio.create_task(_persist_after_response(conv_id, result, query, answer, intent, tools_used, inputs))
+    task = asyncio.create_task(_persist_after_response(conv_id, result, query, answer, intent, tools_used, inputs))
+    task.add_done_callback(lambda t: t.exception() and logger.debug(f"persist task error: {t.exception()}"))
 
     return {
         "event": "message",
@@ -203,7 +205,7 @@ async def handle_chat_streaming(
             await save_message(session_id, paper_id, "human", query, intent=intent)
             await save_message(session_id, paper_id, "ai", answer, intent=intent)
         except Exception:
-            pass
+            logger.debug("save_message failed", exc_info=True)
 
     # ── message_end ──
     yield _sse_event("message_end", {

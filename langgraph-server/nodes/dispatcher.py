@@ -10,10 +10,8 @@ from __future__ import annotations
 import asyncio
 import json
 
-from langchain_core.messages import HumanMessage
-
 from llm import get_llm
-from state import AgentState
+from state import AgentState, get_last_user_message
 from agents import AGENT_REGISTRY, get_agent
 
 _DECOMPOSE_SYSTEM = """你是意图分解器。把用户的多意图消息拆分成独立的子任务。
@@ -33,11 +31,7 @@ _DECOMPOSE_SYSTEM = """你是意图分解器。把用户的多意图消息拆分
 
 async def dispatcher_node(state: AgentState) -> dict:
     intent = state.get("intent", "faq")
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     # 构建 Agent 上下文
     context = {

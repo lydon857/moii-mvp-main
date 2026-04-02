@@ -1,13 +1,10 @@
 from nodes.intake import intake_node
 from nodes.router import router_node
-from nodes.planner import planner_node
-from nodes.executor import executor_node
-from nodes.responder import responder_node
+
+# planner / executor / responder 已在 v8.1 废弃，不再导出
+# 文件保留供参考，见各文件顶部 DEPRECATED 注释
 
 __all__ = [
     "intake_node",
     "router_node",
-    "planner_node",
-    "executor_node",
-    "responder_node",
 ]

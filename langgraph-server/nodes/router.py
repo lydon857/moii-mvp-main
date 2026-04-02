@@ -10,12 +10,10 @@ import json
 import re
 import unicodedata
 
-from langchain_core.messages import HumanMessage
-
 from config import ROUTER_CONFIDENCE_THRESHOLD
 from cost_tracker import set_intent
 from llm import get_llm
-from state import AgentState
+from state import AgentState, get_last_user_message
 
 
 def _normalize(text: str) -> str:
@@ -104,11 +102,7 @@ async def router_node(state: AgentState) -> dict:
 
 async def _router_impl(state: AgentState) -> dict:
     # 取最后一条用户消息
-    last_msg = ""
-    for msg in reversed(state.get("messages", [])):
-        if isinstance(msg, HumanMessage):
-            last_msg = msg.content
-            break
+    last_msg = get_last_user_message(state)
 
     q = _normalize(last_msg.strip())
     last_intent = state.get("last_intent", "")
@@ -130,8 +124,16 @@ async def _router_impl(state: AgentState) -> dict:
 
     # ── 阶段0c: 纠正意图检测 ──
     # "我说的是X不是Y""不是X，我问的是Y" → 跳过关键词，交给 LLM 判断真实意图
-    correction_patterns = ["不是", "说的是", "我是问", "我问的是", "我指的是"]
-    has_correction = any(p in q for p in correction_patterns) and len(q) > 6
+    # 强纠正词（单独出现即可触发）
+    _strong_correction = ["说的是", "我是问", "我问的是", "我指的是"]
+    # "不是" 太常见（如"这个不是很贵"），需与其他纠正模式或"不是X是Y"结构组合
+    _has_strong = any(p in q for p in _strong_correction)
+    _has_bushi_combo = "不是" in q and (
+        _has_strong
+        or re.search(r"不是.{1,8}是", q) is not None   # "不是X是Y"
+        or re.search(r"不是.{1,8}而是", q) is not None  # "不是X而是Y"
+    )
+    has_correction = (_has_strong or _has_bushi_combo) and len(q) > 6
 
     # ── 阶段1: 关键词硬匹配（纠正语气时跳过，避免误匹配）──
     matched_intents = []

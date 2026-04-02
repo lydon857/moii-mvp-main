@@ -8,8 +8,16 @@ from __future__ import annotations
 import operator
 from typing import Annotated, TypedDict
 
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 from langgraph.graph.message import add_messages
+
+
+def get_last_user_message(state: dict) -> str:
+    """从 state.messages 中提取最后一条用户消息的文本内容。"""
+    for msg in reversed(state.get("messages", [])):
+        if isinstance(msg, HumanMessage):
+            return msg.content
+    return ""
 
 
 class PlanStep(TypedDict, total=False):
