@@ -1,11 +1,10 @@
 import { Header } from "@/components/layout/header";
 import { KPICard } from "@/components/dashboard/kpi-card";
 import { useApi } from "@/hooks/use-api";
-import { getRevenueStats, getOccupancyStats, getMenuList } from "@/lib/api";
+import { getRevenueStats, getOccupancyStats } from "@/lib/api";
 import { getFaultTickets, getConversationLogs } from "@/lib/mock-data";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell,
+  ResponsiveContainer, PieChart, Pie, Cell, Tooltip,
 } from "recharts";
 
 const COLORS = ["#c0c1ff", "#d0bcff", "#adc6ff"];
