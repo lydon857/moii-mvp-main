@@ -391,6 +391,13 @@ JSON格式二选一:
                 })
                 continue
 
+            # ── 安全：身份参数只用可信 context，忽略 LLM 从消息提取的 ──
+            if context and tool_name.startswith("billing."):
+                if "paper_id" in args and context.get("paper_id"):
+                    args["paper_id"] = context["paper_id"]
+                if "client_id" in args and context.get("machine_id"):
+                    args["client_id"] = context["machine_id"]
+
             # 执行工具
             result = await execute_tool(tool_name, args)
             tool_calls_log.append({

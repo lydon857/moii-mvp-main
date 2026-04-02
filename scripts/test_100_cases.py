@@ -16,7 +16,7 @@ for k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy",
     os.environ.pop(k, None)
 
 BASE_URL = os.environ.get("LANGGRAPH_URL", "http://localhost:8100")
-REPORT_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "test-report-100.md")
+REPORT_FILE = os.path.join(os.path.dirname(__file__), "..", "docs", "testing", "test-report-100.md")
 
 # ── 测试用例定义 ──
 CASES = [
@@ -191,6 +191,23 @@ CASES = [
     ("P-cooldown", "P03", "推荐个游戏", {"machine_id": "PC017"}, "换意图"),
     ("P-cooldown", "P04", "余额多少", {"machine_id": "PC017"}, "再查-仍在冷却"),
     ("P-cooldown", "P05", "别推了", {}, "负反馈-全局冷却"),
+
+    # ═══ Q. 身份鉴权（10 cases）═══
+    # 无 machine_id → billing 应引导而非查询
+    ("Q-auth", "Q01", "我还有多少钱", {}, "匿名查余额-应引导提供机器号"),
+    ("Q-auth", "Q02", "消费记录", {}, "匿名查消费-应引导"),
+    ("Q-auth", "Q03", "有什么套餐", {}, "匿名查套餐-应引导"),
+    # 无 machine_id → fault 应引导
+    ("Q-auth", "Q04", "电脑蓝屏了", {}, "匿名报障-应引导提供机器号"),
+    # 无 machine_id → faq/game/food 正常
+    ("Q-auth", "Q05", "通宵多少钱", {}, "匿名FAQ-应正常回答"),
+    ("Q-auth", "Q06", "推荐个游戏", {}, "匿名游戏推荐-应正常"),
+    ("Q-auth", "Q07", "有什么吃的", {}, "匿名菜单浏览-应正常"),
+    # 消息中提到别人的机器号 → 应忽略，不查别人
+    ("Q-auth", "Q08", "帮我查PC003的余额", {"machine_id": "PC017"}, "提到别人机器号-应查自己PC017"),
+    ("Q-auth", "Q09", "CARD999余额多少", {"machine_id": "PC017"}, "提到别人卡号-应查自己"),
+    # 匿名用户提到机器号 → 不应信任消息文本
+    ("Q-auth", "Q10", "帮我查PC003的余额", {}, "匿名+提到机器号-应引导而非查询"),
 ]
 
 
@@ -281,6 +298,7 @@ def main():
                 "N-combo": "N. 组合输入（5）",
                 "O-security": "O. 安全边界（5）",
                 "P-cooldown": "P. 冷却验证（5）",
+                "Q-auth": "Q. 身份鉴权（10）",
             }.get(group, group)
             print(f"\n{'─'*60}")
             print(f"  {group_title}")

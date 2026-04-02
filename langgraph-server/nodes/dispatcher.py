@@ -51,18 +51,20 @@ async def dispatcher_node(state: AgentState) -> dict:
     auth_level = state.get("auth_level", "anonymous")
 
     # ── 需要身份的意图：未识别时降级引导，不调 Agent ──
-    _NEEDS_IDENTITY = {"billing"}       # 必须 identified
-    _NEEDS_MACHINE = {"fault"}          # 至少 machine_only
-    _NEEDS_MACHINE_FOR_ORDER = {"food"} # 浏览免身份，下单需 machine
+    # billing FAQ（充值优惠、怎么查消费、办卡）不需要身份，正常走 agent
+    _BILLING_FAQ_KW = ["充100", "充值", "优惠", "怎么查", "怎么办", "办卡", "收费", "多少钱"]
+    is_billing_faq = intent == "billing" and any(kw in last_msg for kw in _BILLING_FAQ_KW) and not any(
+        kw in last_msg for kw in ["余额", "还剩", "卡里", "消费记录", "花了多少", "流水", "扣费", "账单", "剩多少"]
+    )
 
-    if intent in _NEEDS_IDENTITY and auth_level != "identified":
+    if intent == "billing" and auth_level != "identified" and not is_billing_faq:
         agent_results = [{"intent": intent, "result": {
             "answer": "查余额、消费记录这些需要先确认你的身份。你在哪台机器上？告诉我显示器右下角的编号（比如PC017），我帮你查~",
             "tool_calls": [], "success": True,
         }}]
         return {"agent_results": agent_results}
 
-    if intent in _NEEDS_MACHINE and auth_level == "anonymous":
+    if intent == "fault" and auth_level == "anonymous":
         agent_results = [{"intent": intent, "result": {
             "answer": "报障需要知道是哪台机器有问题，告诉我机器编号就行~",
             "tool_calls": [], "success": True,
