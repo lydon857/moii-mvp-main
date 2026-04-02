@@ -36,6 +36,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
       DB_NAME: ${DB_DATABASE:-dify}
       LANGGRAPH_API_TOKEN: ${LANGGRAPH_API_TOKEN:-}
+      DEPLOY_ENV: ${DEPLOY_ENV:-DEVELOPMENT}
       SERVER_PORT: 8100
     depends_on:
       - db_postgres

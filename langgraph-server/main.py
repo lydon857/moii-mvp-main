@@ -34,11 +34,17 @@ async def lifespan(app: FastAPI):
     await close_session_pool()
 
 
+DEPLOY_ENV = os.getenv("DEPLOY_ENV", "DEVELOPMENT").upper()
+_is_production = DEPLOY_ENV == "PRODUCTION"
+
 app = FastAPI(
     title="8PClaw LangGraph Server",
     description="Dify + LangGraph 混合架构 — 意图路由 / 多步规划 / 跨域工具编排",
     version="0.1.0",
     lifespan=lifespan,
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None,
+    openapi_url=None if _is_production else "/openapi.json",
 )
 
 ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localhost").split(",")
@@ -67,7 +73,11 @@ app.add_middleware(
 @app.middleware("http")
 async def auth_and_rate_limit_middleware(request: Request, call_next):
     """Bearer Token 认证 + 速率限制，health 端点免认证"""
-    if request.url.path in ("/health", "/docs", "/openapi.json"):
+    # health 免认证；开发模式下 docs 免认证
+    skip_auth_paths = {"/health"}
+    if not _is_production:
+        skip_auth_paths.update({"/docs", "/openapi.json"})
+    if request.url.path in skip_auth_paths:
         return await call_next(request)
     # ── 认证 ──
     if API_AUTH_TOKEN:
@@ -75,7 +85,12 @@ async def auth_and_rate_limit_middleware(request: Request, call_next):
         if not auth.startswith("Bearer ") or auth[7:] != API_AUTH_TOKEN:
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
     # ── 速率限制 ──
-    client_ip = request.client.host if request.client else "unknown"
+    # 优先读 nginx 代理头，单机部署场景
+    client_ip = (
+        request.headers.get("X-Real-IP")
+        or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+        or (request.client.host if request.client else "unknown")
+    )
     now = _time.monotonic()
     reqs = _rate_counters[client_ip]
     # 清理过期记录
@@ -169,8 +184,12 @@ async def session_learn(session_id: int, paper_id: str = ""):
 
 
 @app.get("/v1/session/{session_id}/history")
-async def session_history(session_id: int):
-    """获取会话对话历史"""
+async def session_history(session_id: int, request: Request):
+    """获取会话对话历史（需认证）"""
+    if API_AUTH_TOKEN:
+        auth = request.headers.get("Authorization", "")
+        if not auth.startswith("Bearer ") or auth[7:] != API_AUTH_TOKEN:
+            return JSONResponse({"error": "Unauthorized"}, status_code=401)
     messages = await get_conversation_history(session_id)
     return {"session_id": session_id, "messages": messages, "count": len(messages)}
 
