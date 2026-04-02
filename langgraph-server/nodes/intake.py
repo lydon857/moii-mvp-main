@@ -28,6 +28,14 @@ async def intake_node(state: AgentState) -> dict:
             break
 
     # ── 从 [上下文: ...] 标记中解析（Dify Code 节点注入的） ──
+    # 安全: 对每个值做格式校验，防止通过消息注入恶意上下文
+    _CTX_VALIDATORS = {
+        "card_id": re.compile(r'^[A-Za-z0-9\-_]{4,80}$'),
+        "machine_id": re.compile(r'^(?:PC|VIP)\d{1,5}$', re.IGNORECASE),
+        "user_id": re.compile(r'^[A-Za-z0-9\-_]{4,80}$'),
+        "site_id": re.compile(r'^[A-Za-z0-9\-_]{1,40}$'),
+        "store_id": re.compile(r'^[A-Za-z0-9\-_]{1,40}$'),
+    }
     ctx_match = re.search(r"\[上下文:\s*(.+?)\]", last_msg)
     if ctx_match:
         ctx_str = ctx_match.group(1)
@@ -36,7 +44,12 @@ async def intake_node(state: AgentState) -> dict:
             if "=" in pair:
                 k, v = pair.split("=", 1)
                 k, v = k.strip(), v.strip()
-                if k in ("card_id", "machine_id", "user_id", "site_id", "store_id", "user_memory") and v:
+                if k == "user_memory":
+                    # user_memory 不从消息文本注入，只从数据库加载
+                    continue
+                if k in _CTX_VALIDATORS and v:
+                    if not _CTX_VALIDATORS[k].match(v):
+                        continue  # 格式不合法，跳过
                     # normalize store_id → site_id
                     if k == "store_id":
                         k = "site_id"

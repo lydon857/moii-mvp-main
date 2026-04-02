@@ -44,6 +44,17 @@ app = FastAPI(
 ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localhost").split(",")
 API_AUTH_TOKEN = os.getenv("LANGGRAPH_API_TOKEN", "")
 
+if not API_AUTH_TOKEN:
+    logging.warning("⚠️  LANGGRAPH_API_TOKEN 未设置 — 所有接口无认证保护！生产环境必须设置此变量")
+
+# ── 简易速率限制（内存计数器，单实例场景够用）──────────────
+import time as _time
+from collections import defaultdict as _defaultdict
+
+_rate_counters: dict[str, list[float]] = _defaultdict(list)
+RATE_LIMIT_WINDOW = 60   # 秒
+RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "30"))  # 每 IP 每分钟最大请求数
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -54,14 +65,25 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def auth_middleware(request: Request, call_next):
-    """简单 Bearer Token 认证，health 端点免认证"""
+async def auth_and_rate_limit_middleware(request: Request, call_next):
+    """Bearer Token 认证 + 速率限制，health 端点免认证"""
     if request.url.path in ("/health", "/docs", "/openapi.json"):
         return await call_next(request)
+    # ── 认证 ──
     if API_AUTH_TOKEN:
         auth = request.headers.get("Authorization", "")
         if not auth.startswith("Bearer ") or auth[7:] != API_AUTH_TOKEN:
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
+    # ── 速率限制 ──
+    client_ip = request.client.host if request.client else "unknown"
+    now = _time.monotonic()
+    reqs = _rate_counters[client_ip]
+    # 清理过期记录
+    cutoff = now - RATE_LIMIT_WINDOW
+    _rate_counters[client_ip] = [t for t in reqs if t > cutoff]
+    if len(_rate_counters[client_ip]) >= RATE_LIMIT_MAX:
+        return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
+    _rate_counters[client_ip].append(now)
     return await call_next(request)
 
 

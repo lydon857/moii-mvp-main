@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 DB_HOST = os.getenv("DB_HOST", "db_postgres")
 DB_PORT = int(os.getenv("DB_PORT", 5432))
 DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "difyai123456")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 DB_NAME = os.getenv("DB_NAME", "pclaw")  # 独立数据库，不再用 dify
 
 pool: asyncpg.Pool = None
