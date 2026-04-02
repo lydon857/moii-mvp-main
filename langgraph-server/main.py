@@ -59,8 +59,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
@@ -164,7 +164,8 @@ async def session_learn(session_id: int, paper_id: str = ""):
         result = await learn_from_session(session_id, paper_id)
         return result
     except Exception as e:
-        return JSONResponse({"error": str(e)}, status_code=500)
+        logging.exception("session_learn failed")
+        return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
 
 
 @app.get("/v1/session/{session_id}/history")

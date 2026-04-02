@@ -69,13 +69,13 @@ async def load_session(conversation_id: str) -> dict | None:
         return None
     pool = await get_pool()
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(f"""
+        row = await conn.fetchrow("""
             SELECT card_id, machine_id, user_id, user_name,
                    site_id, session_id, user_memory, last_intent
             FROM langgraph_sessions
             WHERE conversation_id = $1
-              AND updated_at > NOW() - INTERVAL '{SESSION_TTL_HOURS} hours'
-        """, conversation_id)
+              AND updated_at > NOW() - make_interval(hours => $2)
+        """, conversation_id, SESSION_TTL_HOURS)
     if not row:
         return None
     return {k: v for k, v in dict(row).items() if v is not None and v != ""}

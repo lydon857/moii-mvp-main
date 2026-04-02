@@ -226,6 +226,6 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
         except Exception as e:
             elapsed = time.monotonic() - start
             logger.error(f"工具 {tool_name} 异常 ({elapsed:.1f}s): {type(e).__name__}: {e}")
-            return {"success": False, "error": f"{type(e).__name__}: {str(e)[:200]}"}
+            return {"success": False, "error": "工具执行异常，请稍后重试"}
 
     return {"success": False, "error": f"重试耗尽: {last_error}"}

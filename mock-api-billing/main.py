@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
 # ── 配置 ──────────────────────────────────────────────
-FEE_API_HOST = os.getenv("FEE_API_HOST", "http://192.168.1.143:4544")
+FEE_API_HOST = os.getenv("FEE_API_HOST", "")
 
 app = FastAPI(
     title="8圈计费系统 Adapter",
@@ -224,7 +224,7 @@ async def proxy_query_package_list(body: dict):
 @app.get("/health", operation_id="health")
 async def health():
     """健康检查，同时验证 8 圈接口连通性"""
-    result = {"status": "ok", "service": "billing-adapter", "fee_api_host": FEE_API_HOST}
+    result = {"status": "ok", "service": "billing-adapter"}
     try:
         async with httpx.AsyncClient(timeout=5) as client:
             resp = await client.post(f"{FEE_API_HOST}/queryBalance", json={"paper_id": "health_check"})

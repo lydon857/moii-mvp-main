@@ -55,4 +55,4 @@ PERSONA_NAME = "小八"
 MAX_PLAN_STEPS = 5
 ROUTER_CONFIDENCE_THRESHOLD = 0.7   # 低于此值触发 planner 或反问
 EXECUTOR_TIMEOUT = 10               # 单个工具调用超时秒数
-SESSION_TTL_HOURS = int(os.getenv("SESSION_TTL_HOURS", "24"))  # 会话状态 TTL
+SESSION_TTL_HOURS = max(1, min(int(os.getenv("SESSION_TTL_HOURS", "24")), 720))  # 1~720h

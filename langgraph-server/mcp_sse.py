@@ -146,7 +146,7 @@ async def messages_endpoint(request: Request, session_id: str = ""):
         response = {"jsonrpc": jsonrpc, "result": result, "id": req_id}
     except Exception as e:
         logger.error(f"MCP error: {e}", exc_info=True)
-        response = {"jsonrpc": jsonrpc, "error": _make_error(-32603, str(e)), "id": req_id}
+        response = {"jsonrpc": jsonrpc, "error": _make_error(-32603, "Internal error"), "id": req_id}
 
     # 把响应推到 SSE 流
     await _push_to_session(session_id, response)

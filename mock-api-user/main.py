@@ -16,7 +16,7 @@ import httpx
 from fastapi import FastAPI
 
 # ── 配置 ──────────────────────────────────────────────
-FEE_API_HOST = os.getenv("FEE_API_HOST", "http://192.168.1.143:4544")
+FEE_API_HOST = os.getenv("FEE_API_HOST", "")
 
 # ── 复用连接池，避免每次请求都建新连接导致不稳定 ──────
 _client: httpx.AsyncClient | None = None

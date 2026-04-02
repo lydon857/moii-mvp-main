@@ -22,7 +22,7 @@ services:
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
       DIFY_API_BASE: http://nginx/v1
-      DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:?请在 .env 中设置 DIFY_DATASET_API_KEY}
+      DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
       DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-b861f8bc-899a-475d-9547-682b212526f2}
       DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-55ff6279-a18e-40b0-a3a1-97f1aa4d5613}
       BILLING_API_URL: http://mock-api-billing:8001
@@ -35,6 +35,7 @@ services:
       DB_USER: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
       DB_NAME: ${DB_DATABASE:-dify}
+      LANGGRAPH_API_TOKEN: ${LANGGRAPH_API_TOKEN:-}
       SERVER_PORT: 8100
     depends_on:
       - db_postgres
