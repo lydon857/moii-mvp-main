@@ -42,9 +42,8 @@ DB_PASSWORD = os.getenv("DB_PASSWORD", "")
 if not DB_PASSWORD:
     _logger.warning("DB_PASSWORD 未设置，数据库连接可能失败")
 DB_NAME = os.getenv("DB_NAME", "dify")
-
-DB_URI = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-DB_URI_ASYNC = f"postgresql+asyncpg://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+# 注意：不在模块级别构造 DB_URI，避免密码明文驻留内存
+# 各服务用 DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME 独立连接
 
 # ── Server ──────────────────────────────────────────────
 SERVER_HOST = os.getenv("SERVER_HOST", "0.0.0.0")
