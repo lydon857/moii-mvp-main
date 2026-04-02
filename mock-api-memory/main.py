@@ -387,16 +387,22 @@ async def update_profile(paper_id: str, data: ProfileUpdate):
 async def learn_by_machine(machine_id: str):
     """
     前端关闭聊天窗口时调用，只需传 machine_id。
-    自动查找该用户最近活跃会话并触发画像学习。
+    通过 user_actions 表关联找到该机器最近的活跃会话并触发画像学习。
     """
+    if not re.fullmatch(r'(?:PC|VIP)\d{1,5}', machine_id, re.IGNORECASE):
+        return {"summary": "机器号格式不对", "machine_id": machine_id}
     async with pool.acquire() as conn:
-        # 通过最近的会话记录找到 paper_id（不依赖 8圈接口）
+        # 通过 user_actions 找到该 machine_id 对应用户的最近活跃会话
         session = await conn.fetchrow("""
             SELECT s.id, s.paper_id FROM user_sessions s
-            JOIN users u ON u.paper_id = s.paper_id
             WHERE s.ended_at IS NULL AND s.message_count > 0
+              AND s.paper_id IN (
+                  SELECT DISTINCT ua.user_id FROM user_actions ua
+                  WHERE ua.content LIKE '%' || $1 || '%'
+                    AND ua.created_at > NOW() - INTERVAL '2 hours'
+              )
             ORDER BY s.created_at DESC LIMIT 1
-        """)
+        """, machine_id.upper())
         if not session:
             return {"summary": "无活跃会话", "machine_id": machine_id}
 

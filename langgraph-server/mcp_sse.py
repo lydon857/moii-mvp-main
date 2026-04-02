@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import hashlib
 import uuid
 import asyncio
 from typing import Any
@@ -222,7 +223,7 @@ async def _run_multi_agent(args: dict) -> dict:
 
     # ── 持久化会话状态 ──
     try:
-        await save_session(query[:24], result)  # MCP 路径没有 conversation_id，用 query hash 代替
+        await save_session(hashlib.sha256(query.encode()).hexdigest()[:24], result)  # MCP 路径用 query hash 做 conversation_id
     except Exception:
         pass
 

@@ -9,10 +9,9 @@ from datetime import datetime
 from decimal import Decimal
 
 import asyncpg
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
-
-app = FastAPI(title="菜单/商品 Mock API")
 
 # ── 数据库配置 ──────────────────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")
@@ -73,7 +72,8 @@ ON CONFLICT DO NOTHING;
 
 
 # ── 启动 / 关闭 ────────────────────────────────────────
-async def init_db():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     global pool
     pool = await asyncpg.create_pool(
         host=DB_HOST, port=DB_PORT,
@@ -83,21 +83,14 @@ async def init_db():
     )
     async with pool.acquire() as conn:
         await conn.execute(DDL)
-        # 只在表为空时 seed
         count = await conn.fetchval("SELECT COUNT(*) FROM pclaw_products")
         if count == 0:
             await conn.execute(SEED)
+    yield
+    await pool.close()
 
 
-@app.on_event("startup")
-async def startup():
-    await init_db()
-
-
-@app.on_event("shutdown")
-async def shutdown():
-    if pool:
-        await pool.close()
+app = FastAPI(title="菜单/商品 Mock API", lifespan=lifespan)
 
 
 # ── 工具函数 ────────────────────────────────────────────

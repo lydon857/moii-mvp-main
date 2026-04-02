@@ -55,14 +55,13 @@ def guardrail_check(
             violations.append("HARD:unauthorized_all_night")
             hard_block = True
 
-    # ── 2. 硬拦截：模板数字被篡改 ──
+    # ── 2. 软记录：模板数字未出现（降级为软警告，避免合法改写被硬拦截）──
     for rt in rendered_texts:
         if rt.get("is_money") and rt.get("text"):
             numbers_in_template = set(re.findall(r'\d+', rt["text"]))
             for num in numbers_in_template:
                 if len(num) >= 2 and num not in llm_output:
-                    violations.append(f"HARD:number_altered:{num}")
-                    hard_block = True
+                    violations.append(f"SOFT:number_absent:{num}")
 
     # ── 3. 软记录：人设破坏 ──
     for pb in PERSONA_BREAKS:

@@ -139,18 +139,24 @@ async def handle_chat_streaming(
                             "用'你'不用'您'，口语化，不暴露子系统概念，总长度不超过250字。"
                         )
 
+                        # 先完整生成，再过护栏，再流式推送（与单 Agent 路径一致）
+                        full_answer = ""
                         async for llm_chunk in llm.astream([
                             {"role": "system", "content": merge_system},
                             {"role": "user", "content": f"用户: {query}\n\n{merge_input}"},
                         ]):
-                            token = llm_chunk.content
-                            answer += token
+                            full_answer += llm_chunk.content
+
+                        from guardrail import sanitize_core_answer
+                        answer = sanitize_core_answer(full_answer)
+
+                        for char in answer:
                             yield _sse_event("message", {
                                 "event": "message",
                                 "message_id": msg_id,
                                 "conversation_id": conv_id,
                                 "task_id": task_id,
-                                "answer": token,
+                                "answer": char,
                                 "created_at": int(time.time()),
                             })
                         streamed = True
