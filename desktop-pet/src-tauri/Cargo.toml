@@ -1,7 +1,7 @@
 [package]
 name = "pclaw-desktop-pet"
 version = "0.1.0"
-description = "8PClaw 电竞桌面宠物"
+description = "MOOI 电竞桌面宠物"
 edition = "2021"
 
 default-run = "pclaw-desktop-pet"

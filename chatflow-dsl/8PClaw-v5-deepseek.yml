@@ -1,10 +1,10 @@
 app:
-  description: 8PClaw 电竞馆智能助手 v6 - 意图分类增强 + Conversation Variable 上下文传递 + 多Agent编排
+  description: MOOI 电竞馆智能助手 v6 - 意图分类增强 + Conversation Variable 上下文传递 + 多Agent编排
   icon: 🖥️
   icon_background: '#E4FBCC'
   icon_type: emoji
   mode: advanced-chat
-  name: 8PClaw-v6-enhanced
+  name: MOOI-v6-enhanced
   use_icon_as_answer_icon: false
 dependencies:
 - current_identifier: null
@@ -54,7 +54,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '你好！我是 8PClaw 电竞馆智能助手 🖥️
+    opening_statement: '你好！我是 MOOI 电竞馆智能助手 🖥️
 
       有什么可以帮你的？比如查余额、报障、点餐、推荐游戏，随时问我！'
     retriever_resource:
@@ -483,7 +483,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8PClaw电竞馆的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
+            value: '你是MOOI电竞馆的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
 
               当前用户的卡号是 {{#conversation.card_id#}}。
 
@@ -614,7 +614,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8PClaw电竞馆的设备运维专员。你必须全程使用中文回答，禁止使用英文。
+            value: '你是MOOI电竞馆的设备运维专员。你必须全程使用中文回答，禁止使用英文。
 
               当前用户的机器号是 {{#conversation.machine_id#}}。
 
@@ -743,7 +743,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是8PClaw电竞馆的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
+            value: '你是MOOI电竞馆的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
 
               当前用户的卡号是 {{#conversation.card_id#}}，机器号是 {{#conversation.machine_id#}}。
 
@@ -931,7 +931,7 @@ workflow:
         prompt_template:
         - id: prompt_game
           role: system
-          text: '你是8PClaw电竞馆的游戏推荐专员。
+          text: '你是MOOI电竞馆的游戏推荐专员。
 
             根据以下知识库检索结果回答用户的游戏相关问题：
 
@@ -1014,7 +1014,7 @@ workflow:
             value: '{{#node_kr_faq.result#}}
 
 
-              你是8PClaw电竞馆的客服专员。你必须全程使用中文回答，禁止使用英文。
+              你是MOOI电竞馆的客服专员。你必须全程使用中文回答，禁止使用英文。
 
 
               ## 回答方式

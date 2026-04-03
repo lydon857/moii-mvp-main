@@ -1,5 +1,5 @@
 """
-8PClaw 店长 Agent 服务
+MOOI 店长 Agent 服务
 
 端点:
   POST /chat          — 同步对话（请求-响应）
@@ -22,7 +22,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message
 logger = logging.getLogger("main")
 
 app = FastAPI(
-    title="8PClaw 店长 Agent",
+    title="MOOI 店长 Agent",
     description="店长 AI 经营助手 — 基于 Qwen2.5 + Tool Calling",
     version="0.1.0",
 )

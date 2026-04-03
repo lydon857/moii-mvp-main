@@ -260,7 +260,7 @@ const content: Record<Section, { title: string; blocks: { heading: string; body:
         heading: "如何联系平台技术支持？",
         body: `• 工作时间：通过管理后台的 AI 助手提问
 • 紧急故障：联系平台运维微信群
-• 功能建议：发送到 feedback@8pclaw.com`,
+• 功能建议：发送到 feedback@mooi.com`,
       },
     ],
   },
