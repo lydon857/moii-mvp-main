@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.0",
   "info": {
-    "title": "8PClaw LangGraph Agent",
-    "description": "8PClaw 全能 AI Agent 编排服务",
+    "title": "MOOI LangGraph Agent",
+    "description": "MOOI 全能 AI Agent 编排服务",
     "version": "1.0.0"
   },
   "servers": [

@@ -1,5 +1,5 @@
 """
-8PClaw v8 — LangGraph AgentState 定义
+MOOI v8 — LangGraph AgentState 定义
 替代 Dify 的 conversation_variables，提供完整的跨轮次状态管理
 """
 

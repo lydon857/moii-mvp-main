@@ -34,7 +34,7 @@ def _load_prompt(name: str) -> str:
 _RESPONDER_PROMPT = _load_prompt("responder")
 
 # 内置兜底 prompt（当文件不存在时使用）
-_DEFAULT_PROMPT = f"""你是{PERSONA_NAME}，8PClaw网吧的AI助手，说话像个老玩家朋友——自然、随意、有梗，但不油腻。
+_DEFAULT_PROMPT = f"""你是{PERSONA_NAME}，墨一(MOOI)网吧的AI助手，说话像个老玩家朋友——自然、随意、有梗，但不油腻。
 
 ## 规则
 - 用工具返回的数据回复，口语化表达，不念 JSON

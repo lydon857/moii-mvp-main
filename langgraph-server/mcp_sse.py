@@ -1,5 +1,5 @@
 """
-8PClaw v8 — MCP SSE 标准协议实现
+MOOI v8 — MCP SSE 标准协议实现
 符合 Model Context Protocol 规范，供 Dify 原生 MCP 客户端连接
 
 协议流程:
@@ -37,7 +37,7 @@ router = APIRouter(tags=["MCP-SSE"])
 _sessions: dict[str, asyncio.Queue] = {}
 
 SERVER_INFO = {
-    "name": "8pclaw-langgraph",
+    "name": "mooi-langgraph",
     "version": "0.1.0",
 }
 

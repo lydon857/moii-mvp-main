@@ -1,5 +1,5 @@
 """
-8PClaw — 统一工具框架
+MOOI — 统一工具框架
 借鉴 Claude Code 的 buildTool() 模式：
 - 每个工具用 @register_tool 装饰器注册
 - 统一的 验证 → 重试 → 执行 → 错误处理 生命周期

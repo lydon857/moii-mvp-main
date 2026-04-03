@@ -1,5 +1,5 @@
 """
-8PClaw v8 — Dify API 兼容层
+MOOI v8 — Dify API 兼容层
 模拟 Dify 的 /v1/chat-messages 接口格式，让 webapp-conversation 无需改动
 支持 blocking 和 streaming 两种 response_mode
 """
@@ -137,7 +137,7 @@ async def handle_chat_streaming(
                             merge_input = f"[用户画像]: {user_memory}\n\n" + merge_input
 
                         merge_system = (
-                            "你是小八，8PClaw网吧的AI助手。把多个回复合并成一段自然、连贯的回复。"
+                            "你是小八，墨一(MOOI)网吧的AI助手。把多个回复合并成一段自然、连贯的回复。"
                             "用'你'不用'您'，口语化，不暴露子系统概念，总长度不超过250字。"
                         )
 

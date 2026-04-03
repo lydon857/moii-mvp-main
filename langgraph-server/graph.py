@@ -1,5 +1,5 @@
 """
-8PClaw v8.1 — 多 Agent 协同编排图
+MOOI v8.1 — 多 Agent 协同编排图
 
 流程:
   intake → router → dispatcher → aggregator → END

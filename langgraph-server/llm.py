@@ -1,5 +1,5 @@
 """
-8PClaw v8 — LLM 统一接口
+MOOI v8 — LLM 统一接口
 策略: 本地 Ollama 优先 → DeepSeek 云端兜底
 所有节点/Agent 通过本模块获取 LLM 实例，无需关心底层切换逻辑
 """

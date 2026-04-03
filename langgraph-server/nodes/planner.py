@@ -31,7 +31,7 @@ _TOOLS_DESC = """可用工具列表：
 - memory.get(user_id): 获取用户画像
 - memory.save_action(user_id, action_type, content?): 记录行为"""
 
-_PLANNER_SYSTEM = f"""你是8PClaw网吧AI助手的计划生成器。根据用户请求，生成一个有序的工具调用计划。
+_PLANNER_SYSTEM = f"""你是墨一(MOOI)网吧AI助手的计划生成器。根据用户请求，生成一个有序的工具调用计划。
 
 {_TOOLS_DESC}
 

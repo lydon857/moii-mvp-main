@@ -1,5 +1,5 @@
 """
-8PClaw v8 — MCP (Model Context Protocol) Server
+MOOI v8 — MCP (Model Context Protocol) Server
 让 Dify 通过 MCP 协议调用 LangGraph 的多 Agent 编排能力
 
 Dify MCP 调用流程:
