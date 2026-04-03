@@ -19,7 +19,7 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           <img src="/logo.png" alt="MOOI" className="mx-auto h-16 w-16" />
           <h1 className="mt-4 text-3xl font-black gradient-text">MOOI</h1>
-          <p className="mt-1 text-sm text-on-surface-variant">电竞娱乐 AI Agent 管理后台</p>
+          <p className="mt-1 text-sm text-on-surface-variant">墨一 · 电竞娱乐 AI Agent 管理后台</p>
         </div>
 
         <form onSubmit={handleLogin} className="neon-path glass overflow-hidden rounded-2xl bg-surface-mid/60 p-8">

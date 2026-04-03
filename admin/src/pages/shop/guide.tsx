@@ -28,7 +28,7 @@ const content: Record<Section, { title: string; blocks: { heading: string; body:
         heading: "第一步：获取机器人 QQ 号",
         body: `你需要准备一个 QQ 号专门用作机器人账号。建议：
 • 注册一个新的 QQ 号，不要用私人号
-• 设置头像和昵称（如"XX电竞馆小助手"），让顾客一眼认出
+• 设置头像和昵称（如"XX电竞馆MOOI小助手"），让顾客一眼认出
 • 完成基本的安全验证，避免被风控`,
       },
       {

@@ -42,7 +42,7 @@ const Header: FC<IHeaderProps> = ({
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
           }}>MOOI</div>
-          <div className="text-xs" style={{ color: '#666' }}>电竞馆智能助手</div>
+          <div className="text-xs" style={{ color: '#666' }}>墨一 · 电竞馆智能助手</div>
         </div>
       </div>
       {isMobile
