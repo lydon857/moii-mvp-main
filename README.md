@@ -61,5 +61,5 @@ docker compose up -d
 
 - [x] W0：技术验证通过（Dify + Ollama Qwen2.5-7B + 5 Skill + Dify WebApp）
 - [ ] W1：计费 Skill 对接真实 8 圈 API
-- [ ] W2：全部 Skill 上线 + QQ 机器人
+- [ ] W2：全部 Skill 上线 + 机器人通信跑通 + 趣上网APP
 - [ ] W3：测试 + 部署包 + 首批电竞馆上线
