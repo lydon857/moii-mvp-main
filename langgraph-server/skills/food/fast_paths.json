@@ -1,0 +1,14 @@
+[
+  {
+    "keywords": ["有什么吃", "有什么喝", "饿了", "渴了", "推荐吃", "推荐喝", "热销"],
+    "required_context": [],
+    "tool": "food.hot",
+    "args": {}
+  },
+  {
+    "keywords": ["完整菜单", "全部菜单", "所有商品", "菜单"],
+    "required_context": [],
+    "tool": "food.menu",
+    "args": {}
+  }
+]

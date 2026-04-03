@@ -1,0 +1,20 @@
+[
+  {
+    "keywords": ["余额", "还剩", "卡里", "多少钱"],
+    "required_context": ["paper_id"],
+    "tool": "billing.balance",
+    "args": {"paper_id": "$paper_id"}
+  },
+  {
+    "keywords": ["消费记录", "花了多少", "消费流水"],
+    "required_context": ["paper_id"],
+    "tool": "billing.consume",
+    "args": {"paper_id": "$paper_id"}
+  },
+  {
+    "keywords": ["套餐", "包时"],
+    "required_context": ["paper_id"],
+    "tool": "billing.package",
+    "args": {"paper_id": "$paper_id"}
+  }
+]

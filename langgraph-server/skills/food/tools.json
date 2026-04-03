@@ -1,0 +1,23 @@
+[
+  {
+    "name": "food.menu",
+    "params": [],
+    "required_context": [],
+    "idempotent": true,
+    "description": "获取完整菜单（饮品/零食/简餐）"
+  },
+  {
+    "name": "food.hot",
+    "params": [],
+    "required_context": [],
+    "idempotent": true,
+    "description": "获取热销商品"
+  },
+  {
+    "name": "food.order",
+    "params": ["paper_id", "items"],
+    "required_context": ["paper_id"],
+    "idempotent": false,
+    "description": "下单，paper_id从context拿，items是JSON字符串如'[{\"name\":\"可乐\",\"qty\":1}]'"
+  }
+]

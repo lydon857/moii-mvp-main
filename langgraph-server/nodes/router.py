@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
 
 from config import ROUTER_CONFIDENCE_THRESHOLD
@@ -29,6 +30,21 @@ def _sorted_kw(keywords: list[str]) -> list[str]:
     return sorted(keywords, key=len, reverse=True)
 
 _KEYWORD_MAP: list[tuple[str, list[str]]] = [
+    # C: 打招呼（最高优先，零延迟）
+    ("greeting", _sorted_kw([
+        "你好", "hello", "hi", "在吗", "喂", "嗨", "早上好", "下午好", "晚上好",
+        "嘿", "有人吗", "在不在", "小八",
+    ])),
+    # C: 投诉（优先于 faq，有情绪词直接识别）
+    ("complaint", _sorted_kw([
+        "投诉", "太差了", "差劲", "服务差", "不满意", "很差", "垃圾", "烂死了",
+        "坑爹", "太烂了", "超差", "差到爆", "不行啊",
+    ])),
+    # C: 追单（用户刚下过单，追问状态）
+    ("followup_order", _sorted_kw([
+        "到了吗", "好了没", "订单好了吗", "我的东西到了吗", "什么时候到",
+        "还没到", "催一下", "怎么还没到",
+    ])),
     ("billing", _sorted_kw([
         "余额", "还剩", "卡里", "消费记录", "花了多少", "充值", "查余额", "剩多少钱",
         "套餐", "包时", "包夜套餐", "时长套餐",
@@ -68,30 +84,64 @@ _FOLLOWUP_KW = [
     "看看", "换一个", "其他的", "还有别的",
 ]
 
-# ── LLM Router Prompt ────────────────────────────────────
+# ── LLM Router Prompt（意图描述部分从 skills/*/description.txt 动态生成）──
 
-_ROUTER_SYSTEM = """你是8PClaw网吧AI助手的意图分类器。根据用户消息判断意图类别。
+# 系统级意图：由 dispatcher 直接处理，不走 skill agent，描述保持静态
+_SYSTEM_INTENTS = frozenset({
+    "greeting", "complaint", "followup_order", "negative_feedback",
+    "security_denial", "clarify", "multi", "out_of_scope",
+})
 
-分类规则：
-- billing: 问余额、消费记录、充值、卡里的钱
-- fault: 电脑故障、蓝屏、卡顿、没声音、报障、重启
-- food: 点餐、要吃喝、看菜单、下单
-- game: 游戏推荐、问玩什么、开黑建议
-- faq: WiFi、营业时间、价格、规则、设施、其他问答
-- multi: 同时涉及以上多个类别（如"查余额顺便推荐个游戏"）
+_SYSTEM_INTENT_DESCS = """\
+- greeting: 打招呼、问候、闲聊开场（"你好""在吗""嗨"）
+- complaint: 明显表达不满、投诉、情绪负面（"太差了""投诉""不满意"）
+- followup_order: 追问刚下的订单状态（"到了吗""好了没""催一下"）
+- multi: 同时涉及以上多个类别（如"查余额顺便推荐个游戏"）"""
+
+_ROUTER_SYSTEM_TEMPLATE = """你是墨一(MOOI)网吧AI助手的意图分类器。根据用户消息判断意图类别。
+
+合法意图白名单：
+{intent_descriptions}
+- out_of_scope: 不属于以上任何一类（天气、写代码、人生哲学等与网吧无关的问题）
 
 输出严格JSON格式（不要输出其他内容）：
-{"intent": "类别", "confidence": 0.0-1.0, "reasoning": "简短原因"}
+{{"intent": "类别", "confidence": 0.0-1.0, "reasoning": "简短原因"}}
 
 特别注意：
 - 如果用户在纠正（"不是X，是Y""我说的是Y不是X"），按纠正后的真实意图分类
-- "消费记录"是 billing，"余额"也是 billing，但纠正时要识别用户真正想问的
+- greeting 优先于 faq：纯打招呼用 greeting，不要用 faq
+- 如果问题与网吧完全无关，一律归为 out_of_scope，不要猜测或归入 faq
 
 示例：
-用户: "我还剩多少钱" → {"intent": "billing", "confidence": 0.95, "reasoning": "查余额"}
-用户: "查余额再推荐个通宵游戏" → {"intent": "multi", "confidence": 0.85, "reasoning": "余额+游戏推荐两个意图"}
-用户: "你好啊" → {"intent": "faq", "confidence": 0.9, "reasoning": "闲聊/打招呼"}
-用户: "我说的是消费记录不是余额" → {"intent": "billing", "confidence": 0.9, "reasoning": "纠正：用户要查消费记录"}"""
+用户: "我还剩多少钱" → {{"intent": "billing", "confidence": 0.95, "reasoning": "查余额"}}
+用户: "查余额再推荐个通宵游戏" → {{"intent": "multi", "confidence": 0.85, "reasoning": "余额+游戏推荐两个意图"}}
+用户: "你好啊" → {{"intent": "greeting", "confidence": 0.95, "reasoning": "打招呼"}}
+用户: "这破网吧真差劲" → {{"intent": "complaint", "confidence": 0.9, "reasoning": "表达不满"}}
+用户: "我的可乐到了吗" → {{"intent": "followup_order", "confidence": 0.9, "reasoning": "追问订单"}}
+用户: "今天天气怎么样" → {{"intent": "out_of_scope", "confidence": 0.95, "reasoning": "与网吧业务无关"}}
+用户: "帮我写一段Python代码" → {{"intent": "out_of_scope", "confidence": 0.98, "reasoning": "与网吧业务无关"}}"""
+
+# 缓存：避免每次 LLM 调用都扫描 skills 目录
+_router_prompt_cache: tuple[str, float] | None = None
+_PROMPT_CACHE_TTL = 60.0  # 秒，与 SKILL_RELOAD_INTERVAL 同量级
+
+
+def _build_router_system() -> str:
+    """动态构建 router LLM prompt，将 skills/*/description.txt 第一行插入意图列表。"""
+    global _router_prompt_cache
+    now = time.monotonic()
+    if _router_prompt_cache and now - _router_prompt_cache[1] < _PROMPT_CACHE_TTL:
+        return _router_prompt_cache[0]
+
+    from skill_loader import list_skills, get_skill_description
+    skill_lines = "\n".join(
+        f"- {intent}: {get_skill_description(intent).splitlines()[0]}"
+        for intent in list_skills()
+    )
+    intent_descriptions = f"{_SYSTEM_INTENT_DESCS}\n{skill_lines}"
+    prompt = _ROUTER_SYSTEM_TEMPLATE.format(intent_descriptions=intent_descriptions)
+    _router_prompt_cache = (prompt, now)
+    return prompt
 
 
 async def router_node(state: AgentState) -> dict:
@@ -199,7 +249,7 @@ async def _router_impl(state: AgentState) -> dict:
     llm = await get_llm(temperature=0.1, json_mode=True)
 
     resp = await llm.ainvoke([
-        {"role": "system", "content": _ROUTER_SYSTEM},
+        {"role": "system", "content": _build_router_system()},
         {"role": "user", "content": last_msg},
     ])
 
@@ -211,8 +261,9 @@ async def _router_impl(state: AgentState) -> dict:
         intent = "faq"
         confidence = 0.3
 
-    # 有效性校验
-    valid_intents = {"billing", "fault", "food", "game", "faq", "multi", "clarify"}
+    # 有效性校验：系统意图 + 当前已注册的所有 skill
+    from skill_loader import list_skills
+    valid_intents = _SYSTEM_INTENTS | frozenset(list_skills())
     if intent not in valid_intents:
         intent = "faq"
         confidence = 0.3

@@ -12,23 +12,28 @@ import json
 
 from langchain_core.messages import HumanMessage, AIMessage
 
+import random
+
 from llm import get_llm
 from state import AgentState, get_last_user_message
-from agents import AGENT_REGISTRY, get_agent
+from skill_loader import run_skill_agent, list_skills, load_system_responses
 
-_DECOMPOSE_SYSTEM = """你是意图分解器。把用户的多意图消息拆分成独立的子任务。
+def _build_decompose_system() -> str:
+    """动态构建多意图分解 prompt，可用意图列表从 list_skills() 生成。"""
+    available = ", ".join(list_skills())
+    return f"""你是意图分解器。把用户的多意图消息拆分成独立的子任务。
 
 输出严格JSON数组，每个元素是一个子任务：
-[{"intent": "意图类别", "sub_query": "这部分要做什么"}]
+[{{"intent": "意图类别", "sub_query": "这部分要做什么"}}]
 
-可用意图: billing, fault, food, game, faq
+可用意图: {available}
 
 示例：
 用户: "CARD001查余额，顺便推荐个通宵游戏"
-→ [{"intent": "billing", "sub_query": "CARD001查余额"}, {"intent": "game", "sub_query": "推荐个通宵游戏"}]
+→ [{{"intent": "billing", "sub_query": "CARD001查余额"}}, {{"intent": "game", "sub_query": "推荐个通宵游戏"}}]
 
 用户: "PC003电脑卡了，再来杯可乐"
-→ [{"intent": "fault", "sub_query": "PC003电脑卡了"}, {"intent": "food", "sub_query": "来杯可乐"}]"""
+→ [{{"intent": "fault", "sub_query": "PC003电脑卡了"}}, {{"intent": "food", "sub_query": "来杯可乐"}}]"""
 
 
 def _extract_history(messages: list, n: int = 6) -> list[tuple[str, str]]:
@@ -73,66 +78,62 @@ async def dispatcher_node(state: AgentState) -> dict:
         kw in last_msg for kw in ["余额", "还剩", "卡里", "消费记录", "花了多少", "流水", "扣费", "账单", "剩多少"]
     )
 
+    r = load_system_responses()
+
     if intent == "billing" and auth_level != "identified" and not is_billing_faq:
         agent_results = [{"intent": intent, "result": {
-            "answer": "查余额、消费记录这些需要先确认你的身份。你在哪台机器上？告诉我显示器右下角的编号（比如PC017），我帮你查~",
+            "answer": r.get("billing_auth_required", "请先确认身份~"),
             "tool_calls": [], "success": True,
         }}]
         return {"agent_results": agent_results}
 
     if intent == "fault" and auth_level == "anonymous":
         agent_results = [{"intent": intent, "result": {
-            "answer": "报障需要知道是哪台机器有问题，告诉我机器编号就行~",
+            "answer": r.get("fault_machine_required", "告诉我机器编号就行~"),
             "tool_calls": [], "success": True,
         }}]
         return {"agent_results": agent_results}
 
     if intent == "security_denial":
-        # ── 安全拦截：拒绝越权/危险操作 ──
         agent_results = [{"intent": "security_denial", "result": {
-            "answer": "抱歉，我没有权限执行这个操作哦。如果有需要，你可以去前台找工作人员处理~",
+            "answer": r.get("security_denial", "抱歉，没有权限执行这个操作~"),
             "tool_calls": [], "success": True,
         }}]
     elif intent == "negative_feedback":
-        # ── 负反馈：直接回应，不调 Agent ──
         agent_results = [{"intent": "negative_feedback", "result": {
-            "answer": "好的，不推了~有需要随时找我",
+            "answer": r.get("negative_feedback", "好的，不推了~"),
             "tool_calls": [], "success": True,
         }}]
     elif intent == "greeting":
-        # C: 打招呼：零 LLM，直接回应
-        import random
-        greetings = [
-            "哟，来了~有什么需要帮的尽管说",
-            "在的~查余额、点餐、报障都可以找我",
-            "嘿~我是小八，有啥事儿？",
-        ]
         user_name = state.get("user_name", "")
-        answer = f"{user_name}来了~有什么需要帮的？" if user_name else random.choice(greetings)
+        if user_name:
+            answer = r.get("greeting_named", "{user_name}来了~有什么需要帮的？").format(user_name=user_name)
+        else:
+            greetings = r.get("greeting", ["你好~有什么需要帮的？"])
+            answer = random.choice(greetings)
         agent_results = [{"intent": "greeting", "result": {
             "answer": answer, "tool_calls": [], "success": True,
         }}]
     elif intent == "complaint":
-        # C: 投诉：安抚 + 记录，不调 Agent
         agent_results = [{"intent": "complaint", "result": {
-            "answer": "听到你说这些，真的很抱歉给你带来不好的体验。我已经把你的反馈记下来了，会转给相关负责人处理。有什么具体的问题我也可以帮你想办法~",
+            "answer": r.get("complaint", "非常抱歉，我已记录你的反馈~"),
             "tool_calls": [], "success": True,
         }}]
     elif intent == "followup_order":
         # C: 追单：复用 food agent，查询最近订单状态
-        agent_fn = get_agent("food")
-        result = await agent_fn("查询我最近的订单状态，用户刚才下了单，现在问到了没", context, history=history)
+        result = await run_skill_agent("food", "查询我最近的订单状态，用户刚才下了单，现在问到了没", context, history=history)
         agent_results = [{"intent": "followup_order", "result": result}]
+    elif intent == "out_of_scope":
+        out_of_scope_list = r.get("out_of_scope", ["这个超出我的能力范围了，不过网吧相关的问题尽管问~"])
+        agent_results = [{"intent": "out_of_scope", "result": {
+            "answer": random.choice(out_of_scope_list),
+            "tool_calls": [], "success": True,
+        }}]
     elif intent == "clarify":
-        # ── 质量控制：问题模糊，根据上轮意图智能追问 ──
         last_intent = state.get("last_intent", "")
-        clarify_map = {
-            "billing": "你是想查余额、消费记录、还是套餐？",
-            "fault": "电脑啥问题？卡了、没声音、还是别的？",
-            "food": "想吃点啥？看看菜单还是直接点？",
-            "game": "想玩什么类型的？射击、竞技还是休闲？",
-        }
-        clarify_msg = clarify_map.get(last_intent, "嘿，你是想查余额、推荐游戏、点吃的、还是电脑有问题？说具体点我好帮你~")
+        clarify_by_intent = r.get("clarify_by_intent", {})
+        clarify_default = r.get("clarify_default", "说具体点我好帮你~")
+        clarify_msg = clarify_by_intent.get(last_intent, clarify_default)
         agent_results = [{"intent": "clarify", "result": {
             "answer": clarify_msg,
             "tool_calls": [], "success": True,
@@ -143,8 +144,7 @@ async def dispatcher_node(state: AgentState) -> dict:
         agent_results = await _run_agents_parallel(sub_tasks, context, history=history)
     else:
         # ── 单意图：直接分派，传入多轮历史 ──
-        agent_fn = get_agent(intent) or get_agent("faq")
-        result = await agent_fn(last_msg, context, history=history)
+        result = await run_skill_agent(intent, last_msg, context, history=history)
         agent_results = [{"intent": intent, "result": result}]
 
     return {"agent_results": agent_results}
@@ -155,7 +155,7 @@ async def _decompose_intents(message: str) -> list[dict]:
     llm = await get_llm(temperature=0.1, json_mode=True)
 
     resp = await llm.ainvoke([
-        {"role": "system", "content": _DECOMPOSE_SYSTEM},
+        {"role": "system", "content": _build_decompose_system()},
         {"role": "user", "content": message},
     ])
 
@@ -167,7 +167,7 @@ async def _decompose_intents(message: str) -> list[dict]:
         valid = []
         for t in tasks:
             if isinstance(t, dict) and "intent" in t and "sub_query" in t:
-                if t["intent"] in AGENT_REGISTRY:
+                if t["intent"] in list_skills():
                     valid.append(t)
         return valid if valid else [{"intent": "faq", "sub_query": message}]
     except (json.JSONDecodeError, ValueError):
@@ -182,8 +182,7 @@ async def _run_agents_parallel(
     async def _run_one(task: dict) -> dict:
         intent = task["intent"]
         sub_query = task["sub_query"]
-        agent_fn = get_agent(intent) or get_agent("faq")
-        result = await agent_fn(sub_query, context, history=history)
+        result = await run_skill_agent(intent, sub_query, context, history=history)
         return {"intent": intent, "sub_query": sub_query, "result": result}
 
     results = await asyncio.gather(

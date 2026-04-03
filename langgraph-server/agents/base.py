@@ -1,6 +1,9 @@
 """
 子 Agent 基类 — 快速路径 + ReAct 推理循环
 借鉴 Claude Code: 简单查询直接调工具，复杂查询走 ReAct
+
+业务规则（快速路径关键词、零延迟回答、最大迭代数、兜底文案）
+全部从 skills/{intent}/ 配置文件加载，本文件不含任何业务硬编码。
 """
 
 from __future__ import annotations
@@ -16,115 +19,83 @@ from cost_tracker import set_path_type, set_intent, track_llm_call
 
 logger = logging.getLogger(__name__)
 
-# 按意图分化的最大轮次（简单意图少轮，复杂意图多轮）
-MAX_ITERATIONS_MAP = {
-    "billing": 3,   # 充值需要查余额+查套餐+生成建议
-    "food": 3,      # 确认价格+下单+回复
-    "faq": 2,
-    "game": 3,
-    "fault": 4,
-}
 MAX_ITERATIONS_DEFAULT = 3
 
-# ── 快速路径：关键词 + 参数齐全 → 跳过 ReAct，直接调工具 ──
-# ── FAQ 常见问题硬编码（零 LLM，零延迟）──
-FAQ_INSTANT = {
-    "通宵多少钱": "普通区30，电竞区45，比按小时算划算多了~",
-    "包夜多少钱": "普通区30，电竞区45，比按小时算划算多了~",
-    "wifi密码": "密码每天换，到前台问一下就行~",
-    "wifi密码多少": "密码每天换，到前台问一下就行~",
-    "几点关门": "24小时不关门，随时来~",
-    "营业时间": "24小时营业，全年无休~",
-    "可以抽烟吗": "室内不行哦，门口有吸烟区",
-    "厕所在哪": "出门左转走到底就是~",
-    "洗手间在哪": "出门左转走到底就是~",
-    "怎么办卡": "到前台办就行，身份证带上，充100送20~",
-    "充100送多少": "充100送20，充500送150最划算~",
-    "多少钱一小时": "普通区5块，电竞区8块，VIP区12块~",
-    "收费标准": "普通区5块/小时，电竞区8块/小时，VIP区12块/小时",
-}
 
-# 模糊匹配 FAQ 的关键词
-FAQ_FUZZY = [
-    (["通宵", "包夜", "包宿"], "普通区30，电竞区45，比按小时算划算多了~"),
-    (["wifi", "无线密码", "网吧密码", "上网密码"], "密码每天换，到前台问一下就行~"),
-    (["关门", "打烊", "营业"], "24小时不关门，随时来~"),
-    (["抽烟", "吸烟"], "室内不行哦，门口有吸烟区"),
-    (["厕所", "洗手间", "卫生间"], "出门左转走到底就是~"),
-    (["办卡", "开卡"], "到前台办就行，身份证带上，充100送20~"),
-    (["多少钱一小时", "一小时多少", "收费"], "普通区5块/小时，电竞区8块/小时，VIP区12块/小时~"),
-    (["停车", "车位"], "门口有停车场，免费停~"),
-    (["存包", "寄存"], "前台可以存包~"),
-    (["锁屏", "离开一下"], "按 Win+L 锁屏就行，回来刷卡继续~"),
-    # 故障自查已统一由 fault agent 处理，不在这里硬编码
-]
+# ─────────────────────────────────────────────
+# 内部工具：fast_paths.json args 模板解析
+# ─────────────────────────────────────────────
 
-# ── 游戏推荐硬编码（Top 场景，零延迟）──
-GAME_INSTANT = [
-    (["开黑", "朋友", "一起"], "开黑的话推荐：《英雄联盟》经典5v5，《APEX英雄》3人小队吃鸡节奏快，《永劫无间》近战格斗特刺激。喜欢什么类型我再帮你推~"),
-    (["单机", "一个人", "剧情"], "单机推荐：《黑神话悟空》国产3A大作画面炸裂，《艾尔登法环》开放世界超耐玩，《赛博朋克2077》剧情沉浸感拉满。"),
-    (["射击", "fps", "枪"], "FPS推荐：《CS2》经典竞技必玩，《VALORANT》技能+射击很有策略性，《APEX英雄》快节奏大逃杀。"),
-    (["免费", "不花钱"], "免费好玩的：《英雄联盟》《VALORANT》《APEX英雄》《原神》，都不用花钱就能玩~"),
-    (["推荐游戏", "推荐个游戏", "玩什么", "玩啥"], "现在热门的：《英雄联盟》开黑经典、《CS2》竞技射击、《黑神话悟空》单机大作。喜欢什么类型我再帮你推~"),
-]
+def _resolve_args(args_template: dict, ctx: dict, msg: str) -> dict:
+    """
+    将 fast_paths.json 的 args 模板展开为实际参数。
+    约定：字符串值以 "$" 开头表示变量替换：
+      "$paper_id"  → ctx["paper_id"]
+      "$machine_id" → ctx["machine_id"]
+      "$msg"       → 用户消息（已去除上下文标注）
+    """
+    result = {}
+    for k, v in args_template.items():
+        if isinstance(v, str) and v.startswith("$"):
+            field = v[1:]
+            result[k] = msg if field == "msg" else ctx.get(field, "")
+        else:
+            result[k] = v
+    return result
 
 
-FAST_PATH_RULES = [
-    # (消息关键词, 需要的 context 字段, 工具名, 参数映射)
-    # ── billing ──
-    (["余额", "还剩", "卡里", "多少钱"], ["paper_id"], "billing.balance", lambda ctx, msg: {"paper_id": ctx["paper_id"]}),
-    (["消费记录", "花了多少", "消费流水"], ["paper_id"], "billing.consume", lambda ctx, msg: {"paper_id": ctx["paper_id"]}),
-    (["套餐", "包时"], ["paper_id"], "billing.package", lambda ctx, msg: {"paper_id": ctx["paper_id"]}),
-    # ── food（默认走 hot，只有"完整菜单"才走 menu）──
-    (["有什么吃", "有什么喝", "饿了", "渴了", "推荐吃", "推荐喝", "热销"], [], "food.hot", lambda ctx, msg: {}),
-    (["完整菜单", "全部菜单", "所有商品", "菜单"], [], "food.menu", lambda ctx, msg: {}),
-    # ── fault（简单报障）──
-    (["蓝屏", "黑屏", "死机", "蓝屏死机"], ["machine_id"], "fault.report",
-     lambda ctx, msg: {"machine_id": ctx["machine_id"], "reason": msg}),
-]
+# ─────────────────────────────────────────────
+# 快速路径
+# ─────────────────────────────────────────────
 
+async def _try_fast_path(user_message: str, context: dict | None, intent: str) -> dict | None:
+    """
+    尝试快速路径：从 skills/{intent}/fast_paths.json 加载规则，直调工具。
+    """
+    from skill_loader import load_fast_paths
+    fast_path_rules = load_fast_paths(intent)
+    if not fast_path_rules:
+        return None
 
-async def _try_fast_path(user_message: str, context: dict | None) -> dict | None:
-    """尝试快速路径：工具直调（billing/food/fault）"""
     ctx = context or {}
     msg = user_message.lower()
     clean_msg = msg.split("[上下文")[0].strip() if "[上下文" in msg else msg
 
-    # ── 纠正语气 → 跳过快速路径，让 ReAct 理解上下文 ──
+    # 纠正语气 → 跳过快速路径，让 ReAct 理解上下文
     correction_patterns = ["不是", "说的是", "我是问", "我问的是", "我指的是"]
     if any(p in clean_msg for p in correction_patterns) and len(clean_msg) > 6:
         return None
 
-    # ── 工具直调 ──
-    for keywords, required_ctx, tool_name, args_fn in FAST_PATH_RULES:
+    for rule in fast_path_rules:
+        keywords = rule.get("keywords", [])
+        required_ctx = rule.get("required_context", [])
+        tool_name = rule.get("tool", "")
+        args_template = rule.get("args", {})
+
         if any(kw in clean_msg for kw in keywords):
             if all(ctx.get(k) for k in required_ctx):
-                args = args_fn(ctx, clean_msg)
+                args = _resolve_args(args_template, ctx, clean_msg)
                 result = await execute_tool(tool_name, args)
                 if result["success"]:
                     data = result["data"]
+                    result_type = rule.get("result_type", "summary")
 
-                    # 根据工具类型提取回复
-                    if tool_name.startswith("rag."):
-                        # RAG 返回 chunks，拼接内容
+                    if result_type == "rag":
+                        # RAG chunk 结果：单条且够短才直接返回，否则落回 ReAct
                         chunks = data.get("chunks", [])
                         if chunks:
                             answer = "\n".join(c["content"] for c in chunks[:3])
                             logger.info(f"快速路径命中: {tool_name} ({len(chunks)} chunks)")
-                            # RAG 结果需要 LLM 格式化 → 返回 None，走 ReAct
-                            # 但如果只有 1 个 chunk 且足够短，直接用
                             if len(chunks) == 1 and len(answer) < 200:
                                 return {
                                     "answer": answer,
                                     "tool_calls": [{"tool": tool_name, "args": args, "result": result}],
                                     "success": True,
                                 }
-                            # 多 chunks → 让 ReAct 用 1 轮 LLM 格式化（但跳过工具调用轮）
-                            return None
-                        return None  # RAG 无结果，走正常 ReAct
+                        return None
 
-                    elif tool_name == "fault.report":
-                        # 报障返回工单号
+                    elif result_type == "ticket":
+                        # 工单类结果：优先用 summary，没有则用 ticket_no 拼接
                         summary = data.get("summary", "")
                         ticket = data.get("ticket_no", "")
                         answer = summary or f"已帮你报障，工单号 {ticket}，网管马上到"
@@ -136,7 +107,7 @@ async def _try_fast_path(user_message: str, context: dict | None) -> dict | None
                         }
 
                     else:
-                        # billing/food 等，adapter 已生成 summary
+                        # "summary"（默认）：adapter 已生成 summary 字段
                         summary = data.get("summary", "")
                         if summary:
                             logger.info(f"快速路径命中: {tool_name}")
@@ -149,40 +120,42 @@ async def _try_fast_path(user_message: str, context: dict | None) -> dict | None
     return None
 
 
-async def _prefetch_context(user_message: str, available_tools: list[dict], context: dict | None) -> dict | None:
+# ─────────────────────────────────────────────
+# 预取：零延迟回答 + RAG
+# ─────────────────────────────────────────────
+
+async def _prefetch_context(
+    user_message: str, available_tools: list[dict], context: dict | None, intent: str
+) -> dict | None:
     """
     预取参考内容，注入单次推理。优先级：
-    1. FAQ/Game 参考答案（本地知识）
+    1. instant_answers.json 本地参考答案（零 LLM 延迟）
     2. RAG 检索结果（Dify 知识库）
     """
+    from skill_loader import load_instant_answers
+    ia = load_instant_answers(intent)
+
     msg = user_message.lower().split("[上下文")[0].strip()
 
-    # ── 1. FAQ 本地参考答案 ──
+    # ── 1. 本地参考答案 ──
     ref = None
-    if msg in FAQ_INSTANT:
-        ref = FAQ_INSTANT[msg]
-    else:
-        for keywords, answer in FAQ_FUZZY:
-            if any(kw in msg for kw in keywords):
-                ref = answer
-                break
-    if not ref:
-        for keywords, answer in GAME_INSTANT:
-            if any(kw in msg for kw in keywords):
-                ref = answer
-                break
+    if ia:
+        exact = ia.get("exact", {})
+        if msg in exact:
+            ref = exact[msg]
+        else:
+            for entry in ia.get("fuzzy", []):
+                if any(kw in msg for kw in entry.get("keywords", [])):
+                    ref = entry.get("answer")
+                    break
 
     if ref:
-        logger.info(f"本地参考答案命中")
+        logger.info("本地参考答案命中")
         return {"tool": "local_knowledge", "content": ref, "result": {"success": True, "data": {"source": "local"}}}
 
     # ── 2. RAG 检索 ──
     tool_names = [t["name"] for t in available_tools]
-    rag_tool = None
-    if "rag.game" in tool_names:
-        rag_tool = "rag.game"
-    elif "rag.faq" in tool_names:
-        rag_tool = "rag.faq"
+    rag_tool = next((n for n in ["rag.game", "rag.faq"] if n in tool_names), None)
 
     if rag_tool:
         result = await execute_tool(rag_tool, {"query": msg})
@@ -196,6 +169,10 @@ async def _prefetch_context(user_message: str, available_tools: list[dict], cont
     return None
 
 
+# ─────────────────────────────────────────────
+# 单次推理模式
+# ─────────────────────────────────────────────
+
 async def _single_shot(
     system_prompt: str,
     user_message: str,
@@ -203,13 +180,11 @@ async def _single_shot(
     prefetch_data: dict,
 ) -> dict | None:
     """
-    单次推理模式：RAG 预取有数据时，1 次 LLM 调用直接生成回复。
-    不用 JSON mode，不走 ReAct，速度快 50-60%。
+    RAG 预取有数据时，1 次 LLM 调用直接生成回复（跳过 ReAct）。
     """
     rag_content = prefetch_data["content"]
     rag_tool = prefetch_data["tool"]
 
-    # 精简 prompt：人设 + 参考资料 + 直接回答
     compact_prompt = f"""{system_prompt}
 
 参考资料（必须使用，不要编造不同的数字或价格）:
@@ -224,15 +199,13 @@ async def _single_shot(
     if context:
         ctx_str = "\n".join(f"- {k}: {v}" for k, v in context.items() if v)
 
-    messages = [
-        {"role": "system", "content": compact_prompt},
-    ]
+    messages = [{"role": "system", "content": compact_prompt}]
     if ctx_str:
         messages.append({"role": "user", "content": f"[上下文]\n{ctx_str}"})
     messages.append({"role": "user", "content": user_message})
 
     try:
-        llm = await get_llm(temperature=0.3, json_mode=False)  # 非 JSON mode，更快
+        llm = await get_llm(temperature=0.3, json_mode=False)
         t0 = time.monotonic()
         resp = await llm.ainvoke(messages)
         elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -257,8 +230,12 @@ async def _single_shot(
     except Exception as e:
         logger.warning(f"单次推理失败，回退 ReAct: {e}")
 
-    return None  # 失败则回退 ReAct
+    return None
 
+
+# ─────────────────────────────────────────────
+# ReAct 主循环
+# ─────────────────────────────────────────────
 
 async def run_react_agent(
     system_prompt: str,
@@ -266,6 +243,7 @@ async def run_react_agent(
     available_tools: list[dict],
     context: dict | None = None,
     intent: str = "",
+    history: list[tuple[str, str]] | None = None,
 ) -> dict:
     """
     通用 ReAct Agent 执行器。
@@ -274,36 +252,43 @@ async def run_react_agent(
     1. LLM 生成 thought + action (tool_call 或 final_answer)
     2. 如果是 tool_call → 执行工具 → 将结果追加到对话
     3. 如果是 final_answer → 返回结果
-    4. 超过 MAX_ITERATIONS 轮 → 强制返回
+    4. 超过 max_iterations 轮 → 强制返回
+
+    max_iterations 和 fallback_message 从 skills/{intent}/config.json 加载。
+
+    Args:
+        history: 最近 N 轮对话，格式 [("user", "..."), ("assistant", "..."), ...]
 
     Returns:
         {"answer": str, "tool_calls": list[dict], "success": bool}
     """
+    from skill_loader import load_skill_config
 
-    # ── 快速路径：跳过 ReAct，直接调工具 ──
-    fast_result = await _try_fast_path(user_message, context)
+    cfg = load_skill_config(intent) if intent else {}
+    max_iter = cfg.get("max_iterations", MAX_ITERATIONS_DEFAULT)
+    fallback_message = cfg.get("fallback_message", "稍等一下，有点忙，你也可以去前台问~")
+
+    # ── 快速路径 ──
+    fast_result = await _try_fast_path(user_message, context, intent)
     if fast_result:
         return fast_result
 
-    # ── 预取路径：参考答案/RAG 结果，注入单次推理 ──
-    prefetch_data = await _prefetch_context(user_message, available_tools, context)
+    # ── 预取路径 ──
+    prefetch_data = await _prefetch_context(user_message, available_tools, context, intent)
 
-    # ── 单次推理模式：预取有数据时跳过 ReAct，1 次 LLM 直接生成回复 ──
+    # ── 单次推理模式 ──
     if prefetch_data:
         single_result = await _single_shot(system_prompt, user_message, context, prefetch_data)
         if single_result:
             return single_result
 
     # ── 正常 ReAct 路径 ──
-    max_iter = MAX_ITERATIONS_MAP.get(intent, MAX_ITERATIONS_DEFAULT)
     llm = await get_llm(temperature=0.2, json_mode=True)
 
-    # 构建工具描述
     tools_desc = "\n".join(
         f"- {t['name']}({', '.join(t.get('params', []))}): {t['description']}"
         for t in available_tools
     )
-
     tool_names = [t["name"] for t in available_tools]
 
     react_system = f"""{system_prompt}
@@ -316,25 +301,26 @@ JSON格式二选一:
 
 规则: 用真实数据，最多{max_iter}轮。用"你"不用"您"，口语化，不暴露工具名/JSON。"""
 
-    messages = [
-        {"role": "system", "content": react_system},
-    ]
+    messages = [{"role": "system", "content": react_system}]
 
-    # 注入上下文
     if context:
-        ctx_str = "\n".join(f"- {k}: {v}" for k, v in context.items() if v)
+        ctx_items = {k: v for k, v in context.items() if v and not k.startswith("_")}
+        ctx_str = "\n".join(f"- {k}: {v}" for k, v in ctx_items.items())
         if ctx_str:
             messages.append({"role": "user", "content": f"[上下文信息]\n{ctx_str}"})
+
+    if history:
+        for role, content in history[-6:]:
+            messages.append({"role": role, "content": content})
 
     messages.append({"role": "user", "content": user_message})
 
     tool_calls_log = []
 
-    # 如果有预取的 RAG 结果，直接注入，跳过工具调用轮
+    # 有预取 RAG 结果，注入后直接走 final_answer 轮
     if prefetch_data:
         rag_tool = prefetch_data["tool"]
         rag_content = prefetch_data["content"]
-        # 模拟工具调用结果，让 LLM 直接生成 final_answer
         fake_call = json.dumps(
             {"thought": f"已有 {rag_tool} 检索结果", "action": "tool_call", "tool": rag_tool, "args": {"query": user_message}},
             ensure_ascii=False,
@@ -366,7 +352,6 @@ JSON格式二选一:
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError:
-            # LLM 没返回合法 JSON，当作最终回复
             return {"answer": raw, "tool_calls": tool_calls_log, "success": True}
 
         action = parsed.get("action", "final_answer")
@@ -391,22 +376,16 @@ JSON格式二选一:
                 })
                 continue
 
-            # ── 安全：身份参数只用可信 context，忽略 LLM 从消息提取的 ──
+            # 安全：身份参数只用可信 context，忽略 LLM 从消息提取的
             if context and tool_name.startswith("billing."):
                 if "paper_id" in args and context.get("paper_id"):
                     args["paper_id"] = context["paper_id"]
                 if "client_id" in args and context.get("machine_id"):
                     args["client_id"] = context["machine_id"]
 
-            # 执行工具
             result = await execute_tool(tool_name, args)
-            tool_calls_log.append({
-                "tool": tool_name,
-                "args": args,
-                "result": result,
-            })
+            tool_calls_log.append({"tool": tool_name, "args": args, "result": result})
 
-            # 将结果追加到对话
             messages.append({"role": "assistant", "content": raw})
             result_str = json.dumps(result, ensure_ascii=False, default=str)
             if len(result_str) > 1500:
@@ -416,16 +395,26 @@ JSON格式二选一:
                 "content": f"[工具 {tool_name} 返回]\n{result_str}",
             })
         else:
-            # 未知 action，当最终回复
             return {
                 "answer": parsed.get("answer", thought or raw),
                 "tool_calls": tool_calls_log,
                 "success": True,
             }
 
-    # 超过最大轮次
+    # 超出最大轮次 → 降级兜底
+    last_success = next(
+        (tc for tc in reversed(tool_calls_log) if tc.get("result", {}).get("success")),
+        None,
+    )
+    if last_success:
+        summary = last_success["result"].get("data", {}).get("summary", "")
+        if summary:
+            logger.warning(f"ReAct 超出最大轮次({max_iter})，用最后工具结果兜底")
+            return {"answer": summary, "tool_calls": tool_calls_log, "success": True}
+
+    logger.warning(f"ReAct 超出最大轮次({max_iter})，使用 config 兜底: {intent}")
     return {
-        "answer": "抱歉，处理时间太长了，你去前台问一下吧",
+        "answer": fallback_message,
         "tool_calls": tool_calls_log,
         "success": False,
     }

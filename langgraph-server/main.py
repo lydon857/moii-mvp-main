@@ -1,5 +1,5 @@
 """
-8PClaw v8 — LangGraph Server 入口
+MOOI v8 — LangGraph Server 入口
 对外暴露 Dify 兼容的 /v1/chat-messages 接口
 """
 
@@ -24,10 +24,12 @@ from db_pool import close_pool as close_db_pool
 from mcp_server import router as mcp_router
 from mcp_sse import router as mcp_sse_router
 from tools import close_client
+from skill_loader import preload_all as preload_skills
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    preload_skills()
     yield
     await close_client()
     await close_db_pool()
@@ -37,7 +39,7 @@ DEPLOY_ENV = os.getenv("DEPLOY_ENV", "DEVELOPMENT").upper()
 _is_production = DEPLOY_ENV == "PRODUCTION"
 
 app = FastAPI(
-    title="8PClaw LangGraph Server",
+    title="MOOI LangGraph Server",
     description="Dify + LangGraph 混合架构 — 意图路由 / 多步规划 / 跨域工具编排",
     version="0.1.0",
     lifespan=lifespan,
