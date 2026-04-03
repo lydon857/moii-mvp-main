@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 _DDL = """
 CREATE TABLE IF NOT EXISTS langgraph_sessions (
     conversation_id TEXT PRIMARY KEY,
-    card_id         TEXT DEFAULT '',
+    paper_id        TEXT DEFAULT '',
     machine_id      TEXT DEFAULT '',
     user_id         TEXT DEFAULT '',
     user_name       TEXT DEFAULT '',
@@ -27,11 +27,18 @@ CREATE TABLE IF NOT EXISTS langgraph_sessions (
     updated_at      TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_ls_updated ON langgraph_sessions(updated_at);
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name='langgraph_sessions' AND column_name='card_id') THEN
+        ALTER TABLE langgraph_sessions RENAME COLUMN card_id TO paper_id;
+    END IF;
+END $$;
 """
 
 # 需要持久化的字段
 PERSIST_FIELDS = [
-    "card_id", "machine_id", "user_id", "user_name",
+    "paper_id", "machine_id", "user_id", "user_name",
     "site_id", "session_id", "user_memory", "last_intent",
 ]
 
@@ -59,7 +66,7 @@ async def load_session(conversation_id: str) -> dict | None:
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow("""
-            SELECT card_id, machine_id, user_id, user_name,
+            SELECT paper_id, machine_id, user_id, user_name,
                    site_id, session_id, user_memory, last_intent
             FROM langgraph_sessions
             WHERE conversation_id = $1
@@ -87,11 +94,11 @@ async def save_session(conversation_id: str, state: dict):
 
     async with pool.acquire() as conn:
         await conn.execute("""
-            INSERT INTO langgraph_sessions (conversation_id, card_id, machine_id, user_id,
+            INSERT INTO langgraph_sessions (conversation_id, paper_id, machine_id, user_id,
                 user_name, site_id, session_id, user_memory, last_intent)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             ON CONFLICT (conversation_id) DO UPDATE SET
-                card_id = COALESCE(NULLIF(EXCLUDED.card_id, ''), langgraph_sessions.card_id),
+                paper_id = COALESCE(NULLIF(EXCLUDED.paper_id, ''), langgraph_sessions.paper_id),
                 machine_id = COALESCE(NULLIF(EXCLUDED.machine_id, ''), langgraph_sessions.machine_id),
                 user_id = COALESCE(NULLIF(EXCLUDED.user_id, ''), langgraph_sessions.user_id),
                 user_name = COALESCE(NULLIF(EXCLUDED.user_name, ''), langgraph_sessions.user_name),
@@ -102,7 +109,7 @@ async def save_session(conversation_id: str, state: dict):
                 updated_at = NOW()
         """,
             conversation_id,
-            fields.get("card_id", ""),
+            fields.get("paper_id", ""),
             fields.get("machine_id", ""),
             fields.get("user_id", ""),
             fields.get("user_name", ""),

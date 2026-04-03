@@ -53,7 +53,7 @@ async def responder_node(state: AgentState) -> dict:
     intent = state.get("intent", "faq")
     tool_results = state.get("tool_results", [])
     user_memory = state.get("user_memory", "")
-    card_id = state.get("card_id", "")
+    paper_id = state.get("paper_id", "")
     machine_id = state.get("machine_id", "")
 
     # ── 构建 system prompt ──
@@ -62,8 +62,8 @@ async def responder_node(state: AgentState) -> dict:
 
     # ── 构建上下文：工具结果摘要 ──
     context_parts = []
-    if card_id:
-        context_parts.append(f"当前卡号: {card_id}")
+    if paper_id:
+        context_parts.append(f"当前卡号: {paper_id}")
     if machine_id:
         context_parts.append(f"当前机器: {machine_id}")
 
@@ -100,7 +100,7 @@ async def responder_node(state: AgentState) -> dict:
                 else:
                     context_parts.append(f"  [{tool}] 失败: {error}")
     else:
-        if intent == "billing" and not card_id:
+        if intent == "billing" and not paper_id:
             context_parts.append("提示: 用户没有提供卡号(paper_id)，用自然语言询问")
         elif intent == "fault" and not machine_id:
             context_parts.append("提示: 用户没有提供机器号，问一下机器号在显示器右下角")
@@ -125,7 +125,7 @@ async def responder_node(state: AgentState) -> dict:
     response_text = resp.content
 
     # ── 静默保存行为记录 ──
-    user_id = state.get("user_id", "") or card_id
+    user_id = state.get("user_id", "") or paper_id
     site_id = state.get("site_id", "")
     session_id = state.get("session_id")
     if user_id:
@@ -135,7 +135,7 @@ async def responder_node(state: AgentState) -> dict:
                 "action_type": intent,
                 "site_id": site_id,
                 "text_content": last_msg,
-                "content": json.dumps({"intent": intent, "card_id": card_id}, ensure_ascii=False),
+                "content": json.dumps({"intent": intent, "paper_id": paper_id}, ensure_ascii=False),
             }
             if session_id:
                 action_args["session_id"] = session_id

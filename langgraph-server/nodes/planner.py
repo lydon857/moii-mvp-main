@@ -25,7 +25,7 @@ _TOOLS_DESC = """可用工具列表：
 - fault.restart(machine_id): 远程重启机器
 - food.menu(): 获取完整菜单
 - food.hot(): 获取热销商品
-- food.order(card_id, items): 下单点餐
+- food.order(paper_id, items): 下单点餐
 - rag.game(query): 搜索游戏推荐知识库
 - rag.faq(query): 搜索电竞馆FAQ知识库
 - memory.get(user_id): 获取用户画像
@@ -45,12 +45,12 @@ _PLANNER_SYSTEM = f"""你是8PClaw网吧AI助手的计划生成器。根据用�
 [{{"step": 1, "action": "描述", "tool": "工具名", "args": {{"参数": "值"}}}}]
 
 上下文信息：
-- card_id: {{card_id}}
+- paper_id: {{paper_id}}
 - machine_id: {{machine_id}}
 
 示例：
 用户: "查余额再推荐个通宵游戏"
-card_id: "Y-D5C973214C71C17C2969D61D7A070914-UC"
+paper_id: "Y-D5C973214C71C17C2969D61D7A070914-UC"
 → [
   {{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {{"paper_id": "Y-D5C973214C71C17C2969D61D7A070914-UC"}}}},
   {{"step": 1, "action": "搜索通宵游戏推荐", "tool": "rag.game", "args": {{"query": "通宵玩什么游戏推荐"}}}},
@@ -63,18 +63,18 @@ machine_id: "PC003"
 
 async def planner_node(state: AgentState) -> dict:
     intent = state.get("intent", "")
-    card_id = state.get("card_id", "")
+    paper_id = state.get("paper_id", "")
     machine_id = state.get("machine_id", "")
 
     # ── 单一意图：直接生成固定计划，不用 LLM ──
     if intent != "multi":
-        plan = _make_simple_plan(intent, card_id, machine_id, state)
+        plan = _make_simple_plan(intent, paper_id, machine_id, state)
         return {"plan": plan}
 
     # ── 多意图：用 LLM 生成计划 ──
     last_msg = get_last_user_message(state)
 
-    system_prompt = _PLANNER_SYSTEM.replace("{{card_id}}", card_id or "未知").replace(
+    system_prompt = _PLANNER_SYSTEM.replace("{{paper_id}}", paper_id or "未知").replace(
         "{{machine_id}}", machine_id or "未知"
     )
 
@@ -93,21 +93,21 @@ async def planner_node(state: AgentState) -> dict:
         plan = plan[:MAX_PLAN_STEPS]
     except (json.JSONDecodeError, ValueError):
         # LLM 输出不合法，回退到 FAQ
-        plan = _make_simple_plan("faq", card_id, machine_id, state)
+        plan = _make_simple_plan("faq", paper_id, machine_id, state)
 
     return {"plan": plan}
 
 
 def _make_simple_plan(
-    intent: str, card_id: str, machine_id: str, state: AgentState
+    intent: str, paper_id: str, machine_id: str, state: AgentState
 ) -> list[dict]:
     """单一意图的固定计划模板，无需 LLM"""
 
     last_msg = get_last_user_message(state)
 
     if intent == "billing":
-        if card_id:
-            return [{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {"paper_id": card_id}}]
+        if paper_id:
+            return [{"step": 1, "action": "查询余额", "tool": "billing.balance", "args": {"paper_id": paper_id}}]
         return []  # 无卡号，responder 会要求提供
 
     elif intent == "fault":

@@ -30,8 +30,8 @@ def with_logging(node_name: str):
                     summary_parts.append(f"intent={result['intent']}")
                 if "confidence" in result:
                     summary_parts.append(f"conf={result['confidence']:.2f}")
-                if "card_id" in result:
-                    summary_parts.append(f"card={'✓' if result['card_id'] else '✗'}")
+                if "paper_id" in result:
+                    summary_parts.append(f"card={'✓' if result['paper_id'] else '✗'}")
                 if "agent_results" in result:
                     summary_parts.append(f"agents={len(result['agent_results'])}")
                 if "response" in result:

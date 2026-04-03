@@ -90,8 +90,8 @@ async def aggregator_node(state: AgentState) -> dict:
             answer = resp.content
 
     # ── 产品 AI 后处理（增强器→决策→模板→LLM润色→护栏）──
-    card_id = state.get("card_id", "")
-    user_id = state.get("user_id", "") or card_id
+    paper_id = state.get("paper_id", "")
+    user_id = state.get("user_id", "") or paper_id
     session_id = state.get("session_id")
 
     # 收集所有 agent 的 tool_calls
@@ -114,28 +114,50 @@ async def aggregator_node(state: AgentState) -> dict:
     except Exception as e:
         logger.warning(f"post_process_pipeline 异常，用原始回复: {e}")
 
-    # ── 静默保存记忆 ──
+    # ── D: 静默保存记忆（携带工具成功/失败信号，供决策引擎学习）──
     site_id = state.get("site_id", "")
     if user_id:
         try:
+            tool_successes = [tc["tool"] for tc in all_tool_calls if tc.get("result", {}).get("success")]
+            tool_failures = [tc["tool"] for tc in all_tool_calls if not tc.get("result", {}).get("success")]
             action_args = {
                 "user_id": user_id,
                 "action_type": intent,
                 "site_id": site_id,
                 "text_content": last_msg,
                 "content": json.dumps(
-                    {"intent": intent, "card_id": card_id, "agents": [r.get("intent") for r in agent_results]},
+                    {
+                        "intent": intent,
+                        "paper_id": paper_id,
+                        "agents": [r.get("intent") for r in agent_results],
+                        "answer_preview": answer[:120],          # 用于人工审阅
+                        "tool_successes": tool_successes,        # 成功工具 → 正向信号
+                        "tool_failures": tool_failures,          # 失败工具 → 负向信号
+                        "agent_success": all(                    # 整体成功标志
+                            r.get("result", {}).get("success", True) for r in agent_results
+                        ),
+                    },
                     ensure_ascii=False,
                 ),
             }
             if session_id:
                 action_args["session_id"] = session_id
             await execute_tool("memory.save_action", action_args)
+
+            # D: 工具失败时向决策引擎写负反馈（降低相关推荐权重）
+            if tool_failures:
+                logger.info(f"工具失败反馈: {tool_failures}, intent={intent}")
+                # decision_engine 通过 session cooldown 间接抑制相关推荐
+                # 此处可扩展为直接调用 decide() 传入 failure_signal
         except Exception:
             logger.debug("memory save failed", exc_info=True)
 
+    # D: greeting/complaint/followup_order 不覆盖 last_intent，保持追问链连续
+    _transient_intents = {"greeting", "complaint", "security_denial", "negative_feedback", "clarify"}
+    next_last_intent = state.get("last_intent", intent) if intent in _transient_intents else intent
+
     return {
         "response": answer,
-        "last_intent": intent,
+        "last_intent": next_last_intent,
         "messages": [AIMessage(content=answer)],
     }

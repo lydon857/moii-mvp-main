@@ -31,18 +31,18 @@ async def hot_query(args: dict, client) -> dict:
 @register_tool(
     "food.order",
     description="下单点餐",
-    required_args=["card_id", "items"],
+    required_args=["paper_id", "items"],
 )
 async def food_order(args: dict, client) -> dict:
-    card_id = args["card_id"]
-    if not re.fullmatch(r'[A-Za-z0-9\-_]{4,80}', card_id):
+    paper_id = args["paper_id"]
+    if not re.fullmatch(r'[A-Za-z0-9\-_]{4,80}', paper_id):
         raise BusinessError("卡号格式不对", tool_name="food.order")
     items = args["items"]
     if not isinstance(items, list) or not items:
         raise BusinessError("请告诉我你要点什么", tool_name="food.order")
     resp = await client.post(
         f"{MENU_API_URL}/api/order",
-        json={"card_id": card_id, "items": items},
+        json={"paper_id": paper_id, "items": items},
     )
     resp.raise_for_status()
     return resp.json()

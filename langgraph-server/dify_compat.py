@@ -198,7 +198,7 @@ async def handle_chat_streaming(
     except Exception:
         logger.warning("会话状态持久化失败", exc_info=True)
 
-    paper_id = accumulated.get("card_id", "")
+    paper_id = accumulated.get("paper_id", "")
     session_id = accumulated.get("session_id")
     if paper_id and session_id:
         try:
@@ -257,7 +257,7 @@ async def _build_initial_state(
     # 合并优先级：当前轮 inputs > 持久化 prior > 空值
     return {
         "messages": [HumanMessage(content=query)],
-        "card_id": inputs.get("card_id") or prior.get("card_id", ""),
+        "paper_id": inputs.get("paper_id") or prior.get("paper_id", ""),
         "machine_id": inputs.get("machine_id") or prior.get("machine_id", ""),
         "user_id": inputs.get("user_id") or prior.get("user_id", user or ""),
         "user_name": prior.get("user_name", ""),
@@ -278,7 +278,7 @@ async def _persist_after_response(
     except Exception:
         logger.warning("会话状态持久化失败", exc_info=True)
 
-    paper_id = result.get("card_id") or inputs.get("card_id", inputs.get("paper_id", ""))
+    paper_id = result.get("paper_id") or inputs.get("paper_id", "")
     session_id = result.get("session_id")
     if paper_id and session_id:
         try:

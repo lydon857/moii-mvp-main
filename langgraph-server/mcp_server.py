@@ -65,7 +65,7 @@ async def mcp_list_tools():
                             "type": "string",
                             "description": "用户的完整消息",
                         },
-                        "card_id": {
+                        "paper_id": {
                             "type": "string",
                             "description": "会员卡号（如有）",
                             "default": "",
@@ -150,7 +150,7 @@ async def _handle_multi_agent_run(args: dict) -> MCPToolCallResponse:
     # 构建初始状态
     state = {
         "messages": [HumanMessage(content=query)],
-        "card_id": args.get("card_id", ""),
+        "paper_id": args.get("paper_id", ""),
         "machine_id": args.get("machine_id", ""),
         "user_id": args.get("user_id", ""),
         "site_id": args.get("site_id", ""),
@@ -192,7 +192,7 @@ async def _handle_smart_route(args: dict) -> MCPToolCallResponse:
         "intent": state.get("intent", "unknown"),
         "confidence": state.get("confidence", 0),
         "is_multi": state.get("intent") == "multi",
-        "card_id": state.get("card_id", ""),
+        "paper_id": state.get("paper_id", ""),
         "machine_id": state.get("machine_id", ""),
     }
 

@@ -49,7 +49,7 @@ TOOLS = [
     {
         "name": "multi_agent_run",
         "description": (
-            "全能 Agent 编排。传入用户消息（query 已含上下文如 card_id 等），"
+            "全能 Agent 编排。传入用户消息（query 已含上下文如 paper_id 等），"
             "自动识别意图、分派专业 Agent、融合结果返回。"
         ),
         "inputSchema": {
@@ -206,7 +206,7 @@ async def _run_multi_agent(args: dict) -> dict:
 
     state = {
         "messages": [HumanMessage(content=query)],
-        "card_id": str(args.get("card_id", "") or ""),
+        "paper_id": str(args.get("paper_id", "") or ""),
         "machine_id": str(args.get("machine_id", "") or ""),
         "user_id": str(args.get("user_id", "") or ""),
         "site_id": str(args.get("site_id", "") or ""),
@@ -228,7 +228,7 @@ async def _run_multi_agent(args: dict) -> dict:
         pass
 
     # ── 持久化对话消息（MCP 路径也要存）──
-    paper_id = result.get("card_id", "")
+    paper_id = result.get("paper_id", "")
     session_id = result.get("session_id")
     intent = result.get("intent", "")
     if paper_id and session_id:
@@ -257,7 +257,7 @@ async def _run_smart_route(args: dict) -> dict:
         "intent": state.get("intent", "unknown"),
         "confidence": state.get("confidence", 0),
         "is_multi": state.get("intent") == "multi",
-        "card_id": state.get("card_id", ""),
+        "paper_id": state.get("paper_id", ""),
         "machine_id": state.get("machine_id", ""),
     }
 

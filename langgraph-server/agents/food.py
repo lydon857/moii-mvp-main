@@ -42,18 +42,19 @@ TOOLS = [
     },
     {
         "name": "food.order",
-        "params": ["card_id", "items"],
-        "description": "下单，card_id从context拿，items是JSON字符串如'[{\"name\":\"可乐\",\"qty\":1}]'",
+        "params": ["paper_id", "items"],
+        "description": "下单，paper_id从context拿，items是JSON字符串如'[{\"name\":\"可乐\",\"qty\":1}]'",
     },
 ]
 
 
 @register_agent("food")
-async def food_agent(user_message: str, context: dict) -> dict:
+async def food_agent(user_message: str, context: dict, history=None) -> dict:
     return await run_react_agent(
         system_prompt=SYSTEM_PROMPT,
         user_message=user_message,
         available_tools=TOOLS,
         context=context,
         intent="food",
+        history=history,
     )

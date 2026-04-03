@@ -1626,11 +1626,127 @@ services:
       - ./volumes/unstructured:/app/data
 
   # =================================================================
-  # 8PClaw 业务服务 — 按版本拆分到独立 compose 文件
-  # 使用方式：
-  #   v7: docker compose -f docker-compose.yaml -f docker-compose.v7.yml up -d
-  #   v8: docker compose -f docker-compose.yaml -f docker-compose.v8.yml up -d
+  # 8圈 Mock API — 按业务系统拆分为 3 个独立服务
   # =================================================================
+
+  # 计费系统 Mock（对接 8 圈计费）
+  mock-api-billing:
+    build:
+      context: ./mock-api-billing
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-billing
+    restart: always
+    ports:
+      - "8001:8001"
+    networks:
+      - default
+
+  # 无盘系统 Mock（对接电竞馆无盘系统）
+  mock-api-maintenance:
+    build:
+      context: ./mock-api-maintenance
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-maintenance
+    restart: always
+    ports:
+      - "8002:8002"
+    networks:
+      - default
+
+  # 菜单/商品系统 Mock（对接收银系统）
+  mock-api-menu:
+    build:
+      context: ./mock-api-menu
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-menu
+    restart: always
+    ports:
+      - "8003:8003"
+    networks:
+      - default
+
+  # 用户记忆服务（PostgreSQL + pgvector 存储跨店用户画像）
+  mock-api-memory:
+    build:
+      context: ./mock-api-memory
+      dockerfile: Dockerfile
+    container_name: 8claw-mock-api-memory
+    restart: always
+    ports:
+      - "8004:8004"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_NAME: ${DB_DATABASE:-dify}
+    depends_on:
+      - db_postgres
+    networks:
+      - default
+
+  agent-shopkeeper:
+    build:
+      context: ./agent-shopkeeper
+      dockerfile: Dockerfile
+    container_name: 8claw-agent-shopkeeper
+    restart: always
+    ports:
+      - "8005:8005"
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      BILLING_API: http://mock-api-billing:8001
+      MAINTENANCE_API: http://mock-api-maintenance:8002
+      MENU_API: http://mock-api-menu:8003
+      MEMORY_API: http://mock-api-memory:8004
+    depends_on:
+      - mock-api-billing
+      - mock-api-maintenance
+      - mock-api-menu
+    networks:
+      - default
+
+  # 聆思硬件机器人 MCP 接入网关
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    container_name: 8claw-mcp-server
+    restart: always
+    ports:
+      - "8007:8007"
+    environment:
+      BILLING_API: http://mock-api-billing:8001
+      MAINTENANCE_API: http://mock-api-maintenance:8002
+      MENU_API: http://mock-api-menu:8003
+      MEMORY_API: http://mock-api-memory:8004
+      SHOPKEEPER_API: http://agent-shopkeeper:8005
+      DIFY_API_URL: http://api:5001/v1
+      DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
+    depends_on:
+      - mock-api-billing
+      - mock-api-maintenance
+      - mock-api-menu
+      - agent-shopkeeper
+    networks:
+      - default
+
+  qq-adapter:
+    build:
+      context: ./qq-adapter
+      dockerfile: Dockerfile
+    container_name: 8claw-qq-adapter
+    restart: always
+    ports:
+      - "8006:8006"
+    environment:
+      CQHTTP_API: http://host.docker.internal:5700
+      DIFY_API_URL: http://api:5001/v1/chat-messages
+      DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
+      BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
+      ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
+    networks:
+      - default
 
 networks:
   # create a network between sandbox, api and ssrf_proxy, and can not access outside.
