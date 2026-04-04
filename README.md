@@ -1,4 +1,4 @@
-# 墨一(Moii) — 电竞馆智能助手
+# 墨一(MOII) — 电竞馆智能助手
 
 > Dify + Ollama + Qwen2.5-7B 本地主用 + 云端 DeepSeek fallback 的电竞馆 AI 助手 MVP
 

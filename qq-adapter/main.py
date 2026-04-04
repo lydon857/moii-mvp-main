@@ -1,5 +1,5 @@
 """
-Moii QQ 机器人适配层 — 多租户版
+MOII QQ 机器人适配层 — 多租户版
 
 核心流程：
   go-cqhttp 消息 → 识别是哪家店的机器人 → 路由到对应后端 → 回复
@@ -28,7 +28,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message
 logger = logging.getLogger("main")
 
 app = FastAPI(
-    title="Moii QQ Adapter",
+    title="MOII QQ Adapter",
     description="多租户 QQ 机器人适配层",
     version="0.2.0",
 )

@@ -29,7 +29,7 @@ fn create_chat_window(app: &tauri::AppHandle) {
         "chat",
         WebviewUrl::App("/chat.html".into()),
     )
-    .title("Moii 智能助手")
+    .title("MOII 智能助手")
     .inner_size(420.0, 680.0)
     .center()
     .decorations(true)
@@ -49,7 +49,7 @@ fn setup_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     TrayIconBuilder::new()
         .menu(&menu)
-        .tooltip("Moii 桌面宠物")
+        .tooltip("MOII 桌面宠物")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 if let Some(w) = app.get_webview_window("pet") {

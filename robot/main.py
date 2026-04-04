@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Moii 桌面语音机器人 — 主程序
+MOII 桌面语音机器人 — 主程序
 
 Mac 模拟模式：按回车唤醒 → 麦克风录音 → FunASR 识别 → Dify 对话 → TTS 播报
 
@@ -33,7 +33,7 @@ session = ChatSession()
 def print_banner():
     print()
     print("=" * 56)
-    print("  🐙 Moii 桌面语音机器人 — Mac 模拟模式")
+    print("  🐙 MOII 桌面语音机器人 — Mac 模拟模式")
     print("=" * 56)
     print(f"  STT:  {config.STT_MODE} (FunASR)")
     print(f"  TTS:  {config.TTS_MODE}")

@@ -30,7 +30,7 @@ title.alignment = WD_ALIGN_PARAGRAPH.CENTER
 # 副标题信息
 meta = doc.add_paragraph()
 meta.alignment = WD_ALIGN_PARAGRAPH.CENTER
-run = meta.add_run('项目：Moii V1.0 电竞馆AI助手  |  版本：V3.2  |  日期：2026年4月3日')
+run = meta.add_run('项目：MOII V1.0 电竞馆AI助手  |  版本：V3.2  |  日期：2026年4月3日')
 run.font.size = Pt(10)
 run.font.color.rgb = RGBColor(0x66, 0x66, 0x66)
 
@@ -224,7 +224,7 @@ code = doc.add_paragraph()
 code.style = doc.styles['Normal']
 run = code.add_run(
     'Q: WiFi密码是多少？无线网密码？WIFI怎么连？\n'
-    'A: 本店WiFi密码是 moii2026。\n'
+    'A: 本店WiFi密码是 MOII2026。\n'
     '   连接步骤：打开手机设置→WiFi→选择"XX电竞馆"→输入密码。\n'
     '---\n'
     'Q: 营业时间是什么时候？几点开门？几点关门？\n'

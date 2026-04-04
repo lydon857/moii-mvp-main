@@ -5,28 +5,28 @@
 @source "../../node_modules/streamdown/dist/index.js";
 
 :root {
-  /* ====== Moii 电竞黑金主题 ====== */
-  --moii-bg: #0a0a0a;
-  --moii-bg-secondary: #111111;
-  --moii-surface: #1a1a1a;
-  --moii-surface-hover: #252525;
-  --moii-border: #2a2a2a;
-  --moii-border-light: #333333;
+  /* ====== MOII 电竞黑金主题 ====== */
+  --MOII-bg: #0a0a0a;
+  --MOII-bg-secondary: #111111;
+  --MOII-surface: #1a1a1a;
+  --MOII-surface-hover: #252525;
+  --MOII-border: #2a2a2a;
+  --MOII-border-light: #333333;
 
   /* 文字 */
-  --moii-text: #f0f0f0;
-  --moii-text-secondary: #a0a0a0;
-  --moii-text-muted: #666666;
+  --MOII-text: #f0f0f0;
+  --MOII-text-secondary: #a0a0a0;
+  --MOII-text-muted: #666666;
 
   /* 金色主色调 */
-  --moii-gold: #f59e0b;
-  --moii-gold-light: #fbbf24;
-  --moii-gold-dim: rgba(245, 158, 11, 0.15);
-  --moii-gold-glow: rgba(245, 158, 11, 0.3);
+  --MOII-gold: #f59e0b;
+  --MOII-gold-light: #fbbf24;
+  --MOII-gold-dim: rgba(245, 158, 11, 0.15);
+  --MOII-gold-glow: rgba(245, 158, 11, 0.3);
 
   /* 消息气泡 */
-  --moii-user-msg: #b45309;
-  --moii-bot-msg: #1a1a1a;
+  --MOII-user-msg: #b45309;
+  --MOII-bot-msg: #1a1a1a;
 }
 
 * { box-sizing: border-box; padding: 0; margin: 0; }
@@ -39,8 +39,8 @@ html, body {
 }
 
 body {
-  background: var(--moii-bg) !important;
-  color: var(--moii-text) !important;
+  background: var(--MOII-bg) !important;
+  color: var(--MOII-text) !important;
 }
 
 a { color: inherit; text-decoration: none; }
@@ -50,45 +50,45 @@ a { color: inherit; text-decoration: none; }
    ======================================== */
 
 .bg-white, .bg-gray-50 {
-  background-color: var(--moii-bg) !important;
+  background-color: var(--MOII-bg) !important;
 }
 .bg-gray-100 {
-  background-color: var(--moii-surface) !important;
+  background-color: var(--MOII-surface) !important;
 }
 .bg-gray-200 {
-  background-color: var(--moii-border) !important;
+  background-color: var(--MOII-border) !important;
 }
 
 .text-gray-900, .text-gray-800, .text-gray-700, .text-gray-600 {
-  color: var(--moii-text) !important;
+  color: var(--MOII-text) !important;
 }
 .text-gray-500 {
-  color: var(--moii-text-secondary) !important;
+  color: var(--MOII-text-secondary) !important;
 }
 .text-gray-400, .text-gray-300 {
-  color: var(--moii-text-muted) !important;
+  color: var(--MOII-text-muted) !important;
 }
 
 .border-gray-200, .border-gray-100, .border-gray-300 {
-  border-color: var(--moii-border) !important;
+  border-color: var(--MOII-border) !important;
 }
 
 .hover\:bg-gray-100:hover, .hover\:bg-gray-50:hover {
-  background-color: var(--moii-surface-hover) !important;
+  background-color: var(--MOII-surface-hover) !important;
 }
 .hover\:text-gray-700:hover {
-  color: var(--moii-gold-light) !important;
+  color: var(--MOII-gold-light) !important;
 }
 
 /* 金色主色调 */
 .text-primary-600 {
-  color: var(--moii-gold) !important;
+  color: var(--MOII-gold) !important;
 }
 .bg-primary-50 {
-  background-color: var(--moii-gold-dim) !important;
+  background-color: var(--MOII-gold-dim) !important;
 }
 .bg-primary-600 {
-  background-color: var(--moii-user-msg) !important;
+  background-color: var(--MOII-user-msg) !important;
 }
 
 /* ========================================
@@ -96,26 +96,26 @@ a { color: inherit; text-decoration: none; }
    ======================================== */
 
 div[class*="chatBg"], .bg-chatBg-light {
-  background-color: var(--moii-bg-secondary) !important;
+  background-color: var(--MOII-bg-secondary) !important;
 }
 
 /* 输入框 — 加大 */
 textarea, input[type="text"] {
-  background-color: var(--moii-surface) !important;
-  color: var(--moii-text) !important;
-  border-color: var(--moii-border) !important;
+  background-color: var(--MOII-surface) !important;
+  color: var(--MOII-text) !important;
+  border-color: var(--MOII-border) !important;
   font-size: 15px !important;
   min-height: 52px !important;
 }
 
 textarea:focus, input[type="text"]:focus {
-  border-color: var(--moii-gold) !important;
+  border-color: var(--MOII-gold) !important;
   outline: none !important;
-  box-shadow: 0 0 0 2px var(--moii-gold-glow) !important;
+  box-shadow: 0 0 0 2px var(--MOII-gold-glow) !important;
 }
 
 textarea::placeholder, input::placeholder {
-  color: var(--moii-text-muted) !important;
+  color: var(--MOII-text-muted) !important;
 }
 
 /* 用户消息气泡 — 金色渐变 */
@@ -128,9 +128,9 @@ textarea::placeholder, input::placeholder {
 
 /* 机器人消息气泡 */
 .bg-\[\#fff\], .bg-white.rounded-lg {
-  background-color: var(--moii-bot-msg) !important;
-  color: var(--moii-text) !important;
-  border: 1px solid var(--moii-border-light) !important;
+  background-color: var(--MOII-bot-msg) !important;
+  color: var(--MOII-text) !important;
+  border: 1px solid var(--MOII-border-light) !important;
   font-size: 16px !important;
   line-height: 1.8 !important;
   padding: 16px 20px !important;
@@ -147,16 +147,16 @@ textarea::placeholder, input::placeholder {
    ======================================== */
 
 div[class*="sidebar"], nav.bg-white {
-  background-color: var(--moii-bg) !important;
-  border-color: var(--moii-border) !important;
+  background-color: var(--MOII-bg) !important;
+  border-color: var(--MOII-border) !important;
 }
 
 .group.flex.items-center.rounded-md {
-  color: var(--moii-text-secondary) !important;
+  color: var(--MOII-text-secondary) !important;
 }
 .group.flex.items-center.rounded-md:hover {
-  background-color: var(--moii-surface-hover) !important;
-  color: var(--moii-gold-light) !important;
+  background-color: var(--MOII-surface-hover) !important;
+  color: var(--MOII-gold-light) !important;
 }
 
 /* ========================================
@@ -164,13 +164,13 @@ div[class*="sidebar"], nav.bg-white {
    ======================================== */
 
 .text-xl.font-medium.text-gray-700 {
-  color: var(--moii-gold) !important;
+  color: var(--MOII-gold) !important;
 }
 
 select {
-  background-color: var(--moii-surface) !important;
-  color: var(--moii-text) !important;
-  border-color: var(--moii-border) !important;
+  background-color: var(--MOII-surface) !important;
+  color: var(--MOII-text) !important;
+  border-color: var(--MOII-border) !important;
 }
 
 /* ========================================
@@ -189,10 +189,10 @@ button { transition: all 0.2s ease; }
 
 /* 操作按钮 */
 .text-gray-400.hover\:text-gray-500 {
-  color: var(--moii-text-muted) !important;
+  color: var(--MOII-text-muted) !important;
 }
 .text-gray-400.hover\:text-gray-500:hover {
-  color: var(--moii-gold) !important;
+  color: var(--MOII-gold) !important;
 }
 
 /* ========================================
@@ -200,19 +200,19 @@ button { transition: all 0.2s ease; }
    ======================================== */
 
 div[class*="toast"] {
-  background-color: var(--moii-surface) !important;
-  color: var(--moii-text) !important;
-  border: 1px solid var(--moii-gold-dim) !important;
+  background-color: var(--MOII-surface) !important;
+  color: var(--MOII-text) !important;
+  border: 1px solid var(--MOII-gold-dim) !important;
 }
 
-.markdown-body { color: var(--moii-text) !important; }
+.markdown-body { color: var(--MOII-text) !important; }
 .markdown-body code {
-  background-color: var(--moii-surface) !important;
-  color: var(--moii-gold-light) !important;
+  background-color: var(--MOII-surface) !important;
+  color: var(--MOII-gold-light) !important;
 }
 .markdown-body pre {
   background-color: #0d0d0d !important;
-  border: 1px solid var(--moii-border) !important;
+  border: 1px solid var(--MOII-border) !important;
 }
 
 /* ========================================
@@ -221,15 +221,15 @@ div[class*="toast"] {
 
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--moii-border-light); border-radius: 2px; }
-::-webkit-scrollbar-thumb:hover { background: var(--moii-gold); }
+::-webkit-scrollbar-thumb { background: var(--MOII-border-light); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--MOII-gold); }
 
 /* ========================================
    工具类
    ======================================== */
 
-.h1 { padding-bottom: 1.5rem; line-height: 1.5; font-size: 1.125rem; color: var(--moii-text); }
-.h2 { font-size: 14px; font-weight: 500; color: var(--moii-text); line-height: 1.5; }
+.h1 { padding-bottom: 1.5rem; line-height: 1.5; font-size: 1.125rem; color: var(--MOII-text); }
+.h2 { font-size: 14px; font-weight: 500; color: var(--MOII-text); line-height: 1.5; }
 .link { @apply text-amber-400 cursor-pointer hover:opacity-80 transition-opacity duration-200 ease-in-out; }
 .text-gradient {
   background: linear-gradient(91.58deg, #f59e0b -29.55%, #fbbf24 75.22%);
@@ -237,4 +237,4 @@ div[class*="toast"] {
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
-.loading-dot { background-color: var(--moii-gold) !important; }
+.loading-dot { background-color: var(--MOII-gold) !important; }

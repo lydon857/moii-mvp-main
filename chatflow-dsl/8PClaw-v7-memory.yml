@@ -1,10 +1,10 @@
 app:
-  description: Moii 电竞馆智能助手 v7.0 - 类人对话 + 跨店记忆 + 场景化推荐
+  description: MOII 电竞馆智能助手 v7.0 - 类人对话 + 跨店记忆 + 场景化推荐
   icon: 🧠
   icon_background: '#E4FBCC'
   icon_type: emoji
   mode: advanced-chat
-  name: Moii-v7-memory
+  name: MOII-v7-memory
   use_icon_as_answer_icon: false
 dependencies:
 - current_identifier: null
@@ -87,7 +87,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '嘿！欢迎来 Moii 😎 我是小八，你的电竞馆搭子。
+    opening_statement: '嘿！欢迎来 MOII 😎 我是小八，你的电竞馆搭子。
 
       一个人来还是跟朋友一起？想玩啥我帮你推荐，渴了饿了也可以找我～'
     retriever_resource:

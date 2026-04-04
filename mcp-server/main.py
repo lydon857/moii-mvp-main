@@ -1,10 +1,10 @@
 """
-Moii MCP Server — 聆思硬件机器人接入网关
+MOII MCP Server — 聆思硬件机器人接入网关
 
 传输协议: Streamable HTTP (聆思 LSPlatform 要求)
 端口: 8006
 
-将 Moii 的经营管理能力通过 MCP 协议暴露给外部 Agent，
+将 MOII 的经营管理能力通过 MCP 协议暴露给外部 Agent，
 聆思硬件机器人可通过语音触发调用这些 Tools。
 """
 
@@ -30,8 +30,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(message
 logger = logging.getLogger("mcp-server")
 
 mcp = FastMCP(
-    "Moii",
-    instructions="Moii 电竞馆智能助手 MCP 服务。提供门店经营数据查询、设备管理、商品菜单、对话交互等能力。",
+    "MOII",
+    instructions="MOII 电竞馆智能助手 MCP 服务。提供门店经营数据查询、设备管理、商品菜单、对话交互等能力。",
     host=MCP_HOST,
     port=MCP_PORT,
 )
@@ -441,7 +441,7 @@ async def get_menu(category: str = "all") -> str:
 
 @mcp.tool()
 async def chat(message: str, conversation_id: str = "") -> str:
-    """与 Moii AI 助手对话，可处理复杂问题和闲聊。
+    """与 MOII AI 助手对话，可处理复杂问题和闲聊。
 
     Args:
         message: 用户消息
@@ -476,5 +476,5 @@ async def chat(message: str, conversation_id: str = "") -> str:
 # ══════════════════════════════════════════════════════
 
 if __name__ == "__main__":
-    logger.info(f"Moii MCP Server starting on {MCP_HOST}:{MCP_PORT}")
+    logger.info(f"MOII MCP Server starting on {MCP_HOST}:{MCP_PORT}")
     mcp.run(transport="streamable-http")

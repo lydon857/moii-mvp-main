@@ -4,9 +4,9 @@ export const API_URL = `${process.env.NEXT_PUBLIC_API_URL}`
 // API_KEY 仅服务端使用，不带 NEXT_PUBLIC_ 前缀，避免泄漏到客户端
 export const API_KEY = `${process.env.APP_KEY ?? ''}`
 export const APP_INFO: AppInfo = {
-  title: 'Moii 智能助手',
-  description: 'Moii 电竞馆智能助手 — 查余额·报障·点餐·游戏推荐',
-  copyright: '© 2026 Moii',
+  title: 'MOII 智能助手',
+  description: 'MOII 电竞馆智能助手 — 查余额·报障·点餐·游戏推荐',
+  copyright: '© 2026 MOII',
   privacy_policy: '',
   default_language: 'zh-Hans',
   disable_session_same_site: false,

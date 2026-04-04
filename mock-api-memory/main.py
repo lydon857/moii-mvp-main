@@ -1,5 +1,5 @@
 """
-Moii 用户记忆服务 — 跨店用户画像 + 行为记录 + 语义检索
+MOII 用户记忆服务 — 跨店用户画像 + 行为记录 + 语义检索
 使用 PostgreSQL + pgvector 存储
 """
 
@@ -93,7 +93,7 @@ async def lifespan(app: FastAPI):
     await pool.close()
 
 
-app = FastAPI(title="Moii 用户记忆服务", lifespan=lifespan)
+app = FastAPI(title="MOII 用户记忆服务", lifespan=lifespan)
 
 
 # ── 数据模型 ──────────────────────────────────────────

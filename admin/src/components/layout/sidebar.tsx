@@ -17,9 +17,9 @@ export function Sidebar({ items, title = "店长后台" }: SidebarProps) {
   return (
     <aside className="fixed left-0 top-0 z-40 flex h-full w-60 flex-col bg-surface-low">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        <img src="/logo.png" alt="Moii" className="h-8 w-8 object-contain" />
+        <img src="/logo.png" alt="MOII" className="h-8 w-8 object-contain" />
         <div>
-          <div className="text-sm font-black tracking-tight text-primary">Moii</div>
+          <div className="text-sm font-black tracking-tight text-primary">MOII</div>
           <div className="text-[10px] text-on-surface-variant">{title}</div>
         </div>
       </div>
@@ -54,7 +54,7 @@ export function Sidebar({ items, title = "店长后台" }: SidebarProps) {
       </nav>
 
       <div className="px-5 py-4 text-[10px] text-on-surface-variant/40">
-        Moii AI v1.0
+        MOII AI v1.0
       </div>
     </aside>
   );

@@ -1,10 +1,10 @@
 app:
-  description: Moii 电竞馆智能助手 v5 - 意图分类 + 多Agent编排 + 知识库 + summary防幻觉 + 多轮参数记忆
+  description: MOII 电竞馆智能助手 v5 - 意图分类 + 多Agent编排 + 知识库 + summary防幻觉 + 多轮参数记忆
   icon: 🖥️
   icon_background: '#E4FBCC'
   icon_type: emoji
   mode: advanced-chat
-  name: Moii-v5
+  name: MOII-v5
   use_icon_as_answer_icon: false
 dependencies:
 - current_identifier: null
@@ -50,7 +50,7 @@ workflow:
         - local_file
         - remote_url
       number_limits: 3
-    opening_statement: '你好！我是 Moii 电竞馆智能助手 🖥️
+    opening_statement: '你好！我是 MOII 电竞馆智能助手 🖥️
 
       有什么可以帮你的？比如查余额、报障、点餐、推荐游戏，随时问我！'
     retriever_resource:
@@ -343,7 +343,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是Moii电竞馆的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
+            value: '你是MOII电竞馆的计费查询专员。负责处理会员余额查询、消费记录查询和套餐查询。
 
               当前用户的卡号是 {{#node_start.card_id#}}。
 
@@ -460,7 +460,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是Moii电竞馆的设备运维专员。你必须全程使用中文回答，禁止使用英文。
+            value: '你是MOII电竞馆的设备运维专员。你必须全程使用中文回答，禁止使用英文。
 
               当前用户的机器号是 {{#node_start.machine_id#}}。
 
@@ -589,7 +589,7 @@ workflow:
         agent_parameters:
           instruction:
             type: constant
-            value: '你是Moii电竞馆的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
+            value: '你是MOII电竞馆的餐饮点单专员。负责帮顾客浏览菜单、推荐热销商品和下单。
 
               当前用户信息：卡号 {{#node_start.card_id#}}，机器号 {{#node_start.machine_id#}}，用户名 {{#node_start.username#}}。下单时直接使用此卡号，不需要再问用户。
 
@@ -772,7 +772,7 @@ workflow:
         prompt_template:
         - id: prompt_game
           role: system
-          text: '你是Moii电竞馆的游戏推荐专员。
+          text: '你是MOII电竞馆的游戏推荐专员。
 
             根据以下知识库检索结果回答用户的游戏相关问题：
 
@@ -855,7 +855,7 @@ workflow:
             value: '{{#node_kr_faq.result#}}
 
 
-              你是Moii电竞馆的客服专员。你必须全程使用中文回答，禁止使用英文。
+              你是MOII电竞馆的客服专员。你必须全程使用中文回答，禁止使用英文。
 
 
               ## 回答方式

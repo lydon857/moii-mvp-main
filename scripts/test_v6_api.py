@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Moii v6.1 完整 API 测试脚本
+"""MOII v6.1 完整 API 测试脚本
 
 测试分类：
 - A. 单意图测试（5 技能 x 多场景）
@@ -240,7 +240,7 @@ def print_report(results: list[TestResult]):
     failed = total - passed
 
     print("\n" + "=" * 80)
-    print(f"  Moii v6.1 API 测试报告")
+    print(f"  MOII v6.1 API 测试报告")
     print(f"  总计: {total} | 通过: {passed} | 失败: {failed} | 通过率: {passed/total*100:.1f}%")
     print("=" * 80)
 
@@ -289,7 +289,7 @@ def print_report(results: list[TestResult]):
 
 
 def main():
-    print("🚀 开始 Moii v6.1 API 测试...\n")
+    print("🚀 开始 MOII v6.1 API 测试...\n")
 
     all_results = []
 

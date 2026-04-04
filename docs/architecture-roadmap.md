@@ -1,8 +1,8 @@
-# Moii — 架构演进路线图
+# MOII — 架构演进路线图
 
 > **版本:** v1.1 | **日期:** 2026-03-26 | **作者:** 邓晖（Tech Lead）
 >
-> 本文档定义 Moii 从 MVP 到成熟产品的三阶段架构演进路线。
+> 本文档定义 MOII 从 MVP 到成熟产品的三阶段架构演进路线。
 > 核心理念：**云端管脑（配置管理、数据汇聚），本地跑腿（推理执行、业务对接）。**
 
 ---
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ```mermaid
 timeline
-    title Moii 架构演进时间线
+    title MOII 架构演进时间线
     section MVP（4月）
         本地独立运行 : Dify + Ollama Qwen2.5-7B
                      : Adapter × 3（Mock → 真实）
