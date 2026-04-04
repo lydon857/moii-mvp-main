@@ -5,8 +5,8 @@ import './styles/globals.css'
 import './styles/markdown.scss'
 
 export const metadata: Metadata = {
-  title: 'MOOI 智能助手',
-  description: 'MOOI 电竞馆智能助手 — 查余额·报障·点餐·游戏推荐',
+  title: 'Moii 智能助手',
+  description: 'Moii 电竞馆智能助手 — 查余额·报障·点餐·游戏推荐',
   icons: { icon: '/favicon.ico' },
 }
 

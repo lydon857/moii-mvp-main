@@ -57,3 +57,6 @@ test-v4.sh
 
 # Monaco Editor compiled assets
 webapp-conversation/public/vs/
+mooi-promo-video/*.mp4
+knowledge-base/dota2/*.json
+knowledge-base/dota2/*.py

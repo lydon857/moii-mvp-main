@@ -144,8 +144,8 @@ export function getStoreSettings(): StoreSettings {
     name: "8圈电竞 · 观音桥店",
     address: "重庆市江北区观音桥步行街88号3楼",
     phone: "023-88888888",
-    wifiName: "MOOI-5G",
-    wifiPassword: "mooi2026",
+    wifiName: "Moii-5G",
+    wifiPassword: "moii2026",
     openHours: "08:00 - 次日 02:00",
     normalPrice: 5,
     vipPrice: 4,
@@ -157,12 +157,12 @@ export function getStoreSettings(): StoreSettings {
 // ============ User Accounts (Platform) ============
 export function getUserAccounts(): UserAccount[] {
   return [
-    { id: "u-01", name: "肖仕华", role: "platform_admin", email: "xiao@mooi.com", storeId: null, lastLogin: "2026-03-27 14:30", status: "active" },
-    { id: "u-02", name: "张经理", role: "shop_manager", email: "zhang@mooi.com", storeId: "store-01", lastLogin: "2026-03-27 09:15", status: "active" },
-    { id: "u-03", name: "李经理", role: "shop_manager", email: "li@mooi.com", storeId: "store-02", lastLogin: "2026-03-26 18:42", status: "active" },
-    { id: "u-04", name: "王经理", role: "shop_manager", email: "wang@mooi.com", storeId: "store-03", lastLogin: "2026-03-27 10:05", status: "active" },
-    { id: "u-05", name: "赵经理", role: "shop_manager", email: "zhao@mooi.com", storeId: "store-04", lastLogin: "2026-03-25 16:20", status: "inactive" },
-    { id: "u-06", name: "刘经理", role: "shop_manager", email: "liu@mooi.com", storeId: "store-05", lastLogin: "2026-03-27 08:30", status: "active" },
+    { id: "u-01", name: "肖仕华", role: "platform_admin", email: "xiao@moii.com", storeId: null, lastLogin: "2026-03-27 14:30", status: "active" },
+    { id: "u-02", name: "张经理", role: "shop_manager", email: "zhang@moii.com", storeId: "store-01", lastLogin: "2026-03-27 09:15", status: "active" },
+    { id: "u-03", name: "李经理", role: "shop_manager", email: "li@moii.com", storeId: "store-02", lastLogin: "2026-03-26 18:42", status: "active" },
+    { id: "u-04", name: "王经理", role: "shop_manager", email: "wang@moii.com", storeId: "store-03", lastLogin: "2026-03-27 10:05", status: "active" },
+    { id: "u-05", name: "赵经理", role: "shop_manager", email: "zhao@moii.com", storeId: "store-04", lastLogin: "2026-03-25 16:20", status: "inactive" },
+    { id: "u-06", name: "刘经理", role: "shop_manager", email: "liu@moii.com", storeId: "store-05", lastLogin: "2026-03-27 08:30", status: "active" },
   ];
 }
 

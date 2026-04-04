@@ -140,7 +140,7 @@ async def _blocking_dify_response(payload: dict, headers: dict, user: str) -> JS
             "id": f"chatcmpl-{data.get('message_id', uuid.uuid4().hex[:12])}",
             "object": "chat.completion",
             "created": int(time.time()),
-            "model": "MOOI-v5",
+            "model": "Moii-v5",
             "choices": [
                 {
                     "index": 0,
@@ -189,7 +189,7 @@ async def _stream_dify_response(payload: dict, headers: dict, user: str):
                         "id": f"chatcmpl-{event.get('message_id', '')}",
                         "object": "chat.completion.chunk",
                         "created": int(time.time()),
-                        "model": "MOOI-v5",
+                        "model": "Moii-v5",
                         "choices": [
                             {
                                 "index": 0,
@@ -210,7 +210,7 @@ async def _stream_dify_response(payload: dict, headers: dict, user: str):
                         "id": f"chatcmpl-{event.get('message_id', '')}",
                         "object": "chat.completion.chunk",
                         "created": int(time.time()),
-                        "model": "MOOI-v5",
+                        "model": "Moii-v5",
                         "choices": [
                             {
                                 "index": 0,
@@ -227,7 +227,7 @@ async def _stream_dify_response(payload: dict, headers: dict, user: str):
                         "id": "chatcmpl-error",
                         "object": "chat.completion.chunk",
                         "created": int(time.time()),
-                        "model": "MOOI-v5",
+                        "model": "Moii-v5",
                         "choices": [
                             {
                                 "index": 0,
@@ -247,10 +247,10 @@ async def list_models():
         "object": "list",
         "data": [
             {
-                "id": "MOOI-v5",
+                "id": "Moii-v5",
                 "object": "model",
                 "created": int(time.time()),
-                "owned_by": "MOOI",
+                "owned_by": "Moii",
             }
         ],
     }

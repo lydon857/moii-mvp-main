@@ -1,4 +1,4 @@
-# 墨一(MOOI) V1.0 技术栈手册
+# 墨一(Moii) V1.0 技术栈手册
 
 > **一句话概括**：基于 Dify + Ollama + 开源工具链，8 人团队 5 周交付电竞馆 AI 助手（用户端 + 店长端）。
 >
@@ -56,7 +56,7 @@
 
 #### 5. webapp-conversation（Dify WebApp）
 - **是什么**：Dify 官方开源的对话式 Web 应用前端
-- **我们怎么用**：何建峰做品牌定制（电竞黑金主题、MOOI Logo、自定义欢迎语），嵌入桌面客户端中作为聊天界面
+- **我们怎么用**：何建峰做品牌定制（电竞黑金主题、Moii Logo、自定义欢迎语），嵌入桌面客户端中作为聊天界面
 - **技术栈**：Next.js 15 + Tailwind CSS + TypeScript
 - **仓库**：https://github.com/langgenius/webapp-conversation
 
@@ -276,7 +276,7 @@
   ```
   # Role: [角色名称]
   ## Profile
-  - author: MOOI
+  - author: Moii
   - version: 1.0
   ## Skills / Rules / Workflow / Init
   ```
@@ -339,4 +339,4 @@
 
 ---
 
-*墨一(MOOI) = 电竞馆专属 AI 助手（用户端 + 店长端）。不造轮子，用最成熟的开源方案快速交付。*
+*墨一(Moii) = 电竞馆专属 AI 助手（用户端 + 店长端）。不造轮子，用最成熟的开源方案快速交付。*

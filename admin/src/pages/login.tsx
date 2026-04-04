@@ -17,8 +17,8 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="mb-8 text-center">
-          <img src="/logo.png" alt="MOOI" className="mx-auto h-16 w-16" />
-          <h1 className="mt-4 text-3xl font-black gradient-text">MOOI</h1>
+          <img src="/logo.png" alt="Moii" className="mx-auto h-16 w-16" />
+          <h1 className="mt-4 text-3xl font-black gradient-text">Moii</h1>
           <p className="mt-1 text-sm text-on-surface-variant">墨一 · 电竞娱乐 AI Agent 管理后台</p>
         </div>
 

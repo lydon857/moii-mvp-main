@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicedocker/schemas/tauri-v2/schema.json",
-  "productName": "mooi-desktop-pet",
+  "productName": "moii-desktop-pet",
   "version": "0.1.0",
-  "identifier": "com.mooi.desktop-pet",
+  "identifier": "com.moii.desktop-pet",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "pet",
-        "title": "MOOI Pet",
+        "title": "Moii Pet",
         "url": "/index.html",
         "width": 200,
         "height": 220,
@@ -32,7 +32,7 @@
     "trayIcon": {
       "iconPath": "icons/icon.png",
       "iconAsTemplate": true,
-      "tooltip": "MOOI 桌面宠物"
+      "tooltip": "Moii 桌面宠物"
     },
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* https://*"

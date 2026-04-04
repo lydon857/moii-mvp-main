@@ -1,4 +1,4 @@
-# MOOI 文档索引
+# Moii 文档索引
 
 > 最后更新: 2026-03-26
 
@@ -35,7 +35,7 @@
 | [编排框架对比 — Python](framework-comparison.md) | Dify / LangGraph / LlamaIndex / FastAPI / 混合方案 |
 | [编排框架对比 — Go](framework-comparison-go.md) | Eino / LangChainGo / go-openai / 纯 Go |
 
-> 决策结论：MVP 用 Dify，V2 切 LangGraph。骨架已搭建在 `mooi-langGraph/` 项目。
+> 决策结论：MVP 用 Dify，V2 切 LangGraph。骨架已搭建在 `moii-langGraph/` 项目。
 
 ## 五、架构与部署
 

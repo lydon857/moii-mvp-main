@@ -41,7 +41,7 @@ const Header: FC<IHeaderProps> = ({
             background: 'linear-gradient(90deg, #f59e0b, #fbbf24)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-          }}>MOOI</div>
+          }}>Moii</div>
           <div className="text-xs" style={{ color: '#666' }}>墨一 · 电竞馆智能助手</div>
         </div>
       </div>

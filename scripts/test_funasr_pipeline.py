@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FunASR 识别 → MOOI AI 模拟回复 完整流水线
+FunASR 识别 → Moii AI 模拟回复 完整流水线
 用法: python3 test_funasr_pipeline.py <audio_file>
 """
 
@@ -29,7 +29,7 @@ def recognize(audio_path):
 
 
 def ai_reply(text):
-    """模拟 MOOI AI 助手回复"""
+    """模拟 Moii AI 助手回复"""
     text_lower = text.lower().replace("？", "").replace("?", "").replace("。", "").replace("，", "").strip()
 
     # 计费查询
@@ -53,7 +53,7 @@ def ai_reply(text):
         return "📋 WiFi密码：claw8888，营业时间：24小时，洗手间在大厅右转。还有其他问题可以随时问我～"
 
     # 兜底
-    return f"🤖 您说的是「{text}」，我是MOOI网吧AI助手，可以帮您查余额、报故障、推荐游戏、点餐、查网吧信息，请问需要什么帮助？"
+    return f"🤖 您说的是「{text}」，我是Moii网吧AI助手，可以帮您查余额、报故障、推荐游戏、点餐、查网吧信息，请问需要什么帮助？"
 
 
 if __name__ == "__main__":

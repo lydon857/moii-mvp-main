@@ -1,7 +1,7 @@
 {
-  "name": "mooi-desktop-pet",
+  "name": "moii-desktop-pet",
   "version": "0.1.0",
-  "description": "MOOI 电竞桌面宠物 — 点击聊天，陪你开黑",
+  "description": "Moii 电竞桌面宠物 — 点击聊天，陪你开黑",
   "private": true,
   "type": "module",
   "scripts": {
