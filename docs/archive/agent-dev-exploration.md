@@ -1,4 +1,4 @@
-# 8claw MVP — Agent 开发前置探索
+# MOII MVP — Agent 开发前置探索
 
 > **版本:** v1.0 | **日期:** 2026-03-24 | **状态:** 探索中
 >
@@ -89,7 +89,7 @@ flowchart TB
     end
 
     subgraph 方案B["方案B: Adapter 代理"]
-        B1["Dify Agent"] --> B2["8claw API\nAdapter\n(FastAPI)"]
+        B1["Dify Agent"] --> B2["MOII API\nAdapter\n(FastAPI)"]
         B2 -->|"转换请求格式"| B3["真实 API"]
         B3 -->|"转换响应格式"| B2
     end
@@ -245,7 +245,7 @@ flowchart LR
 **当前 DSL 中的 Tool 绑定方式（需要关注）：**
 
 ```yaml
-# 来自 8claw-chatflowv4.yml
+# 来自 8moii-chatflowv4.yml
 provider_name: 9a73eb8a-89f6-43a4-a9f3-5cfdd709c7ac  # ← 这是 UUID！
 tool_name: balance_query
 type: api

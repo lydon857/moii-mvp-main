@@ -1,4 +1,4 @@
-# 8claw MVP — 服务器配置与部署方案
+# MOII MVP — 服务器配置与部署方案
 
 > **版本:** v1.0 | **日期:** 2026-03-25 | **作者:** 邓晖（Tech Lead）
 >
@@ -10,7 +10,7 @@
 
 ### 1.1 服务清单与资源消耗估算
 
-8claw MVP 在生产环境中需要运行以下服务。根据实际负载测算，各服务的资源消耗估算如下：
+MOII MVP 在生产环境中需要运行以下服务。根据实际负载测算，各服务的资源消耗估算如下：
 
 **Dify 平台核心服务（必须）：**
 
@@ -33,7 +33,7 @@
 | redis | 缓存/消息队列 | 256MB | 0.5 核 | 1GB | 会话缓存、Celery Broker |
 | weaviate | 向量数据库 | 512MB–1GB | 0.5 核 | 5GB+ | RAG 知识库向量检索 |
 
-**8claw 业务服务（必须）：**
+**MOII 业务服务（必须）：**
 
 | 服务 | 角色 | 内存估算 | CPU 估算 | 说明 |
 |------|------|---------|---------|------|
@@ -63,7 +63,7 @@
 |------|------|-----|
 | Dify 平台核心 | 约 2–4 GB | 约 4–5 核 |
 | 数据层 | 约 1.5–3 GB | 约 2 核 |
-| 8claw 业务服务 | 约 0.4 GB | 约 0.6 核 |
+| MOII 业务服务 | 约 0.4 GB | 约 0.6 核 |
 | LobeChat 层 | 约 1.5–2 GB | 约 2.2 核 |
 | Ollama（宿主机） | 约 6–8 GB | 视 GPU 而定 |
 | 系统预留 | 约 2–3 GB | — |
@@ -144,7 +144,7 @@ qwen2.5:7b 在不同 GPU 上的推理性能参考：
 | 系统 | 可安装 Ubuntu 或双系统 | Windows Server 不允许改动 |
 | 负载 | 当前负载低于 50% | 8 圈/无盘已满载 |
 
-**建议：** 优先尝试在现有服务器上加装 GPU + 扩内存。如果现有服务器无法改造，则独立部署一台 8claw 专用服务器。
+**建议：** 优先尝试在现有服务器上加装 GPU + 扩内存。如果现有服务器无法改造，则独立部署一台 MOII 专用服务器。
 
 ---
 
@@ -295,7 +295,7 @@ Environment="OLLAMA_MAX_QUEUE=20"         # 请求队列长度
               ┌────────────────┼────────────────┐
               │                │                │
     ┌─────────▼─────┐  ┌──────▼──────┐  ┌──────▼──────┐
-    │ 8claw 服务器   │  │ 8圈计费服务器 │  │ 无盘服务器   │
+    │ MOII 服务器   │  │ 8圈计费服务器 │  │ 无盘服务器   │
     │ 192.168.1.10  │  │ 192.168.1.2  │  │ 192.168.1.3 │
     │               │  │              │  │             │
     │ Dify :80      │  │ 8圈系统      │  │ 万象/pubwin │
@@ -433,17 +433,17 @@ networks:
 
 import httpx
 
-REAL_8CLAW_BASE = os.getenv("REAL_8CLAW_API_URL", "http://192.168.1.2:xxxx")
-REAL_8CLAW_TOKEN = os.getenv("REAL_8CLAW_API_TOKEN", "")
+REAL_BILLING_BASE = os.getenv("REAL_BILLING_API_URL", "http://192.168.1.2:xxxx")
+REAL_BILLING_TOKEN = os.getenv("REAL_BILLING_API_TOKEN", "")
 
 @app.get("/api/balance/{card_id}")
 async def balance_query(card_id: str):
     # 调用真实 8 圈 API
     async with httpx.AsyncClient() as client:
         resp = await client.get(
-            f"{REAL_8CLAW_BASE}/member/balance",
+            f"{REAL_BILLING_BASE}/member/balance",
             params={"card": card_id},
-            headers={"Authorization": f"Bearer {REAL_8CLAW_TOKEN}"}
+            headers={"Authorization": f"Bearer {REAL_BILLING_TOKEN}"}
         )
     raw = resp.json()
 
@@ -468,7 +468,7 @@ async def balance_query(card_id: str):
 
 **风险应对：** 如果某家电竞馆的无盘系统没有 API，可以采用降级方案：
 - 方案 A：通过数据库直连读取机器状态（只读）
-- 方案 B：报障只记录到 8claw 本地数据库，由网管人工处理
+- 方案 B：报障只记录到 MOII 本地数据库，由网管人工处理
 - 方案 C：该店暂时禁用运维 Skill
 
 ### 5.4 菜单/收银系统对接
@@ -561,7 +561,7 @@ async def balance_query(card_id: str):
 
 ```bash
 # 1. 克隆项目
-git clone <repo> && cd 8claw
+git clone <repo> && cd MOII
 
 # 2. 配置环境变量
 cp .env.example .env
@@ -587,7 +587,7 @@ curl http://localhost:3210            # LobeChat（配置后）
 # 模型: qwen2.5:7b
 
 # 7. 导入 Chatflow
-# 上传 dify/dsl/8claw-chatflowv4.yml
+# 上传 dify/dsl/8moii-chatflowv4.yml
 ```
 
 ---
@@ -602,7 +602,7 @@ MVP 阶段使用 Uptime Kuma 做轻量监控，后续可升级到 Prometheus + G
 # 添加到 docker-compose.yaml
 uptime-kuma:
   image: louislam/uptime-kuma:latest
-  container_name: 8claw-uptime-kuma
+  container_name: MOII-uptime-kuma
   restart: always
   ports:
     - "3001:3001"
@@ -708,8 +708,8 @@ LOG_LEVEL=WARNING
 
 # ===== 外部系统（按需配置）=====
 # 8圈计费
-REAL_8CLAW_API_URL=http://192.168.1.2:xxxx
-REAL_8CLAW_API_TOKEN=<token>
+REAL_BILLING_API_URL=http://192.168.1.2:xxxx
+REAL_BILLING_API_TOKEN=<token>
 
 # 无盘系统
 REAL_DISKLESS_API_URL=http://192.168.1.3:xxxx
@@ -735,7 +735,7 @@ network:
 
 external_systems:
   billing:
-    type: "8claw"              # 8claw / pubwin / custom
+    type: "MOII"              # MOII / pubwin / custom
     api_url: "http://192.168.1.2:xxxx"
     auth_type: "token"         # none / token / apikey / ip_whitelist
     auth_token: ""

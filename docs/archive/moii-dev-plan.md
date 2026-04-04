@@ -1,4 +1,4 @@
-# 8claw MVP 开发计划
+# MOII MVP 开发计划
 
 > 版本：v1.0 | 日期：2026-03-24 | 状态：规划中
 
@@ -15,7 +15,7 @@
 | 知识库 | ✅ 已导入 | 游戏推荐 KB + FAQ KB |
 | Docker Compose | ✅ 已配置 | Dify 全套 + Mock API + host Ollama 互通 |
 | 自动化测试 | ✅ 已完成 | test-v4.py，Dify Chat API blocking 模式 |
-| 技术验证报告 | ✅ 已生成 | docs/8claw-v4-tech-report.md |
+| 技术验证报告 | ✅ 已生成 | docs/MOII-v4-tech-report.md |
 
 ### 待开发
 
@@ -43,7 +43,7 @@
 │  ┌─────────────────────────────────────────────────┐    │
 │  │  Next.js App (SSR + API Routes)                  │    │
 │  │  ├── 电竞馆主题 UI（赛博朋克风格）                    │    │
-│  │  ├── 8claw 预置 Assistant                        │    │
+│  │  ├── MOII 预置 Assistant                        │    │
 │  │  ├── 云端大模型 Provider (OpenAI/Claude/通义)     │    │
 │  │  └── Dify Provider (via dify2openai adapter)     │    │
 │  └─────────────────────────────────────────────────┘    │
@@ -59,7 +59,7 @@
 ┌───────▼─────────────────────────────────────────────────┐
 │              Dify Platform (Docker)                       │
 │  ┌──────────────────────────────────────────────────┐   │
-│  │  8claw Chatflow v4                                │   │
+│  │  MOII Chatflow v4                                │   │
 │  │  ├── 意图分类器 (5路)                              │   │
 │  │  ├── 计费/运维/点单 Agent (FunctionCalling)        │   │
 │  │  ├── 游戏推荐 LLM (知识库增强)                     │   │
@@ -69,7 +69,7 @@
 └───────┬──────────────────────┬──────────────────────────┘
         │                      │
 ┌───────▼──────────┐   ┌──────▼───────────────────────────┐
-│  8claw Mock API  │   │  Ollama (宿主机)                   │
+│  MOII Mock API  │   │  Ollama (宿主机)                   │
 │  (Docker) :8000  │   │  qwen2.5:7b  :11434               │
 │  → 后期替换为     │   │  host.docker.internal              │
 │    真实业务 API   │   └──────────────────────────────────┘
@@ -81,7 +81,7 @@
 #### Dify ↔ LobeChat 对接方案：dify2openai Adapter
 
 **选型理由：**
-- 8claw Chatflow 是完整的对话式 AI（非单纯工具调用），需要作为 chat provider 接入
+- MOII Chatflow 是完整的对话式 AI（非单纯工具调用），需要作为 chat provider 接入
 - LobeChat 原生支持 OpenAI 兼容协议的 provider
 - dify2openai 将 Dify Chat API 转换为 `/v1/chat/completions` 标准格式
 - 支持 streaming，用户体验与原生 OpenAI 一致
@@ -99,7 +99,7 @@
 
 | 场景 | 模型 | Provider | 说明 |
 |------|------|----------|------|
-| 8claw 电竞馆助手 | qwen2.5:7b | Dify → Ollama (本地) | 核心业务，低延迟，免费 |
+| MOII 电竞馆助手 | qwen2.5:7b | Dify → Ollama (本地) | 核心业务，低延迟，免费 |
 | 通用聊天/编程辅助 | GPT-4o / Claude | 云端 API | 高质量通用对话，按需付费 |
 | 轻量快速问答 | qwen2.5:7b | Ollama 直连 | 简单问题走本地，省成本 |
 
@@ -112,9 +112,9 @@
 #### 客户端 UI
 
 - **电竞馆主题界面**：赛博朋克/电竞风格，深色主题，霓虹色调
-- **预置 8claw Assistant**：默认 Agent，头像/名称/系统提示词预配置
+- **预置 MOII Assistant**：默认 Agent，头像/名称/系统提示词预配置
 - **快捷入口面板**：常见问题快捷按钮（余额查询、套餐查询、报修、推荐游戏）
-- **多 Provider 切换**：8claw 助手 / 通用 AI 一键切换
+- **多 Provider 切换**：MOII 助手 / 通用 AI 一键切换
 
 #### 对话能力
 
@@ -157,7 +157,7 @@ services:
   # ========== LobeChat 客户端 ==========
   lobechat:
     image: lobehub/lobe-chat-database:latest
-    container_name: 8claw-lobechat
+    container_name: MOII-lobechat
     restart: always
     ports:
       - "3210:3210"
@@ -188,7 +188,7 @@ services:
   # ========== LobeChat 数据库 ==========
   lobechat-db:
     image: pgvector/pgvector:pg16
-    container_name: 8claw-lobechat-db
+    container_name: MOII-lobechat-db
     restart: always
     environment:
       - POSTGRES_USER=user
@@ -202,7 +202,7 @@ services:
   # ========== MinIO 对象存储 ==========
   minio:
     image: minio/minio:latest
-    container_name: 8claw-minio
+    container_name: MOII-minio
     restart: always
     ports:
       - "9000:9000"
@@ -220,7 +220,7 @@ services:
   # ========== Casdoor 认证 ==========
   casdoor:
     image: casbin/casdoor:latest
-    container_name: 8claw-casdoor
+    container_name: MOII-casdoor
     restart: always
     ports:
       - "8001:8000"
@@ -236,7 +236,7 @@ services:
   # ========== Dify → OpenAI 适配器 ==========
   dify2openai:
     image: fatwang2/dify2openai:latest  # 或自行构建
-    container_name: 8claw-dify2openai
+    container_name: MOII-dify2openai
     restart: always
     ports:
       - "3000:3000"
@@ -299,7 +299,7 @@ services:
 
 ```
 Git 仓库结构：
-8claw/
+MOII/
 ├── dify/                    # Dify 配置与 DSL
 │   └── dsl/
 ├── lobechat/                # LobeChat 定制
@@ -327,10 +327,10 @@ Git 仓库结构：
 | 部署 dify2openai 适配器 | 后端 A | Dify Chatflow 可通过 LobeChat 对话 |
 | 配置 Casdoor 认证 | DevOps | 用户注册/登录流程 |
 | 配置 MinIO 存储 | DevOps | 文件上传可用 |
-| 预置 8claw Assistant | AI 工程师 | LobeChat 内默认显示 8claw 助手 |
+| 预置 MOII Assistant | AI 工程师 | LobeChat 内默认显示 MOII 助手 |
 | 验证端到端对话链路 | 全员 | 从 LobeChat → dify2openai → Dify → Ollama 全链路通 |
 
-**里程碑：用户可通过 LobeChat 与 8claw AI 助手正常对话**
+**里程碑：用户可通过 LobeChat 与 MOII AI 助手正常对话**
 
 ### Phase 2：主题定制（第 3-4 周）
 
@@ -340,7 +340,7 @@ Git 仓库结构：
 | 实现 LobeChat 主题覆盖 | 前端 A | 深色基调 + 霓虹高亮色 |
 | 开发快捷入口面板 | 前端 B | 常见问题快捷按钮组件 |
 | 自定义欢迎页面 | 前端 B | 电竞馆品牌 Logo + 功能引导 |
-| 多 Provider 配置 | 后端 A | 8claw 助手 + 云端模型并存 |
+| 多 Provider 配置 | 后端 A | MOII 助手 + 云端模型并存 |
 | Chatflow 提示词二次优化 | AI 工程师 | 提升回复质量和一致性 |
 
 **里程碑：具有电竞馆品牌特色的 AI 助手客户端**
@@ -437,7 +437,7 @@ Git 仓库结构：
 
 ### 验收标准
 
-- [ ] 在 LobeChat 中选择 "8claw 助手"，发送"我的卡号是 C001，查一下余额"，能正确返回计费信息
+- [ ] 在 LobeChat 中选择 "MOII 助手"，发送"我的卡号是 C001，查一下余额"，能正确返回计费信息
 - [ ] 发送"PC003 蓝屏了"，能自动识别 machine_id 并调用运维工具
 - [ ] 发送"推荐个 FPS 游戏"，能基于知识库返回游戏推荐
 - [ ] 流式输出正常，无乱码或截断

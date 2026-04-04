@@ -311,4 +311,4 @@ Adapter 职责：
 | 外部需求清单 | `docs/external-requirements.md` |
 | 架构路线图 | `docs/architecture-roadmap.md` |
 | Adapter 开发指南 | `docs/adapter-development-guide.md` |
-| 最新 Chatflow DSL | `chatflow-dsl/8PClaw-v6-enhanced.yml` |
+| 最新 Chatflow DSL | `chatflow-dsl/MOII-v6-enhanced.yml` |

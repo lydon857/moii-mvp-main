@@ -1,6 +1,6 @@
-# 8claw MVP — GitHub 团队协同指南
+# MOII MVP — GitHub 团队协同指南
 
-> **版本:** v1.0 | **日期:** 2026-03-24 | **仓库:** `Michael00911/8claw-mvp`
+> **版本:** v1.0 | **日期:** 2026-03-24 | **仓库:** `Michael00911/8moii-mvp`
 >
 > 面向首次使用 GitHub 协同的团队成员，从零讲解日常工作流。
 
@@ -10,7 +10,7 @@
 
 ```mermaid
 flowchart TB
-    subgraph 仓库["Michael00911/8claw-mvp (private)"]
+    subgraph 仓库["Michael00911/8moii-mvp (private)"]
         direction TB
         B["分支: main (唯一)"]
         I["Issue: 19 个 (18 open / 1 closed)"]
@@ -67,32 +67,32 @@ flowchart LR
 
 ```bash
 # === 肖仕华的 Issue ===
-gh issue edit 1 --repo Michael00911/8claw-mvp --add-assignee Michael00911
-gh issue edit 2 --repo Michael00911/8claw-mvp --add-assignee Michael00911
-gh issue edit 4 --repo Michael00911/8claw-mvp --add-assignee Michael00911
-gh issue edit 5 --repo Michael00911/8claw-mvp --add-assignee Michael00911
+gh issue edit 1 --repo Michael00911/8moii-mvp --add-assignee Michael00911
+gh issue edit 2 --repo Michael00911/8moii-mvp --add-assignee Michael00911
+gh issue edit 4 --repo Michael00911/8moii-mvp --add-assignee Michael00911
+gh issue edit 5 --repo Michael00911/8moii-mvp --add-assignee Michael00911
 
 # === 邓晖的 Issue ===
-gh issue edit 6 --repo Michael00911/8claw-mvp --add-assignee MouXiaoJun
-gh issue edit 7 --repo Michael00911/8claw-mvp --add-assignee MouXiaoJun
-gh issue edit 8 --repo Michael00911/8claw-mvp --add-assignee MouXiaoJun
-gh issue edit 9 --repo Michael00911/8claw-mvp --add-assignee MouXiaoJun
+gh issue edit 6 --repo Michael00911/8moii-mvp --add-assignee MouXiaoJun
+gh issue edit 7 --repo Michael00911/8moii-mvp --add-assignee MouXiaoJun
+gh issue edit 8 --repo Michael00911/8moii-mvp --add-assignee MouXiaoJun
+gh issue edit 9 --repo Michael00911/8moii-mvp --add-assignee MouXiaoJun
 
 # === 陈洪印的 Issue ===
-gh issue edit 10 --repo Michael00911/8claw-mvp --add-assignee feiyu9090
-gh issue edit 11 --repo Michael00911/8claw-mvp --add-assignee feiyu9090
-gh issue edit 12 --repo Michael00911/8claw-mvp --add-assignee feiyu9090
-gh issue edit 13 --repo Michael00911/8claw-mvp --add-assignee feiyu9090
-gh issue edit 14 --repo Michael00911/8claw-mvp --add-assignee feiyu9090
+gh issue edit 10 --repo Michael00911/8moii-mvp --add-assignee feiyu9090
+gh issue edit 11 --repo Michael00911/8moii-mvp --add-assignee feiyu9090
+gh issue edit 12 --repo Michael00911/8moii-mvp --add-assignee feiyu9090
+gh issue edit 13 --repo Michael00911/8moii-mvp --add-assignee feiyu9090
+gh issue edit 14 --repo Michael00911/8moii-mvp --add-assignee feiyu9090
 
 # === 何建峰的 Issue ===
-gh issue edit 15 --repo Michael00911/8claw-mvp --add-assignee asd4040
-gh issue edit 16 --repo Michael00911/8claw-mvp --add-assignee asd4040
-gh issue edit 17 --repo Michael00911/8claw-mvp --add-assignee asd4040
-gh issue edit 18 --repo Michael00911/8claw-mvp --add-assignee asd4040
+gh issue edit 15 --repo Michael00911/8moii-mvp --add-assignee asd4040
+gh issue edit 16 --repo Michael00911/8moii-mvp --add-assignee asd4040
+gh issue edit 17 --repo Michael00911/8moii-mvp --add-assignee asd4040
+gh issue edit 18 --repo Michael00911/8moii-mvp --add-assignee asd4040
 
 # === 产品组 ===
-gh issue edit 19 --repo Michael00911/8claw-mvp --add-assignee Michael00911
+gh issue edit 19 --repo Michael00911/8moii-mvp --add-assignee Michael00911
 ```
 
 > **注意：** 需要将 `<用户名>` 替换为实际的 GitHub 账号。当前仓库的 4 个协作者是：
@@ -104,7 +104,7 @@ gh issue edit 19 --repo Michael00911/8claw-mvp --add-assignee Michael00911
 
 ```bash
 # 通过 GitHub API 设置分支保护
-gh api repos/Michael00911/8claw-mvp/branches/main/protection \
+gh api repos/Michael00911/8moii-mvp/branches/main/protection \
   --method PUT \
   --field required_pull_request_reviews='{"required_approving_review_count":1}' \
   --field enforce_admins=false \
@@ -121,7 +121,7 @@ gh api repos/Michael00911/8claw-mvp/branches/main/protection \
 
 ```bash
 # 补充 W3 标签（当前缺失）
-gh label create W3 --repo Michael00911/8claw-mvp \
+gh label create W3 --repo Michael00911/8moii-mvp \
   --color "D876E3" --description "Week 3 - 打磨测试"
 ```
 
@@ -154,8 +154,8 @@ flowchart TB
 #### 第 1 步：克隆仓库（只需做一次）
 
 ```bash
-git clone git@github.com:Michael00911/8claw-mvp.git
-cd 8claw-mvp
+git clone git@github.com:Michael00911/8moii-mvp.git
+cd 8moii-mvp
 ```
 
 #### 第 2 步：开始一个任务 — 创建分支
@@ -229,7 +229,7 @@ git push origin feature/6-setup-dify-ollama
 
 ```bash
 gh pr create \
-  --repo Michael00911/8claw-mvp \
+  --repo Michael00911/8moii-mvp \
   --title "feat: 本地跑通 Dify + Ollama 环境" \
   --body "$(cat <<'EOF'
 ## 关联 Issue
@@ -255,16 +255,16 @@ EOF
 **作为 Reviewer（审核人）：**
 ```bash
 # 查看待审核的 PR
-gh pr list --repo Michael00911/8claw-mvp
+gh pr list --repo Michael00911/8moii-mvp
 
 # 查看某个 PR 的变更
-gh pr diff 1 --repo Michael00911/8claw-mvp
+gh pr diff 1 --repo Michael00911/8moii-mvp
 
 # 通过审核
-gh pr review 1 --repo Michael00911/8claw-mvp --approve --body "LGTM，已验证"
+gh pr review 1 --repo Michael00911/8moii-mvp --approve --body "LGTM，已验证"
 
 # 请求修改
-gh pr review 1 --repo Michael00911/8claw-mvp --request-changes --body "balance 字段应该用 Decimal 类型"
+gh pr review 1 --repo Michael00911/8moii-mvp --request-changes --body "balance 字段应该用 Decimal 类型"
 ```
 
 **Review 规范：**
@@ -280,7 +280,7 @@ gh pr review 1 --repo Michael00911/8claw-mvp --request-changes --body "balance �
 
 ```bash
 # Review 通过后，合并到 main
-gh pr merge 1 --repo Michael00911/8claw-mvp --squash --delete-branch
+gh pr merge 1 --repo Michael00911/8moii-mvp --squash --delete-branch
 ```
 
 - `--squash`：把分支上多次提交压缩成一条，保持 main 历史干净
@@ -343,16 +343,16 @@ flowchart LR
 
 ```bash
 # 查看自己的 Issue
-gh issue list --repo Michael00911/8claw-mvp --assignee @me
+gh issue list --repo Michael00911/8moii-mvp --assignee @me
 
 # 查看某个阶段的 Issue
-gh issue list --repo Michael00911/8claw-mvp --label W0
+gh issue list --repo Michael00911/8moii-mvp --label W0
 
 # 查看高优先级
-gh issue list --repo Michael00911/8claw-mvp --label P0
+gh issue list --repo Michael00911/8moii-mvp --label P0
 
 # 创建新 Issue
-gh issue create --repo Michael00911/8claw-mvp \
+gh issue create --repo Michael00911/8moii-mvp \
   --title "[W1][邓晖] 开发8圈计费 Custom Tool API" \
   --label "W1,P0,feature" \
   --milestone "W1 - 计费Skill端到端跑通" \
@@ -374,7 +374,7 @@ EOF
 )"
 
 # 关闭 Issue（一般通过 PR 自动关闭）
-gh issue close 6 --repo Michael00911/8claw-mvp --comment "已完成，见 PR #1"
+gh issue close 6 --repo Michael00911/8moii-mvp --comment "已完成，见 PR #1"
 ```
 
 ---
@@ -387,7 +387,7 @@ GitHub Projects 提供看板视图，类似 Trello/飞书多维表格：
 
 ```mermaid
 flowchart LR
-    subgraph Board["Claw MVP Sprint Board"]
+    subgraph Board["MOII Sprint Board"]
         subgraph Todo["📋 Todo"]
             I1["#12 无盘系统摸底"]
             I2["#13 硬件采购清单"]
@@ -415,7 +415,7 @@ flowchart LR
 在 GitHub 网页上操作更直观：
 
 1. 进入仓库 → `Projects` 标签页
-2. 打开 "Claw MVP Sprint Board"
+2. 打开 "MOII Sprint Board"
 3. 把 Issue 拖拽到对应列（Todo → In Progress → In Review → Done）
 
 也可以用命令行给 Issue 添加到 Project：
@@ -425,7 +425,7 @@ gh project list --owner Michael00911
 
 # 将 Issue 添加到项目（需要 project number）
 gh project item-add <PROJECT_NUMBER> --owner Michael00911 \
-  --url https://github.com/Michael00911/8claw-mvp/issues/6
+  --url https://github.com/Michael00911/8moii-mvp/issues/6
 ```
 
 ### 6.3 看板使用规范
@@ -544,25 +544,25 @@ flowchart TB
 
 ```bash
 # 查看所有 Issue
-gh issue list --repo Michael00911/8claw-mvp
+gh issue list --repo Michael00911/8moii-mvp
 
 # 查看我的 Issue
-gh issue list --repo Michael00911/8claw-mvp --assignee @me
+gh issue list --repo Michael00911/8moii-mvp --assignee @me
 
 # 按标签筛选
-gh issue list --repo Michael00911/8claw-mvp --label "P0,W0"
+gh issue list --repo Michael00911/8moii-mvp --label "P0,W0"
 
 # 查看 Issue 详情
-gh issue view 6 --repo Michael00911/8claw-mvp
+gh issue view 6 --repo Michael00911/8moii-mvp
 
 # 创建 Issue
-gh issue create --repo Michael00911/8claw-mvp --title "..." --label "..." --assignee "..."
+gh issue create --repo Michael00911/8moii-mvp --title "..." --label "..." --assignee "..."
 
 # 关闭 Issue
-gh issue close 6 --repo Michael00911/8claw-mvp
+gh issue close 6 --repo Michael00911/8moii-mvp
 
 # 添加评论
-gh issue comment 6 --repo Michael00911/8claw-mvp --body "进度更新..."
+gh issue comment 6 --repo Michael00911/8moii-mvp --body "进度更新..."
 ```
 
 ### 分支 & PR 操作
@@ -575,20 +575,20 @@ git checkout -b feature/6-setup-dify
 git push origin feature/6-setup-dify
 
 # 创建 PR
-gh pr create --repo Michael00911/8claw-mvp --title "..." --body "..."
+gh pr create --repo Michael00911/8moii-mvp --title "..." --body "..."
 
 # 查看 PR 列表
-gh pr list --repo Michael00911/8claw-mvp
+gh pr list --repo Michael00911/8moii-mvp
 
 # 查看 PR 变更
-gh pr diff 1 --repo Michael00911/8claw-mvp
+gh pr diff 1 --repo Michael00911/8moii-mvp
 
 # Review PR
-gh pr review 1 --repo Michael00911/8claw-mvp --approve
-gh pr review 1 --repo Michael00911/8claw-mvp --request-changes --body "..."
+gh pr review 1 --repo Michael00911/8moii-mvp --approve
+gh pr review 1 --repo Michael00911/8moii-mvp --request-changes --body "..."
 
 # 合并 PR
-gh pr merge 1 --repo Michael00911/8claw-mvp --squash --delete-branch
+gh pr merge 1 --repo Michael00911/8moii-mvp --squash --delete-branch
 ```
 
 ### Git 常用操作

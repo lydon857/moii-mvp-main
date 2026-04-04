@@ -276,7 +276,7 @@
 
 - 测试 API Key: `app-dtTmkgP32QTptO8yxMOur2nP`
 - 测试 inputs: `machine_id=PC003, card_id=CARD001, username=张三`
-- Chatflow: 8PClaw-v5-deepseek
+- Chatflow: MOII-v5-deepseek
 - 基础测试时间: 2026-03-25 15:40
 - 增强测试时间: 2026-03-25 16:00
 - 真实场景测试时间: 2026-03-25 16:20

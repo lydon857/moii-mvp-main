@@ -308,6 +308,6 @@ doc.add_paragraph('知识库文档模板已在仓库 knowledge-base/ 目录下�
 doc.add_paragraph('交付后由陈洪印验证API可用性和知识库检索效果，有问题及时反馈修正。', style='List Bullet')
 
 # 保存
-output_path = '/Users/xiao/Documents/8pclaw/docs/陈雪松交付清单_文档API知识库.docx'
+output_path = '/Users/xiao/Documents/MOII/docs/陈雪松交付清单_文档API知识库.docx'
 doc.save(output_path)
 print(f'文档已生成: {output_path}')

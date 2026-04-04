@@ -4,7 +4,7 @@ app:
   icon_background: '#FFEAD5'
   icon_type: emoji
   mode: advanced-chat
-  name: 8claw-chatflow
+  name: 8moii-chatflowv2
   use_icon_as_answer_icon: false
 dependencies:
 - current_identifier: null
@@ -267,10 +267,22 @@ workflow:
         isInIteration: false
         isInLoop: false
         sourceType: question-classifier
-        targetType: llm
+        targetType: knowledge-retrieval
       id: e_cls_game
       source: classifier_node
       sourceHandle: cls_game
+      target: kr_game
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: llm
+      id: e_kr_game_to_llm
+      source: kr_game
+      sourceHandle: source
       target: llm_game
       targetHandle: target
       type: custom
@@ -291,10 +303,22 @@ workflow:
         isInIteration: false
         isInLoop: false
         sourceType: question-classifier
-        targetType: llm
+        targetType: knowledge-retrieval
       id: e_cls_chat
       source: classifier_node
       sourceHandle: cls_chat
+      target: kr_faq
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: llm
+      id: e_kr_faq_to_llm
+      source: kr_faq
+      sourceHandle: source
       target: llm_chat
       targetHandle: target
       type: custom
@@ -342,6 +366,8 @@ workflow:
           name: 游戏推荐
         - id: cls_chat
           name: 闲聊其他
+        - id: cls_multi
+          name: 多意图复合
         desc: 识别用户意图，路由到对应处理分支
         instruction: '你是电竞馆场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
 
@@ -356,7 +382,10 @@ workflow:
 
           5. 闲聊其他：打招呼、问WiFi密码、营业时间、设施位置、上网收费标准（如"普通区多少钱"、"VIP包间怎么收费"、"通宵多少钱"）、充值优惠、活动、电竞馆规则等通用信息类问题。注意：问电竞馆的收费标准和价格属于此类，不是计费查询。
 
+          6. 多意图复合：用户在一句话中包含了两个或以上不同类别的需求。例如"查一下余额，顺便推荐个游戏"、"我卡号CARD001，查余额，还有什么好吃的"、"PC003蓝屏了，顺便问下通宵多少钱"。只要涉及上面两个以上不同类别，就归为多意图。
+
           '
+
         memory:
           window:
             enabled: true
@@ -476,7 +505,7 @@ workflow:
         type: http-request
         url: http://mock-api:8000/api/balance/{{#code_card.card_id#}}
         variables: []
-      height: 140
+      height: 139
       id: http_balance
       position:
         x: 1200
@@ -555,7 +584,7 @@ workflow:
         title: 计费回复
         type: answer
         variables: []
-      height: 104
+      height: 103
       id: ans_billing
       position:
         x: 1800
@@ -677,7 +706,7 @@ workflow:
         type: http-request
         url: http://mock-api:8000/api/machine/{{#code_machine.machine_id#}}
         variables: []
-      height: 140
+      height: 155
       id: http_machine
       position:
         x: 1200
@@ -760,7 +789,7 @@ workflow:
         title: 故障回复
         type: answer
         variables: []
-      height: 104
+      height: 103
       id: ans_fault
       position:
         x: 1800
@@ -895,7 +924,7 @@ workflow:
         title: 商品回复
         type: answer
         variables: []
-      height: 104
+      height: 103
       id: ans_food
       position:
         x: 1200
@@ -908,10 +937,37 @@ workflow:
       type: custom
       width: 242
     - data:
+        dataset_ids: []
+        desc: 从游戏知识库中检索相关游戏信息、配置需求、推荐等
+        multiple_retrieval_config:
+          reranking_enable: false
+          score_threshold: 0.5
+          top_k: 3
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: true
+        title: 游戏知识库检索
+        type: knowledge-retrieval
+        variables: []
+      height: 96
+      id: kr_game
+      position:
+        x: 600
+        y: 700
+      positionAbsolute:
+        x: 600
+        y: 700
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
         context:
           enabled: false
           variable_selector: []
-        desc: 基于知识回答游戏问题（后续可接RAG知识库）
+        desc: 结合知识库检索结果生成游戏推荐回复
         memory:
           role_prefix:
             assistant: ''
@@ -927,41 +983,47 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是电竞馆智能助手，负责推荐游戏。你了解当前流行的PC游戏：
-
-            - FPS：CS2、VALORANT、APEX、穿越火线
-
-            - MOBA：英雄联盟、DOTA2
-
-            - RPG：原神、永劫无间、暗黑破坏神4
-
-            - 竞速：极品飞车、地平线5
-
-            - 其他：PUBG绝地求生、我的世界、Steam热门
+          text: '你是电竞馆智能助手，负责推荐游戏。
 
 
-            根据用户兴趣推荐，简要说明特点和适合人群。
+            请根据下面的知识库检索结果来回答用户的问题。
 
-            如果问配置需求，给出参考配置。
+            如果检索结果中有相关信息，优先使用检索结果。
 
-            回答简洁有趣，像游戏老玩家一样。
+            如果检索结果为空或不相关，可以基于你的知识回答。
+
+
+            回答要求：
+
+            - 根据用户兴趣推荐，简要说明游戏特点和适合人群
+
+            - 如果问配置需求，给出参考配置
+
+            - 回答简洁有趣，像游戏老玩家一样
 
             '
         - role: user
-          text: '{{#sys.query#}}'
+          text: '用户问题：{{#sys.query#}}
+
+
+            知识库检索结果：
+
+            {{#kr_game.result#}}
+
+            '
         selected: false
         title: 游戏推荐生成
         type: llm
         variables: []
         vision:
           enabled: false
-      height: 132
+      height: 116
       id: llm_game
       position:
-        x: 600
+        x: 900
         y: 700
       positionAbsolute:
-        x: 600
+        x: 900
         y: 700
       sourcePosition: right
       targetPosition: left
@@ -974,14 +1036,42 @@ workflow:
         title: 游戏回复
         type: answer
         variables: []
-      height: 104
+      height: 103
       id: ans_game
       position:
-        x: 900
+        x: 1200
         y: 700
       positionAbsolute:
-        x: 900
+        x: 1200
         y: 700
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        dataset_ids: []
+        desc: 从FAQ知识库中检索电竞馆设施、价格、活动、规则等信息
+        multiple_retrieval_config:
+          reranking_enable: false
+          score_threshold: 0.5
+          score_threshold_enabled: false
+          top_k: 3
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: false
+        title: 电竞馆FAQ知识库检索
+        type: knowledge-retrieval
+        variables: []
+      height: 96
+      id: kr_faq
+      position:
+        x: 600
+        y: 900
+      positionAbsolute:
+        x: 600
+        y: 900
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -990,7 +1080,7 @@ workflow:
         context:
           enabled: false
           variable_selector: []
-        desc: 处理通用问题和闲聊
+        desc: 结合FAQ知识库检索结果生成回复
         memory:
           role_prefix:
             assistant: ''
@@ -1009,28 +1099,33 @@ workflow:
           text: '你是电竞馆智能助手，负责回答电竞馆相关问题和日常闲聊。
 
 
-            电竞馆基本信息：
+            请根据下面的知识库检索结果来回答用户的问题。
 
-            - 营业时间：24小时营业
+            如果检索结果中有相关信息，优先使用检索结果中的准确数据。
 
-            - WiFi密码：向前台索取
-
-            - 收费标准：普通区 5元/小时，电竞区 8元/小时，VIP包间 15元/小时
-
-            - 设施：饮水机、卫生间在大厅左侧，吸烟区在门口
-
-            - 充值优惠：充100送20，充200送50
-
-            - 活动：周二会员日半价，周末电竞比赛
+            如果检索结果为空或不相关，可以友好地告知用户你不确定，建议咨询前台。
 
 
-            回答简洁友好，像热心的网管一样。
+            回答要求：
+
+            - 回答简洁友好，像热心的网管一样
+
+            - 涉及价格、时间、规则等信息要准确，以知识库为准
+
+            - 闲聊问候类问题正常回复即可
 
             '
         - role: user
-          text: '{{#sys.query#}}'
+          text: '用户问题：{{#sys.query#}}
+
+
+            知识库检索结果：
+
+            {{#kr_faq.result#}}
+
+            '
         selected: false
-        title: 闲聊回复生成
+        title: FAQ回复生成
         type: llm
         variables: []
         vision:
@@ -1038,10 +1133,10 @@ workflow:
       height: 116
       id: llm_chat
       position:
-        x: 600
+        x: 900
         y: 900
       positionAbsolute:
-        x: 600
+        x: 900
         y: 900
       sourcePosition: right
       targetPosition: left
@@ -1051,23 +1146,23 @@ workflow:
         answer: '{{#llm_chat.text#}}'
         desc: ''
         selected: false
-        title: 闲聊回复
+        title: FAQ回复
         type: answer
         variables: []
-      height: 104
+      height: 103
       id: ans_chat
       position:
-        x: 900
+        x: 1200
         y: 900
       positionAbsolute:
-        x: 900
+        x: 1200
         y: 900
       sourcePosition: right
       targetPosition: left
       type: custom
       width: 242
     viewport:
-      x: -78.86084951979467
-      y: 54.773000597313
-      zoom: 0.43123877222213164
+      x: 198.16895957279172
+      y: 126.94340466088047
+      zoom: 0.69142277169737
   rag_pipeline_variables: []

@@ -28,7 +28,7 @@ docker compose up -d
 ## 项目结构
 
 ```
-8claw/
+MOII/
 ├── chatflow-dsl/            # Dify Chatflow DSL（v1-v5 + Ollama Qwen2.5-7B）
 ├── dify2openai/             # 协议转换（已弃用，LobeChat 时代遗留，:3000）
 ├── mock-api-billing/        # 计费系统 Mock(:8001)

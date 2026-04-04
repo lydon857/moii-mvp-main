@@ -1,4 +1,4 @@
-# 8claw MVP — 技术验证报告
+# MOII MVP — 技术验证报告
 
 > **版本:** v4.0 | **日期:** 2026-03-24 | **测试通过率:** 100% (16/16)
 
@@ -6,7 +6,7 @@
 
 ## 1. 项目概述
 
-8claw 是一款基于 AI 的电竞馆智能助手，通过自然语言对话为电竞馆顾客提供计费查询、故障报障、商品点单、游戏推荐和常见问答等服务。
+MOII 是一款基于 AI 的电竞馆智能助手，通过自然语言对话为电竞馆顾客提供计费查询、故障报障、商品点单、游戏推荐和常见问答等服务。
 
 本报告记录了 v4 版本（Dify Chatflow 多 Agent 架构）的技术验证结果。
 
@@ -107,7 +107,7 @@
 | 6 | 点单 | 看看菜单 | 返回商品列表 | ✅ |
 | 7 | 游戏 | 最近有什么好玩的游戏？ | 基于知识库推荐游戏 | ✅ |
 | 8 | 游戏 | 推荐几个FPS游戏 | 推荐多款FPS游戏+配置建议 | ✅ |
-| 9 | FAQ | WiFi密码是多少 | 返回 8claw2024 | ✅ |
+| 9 | FAQ | WiFi密码是多少 | 返回 MOII2024 | ✅ |
 | 10 | FAQ | 你们几点关门 | 返回 24小时营业 | ✅ |
 | 11 | FAQ | 电竞馆在哪里 | 返回 XX路XX号 | ✅ |
 | 12 | FAQ-工具 | 包夜多少钱 | 调用 package_query，30元/晚 | ✅ |
@@ -136,7 +136,7 @@
 
 | 文件路径 | 说明 |
 |----------|------|
-| `dify/dsl/8claw-chatflowv4.yml` | v4 Chatflow DSL 主文件 |
+| `dify/dsl/8moii-chatflowv4.yml` | v4 Chatflow DSL 主文件 |
 | `mock-api/main.py` | FastAPI Mock 服务器 |
 | `mock-api/dify-tools-openapi.json` | API 工具 OpenAPI Schema |
 | `test-v4.py` | 自动化测试脚本 (Python) |

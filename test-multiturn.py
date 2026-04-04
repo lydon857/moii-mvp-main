@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""8claw v4 — 多轮对话上下文探索测试
+"""MOII v4 — 多轮对话上下文探索测试
 
 探索课题 3.2: 验证 Dify Chatflow 在同一 conversation_id 下是否保持上下文。
 """
@@ -134,7 +134,7 @@ MULTI_TURN_TESTS = [
             },
             {
                 "query": "WiFi密码是多少？",
-                "expect_keywords": ["8claw2024", "wifi", "密码"],
+                "expect_keywords": ["MOII2024", "wifi", "密码"],
                 "description": "第2轮: FAQ 闲聊",
             },
             {
@@ -226,7 +226,7 @@ def run_multi_turn_test(test_case: dict) -> dict:
 
 def run_all():
     print("=" * 60)
-    print("  8claw v4 — 多轮对话上下文探索测试")
+    print("  MOII v4 — 多轮对话上下文探索测试")
     print("=" * 60)
 
     # 预检

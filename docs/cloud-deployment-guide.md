@@ -1,4 +1,4 @@
-# 8claw MVP — 全云端部署方案
+# MOII MVP — 全云端部署方案
 
 > **版本:** v1.0 | **日期:** 2026-03-25 | **作者:** 邓晖（Tech Lead）
 >
@@ -88,7 +88,7 @@
 |------|------|-----|------|
 | Dify 平台核心 | 2–3 GB | 3–4 核 | api + worker + web + plugin + sandbox + nginx |
 | 数据层 | 1–2 GB | 1.5 核 | PostgreSQL + Redis + Weaviate |
-| 8claw 业务 | 0.4 GB | 0.6 核 | 3 个 Mock API / Adapter |
+| MOII 业务 | 0.4 GB | 0.6 核 | 3 个 Mock API / Adapter |
 | LobeChat 层 | 1–1.5 GB | 1.5 核 | lobechat + lobechat-db + dify2openai |
 | 系统开销 | 1 GB | — | 操作系统、Docker Engine |
 | **合计** | **约 6–8 GB** | **约 7–8 核** |
@@ -134,7 +134,7 @@
 
 ### 3.1 需求分析
 
-根据 8claw Chatflow v4 的实际使用场景，模型需要具备：
+根据 MOII Chatflow v4 的实际使用场景，模型需要具备：
 
 | 能力 | 重要度 | 说明 |
 |------|--------|------|
@@ -143,7 +143,7 @@
 | **指令遵从** | ★★★★☆ | 需要严格按 prompt 输出，不幻觉、不编造 |
 | **响应速度** | ★★★★☆ | 用户体验要求首 token < 1s |
 | **成本** | ★★★★☆ | 5 家电竞馆日常运营，API 费用需可控 |
-| **多轮对话** | ★★★☆☆ | 8claw 对话轮次不深，一般 3–5 轮 |
+| **多轮对话** | ★★★☆☆ | MOII 对话轮次不深，一般 3–5 轮 |
 | **推理/数学** | ★☆☆☆☆ | 不需要，简单查询和信息展示 |
 
 ### 3.2 候选模型对比
@@ -176,7 +176,7 @@
 └── 如在阿里云部署，内网调用更快
 ```
 
-> **为什么不用 Qwen3-Max？** Plus 和 Max 在 8claw 这类简单工具调用场景差异不大，但 Plus 便宜 3–5 倍。Max 的优势在复杂推理，8claw 不需要。
+> **为什么不用 Qwen3-Max？** Plus 和 Max 在 MOII 这类简单工具调用场景差异不大，但 Plus 便宜 3–5 倍。Max 的优势在复杂推理，MOII 不需要。
 
 **方案 B：极致低成本**
 
@@ -475,7 +475,7 @@ extra_hosts:
 ```yaml
 frps:
   image: snowdreamtech/frps:latest
-  container_name: 8claw-frps
+  container_name: MOII-frps
   restart: always
   ports:
     - "7000:7000"

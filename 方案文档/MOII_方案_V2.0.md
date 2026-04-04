@@ -19,7 +19,7 @@
 > 13. **技术栈精简**：移除vue-pure-admin、Naive UI+ECharts、dompdf（不再需要独立Web后台）
 > 14. **记忆系统升级**：从dify-tool-LongTermMemory改为**LangGraph记忆栈**（langmem+Store+Checkpointer），三层架构：对话级持久化、用户级跨对话长期记忆、语义向量检索
 > 15. **四大产品原则**：极速响应（本地推理P95<3秒）、用户免费（本地部署零API费）、垂直专业（网吧领域专用）、记忆跟人走（跨设备/跨网吧/跨渠道记忆持久化）
-> 16. **第十章深度重写**：基于claw-code开源复刻项目源码分析，从6个设计点扩展为10个模式（P0: Tool动态发现+上下文压缩+结果摘要；P1: KAIROS桌宠主动助手+Fallback容错+并行调用；P2/P3: GPU追踪+夜间分析+autoDream自我优化）
+> 16. **第十章深度重写**：基于moii-code开源复刻项目源码分析，从6个设计点扩展为10个模式（P0: Tool动态发现+上下文压缩+结果摘要；P1: KAIROS桌宠主动助手+Fallback容错+并行调用；P2/P3: GPU追踪+夜间分析+autoDream自我优化）
 > 17. **桌面AI机器人（P0主入口）**：贴牌合作DeskMate形态机器人，每座一台，手机放上充电+NFC/蓝牙自动认证+语音交互+表情屏通知，取代桌宠成为用户端主入口
 > 18. **PC桌宠降级为P1备选**：机器人铺不到的座位用桌宠软件补位
 > 19. **知识库自主原则**：我方自主完成所有可获取的知识库/文档/数据接口，8圈仅提供必要API文档
@@ -819,7 +819,7 @@ tests:
 
 ## 十、架构优化参考 — Claude Code 源码深度借鉴
 
-> **背景：** Anthropic 的 Claude Code 源码通过 npm source map 泄露（51.2万行 TypeScript），社区基于此创建了开源复刻项目 [claw-code](https://github.com/ultraworkers/claw-code)。经深度分析源码架构，提炼出 8 个可落地到 MOII 的设计模式。
+> **背景：** Anthropic 的 Claude Code 源码通过 npm source map 泄露（51.2万行 TypeScript），社区基于此创建了开源复刻项目 [moii-code](https://github.com/ultraworkers/moii-code)。经深度分析源码架构，提炼出 8 个可落地到 MOII 的设计模式。
 
 ### 10.1 P0 — 核心体验必做（Qwen 7B 资源有限，这3个不做体验撑不住）
 
@@ -864,7 +864,7 @@ tests:
 | 终端渲染优化 | MOII 是桌宠+APP IM，非终端应用 |
 | Prompt Cache 破坏检测 | Ollama 本地推理不按 token 计费，缓存优先级低 |
 
-> **参考来源：** [claw-code](https://github.com/ultraworkers/claw-code) 源码、WaveSpeedAI 分析、Kingy AI KAIROS 分析、OpenClaw 文档
+> **参考来源：** [moii-code](https://github.com/ultraworkers/moii-code) 源码、WaveSpeedAI 分析、Kingy AI KAIROS 分析、OpenClaw 文档
 
 ---
 

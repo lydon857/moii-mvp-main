@@ -1634,7 +1634,7 @@ services:
     build:
       context: ./mock-api-billing
       dockerfile: Dockerfile
-    container_name: 8claw-mock-api-billing
+    container_name: MOII-mock-api-billing
     restart: always
     ports:
       - "8001:8001"
@@ -1646,7 +1646,7 @@ services:
     build:
       context: ./mock-api-maintenance
       dockerfile: Dockerfile
-    container_name: 8claw-mock-api-maintenance
+    container_name: MOII-mock-api-maintenance
     restart: always
     ports:
       - "8002:8002"
@@ -1658,7 +1658,7 @@ services:
     build:
       context: ./mock-api-menu
       dockerfile: Dockerfile
-    container_name: 8claw-mock-api-menu
+    container_name: MOII-mock-api-menu
     restart: always
     ports:
       - "8003:8003"
@@ -1670,7 +1670,7 @@ services:
     build:
       context: ./mock-api-memory
       dockerfile: Dockerfile
-    container_name: 8claw-mock-api-memory
+    container_name: MOII-mock-api-memory
     restart: always
     ports:
       - "8004:8004"
@@ -1689,7 +1689,7 @@ services:
     build:
       context: ./agent-shopkeeper
       dockerfile: Dockerfile
-    container_name: 8claw-agent-shopkeeper
+    container_name: 8moii-agent-shopkeeper
     restart: always
     ports:
       - "8005:8005"
@@ -1711,7 +1711,7 @@ services:
     build:
       context: ./mcp-server
       dockerfile: Dockerfile
-    container_name: 8claw-mcp-server
+    container_name: MOII-mcp-server
     restart: always
     ports:
       - "8007:8007"
@@ -1735,7 +1735,7 @@ services:
     build:
       context: ./qq-adapter
       dockerfile: Dockerfile
-    container_name: 8claw-qq-adapter
+    container_name: MOII-qq-adapter
     restart: always
     ports:
       - "8006:8006"

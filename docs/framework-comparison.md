@@ -1,4 +1,4 @@
-# 8claw MVP — 编排框架选型对比
+# MOII MVP — 编排框架选型对比
 
 > **版本:** v1.0 | **日期:** 2026-03-24 | **作者:** 邓晖
 >
@@ -281,7 +281,7 @@ LobeChat → FastAPI（OpenAI 兼容接口）
 import httpx
 from fastapi import FastAPI
 
-app = FastAPI(title="8claw Agent")
+app = FastAPI(title="MOII Agent")
 
 OLLAMA_URL = "http://localhost:11434/v1/chat/completions"
 

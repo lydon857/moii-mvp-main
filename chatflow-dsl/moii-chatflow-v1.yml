@@ -4,7 +4,7 @@ app:
   icon_background: '#FFEAD5'
   icon_type: emoji
   mode: advanced-chat
-  name: 8claw-chatflowv3
+  name: 8moii-chatflow
   use_icon_as_answer_icon: false
 dependencies:
 - current_identifier: null
@@ -267,22 +267,10 @@ workflow:
         isInIteration: false
         isInLoop: false
         sourceType: question-classifier
-        targetType: knowledge-retrieval
+        targetType: llm
       id: e_cls_game
       source: classifier_node
       sourceHandle: cls_game
-      target: kr_game
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: knowledge-retrieval
-        targetType: llm
-      id: e_kr_game_to_llm
-      source: kr_game
-      sourceHandle: source
       target: llm_game
       targetHandle: target
       type: custom
@@ -303,22 +291,10 @@ workflow:
         isInIteration: false
         isInLoop: false
         sourceType: question-classifier
-        targetType: knowledge-retrieval
+        targetType: llm
       id: e_cls_chat
       source: classifier_node
       sourceHandle: cls_chat
-      target: kr_faq
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: knowledge-retrieval
-        targetType: llm
-      id: e_kr_faq_to_llm
-      source: kr_faq
-      sourceHandle: source
       target: llm_chat
       targetHandle: target
       type: custom
@@ -332,102 +308,6 @@ workflow:
       source: llm_chat
       sourceHandle: source
       target: ans_chat
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: question-classifier
-        targetType: code
-      id: e_cls_multi
-      source: classifier_node
-      sourceHandle: cls_multi
-      target: code_multi_params
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: code
-        targetType: http-request
-      id: e_multi_code_to_bal
-      source: code_multi_params
-      sourceHandle: source
-      target: http_balance_m
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: http-request
-        targetType: http-request
-      id: e_multi_bal_to_mac
-      source: http_balance_m
-      sourceHandle: source
-      target: http_machine_m
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: http-request
-        targetType: http-request
-      id: e_multi_mac_to_prod
-      source: http_machine_m
-      sourceHandle: source
-      target: http_products_m
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: http-request
-        targetType: knowledge-retrieval
-      id: e_multi_prod_to_krgame
-      source: http_products_m
-      sourceHandle: source
-      target: kr_game_m
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: knowledge-retrieval
-        targetType: knowledge-retrieval
-      id: e_multi_krgame_to_krfaq
-      source: kr_game_m
-      sourceHandle: source
-      target: kr_faq_m
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: knowledge-retrieval
-        targetType: llm
-      id: e_multi_krfaq_to_llm
-      source: kr_faq_m
-      sourceHandle: source
-      target: llm_multi
-      targetHandle: target
-      type: custom
-      zIndex: 0
-    - data:
-        isInIteration: false
-        isInLoop: false
-        sourceType: llm
-        targetType: answer
-      id: e_multi_llm_to_ans
-      source: llm_multi
-      sourceHandle: source
-      target: ans_multi
       targetHandle: target
       type: custom
       zIndex: 0
@@ -462,8 +342,6 @@ workflow:
           name: 游戏推荐
         - id: cls_chat
           name: 闲聊其他
-        - id: cls_multi
-          name: 多意图复合
         desc: 识别用户意图，路由到对应处理分支
         instruction: '你是电竞馆场景的意图分类器。根据用户的输入，判断属于以下哪个类别：
 
@@ -478,10 +356,7 @@ workflow:
 
           5. 闲聊其他：打招呼、问WiFi密码、营业时间、设施位置、上网收费标准（如"普通区多少钱"、"VIP包间怎么收费"、"通宵多少钱"）、充值优惠、活动、电竞馆规则等通用信息类问题。注意：问电竞馆的收费标准和价格属于此类，不是计费查询。
 
-          6. 多意图复合：用户在一句话中包含了两个或以上不同类别的需求。例如"查一下余额，顺便推荐个游戏"、"我卡号CARD001，查余额，还有什么好吃的"、"PC003蓝屏了，顺便问下通宵多少钱"。只要涉及上面两个以上不同类别，就归为多意图。
-
           '
-
         memory:
           window:
             enabled: true
@@ -514,7 +389,7 @@ workflow:
       width: 242
     - data:
         code: "import re\n\ndef main(query: str) -> dict:\n    query_upper = query.upper()\n\
-          \    # 匹配 CARD + 数字（如 CARD001, card002）\n    m = re.search(r'CARD\\s*(\\\
+          \n    # 匹配 CARD + 数字（如 CARD001, card002）\n    m = re.search(r'CARD\\s*(\\\
           d+)', query_upper)\n    if m:\n        return {\"card_id\": \"CARD\" + m.group(1),\
           \ \"found\": \"yes\"}\n\n    # 匹配 \"卡号\" 后面跟的内容\n    m = re.search(r'(?:卡号|会员卡|卡)[是为：:\\\
           s]*([A-Za-z0-9]+)', query)\n    if m:\n        return {\"card_id\": m.group(1),\
@@ -601,7 +476,7 @@ workflow:
         type: http-request
         url: http://mock-api:8000/api/balance/{{#code_card.card_id#}}
         variables: []
-      height: 139
+      height: 140
       id: http_balance
       position:
         x: 1200
@@ -680,7 +555,7 @@ workflow:
         title: 计费回复
         type: answer
         variables: []
-      height: 103
+      height: 104
       id: ans_billing
       position:
         x: 1800
@@ -715,14 +590,14 @@ workflow:
       width: 242
     - data:
         code: "import re\n\ndef main(query: str) -> dict:\n    query_upper = query.upper()\n\
-          \    # 匹配 PC + 数字（如 PC001, pc003）\n    m = re.search(r'PC\\s*(\\d+)', query_upper)\n\
+          \n    # 匹配 PC + 数字（如 PC001, pc003）\n    m = re.search(r'PC\\s*(\\d+)', query_upper)\n\
           \    if m:\n        return {\"machine_id\": \"PC\" + m.group(1).zfill(3),\
           \ \"found\": \"yes\"}\n\n    # 匹配 \"机器/电脑/座位\" 后面跟编号\n    m = re.search(r'(?:机器|电脑|座位|机位|工位)[号是为：:\\\
-          s]*([A-Za-z]?\\d+)', query)\n    if m:\n        return {\"machine_id\": m.group(1),\
-          \ \"found\": \"yes\"}\n\n    # 匹配独立的 字母+数字 编号（如 A12, B03）\n    m = re.search(r'\\\
-          b([A-Za-z]\\d{1,3})\\b', query)\n    if m:\n        return {\"machine_id\": m.group(1).upper(),\
-          \ \"found\": \"yes\"}\n\n    return {\"machine_id\": \"\", \"found\": \"no\"\
-          }\n"
+          s]*([A-Za-z]?\\d+)', query)\n    if m:\n        return {\"machine_id\":\
+          \ m.group(1), \"found\": \"yes\"}\n\n    # 匹配独立的 字母+数字 编号（如 A12, B03）\n\
+          \    m = re.search(r'\\b([A-Za-z]\\d{1,3})\\b', query)\n    if m:\n    \
+          \    return {\"machine_id\": m.group(1).upper(), \"found\": \"yes\"}\n\n\
+          \    return {\"machine_id\": \"\", \"found\": \"no\"}\n"
         code_language: python3
         desc: 从用户消息中提取机器编号（如PC001、pc003、A12等）
         outputs:
@@ -802,7 +677,7 @@ workflow:
         type: http-request
         url: http://mock-api:8000/api/machine/{{#code_machine.machine_id#}}
         variables: []
-      height: 155
+      height: 140
       id: http_machine
       position:
         x: 1200
@@ -885,7 +760,7 @@ workflow:
         title: 故障回复
         type: answer
         variables: []
-      height: 103
+      height: 104
       id: ans_fault
       position:
         x: 1800
@@ -1020,7 +895,7 @@ workflow:
         title: 商品回复
         type: answer
         variables: []
-      height: 103
+      height: 104
       id: ans_food
       position:
         x: 1200
@@ -1033,37 +908,10 @@ workflow:
       type: custom
       width: 242
     - data:
-        dataset_ids: []
-        desc: 从游戏知识库中检索相关游戏信息、配置需求、推荐等
-        multiple_retrieval_config:
-          reranking_enable: false
-          score_threshold: 0.5
-          top_k: 3
-        query_variable_selector:
-        - sys
-        - query
-        retrieval_mode: multiple
-        selected: true
-        title: 游戏知识库检索
-        type: knowledge-retrieval
-        variables: []
-      height: 96
-      id: kr_game
-      position:
-        x: 600
-        y: 700
-      positionAbsolute:
-        x: 600
-        y: 700
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
         context:
           enabled: false
           variable_selector: []
-        desc: 结合知识库检索结果生成游戏推荐回复
+        desc: 基于知识回答游戏问题（后续可接RAG知识库）
         memory:
           role_prefix:
             assistant: ''
@@ -1079,47 +927,41 @@ workflow:
           provider: langgenius/ollama/ollama
         prompt_template:
         - role: system
-          text: '你是电竞馆智能助手，负责推荐游戏。
+          text: '你是电竞馆智能助手，负责推荐游戏。你了解当前流行的PC游戏：
+
+            - FPS：CS2、VALORANT、APEX、穿越火线
+
+            - MOBA：英雄联盟、DOTA2
+
+            - RPG：原神、永劫无间、暗黑破坏神4
+
+            - 竞速：极品飞车、地平线5
+
+            - 其他：PUBG绝地求生、我的世界、Steam热门
 
 
-            请根据下面的知识库检索结果来回答用户的问题。
+            根据用户兴趣推荐，简要说明特点和适合人群。
 
-            如果检索结果中有相关信息，优先使用检索结果。
+            如果问配置需求，给出参考配置。
 
-            如果检索结果为空或不相关，可以基于你的知识回答。
-
-
-            回答要求：
-
-            - 根据用户兴趣推荐，简要说明游戏特点和适合人群
-
-            - 如果问配置需求，给出参考配置
-
-            - 回答简洁有趣，像游戏老玩家一样
+            回答简洁有趣，像游戏老玩家一样。
 
             '
         - role: user
-          text: '用户问题：{{#sys.query#}}
-
-
-            知识库检索结果：
-
-            {{#kr_game.result#}}
-
-            '
+          text: '{{#sys.query#}}'
         selected: false
         title: 游戏推荐生成
         type: llm
         variables: []
         vision:
           enabled: false
-      height: 116
+      height: 132
       id: llm_game
       position:
-        x: 900
+        x: 600
         y: 700
       positionAbsolute:
-        x: 900
+        x: 600
         y: 700
       sourcePosition: right
       targetPosition: left
@@ -1132,42 +974,14 @@ workflow:
         title: 游戏回复
         type: answer
         variables: []
-      height: 103
+      height: 104
       id: ans_game
       position:
-        x: 1200
+        x: 900
         y: 700
       positionAbsolute:
-        x: 1200
+        x: 900
         y: 700
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        dataset_ids: []
-        desc: 从FAQ知识库中检索电竞馆设施、价格、活动、规则等信息
-        multiple_retrieval_config:
-          reranking_enable: false
-          score_threshold: 0.5
-          score_threshold_enabled: false
-          top_k: 3
-        query_variable_selector:
-        - sys
-        - query
-        retrieval_mode: multiple
-        selected: false
-        title: 电竞馆FAQ知识库检索
-        type: knowledge-retrieval
-        variables: []
-      height: 96
-      id: kr_faq
-      position:
-        x: 600
-        y: 900
-      positionAbsolute:
-        x: 600
-        y: 900
       sourcePosition: right
       targetPosition: left
       type: custom
@@ -1176,7 +990,7 @@ workflow:
         context:
           enabled: false
           variable_selector: []
-        desc: 结合FAQ知识库检索结果生成回复
+        desc: 处理通用问题和闲聊
         memory:
           role_prefix:
             assistant: ''
@@ -1195,33 +1009,28 @@ workflow:
           text: '你是电竞馆智能助手，负责回答电竞馆相关问题和日常闲聊。
 
 
-            请根据下面的知识库检索结果来回答用户的问题。
+            电竞馆基本信息：
 
-            如果检索结果中有相关信息，优先使用检索结果中的准确数据。
+            - 营业时间：24小时营业
 
-            如果检索结果为空或不相关，可以友好地告知用户你不确定，建议咨询前台。
+            - WiFi密码：向前台索取
+
+            - 收费标准：普通区 5元/小时，电竞区 8元/小时，VIP包间 15元/小时
+
+            - 设施：饮水机、卫生间在大厅左侧，吸烟区在门口
+
+            - 充值优惠：充100送20，充200送50
+
+            - 活动：周二会员日半价，周末电竞比赛
 
 
-            回答要求：
-
-            - 回答简洁友好，像热心的网管一样
-
-            - 涉及价格、时间、规则等信息要准确，以知识库为准
-
-            - 闲聊问候类问题正常回复即可
+            回答简洁友好，像热心的网管一样。
 
             '
         - role: user
-          text: '用户问题：{{#sys.query#}}
-
-
-            知识库检索结果：
-
-            {{#kr_faq.result#}}
-
-            '
+          text: '{{#sys.query#}}'
         selected: false
-        title: FAQ回复生成
+        title: 闲聊回复生成
         type: llm
         variables: []
         vision:
@@ -1229,10 +1038,10 @@ workflow:
       height: 116
       id: llm_chat
       position:
-        x: 900
+        x: 600
         y: 900
       positionAbsolute:
-        x: 900
+        x: 600
         y: 900
       sourcePosition: right
       targetPosition: left
@@ -1242,327 +1051,23 @@ workflow:
         answer: '{{#llm_chat.text#}}'
         desc: ''
         selected: false
-        title: FAQ回复
+        title: 闲聊回复
         type: answer
         variables: []
-      height: 103
+      height: 104
       id: ans_chat
       position:
-        x: 1200
+        x: 900
         y: 900
       positionAbsolute:
-        x: 1200
+        x: 900
         y: 900
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        code: "import re\n\ndef main(query: str) -> dict:\n    query_upper = query.upper()\n\
-          \    card_id = \"\"\n    card_found = \"no\"\n    machine_id = \"\"\n    machine_found\
-          \ = \"no\"\n\n    # Extract card ID\n    m = re.search(r'CARD\\s*(\\d+)',\
-          \ query_upper)\n    if m:\n        card_id = \"CARD\" + m.group(1)\n    \
-          \    card_found = \"yes\"\n    else:\n        m = re.search(r'(?:卡号|会员卡|卡)[是为：:\\\
-          s]*([A-Za-z0-9]+)', query)\n        if m:\n            card_id = m.group(1)\n\
-          \            card_found = \"yes\"\n        else:\n            m = re.search(r'\\\
-          b(\\d{6,})\\b', query)\n            if m:\n                card_id = m.group(1)\n\
-          \                card_found = \"yes\"\n\n    # Extract machine ID\n    m2\
-          \ = re.search(r'PC\\s*(\\d+)', query_upper)\n    if m2:\n        machine_id\
-          \ = \"PC\" + m2.group(1).zfill(3)\n        machine_found = \"yes\"\n   \
-          \ else:\n        m2 = re.search(r'(?:机器|电脑|座位|机位|工位)[号是为：:\\s]*([A-Za-z]?\\d+)',\
-          \ query)\n        if m2:\n            machine_id = m2.group(1)\n       \
-          \     machine_found = \"yes\"\n        else:\n            m2 = re.search(r'\\\
-          b([A-Za-z]\\d{1,3})\\b', query)\n            if m2:\n                machine_id\
-          \ = m2.group(1).upper()\n                machine_found = \"yes\"\n\n   \
-          \ return {\n        \"card_id\": card_id,\n        \"card_found\": card_found,\n\
-          \        \"machine_id\": machine_id,\n        \"machine_found\": machine_found\n\
-          \    }\n"
-        code_language: python3
-        desc: 从用户消息中同时提取卡号和机器编号
-        outputs:
-          card_found:
-            type: string
-          card_id:
-            type: string
-          machine_found:
-            type: string
-          machine_id:
-            type: string
-        selected: false
-        title: 多意图参数提取
-        type: code
-        variables:
-        - value_selector:
-          - sys
-          - query
-          variable: query
-      height: 96
-      id: code_multi_params
-      position:
-        x: 600
-        y: 1150
-      positionAbsolute:
-        x: 600
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        authorization:
-          type: no-auth
-        body:
-          data: ''
-          type: none
-        desc: 多意图分支：查询余额
-        headers: ''
-        method: get
-        params: ''
-        retry_config:
-          max_retries: 1
-          retry_enabled: false
-          retry_interval: 1000
-        selected: false
-        timeout:
-          connect: 10
-          read: 60
-          write: 60
-        title: 多意图-余额API
-        type: http-request
-        url: http://mock-api:8000/api/balance/{{#code_multi_params.card_id#}}
-        variables: []
-      height: 139
-      id: http_balance_m
-      position:
-        x: 900
-        y: 1150
-      positionAbsolute:
-        x: 900
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        authorization:
-          type: no-auth
-        body:
-          data: ''
-          type: none
-        desc: 多意图分支：查询机器状态
-        headers: ''
-        method: get
-        params: ''
-        retry_config:
-          max_retries: 1
-          retry_enabled: false
-          retry_interval: 1000
-        selected: false
-        timeout:
-          connect: 10
-          read: 60
-          write: 60
-        title: 多意图-机器API
-        type: http-request
-        url: http://mock-api:8000/api/machine/{{#code_multi_params.machine_id#}}
-        variables: []
-      height: 155
-      id: http_machine_m
-      position:
-        x: 1200
-        y: 1150
-      positionAbsolute:
-        x: 1200
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        authorization:
-          type: no-auth
-        body:
-          data: ''
-          type: none
-        desc: 多意图分支：查询热销商品
-        headers: ''
-        method: get
-        params: ''
-        retry_config:
-          max_retries: 1
-          retry_enabled: false
-          retry_interval: 1000
-        selected: false
-        timeout:
-          connect: 10
-          read: 60
-          write: 60
-        title: 多意图-商品API
-        type: http-request
-        url: http://mock-api:8000/api/products/hot
-        variables: []
-      height: 136
-      id: http_products_m
-      position:
-        x: 1500
-        y: 1150
-      positionAbsolute:
-        x: 1500
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        dataset_ids: []
-        desc: 多意图分支：游戏知识库检索
-        multiple_retrieval_config:
-          reranking_enable: false
-          score_threshold: 0.5
-          top_k: 3
-        query_variable_selector:
-        - sys
-        - query
-        retrieval_mode: multiple
-        selected: false
-        title: 多意图-游戏知识库
-        type: knowledge-retrieval
-        variables: []
-      height: 96
-      id: kr_game_m
-      position:
-        x: 1800
-        y: 1150
-      positionAbsolute:
-        x: 1800
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        dataset_ids: []
-        desc: 多意图分支：FAQ知识库检索
-        multiple_retrieval_config:
-          reranking_enable: false
-          score_threshold: 0.5
-          score_threshold_enabled: false
-          top_k: 3
-        query_variable_selector:
-        - sys
-        - query
-        retrieval_mode: multiple
-        selected: false
-        title: 多意图-FAQ知识库
-        type: knowledge-retrieval
-        variables: []
-      height: 96
-      id: kr_faq_m
-      position:
-        x: 2100
-        y: 1150
-      positionAbsolute:
-        x: 2100
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        context:
-          enabled: false
-          variable_selector: []
-        desc: 综合所有数据源，针对用户的多个意图生成统一回复
-        memory:
-          role_prefix:
-            assistant: ''
-            user: ''
-          window:
-            enabled: true
-            size: 10
-        model:
-          completion_params:
-            temperature: 0.7
-          mode: chat
-          name: qwen2.5:7b
-          provider: langgenius/ollama/ollama
-        prompt_template:
-        - role: system
-          text: '你是电竞馆智能助手，用户同时问了多个问题，你需要综合所有数据来回答。
-
-            以下是从各个系统获取的数据，有些可能为空或返回错误（表示用户没有问这方面的问题），请忽略无关的数据，只回答用户实际问到的内容。
-
-            回答要求：
-
-            - 分段回答每个问题，条理清晰
-
-            - 不要提及API或系统细节
-
-            - 语气友好自然
-
-            - 如果某个API返回错误或空数据，说明用户没问这个，直接跳过不提
-
-            '
-        - role: user
-          text: '用户问题：{{#sys.query#}}
-
-            余额查询结果（卡号：{{#code_multi_params.card_id#}}）：
-            {{#http_balance_m.body#}}
-
-            机器状态查询结果（机器号：{{#code_multi_params.machine_id#}}）：
-            {{#http_machine_m.body#}}
-
-            热销商品数据：
-            {{#http_products_m.body#}}
-
-            游戏知识库检索结果：
-            {{#kr_game_m.result#}}
-
-            FAQ知识库检索结果：
-            {{#kr_faq_m.result#}}
-
-            请根据用户的问题，只回答用户实际问到的内容。
-
-            '
-        selected: false
-        title: 多意图综合回复
-        type: llm
-        variables: []
-        vision:
-          enabled: false
-      height: 116
-      id: llm_multi
-      position:
-        x: 2400
-        y: 1150
-      positionAbsolute:
-        x: 2400
-        y: 1150
-      sourcePosition: right
-      targetPosition: left
-      type: custom
-      width: 242
-    - data:
-        answer: '{{#llm_multi.text#}}'
-        desc: ''
-        selected: false
-        title: 多意图回复
-        type: answer
-        variables: []
-      height: 103
-      id: ans_multi
-      position:
-        x: 2700
-        y: 1150
-      positionAbsolute:
-        x: 2700
-        y: 1150
       sourcePosition: right
       targetPosition: left
       type: custom
       width: 242
     viewport:
-      x: 198.16895957279172
-      y: 126.94340466088047
-      zoom: 0.69142277169737
+      x: -78.86084951979467
+      y: 54.773000597313
+      zoom: 0.43123877222213164
   rag_pipeline_variables: []

@@ -101,8 +101,8 @@ docker compose version
 ### 步骤二：克隆项目
 
 ```bash
-git clone https://github.com/Michael00911/8claw-mvp.git
-cd 8claw-mvp
+git clone https://github.com/Michael00911/8moii-mvp.git
+cd 8moii-mvp
 ```
 
 ### 步骤三：配置环境变量
@@ -194,7 +194,7 @@ DSL 中的 Agent 需要调用 Mock API 工具。**必须先注册工具，再导
 
 > ⚠️ **这是最关键的一步。** DSL 中的工具 ID 是开发环境生成的，你的环境 ID 不同，必须替换。
 
-1. 打开 `chatflow-dsl/8PClaw-v7-memory.yml`
+1. 打开 `chatflow-dsl/MOII-v7-memory.yml`
 2. 搜索并替换以下 4 个 provider_name：
 
 | DSL 中的旧 ID | 对应工具 | 替换为你的 ID |
@@ -207,17 +207,17 @@ DSL 中的 Agent 需要调用 Mock API 工具。**必须先注册工具，再导
 可以用命令批量替换：
 ```bash
 # 替换示例（把旧ID换成你的新ID）
-sed -i 's/21abb783-c9d2-434d-ba63-1c74feb27eb2/你的billing工具ID/g' chatflow-dsl/8PClaw-v7-memory.yml
-sed -i 's/5c478bc9-477a-4df1-a231-6333469d07df/你的maintenance工具ID/g' chatflow-dsl/8PClaw-v7-memory.yml
-sed -i 's/2c836d3f-a444-4a45-badf-c8602f3b66b1/你的menu工具ID/g' chatflow-dsl/8PClaw-v7-memory.yml
-sed -i 's/d55ea37f-6b13-4b77-9eb0-977b86a81664/你的memory工具ID/g' chatflow-dsl/8PClaw-v7-memory.yml
+sed -i 's/21abb783-c9d2-434d-ba63-1c74feb27eb2/你的billing工具ID/g' chatflow-dsl/MOII-v7-memory.yml
+sed -i 's/5c478bc9-477a-4df1-a231-6333469d07df/你的maintenance工具ID/g' chatflow-dsl/MOII-v7-memory.yml
+sed -i 's/2c836d3f-a444-4a45-badf-c8602f3b66b1/你的menu工具ID/g' chatflow-dsl/MOII-v7-memory.yml
+sed -i 's/d55ea37f-6b13-4b77-9eb0-977b86a81664/你的memory工具ID/g' chatflow-dsl/MOII-v7-memory.yml
 ```
 
 ### 步骤八：导入 DSL 和知识库
 
 1. **导入 Chatflow DSL：**
    - 创建新应用 → 导入 DSL
-   - 选择替换好 ID 的 `chatflow-dsl/8PClaw-v7-memory.yml`
+   - 选择替换好 ID 的 `chatflow-dsl/MOII-v7-memory.yml`
    - 导入后检查每个 Agent 节点的工具是否正常连接（无红色报错）
 
 2. **导入知识库：**
