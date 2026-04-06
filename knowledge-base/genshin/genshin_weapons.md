@@ -1,73 +1,73 @@
 # 原神武器百科
 
 
-## A Thousand Floating Dreams
+## 千夜浮梦（A Thousand Floating Dreams）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: Elemental Mastery
-- 被动: A Thousand Nights' Dawnsong
-- 效果: Party members other than the equipping character will provide the equipping character with buffs based on whether their Elemental Type is the same as the latter or not. If their Elemental Types are the same, increase Elemental Mastery by 32. If not, increase the equipping character's DMG Bonus from their Elemental Type by 10%. Each of the aforementioned effects can have up to 3 stacks. Additionally, all nearby party members other than the equipping character will have their Elemental Mastery increased by 40. Multiple such effects from multiple such weapons can stack.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 千夜的曙歌（A Thousand Nights' Dawnsong）
+- 效果: 队伍中装备者以外的角色，根据其元素类型与装备者相同与否，为装备者提供对应效果的增益。元素类型相同时，元素精通提升32点；元素类型不同时，装备者对应元素的伤害加成提升10%。上述效果至多叠加3层。此外，队伍中装备者以外的附近所有角色的元素精通提升40点。多件同名武器产生的此效果可以叠加。
+- 获取: 祈愿
 
 
-## Akuoumaru
+## 恶王丸（Akuoumaru）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Watatsumi Wavewalker
-- 效果: For every point of the entire party's combined maximum Energy capacity, the Elemental Burst DMG of the character equipping this weapon is increased by 0.12/0.15/0.18/0.21/0.24%. A maximum of 40/50/60/70/80% increased Elemental Burst DMG can be achieved this way.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 海祇岛的波浪行者（Watatsumi Wavewalker）
+- 效果: 队伍中所有角色的元素能量上限每有1点，装备此武器的角色的元素爆发伤害就提升0.12/0.15/0.18/0.21/0.24%。通过这种方式至多使元素爆发伤害提升40/50/60/70/80%。
+- 获取: 祈愿
 
 
-## Alley Hunter
+## 暗巷猎手（Alley Hunter）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 41
-- 副属性: Attack
-- 被动: Urban Guerrilla
-- 效果: Every 4s a character is on the field, their ATK increases by 4/5/6/7/8% and their CRIT DMG increases by 4/5/6/7/8%. This effect has a maximum of 5 stacks and will not be reset if the character leaves the field, but will be cleared when the character takes DMG.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 都市游击者（Urban Guerrilla）
+- 效果: 角色每在场上停留4秒，攻击力提升4/5/6/7/8%，暴击伤害提升4/5/6/7/8%。该效果至多叠加5层，角色退场时不会清除，但受到伤害时会清除。
+- 获取: 祈愿
 
 
-## Amber Catalyst
+## 万国诸海的璨玉（Amber Catalyst）
 
 - 稀有度: 3星
 - 类型: 法器
 - 基础攻击力: 40
-- 副属性: Elemental Mastery
-- 被动: Elemental Mastery
-- 效果: Normal Attack hits increase all Elemental DMG by 6/7.5/9/10.5/12% for 6s. Max 2 stacks.
-- 获取: Chests
+- 副属性: 元素精通
+- 被动: 元素精通（Elemental Mastery）
+- 效果: 普通攻击命中后，所有元素伤害加成提升6/7.5/9/10.5/12%，持续6秒。至多叠加2层。
+- 获取: 宝箱
 
 
-## Amenoma Kageuchi
+## 天目影打刀（Amenoma Kageuchi）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 41
-- 副属性: ATK
-- 被动: Iwakura Succession
-- 效果: After casting an Elemental Skill, gain 1 Succession Seed. This effect can be triggered once every 5s. The Succession Seed lasts for 30s. Up to 3 Succession Seeds may exist simultaneously. After using an Elemental Burst, all Succession Seeds are consumed and after 2s, the character regenerates 6/7.5/9/10.5/12 Energy for each seed consumed.
-- 获取: Crafting
+- 副属性: 攻击力
+- 被动: 岩藏的传承（Iwakura Succession）
+- 效果: 施放元素战技后，获得1个传承之种，每5秒可触发一次。传承之种持续30秒，至多同时存在3个。施放元素爆发后，消耗所有传承之种，2秒后每消耗1个传承之种为角色恢复6/7.5/9/10.5/12点元素能量。
+- 获取: 锻造
 
 
-## Amos' Bow
+## 阿莫斯之弓（Amos' Bow）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 46
-- 副属性: ATK
-- 被动: Strong-Willed
-- 效果: Increases Normal Attack and Aimed Shot DMG by 12/15/18/21/24%. Increases DMG from arrows shot by a further 8/10/12/14/16% for every 0.1s that the arrow is in flight, up to 0.5s. Stacks up to 5 times on each arrow.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 矢志不渝（Strong-Willed）
+- 效果: 普通攻击与瞄准射击的伤害提升12/15/18/21/24%。箭矢发射后每经过0.1秒，伤害还会提升8/10/12/14/16%，至多在箭矢飞行0.5秒后达到上限，每支箭矢至多叠加5次。
+- 获取: 祈愿
 
 
-## Apprentice's Notes
+## 学徒笔记（Apprentice's Notes）
 
 - 稀有度: 1星
 - 类型: 法器
@@ -75,65 +75,65 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Aqua Simulacra
+## 若水（Aqua Simulacra）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: The Cleansing Form
-- 效果: HP is increased by 16%. When there are opponents nearby, the DMG dealt by the wielder of this weapon is increased by 20%. This will take effect whether the character is on-field or not.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 澄明之形（The Cleansing Form）
+- 效果: 生命值提升16%。周围存在敌人时，装备该武器的角色造成的伤害提升20%，场上与场下均可生效。
+- 获取: 祈愿
 
 
-## Aquila Favonia
+## 风鹰剑（Aquila Favonia）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 48
-- 副属性: Physical DMG Bonus
-- 被动: Falcon's Defiance
-- 效果: ATK is increased by 20/25/30/35/40%. Triggers on taking DMG: the soul of the Falcon of the West awakens, holding the banner of the resistance aloft, regenerating HP equal to 100/115/130/145/160% of ATK and dealing 200/230/260/290/320% of ATK as DMG to surrounding enemies. This effect can only occur once every 15s.
-- 获取: Gacha
+- 副属性: 物理伤害加成
+- 被动: 苍鹰的抗争（Falcon's Defiance）
+- 效果: 攻击力提升20/25/30/35/40%。受到伤害时触发：高扬抗争之旗的西风之鹰的灵魂苏醒，恢复等同于攻击力100/115/130/145/160%的生命值，并对周围的敌人造成200/230/260/290/320%攻击力的伤害。该效果每15秒只能触发一次。
+- 获取: 祈愿
 
 
-## Ballad of the Boundless Blue
+## 纯水流华（Ballad of the Boundless Blue）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Azure Skies
-- 效果: Within 6s after Normal or Charged Attacks hit an opponent, Normal Attack DMG will be increased by 8/10/12/14/16% and Charged Attack DMG will be increased by 6/7.5/9/10.5/12%. Max 3 stacks. This effect can be triggered once every 0.3s.
-- 获取: Event: Waterborne Poetry
+- 副属性: 元素充能效率
+- 被动: 青天之歌（Azure Skies）
+- 效果: 普通攻击或重击命中敌人后的6秒内，普通攻击的伤害提升8/10/12/14/16%，重击的伤害提升6/7.5/9/10.5/12%。至多叠加3层，每0.3秒至多触发一次。
+- 获取: 活动：水之诗
 
 
-## Ballad Of The Fjords
+## 峡湾长歌（Ballad Of The Fjords）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: CRIT Rate
-- 被动: Tales of the Tundra
-- 效果: When there are at least 3 different Elemental Types in your party, Elemental Mastery will be increased by 120.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 冻原物语（Tales of the Tundra）
+- 效果: 队伍中存在至少3种不同的元素类型时，元素精通提升120点。
+- 获取: 纪行
 
 
-## Beacon of the Reed Sea
+## 苇海信标（Beacon of the Reed Sea）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 46
-- 副属性: CRIT Rate
-- 被动: Desert Watch
-- 效果: After the character's Elemental Skill hits an opponent, their ATK will be increased by 20% for 8s. After the character takes DMG, their ATK will be increased by 20% for 8s. The 2 aforementioned effects can be triggered even when the character is not on the field. Additionally, when not protected by a shield, the character's Max HP will be increased by 32%.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 沙漠守望（Desert Watch）
+- 效果: 元素战技命中敌人后，攻击力提升20%，持续8秒。受到伤害后，攻击力提升20%，持续8秒。上述两种效果在角色处于后台时也能触发。此外，未处于护盾庇护下时，生命值上限提升32%。
+- 获取: 祈愿
 
 
-## Beginner's Protector
+## 新手长枪（Beginner's Protector）
 
 - 稀有度: 1星
 - 类型: 长柄武器
@@ -141,263 +141,263 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Black Tassel
+## 黑缨枪（Black Tassel）
 
 - 稀有度: 3星
 - 类型: 长柄武器
 - 基础攻击力: 38
-- 副属性: HP
-- 被动: Bane of the Soft
-- 效果: Increases DMG against slimes by 40/50/60/70/80%.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 软之克星（Bane of the Soft）
+- 效果: 对史莱姆类敌人造成的伤害提升40/50/60/70/80%。
+- 获取: 祈愿
 
 
-## Blackcliff Agate
-
-- 稀有度: 4星
-- 类型: 法器
-- 基础攻击力: 42
-- 副属性: CRIT DMG
-- 被动: Press the Advantage
-- 效果: After defeating an opponent, ATK is increased by 12% for 30s. This effect has a maximum of 3 stacks, and the duration of each stack is independent of the others.
-- 获取: Starglitter Exchange
-
-
-## Blackcliff Agate
+## 黑岩绯玉（Blackcliff Agate）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: CRIT DMG
-- 被动: Press the Advantage
-- 效果: After defeating an enemy, ATK is increased by 12/15/18/21/24% for 30s. This effect has a maximum of 3 stacks, and the duration of each stack is independent of the others.
-- 获取: Starglitter Exchange
+- 副属性: 暴击伤害
+- 被动: 乘胜追击（Press the Advantage）
+- 效果: 击败敌人后，攻击力提升12%，持续30秒。该效果至多叠加3层，每层的持续时间独立计算。
+- 获取: 星辉兑换
 
 
-## Blackcliff Longsword
+## 黑岩绯玉（Blackcliff Agate）
+
+- 稀有度: 4星
+- 类型: 法器
+- 基础攻击力: 42
+- 副属性: 暴击伤害
+- 被动: 乘胜追击（Press the Advantage）
+- 效果: 击败敌人后，攻击力提升12/15/18/21/24%，持续30秒。该效果至多叠加3层，每层的持续时间独立计算。
+- 获取: 星辉兑换
+
+
+## 黑岩长剑（Blackcliff Longsword）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Press the Advantage
-- 效果: After defeating an enemy, ATK is increased by 12/15/18/21/24% for 30s. This effect has a maximum of 3 stacks, and the duration of each stack is independent of the others.
-- 获取: Starglitter Exchange
+- 副属性: 暴击伤害
+- 被动: 乘胜追击（Press the Advantage）
+- 效果: 击败敌人后，攻击力提升12/15/18/21/24%，持续30秒。该效果至多叠加3层，每层的持续时间独立计算。
+- 获取: 星辉兑换
 
 
-## Blackcliff Pole
+## 黑岩刺枪（Blackcliff Pole）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: CRIT DMG
-- 被动: Press the Advantage
-- 效果: After defeating an enemy, ATK is increased by 12/15/18/21/24% for 30s. This effect has a maximum of 3 stacks, and the duration of each stack is independent of the others.
-- 获取: Starglitter Exchange
+- 副属性: 暴击伤害
+- 被动: 乘胜追击（Press the Advantage）
+- 效果: 击败敌人后，攻击力提升12/15/18/21/24%，持续30秒。该效果至多叠加3层，每层的持续时间独立计算。
+- 获取: 星辉兑换
 
 
-## Blackcliff Slasher
+## 黑岩斩刀（Blackcliff Slasher）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: CRIT DMG
-- 被动: Press the Advantage
-- 效果: After defeating an enemy, ATK is increased by 12/15/18/21/24% for 30s. This effect has a maximum of 3 stacks, and the duration of each stack is independent of the others.
-- 获取: Starglitter Exchange
+- 副属性: 暴击伤害
+- 被动: 乘胜追击（Press the Advantage）
+- 效果: 击败敌人后，攻击力提升12/15/18/21/24%，持续30秒。该效果至多叠加3层，每层的持续时间独立计算。
+- 获取: 星辉兑换
 
 
-## Blackcliff Warbow
+## 黑岩战弓（Blackcliff Warbow）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Press the Advantage
-- 效果: After defeating an enemy, ATK is increased by 12/15/18/21/24% for 30s. This effect has a maximum of 3 stacks, and the duration of each stack is independent of the others.
-- 获取: Starglitter Exchange
+- 副属性: 暴击伤害
+- 被动: 乘胜追击（Press the Advantage）
+- 效果: 击败敌人后，攻击力提升12/15/18/21/24%，持续30秒。该效果至多叠加3层，每层的持续时间独立计算。
+- 获取: 星辉兑换
 
 
-## Bloodtainted Greatsword
+## 沐浴龙血的剑（Bloodtainted Greatsword）
 
 - 稀有度: 3星
 - 类型: 双手剑
 - 基础攻击力: 38
-- 副属性: Elemental Mastery
-- 被动: Bane of Fire and Thunder
-- 效果: Increases DMG against enemies affected by Pyro or Electro by 12/15/18/21/24%.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 火与雷的克星（Bane of Fire and Thunder）
+- 效果: 对处于火元素或雷元素影响下的敌人造成的伤害提升12/15/18/21/24%。
+- 获取: 祈愿
 
 
-## Calamity Queller
+## 息灾（Calamity Queller）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 49
-- 副属性: ATK
-- 被动: Extinguishing Precept
-- 效果: Gain 12/15/18/21/24% All Elemental DMG Bonus. Obtain Consummation for 20s after using an Elemental Skill, causing ATK to increase by 3.2/4/4.8/5.6/6.4% per second. This ATK increase has a maximum of 6 stacks. When the character equipped with this weapon is not on the field, Consummation's ATK increase is doubled.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 灭度之法（Extinguishing Precept）
+- 效果: 获得12/15/18/21/24%全元素伤害加成。施放元素战技后获得「完聚」效果，持续20秒，每秒使攻击力提升3.2/4/4.8/5.6/6.4%，至多叠加6层。装备此武器的角色处于后台时，「完聚」的攻击力提升效果翻倍。
+- 获取: 祈愿
 
 
-## Cashflow Supervision
+## 金流监督（Cashflow Supervision）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 48
-- 副属性: CRIT Rate
-- 被动: Golden Blood-Tide
-- 效果: ATK is increased by 16/20/24/28/32%. When current HP increases or decreases, Normal Attack DMG will be increased by 16/20/24/28/32% and Charged Attack DMG will be increased by 14/17.5/21/24.5/28% for 4s. Max 3 stacks. This effect can be triggered once every 0.3s. When the wielder has 3 stacks, ATK SPD will be increased by 8/10/12/14/16%.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 金色血潮（Golden Blood-Tide）
+- 效果: 攻击力提升16/20/24/28/32%。当前生命值提升或降低时，普通攻击的伤害提升16/20/24/28/32%，重击的伤害提升14/17.5/21/24.5/28%，持续4秒。至多叠加3层，每0.3秒至多触发一次。叠加至3层时，攻击速度提升8/10/12/14/16%。
+- 获取: 祈愿
 
 
-## Cinnabar Spindle
+## 辰砂之纺锤（Cinnabar Spindle）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 41
-- 副属性: DEF
-- 被动: Spotless Heart
-- 效果: Elemental Skill DMG is increased by 40/50/60/70/80% of DEF. The effect will be triggered no more than once every 1.5s and will be cleared 0.1s after the Elemental Skill deals DMG.
-- 获取: Shadows Amidst Snowstorms Event
+- 副属性: 防御力
+- 被动: 无瑕之心（Spotless Heart）
+- 效果: 元素战技的伤害提升防御力的40/50/60/70/80%。该效果每1.5秒至多触发一次，在元素战技造成伤害0.1秒后清除。
+- 获取: 皑尘与雪影活动
 
 
-## Compound Bow
+## 钢轮弓（Compound Bow）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 41
-- 副属性: Physical DMG Bonus
-- 被动: Infusion Arrow
-- 效果: Normal Attack and Aimed Shot hits increase ATK by 4/5/6/7/8% and Normal Attack SPD by 1.2/1.5/1.8/2.1/2.4% for 6s. Max 4 stacks. Can only occur once every 0.3s.
-- 获取: Crafting
+- 副属性: 物理伤害加成
+- 被动: 注能之矢（Infusion Arrow）
+- 效果: 普通攻击和瞄准射击命中时，攻击力提升4/5/6/7/8%，普通攻击速度提升1.2/1.5/1.8/2.1/2.4%，持续6秒。至多叠加4层，每0.3秒至多触发一次。
+- 获取: 锻造
 
 
-## Cool Steel
+## 冷刃（Cool Steel）
 
 - 稀有度: 3星
 - 类型: 单手剑
 - 基础攻击力: 39
-- 副属性: ATK
-- 被动: Bane of Water and Ice
-- 效果: Increases DMG against enemies affected by Hydro or Cryo by 12/15/18/21/24%.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 水与冰的克星（Bane of Water and Ice）
+- 效果: 对处于水元素或冰元素影响下的敌人造成的伤害提升12/15/18/21/24%。
+- 获取: 祈愿
 
 
-## Crane's Echoing Call
+## 鹤鸣余音（Crane's Echoing Call）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 49
-- 副属性: ATK
-- 被动: Cloudfall Axiom
-- 效果: After the equipping character hits an opponent with a Plunging Attack, all nearby party members' Plunging Attacks will deal 28% increased DMG for 20s. When nearby party members hit opponents with Plunging Attacks, they will restore 2.5/2.75/3/3.25/3.5 Energy to the equipping character. Energy can restored this way every 0.7s. This energy regain effect can be triggered even if the equipping character is not on the field.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 云落天机（Cloudfall Axiom）
+- 效果: 装备者施放下落攻击命中敌人后，附近所有队伍成员的下落攻击造成的伤害提升28%，持续20秒。附近队伍成员的下落攻击命中敌人时，将为装备者恢复2.5/2.75/3/3.25/3.5点元素能量，每0.7秒至多通过该方式恢复一次。该能量恢复效果在装备者处于后台时也能触发。
+- 获取: 祈愿
 
 
-## Crescent Pike
+## 流月针（Crescent Pike）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: Physical DMG Bonus
-- 被动: Infusion Needle
-- 效果: After picking up an Elemental Orb/Particle, Normal and Charged Attacks deal an additional 20% ATK as DMG for 5s.
-- 获取: Crafting
+- 副属性: 物理伤害加成
+- 被动: 注能之针（Infusion Needle）
+- 效果: 获得元素微粒或元素晶球后的5秒内，普通攻击和重击额外造成20%攻击力的伤害。
+- 获取: 锻造
 
 
-## Crimson Moon's Semblance
+## 赤月之形（Crimson Moon's Semblance）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 48
-- 副属性: CRIT Rate
-- 被动: Ashen Sun's Shadow
-- 效果: Grants a Bond of Life equal to 25% of Max HP when a Charged Attack hits an opponent. This effect can be triggered up to once every 14s. In addition, when the equipping character has a Bond of Life, they gain a 12/16/20/24/28% DMG Bonus; if the value of the Bond of Life is greater than or equal to 30% of Max HP, then gain an additional 24/32/40/48/56% DMG
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 灰暗太阳的阴影（Ashen Sun's Shadow）
+- 效果: 重击命中敌人时，赋予生命值上限25%的生命之契。该效果每14秒至多触发一次。此外，装备者持有生命之契时，获得12/16/20/24/28%伤害加成；若生命之契的数值大于或等于生命值上限的30%，则额外获得24/32/40/48/56%伤害加成。
+- 获取: 祈愿
 
 
-## Dark Iron Sword
+## 暗铁剑（Dark Iron Sword）
 
 - 稀有度: 3星
 - 类型: 单手剑
 - 基础攻击力: 40
-- 副属性: Elemental Mastery
-- 被动: Overloaded
-- 效果: Upon causing an Overloaded, Superconduct, Electro-Charged, or an Electro-infused Swirl reaction, increases Base ATK by 20/25/30/35/40% for 12s.
-- 获取: Talk to Chen the Sharp
+- 副属性: 元素精通
+- 被动: 超载（Overloaded）
+- 效果: 触发超载、超导、感电或扩散反应后，基础攻击力提升20/25/30/35/40%，持续12秒。
+- 获取: 与快刀陈对话
 
 
-## Deathmatch
+## 决斗之枪（Deathmatch）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 41
-- 副属性: CRIT Rate
-- 被动: Gladiator
-- 效果: If there are at least 2 opponents nearby, ATK is increased by 16% and DEF is increased by 16%. If there are less than 2 enemies nearby, ATK is increased by 24%.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 斗士（Gladiator）
+- 效果: 周围至少有2名敌人时，攻击力提升16%，防御力提升16%。周围敌人少于2名时，攻击力提升24%。
+- 获取: 纪行
 
 
-## Debate Club
+## 以理服人（Debate Club）
 
 - 稀有度: 3星
 - 类型: 双手剑
 - 基础攻击力: 39
-- 副属性: ATK
-- 被动: Blunt Conclusion
-- 效果: After using an Elemental Skill, Normal or Charged Attacks, on hit, deal an additional 60/75/90/105/120% ATK DMG in a small area. Effect lasts 15s. DMG can only occur once every 3s.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 以理服人（Blunt Conclusion）
+- 效果: 施放元素战技后，普通攻击和重击命中时会在小范围内额外造成60/75/90/105/120%攻击力的伤害，持续15秒。该伤害每3秒至多触发一次。
+- 获取: 祈愿
 
 
-## Dialogues of the Desert Sages
+## 沙漠贤哲的对话（Dialogues of the Desert Sages）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: HP
-- 被动: Principle of Equilibrium
-- 效果: When the wielder performs healing, restore 8 Energy. This effect can be triggered once every 10s and can occur even when the character is not on the field.
-- 获取: Event: Alchemical Ascension
+- 副属性: 生命值
+- 被动: 均衡之理（Principle of Equilibrium）
+- 效果: 装备者进行治疗时，恢复8点元素能量。该效果每10秒至多触发一次，角色处于后台时也能触发。
+- 获取: 活动：炼金升华
 
 
-## Dodoco Tales
+## 嘟嘟可故事集（Dodoco Tales）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 41
-- 副属性: ATK
-- 被动: Dodoventure!
-- 效果: Normal Attack hits on opponents increase Charged Attack DMG by 16/20/24/28/32% for 6s. Charged Attack hits on opponents increase ATK by 8/10/12/14/16% for 6s.
-- 获取: Midsummer Island Adventure Event
+- 副属性: 攻击力
+- 被动: 嘟嘟可大冒险！（Dodoventure!）
+- 效果: 普通攻击命中敌人后，重击伤害提升16/20/24/28/32%，持续6秒。重击命中敌人后，攻击力提升8/10/12/14/16%，持续6秒。
+- 获取: 盛夏！海岛？大冒险！活动
 
 
-## Dragon's Bane
-
-- 稀有度: 4星
-- 类型: 长柄武器
-- 基础攻击力: 41
-- 副属性: Elemental Mastery
-- 被动: Bane of Flame and Water
-- 效果: Increases DMG against enemies affected by Hydro or Pyro by 20/24/28/32/36%.
-- 获取: Gacha
-
-
-## Dragonspine Spear
+## 匣里灭辰（Dragon's Bane）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 41
-- 副属性: Physical DMG Bonus
-- 被动: Frost Burial
-- 效果: Hitting an opponent with Normal and Charged Attacks has a 60% chance of forming and dropping an Everfrost Icicle above them, dealing 80% AoE ATK DMG. Opponents affected by Cryo are dealt 200% ATK DMG. Can only occur once every 10s.
-- 获取: Crafting
+- 副属性: 元素精通
+- 被动: 火与水的克星（Bane of Flame and Water）
+- 效果: 对处于水元素或火元素影响下的敌人造成的伤害提升20/24/28/32/36%。
+- 获取: 祈愿
 
 
-## Dull Blade
+## 龙脊长枪（Dragonspine Spear）
+
+- 稀有度: 4星
+- 类型: 长柄武器
+- 基础攻击力: 41
+- 副属性: 物理伤害加成
+- 被动: 霜葬（Frost Burial）
+- 效果: 普通攻击和重击命中敌人时，有60%的概率在其上方形成并坠落一枚寒冰之棱，造成80%攻击力的范围伤害。处于冰元素影响下的敌人受到200%攻击力的伤害。该效果每10秒至多触发一次。
+- 获取: 锻造
+
+
+## 无锋剑（Dull Blade）
 
 - 稀有度: 1星
 - 类型: 单手剑
@@ -405,316 +405,316 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Ebony Bow
+## 鸦羽弓（Ebony Bow）
 
 - 稀有度: 3星
 - 类型: 弓
 - 基础攻击力: 40
-- 副属性: ATK
-- 被动: Decimate
-- 效果: Increases DMG against mechanoid Ruin enemies by 40/50/60/70/80%.
-- 获取: Chests
+- 副属性: 攻击力
+- 被动: 肃清者（Decimate）
+- 效果: 对遗迹类机械敌人造成的伤害提升40/50/60/70/80%。
+- 获取: 宝箱
 
 
-## Elegy for the End
+## 终末嗟叹之诗（Elegy for the End）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 46
-- 副属性: Energy Recharge
-- 被动: The Parting Refrain!
-- 效果: A part of the 'Millennial Movement' that wanders amidst the winds. Increases Elemental Mastery by 60. When the Elemental Skills or Elemental Bursts of the character wielding this weapon hit opponents, that character gains a Sigil of Remembrance. This effect can be triggered once every 0.2s and can be triggered even if said character is not on the field. When you possess 4 Sigils of Remembrance, all of them will be consumed and all nearby party members will obtain the 'Millennial Movement: Farewell Song' effect for 12s. 'Millennial Movement: Farewell Song' increases Elemental Mastery by 100 and increases ATK by 20%. Once this effect is triggered, you will not gain Sigils of Remembrance for 20s. Of the many effects of the 'Millennial Movement,' buffs of the same type will not stack.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 离别之歌！（The Parting Refrain!）
+- 效果: 游风的「千年的大乐章」的一部分。元素精通提升60点。装备此武器的角色的元素战技或元素爆发命中敌人时，该角色获得一枚「追忆之符」。该效果每0.2秒可触发一次，角色处于后台时也能触发。持有4枚「追忆之符」时，将消耗所有「追忆之符」，使附近所有队伍成员获得「千年的大乐章·离别之歌」效果，持续12秒。「千年的大乐章·离别之歌」元素精通提升100点，攻击力提升20%。触发后20秒内无法再次获得「追忆之符」。同种「千年的大乐章」的多种效果不可叠加。
+- 获取: 祈愿
 
 
-## Emerald Orb
+## 翡玉法球（Emerald Orb）
 
 - 稀有度: 3星
 - 类型: 法器
 - 基础攻击力: 40
-- 副属性: Elemental Mastery
-- 被动: Rapids
-- 效果: Upon causing a Vaporize, Electro-Charged, Frozen, or a Hydro-infused Swirl reaction, increases Base ATK by 20/25/30/35/40% for 12s.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 激流（Rapids）
+- 效果: 触发蒸发、感电、冻结或扩散反应后，基础攻击力提升20/25/30/35/40%，持续12秒。
+- 获取: 祈愿
 
 
-## End of the Line
+## 竭泽（End of the Line）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Net Snapper
-- 效果: Triggers the Flowrider effect after using an Elemental Skill, dealing 80% ATK as AoE DMG upon hitting an opponent with an attack. Flowrider will be removed after 15s or after causing 3 instances of AoE DMG. Only 1 instance of AoE DMG can be caused every 2s in this way. Flowrider can be triggered once every 12s.
-- 获取: Sumeru Fishing Association
+- 副属性: 元素充能效率
+- 被动: 断流（Net Snapper）
+- 效果: 施放元素战技后触发「激流」效果，攻击命中敌人时造成80%攻击力的范围伤害。「激流」效果在15秒后或造成3次范围伤害后移除。通过该方式每2秒至多造成1次范围伤害。「激流」效果每12秒可触发一次。
+- 获取: 须弥钓鱼协会
 
 
-## Engulfing Lightning
+## 薙草之稻光（Engulfing Lightning）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 46
-- 副属性: Energy Recharge
-- 被动: Timeless Dream: Eternal Stove
-- 效果: ATK increased by 28/35/42/49/56% of Energy Recharge over the base 100%. You can gain a maximum bonus of 80/90/100/110/120% ATK. Gain 30/35/40/45/50% Energy Recharge for 12s after using an Elemental Burst.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 非时之梦·常世灶食（Timeless Dream: Eternal Stove）
+- 效果: 攻击力提升元素充能效率超出100%部分的28/35/42/49/56%，至多通过该方式提升80/90/100/110/120%攻击力。施放元素爆发后的12秒内，元素充能效率提升30/35/40/45/50%。
+- 获取: 祈愿
 
 
-## Everlasting Moonglow
+## 不灭月华（Everlasting Moonglow）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 46
-- 副属性: HP
-- 被动: Byakuya Kougetsu
-- 效果: Healing Bonus increased by 10/12.5/15/17.5/20%, Normal Attack DMG is increased by 1/1.5/2/2.5/3% of the Max HP of the character equipping this weapon. For 12s after using an Elemental Burst, Normal Attacks that hit opponents will restore 0.6 Energy. Energy can be restored this way once every 0.1s.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 白夜皓月（Byakuya Kougetsu）
+- 效果: 治疗加成提升10/12.5/15/17.5/20%，普通攻击的伤害提升装备者生命值上限的1/1.5/2/2.5/3%。施放元素爆发后的12秒内，普通攻击命中敌人时将恢复0.6点元素能量。每0.1秒至多通过该方式恢复一次元素能量。
+- 获取: 祈愿
 
 
-## Eye of Perception
+## 昭心（Eye of Perception）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 41
-- 副属性: ATK
-- 被动: Echo
-- 效果: Normal and Charged Attacks have a 50% chance to fire a Bolt of Perception, dealing 240/270/300/330/360% ATK as DMG. This bolt can bounce between enemies a maximum of 4 times. This effect can occur once every 12/11/10/9/8s.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 回响（Echo）
+- 效果: 普通攻击和重击有50%的概率发射一枚昭心法球，造成240/270/300/330/360%攻击力的伤害。该法球至多在敌人之间弹射4次。该效果每12/11/10/9/8秒可触发一次。
+- 获取: 祈愿
 
 
-## Fading Twilight
+## 落霞（Fading Twilight）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Radiance of the Deeps
-- 效果: Has three states, Evengleam, Afterglow, and Dawnblaze, which increase DMG dealt from 6%/10%/14% (R1) to 12%/20%/28% (R5) respectively. When attacks hit opponents, this weapon will switch to the next state. This weapon can change states once every 7s. The character equipping this weapon can still trigger the state switch while not on the field.
-- 获取: Event: Perilous Trail
+- 副属性: 元素充能效率
+- 被动: 深渊的光辉（Radiance of the Deeps）
+- 效果: 具有夕暮、晚霞、曙晓三种状态，分别使造成的伤害提升6%/10%/14%（精1）至12%/20%/28%（精5）。攻击命中敌人时，武器将切换至下一状态。该武器每7秒至多变换一次状态。装备该武器的角色处于后台时也能触发状态切换。
+- 获取: 活动：危途迷踪
 
 
-## Favonius Codex
+## 西风秘典（Favonius Codex）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Windfall
-- 效果: CRIT hits have a 60/70/80/90/100% chance to generate 1 Elemental Orb, which will regenerate 6 Energy for the character. Can only occur once every 12/10.5/9/7.5/6s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 顺风而行（Windfall）
+- 效果: 暴击有60/70/80/90/100%的概率产生1个元素微粒，为角色恢复6点元素能量。该效果每12/10.5/9/7.5/6秒只能触发一次。
+- 获取: 祈愿
 
 
-## Favonius Greatsword
+## 西风大剑（Favonius Greatsword）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 41
-- 副属性: Energy Recharge
-- 被动: Windfall
-- 效果: CRIT hits have a 60/70/80/90/100% chance to generate 1 Elemental Orb, which will regenerate 6 Energy for the character. Can only occur once every 12/10.5/9/7.5/6s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 顺风而行（Windfall）
+- 效果: 暴击有60/70/80/90/100%的概率产生1个元素微粒，为角色恢复6点元素能量。该效果每12/10.5/9/7.5/6秒只能触发一次。
+- 获取: 祈愿
 
 
-## Favonius Lance
+## 西风长枪（Favonius Lance）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Windfall
-- 效果: CRIT hits have a 60/70/80/90/100% chance to generate 1 Elemental Orb, which will regenerate 6 Energy for the character. Can only occur once every 12/10.5/9/7.5/6s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 顺风而行（Windfall）
+- 效果: 暴击有60/70/80/90/100%的概率产生1个元素微粒，为角色恢复6点元素能量。该效果每12/10.5/9/7.5/6秒只能触发一次。
+- 获取: 祈愿
 
 
-## Favonius Sword
+## 西风剑（Favonius Sword）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 41
-- 副属性: Energy Recharge
-- 被动: Windfall
-- 效果: CRIT hits have a 60/70/80/90/100% chance to generate 1 Elemental Orb, which will regenerate 6 Energy for the character. Can only occur once every 12/10.5/9/7.5/6s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 顺风而行（Windfall）
+- 效果: 暴击有60/70/80/90/100%的概率产生1个元素微粒，为角色恢复6点元素能量。该效果每12/10.5/9/7.5/6秒只能触发一次。
+- 获取: 祈愿
 
 
-## Favonius Warbow
+## 西风猎弓（Favonius Warbow）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 41
-- 副属性: Energy Recharge
-- 被动: Windfall
-- 效果: CRIT hits have a 60/70/80/90/100% chance to generate 1 Elemental Orb, which will regenerate 6 Energy for the character. Can only occur once every 12/10.5/9/7.5/6s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 顺风而行（Windfall）
+- 效果: 暴击有60/70/80/90/100%的概率产生1个元素微粒，为角色恢复6点元素能量。该效果每12/10.5/9/7.5/6秒只能触发一次。
+- 获取: 祈愿
 
 
-## Ferrous Shadow
+## 铁影阔剑（Ferrous Shadow）
 
 - 稀有度: 3星
 - 类型: 双手剑
 - 基础攻击力: 39
-- 副属性: HP
-- 被动: Unbending
-- 效果: When HP falls below 70/75/80/85/90%, increases Charged Attack DMG by 30/35/40/45/50%, and Charged Attacks become much harder to interrupt.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 不屈（Unbending）
+- 效果: 生命值低于70/75/80/85/90%时，重击的伤害提升30/35/40/45/50%，且重击期间更不容易被打断。
+- 获取: 祈愿
 
 
-## Festering Desire
+## 腐殖之剑（Festering Desire）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 效果: Increases Elemental Skill DMG by 16/20/24/28/32% and Elemental Skill CRIT Rate by 6/7.5/9/10.5/12%.
-- 获取: Story Quest
+- 副属性: 元素充能效率
+- 效果: 元素战技造成的伤害提升16/20/24/28/32%，元素战技的暴击率提升6/7.5/9/10.5/12%。
+- 获取: 传说任务
 
 
-## Fillet Blade
+## 吃虎鱼刀（Fillet Blade）
 
 - 稀有度: 3星
 - 类型: 单手剑
 - 基础攻击力: 39
-- 副属性: ATK
-- 被动: Gash
-- 效果: On hit, has 50% chance to deal 240/280/320/360/400% ATK DMG to a single enemy. Can only occur once every 15/14/13/12/11s.
-- 获取: Chests
+- 副属性: 攻击力
+- 被动: 斩击（Gash）
+- 效果: 攻击命中时有50%的概率对单个敌人造成240/280/320/360/400%攻击力的伤害。该效果每15/14/13/12/11秒只能触发一次。
+- 获取: 宝箱
 
 
-## Finale Of The Deep
+## 海渊终曲（Finale Of The Deep）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: An End Sublime
-- 效果: When using an Elemental Skill, ATK will be increased by 12% for 15s, and a Bond of Life worth 25% of Max HP will be granted. This effect can be triggered once every 10s. When the Bond of Life is cleared, a maximum of 150 ATK will be gained based on 2.4% of the Bond when cleared for 15s. Bond of Life: Absorbs healing for the character based on its base value, and clears after healing equal to this value is obtained.
-- 获取: BP Bounty
+- 副属性: 攻击力
+- 被动: 崇高终末（An End Sublime）
+- 效果: 施放元素战技时，攻击力提升12%，持续15秒，并赋予生命值上限25%的生命之契。该效果每10秒至多触发一次。生命之契被清除时，基于清除时生命之契数值的2.4%，至多获得150点攻击力，持续15秒。生命之契：根据其基础数值吸收角色受到的治疗，获得等同于该数值的治疗后清除。
+- 获取: 纪行
 
 
-## Fleuve Cendre Ferryman
+## 灰河渡手（Fleuve Cendre Ferryman）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Ironbone
-- 效果: Increases Elemental Skill CRIT Rate by 8%. Additionally, increases Energy Recharge by 16% for 5s after using an Elemental Skill.s
-- 获取: Fontaine Fishing Association
+- 副属性: 元素充能效率
+- 被动: 铁骨（Ironbone）
+- 效果: 元素战技的暴击率提升8%。此外，施放元素战技后的5秒内，元素充能效率提升16%。
+- 获取: 枫丹钓鱼协会
 
 
-## Flowing Purity
+## 澄亮之水（Flowing Purity）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Unfinished Masterpiece
-- 效果: When using an Elemental Skill, All Elemental DMG Bonus will be increased by 8% for 15s, and a Bond of Life worth 24% of Max HP will be granted. This effect can be triggered once every 10s. When the Bond of Life is cleared, every 1,000 HP cleared in the process will provide 2% All Elemental DMG Bonus. Up to a maximum of 12% All Elemental DMG can be gained this way. This effect lasts 15s. Bond of Life: Absorbs healing for the character based on its base value, and clears after healing equal to this value is obtained.
-- 获取: BP Bounty
+- 副属性: 攻击力
+- 被动: 未完的杰作（Unfinished Masterpiece）
+- 效果: 施放元素战技时，全元素伤害加成提升8%，持续15秒，并赋予生命值上限24%的生命之契。该效果每10秒至多触发一次。生命之契被清除时，清除过程中每清除1000点生命值，将提供2%全元素伤害加成。通过该方式至多获得12%全元素伤害加成，持续15秒。
+- 获取: 纪行
 
 
-## Forest Regalia
+## 原木刀（Forest Regalia）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Forest Sanctuary
-- 效果: After triggering Burning, Quicken, Aggravate, Spread, Bloom, Hyperbloom, or Burgeon, a Leaf of Consciousness will be created around the character for a maximum of 10s. When picked up, the Leaf will grant the character 60 Elemental Mastery for 12s. Only 1 Leaf can be generated this way every 20s. This effect can still be triggered if the character is not on the field. The Leaf of Consciousness' effect cannot stack.
-- 获取: Crafting
+- 副属性: 元素充能效率
+- 被动: 森林的庇护（Forest Sanctuary）
+- 效果: 触发燃烧、原激化、超激化、蔓激化、绽放、超绽放或烈绽放后，在角色周围产生一枚「意识之叶」，至多存在10秒。拾取后为角色提供60点元素精通，持续12秒。每20秒至多产生1枚。角色处于后台时也能触发该效果。「意识之叶」的效果不可叠加。
+- 获取: 锻造
 
 
-## Freedom-Sworn
+## 苍古自由之誓（Freedom-Sworn）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 46
-- 副属性: Elemental Mastery
-- 被动: Revolutionary Chorale
-- 效果: A part of the "Millennial Movement" that wanders amidst the winds. Increases DMG by 10%/12.5%/15%/17.5%/20%. When the character wielding this weapon triggers Elemental Reactions, they gain a Sigil of Rebellion. This effect can be triggered once every 0.5s and can be triggered even if said character is not on the field.When you possess 2 Sigils of Rebellion, all of them will be consumed and all nearby party members will obtain "Millennial Movement: Song of Resistance" for 12s. "Millennial Movement: Song of Resistance" increases Normal, Charged, and Plunging Attack DMG by 16%/20%/24%/28%/32% and increases ATK by 20%/25%/30%/35%/40%. Once this effect is triggered, you will not gain Sigils of Rebellion for 20s.Of the many effects of the "Millennial Movement," buffs of the same type will not stack.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 革命的颂歌（Revolutionary Chorale）
+- 效果: 游风的「千年的大乐章」的一部分。造成的伤害提升10/12.5/15/17.5/20%。装备此武器的角色触发元素反应后，将获得一枚「抗争之符」。该效果每0.5秒可触发一次，角色处于后台时也能触发。持有2枚「抗争之符」时，将消耗所有「抗争之符」，使附近所有队伍成员获得「千年的大乐章·抗争之歌」，持续12秒。「千年的大乐章·抗争之歌」普通攻击、重击与下落攻击的伤害提升16/20/24/28/32%，攻击力提升20/25/30/35/40%。触发后20秒内无法再次获得「抗争之符」。同种「千年的大乐章」的多种效果不可叠加。
+- 获取: 祈愿
 
 
-## Frostbearer
-
-- 稀有度: 4星
-- 类型: 法器
-- 基础攻击力: 42
-- 副属性: ATK
-- 效果: Hitting an opponent with Normal and Charged Attacks has a 60% chance of forming and dropping an Everfrost Icicle above them, dealing 80% AoE ATK DMG. Opponents affected by Cryo are dealt 200% ATK DMG. Can only occur once every 10s.
-- 获取: Crafting
-
-
-## Fruit of Fulfillment
+## 忍冬之果（Frostbearer）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Full Circle
-- 效果: Obtain the 'Wax and Wane' effect after an Elemental Reaction is triggered, gaining 24 Elemental Mastery while losing 5% ATK. For every 0.3s, 1 stack of Wax and Wane can be gained. Max 5 stacks. For every 6s that go by without an Elemental Reaction being triggered, 1 stack will be lost. This effect can be triggered even when the character is off-field.
-- 获取: Crafting
+- 副属性: 攻击力
+- 效果: 普通攻击和重击命中敌人时，有60%的概率在其上方形成并坠落一枚寒冰之棱，造成80%攻击力的范围伤害。处于冰元素影响下的敌人受到200%攻击力的伤害。该效果每10秒至多触发一次。
+- 获取: 锻造
 
 
-## Hakushin Ring
+## 盈满之实（Fruit of Fulfillment）
+
+- 稀有度: 4星
+- 类型: 法器
+- 基础攻击力: 42
+- 副属性: 元素充能效率
+- 被动: 盈亏有序（Full Circle）
+- 效果: 触发元素反应后获得「盈亏」效果，元素精通提升24点，攻击力降低5%。每0.3秒至多获得1层「盈亏」，至多叠加5层。每6秒未触发元素反应则失去1层。角色处于后台时也能触发该效果。
+- 获取: 锻造
+
+
+## 白辰之环（Hakushin Ring）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Sakura Saiguu
-- 效果: After the character equipped with this weapon triggers an Electro elemental reaction, nearby party members of an Elemental Type involved in the elemental reaction receive a 10/12.5/15/17.5/20% Elemental DMG Bonus for their element, lasting 6s. Elemental Bonuses gained in this way cannot be stacked.
-- 获取: Crafting
+- 副属性: 元素充能效率
+- 被动: 樱之斋宫（Sakura Saiguu）
+- 效果: 装备此武器的角色触发雷元素相关反应后，附近队伍中参与该元素反应的元素类型对应的角色获得10/12.5/15/17.5/20%对应元素伤害加成，持续6秒。通过该方式获得的元素伤害加成不可叠加。
+- 获取: 锻造
 
 
-## Halberd
+## 钺矛（Halberd）
 
 - 稀有度: 3星
 - 类型: 长柄武器
 - 基础攻击力: 40
-- 副属性: ATK
-- 被动: Heavy
-- 效果: Normal Attacks deal an additional 160/200/240/280/320% DMG. Can only occur once every 10s.
-- 获取: Chests
+- 副属性: 攻击力
+- 被动: 沉重（Heavy）
+- 效果: 普通攻击额外造成160/200/240/280/320%的伤害。该效果每10秒至多触发一次。
+- 获取: 宝箱
 
 
-## Hamayumi
+## 破魔之弓（Hamayumi）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 41
-- 副属性: ATK
-- 被动: Full Draw
-- 效果: Increases Normal Attack DMG by 16/20/24/28/32% and Charged Attack DMG by 12/15/18/21/24%. When the equipping character's Energy reaches 100%, this effect is increased by 100%.
-- 获取: Crafting
+- 副属性: 攻击力
+- 被动: 满弓（Full Draw）
+- 效果: 普通攻击的伤害提升16/20/24/28/32%，重击的伤害提升12/15/18/21/24%。装备该武器的角色元素能量达到100%时，该效果提升100%。
+- 获取: 锻造
 
 
-## Haran Geppaku Futsu
+## 波乱月白经津（Haran Geppaku Futsu）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 46
-- 副属性: CRIT Rate
-- 被动: Honed Flow
-- 效果: Obtain 12/15/18/21/24% All Elemental DMG Bonus. When other nearby party members use Elemental Skills, the character equipping this weapon will gain 1 Wavespike stack. Max 2 stacks. This effect can be triggered once every 0.3s. When the character equipping this weapon uses an Elemental Skill, all stacks of Wavespike will be consumed to gain Rippling Upheaval: each stack of Wavespike consumed will increase Normal Attack DMG by 20/25/30/35/40% for 8s.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 波穗（Honed Flow）
+- 效果: 获得12/15/18/21/24%全元素伤害加成。附近其他队伍成员施放元素战技时，装备此武器的角色获得1层「波穗」。至多叠加2层，每0.3秒至多触发一次。装备此武器的角色施放元素战技时，将消耗所有「波穗」获得「波乱」：每消耗1层「波穗」，普通攻击的伤害提升20/25/30/35/40%，持续8秒。
+- 获取: 祈愿
 
 
-## Harbinger of Dawn
+## 黎明神剑（Harbinger of Dawn）
 
 - 稀有度: 3星
 - 类型: 单手剑
 - 基础攻击力: 39
-- 副属性: CRIT DMG
-- 被动: Vigorous
-- 效果: When HP is above 90%, increases CRIT Rate by 14/18/22/24/28%.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 朝气蓬勃（Vigorous）
+- 效果: 生命值高于90%时，暴击率提升14/18/22/24/28%。
+- 获取: 祈愿
 
 
-## Hunter's Bow
+## 猎弓（Hunter's Bow）
 
 - 稀有度: 1星
 - 类型: 弓
@@ -722,32 +722,32 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Hunter's Path
+## 猎人之径（Hunter's Path）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: At the End of the Beast-Paths
-- 效果: Gain 12% All Elemental DMG Bonus. Obtain the Tireless Hunt effect after hitting an opponent with a Charged Attack. This effect increases Charged Attack DMG by 160% of Elemental Mastery. This effect will be removed after 12 Charged Attacks or 10s. Only 1 instance of Tireless Hunt can be gained every 12s.
-- 获取: Gacha Banner
+- 副属性: 暴击率
+- 被动: 兽径之末（At the End of the Beast-Paths）
+- 效果: 获得12%全元素伤害加成。重击命中敌人后获得「不倦狩猎」效果，该效果使重击的伤害提升元素精通的160%。该效果在12次重击或10秒后移除。每12秒至多获得1次「不倦狩猎」效果。
+- 获取: 祈愿
 
 
-## Ibis Piercer
+## 鹮穿之喙（Ibis Piercer）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Secret Wisdom's Favor
-- 效果: The character's Elemental Mastery will increase by 40/50/60/70/80 within 6s after Charged Attacks hit opponents. Max 2 stacks. This effect can triggered once every 0.5s.
-- 获取: Event: Duel! The Summoners' Summit!
+- 副属性: 攻击力
+- 被动: 秘智之恩（Secret Wisdom's Favor）
+- 效果: 重击命中敌人后的6秒内，角色的元素精通提升40/50/60/70/80点。至多叠加2层，每0.5秒至多触发一次。
+- 获取: 活动：决斗！召唤师巅峰！
 
 
-## Iron Point
+## 铁尖枪（Iron Point）
 
 - 稀有度: 2星
 - 类型: 长柄武器
@@ -755,307 +755,307 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Iron Sting
-
-- 稀有度: 4星
-- 类型: 单手剑
-- 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Infusion Stinger
-- 效果: Dealing Elemental DMG increases all DMG by 6% for 6s. Max 2 stacks. Can only occur once every 1s.
-- 获取: Crafting
-
-
-## Jadefall's Splendor
-
-- 稀有度: 5星
-- 类型: 法器
-- 基础攻击力: 46
-- 副属性: HP
-- 被动: Primordial Jade Regalia
-- 效果: For 3s after using an Elemental Burst or creating a shield, the equipping character can gain the Primordial Jade Regalia effect: Restore 4.5/5/5.5/6/6.5 Energy every 2.5s, and gain 0.3/0.5/0.7/0.9/1.1% Elemental DMG Bonus for their corresponding Elemental Type for every 1,000 Max HP they possess, up to 12/20/28/36/44%. Primordial Jade Regalia will still take effect even if the equipping character is not on the field.
-- 获取: Gacha
-
-
-## Kagotsurube Isshin
+## 铁蜂刺（Iron Sting）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Isshin Art Clarity
-- 效果: When a Normal, Charged, or Plunging Attack hits an opponent, it will whip up a Hewing Gale, dealing AoE DMG equal to 180% of ATK and increasing ATK by 15% for 8s. This effect can be triggered once every 8s.
-- 获取: Quest: Ere the End, a Glance Back
+- 副属性: 元素精通
+- 被动: 注能之刺（Infusion Stinger）
+- 效果: 造成元素伤害后，所有伤害提升6%，持续6秒。至多叠加2层，每1秒至多触发一次。
+- 获取: 锻造
 
 
-## Kagura's Verity
+## 碧落之珑（Jadefall's Splendor）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 46
-- 副属性: CRIT DMG
-- 被动: Kagura Dance of the Sacred Sakura
-- 效果: Gains the Kagura Dance effect when using an Elemental Skill, causing the Elemental Skill DMG of the character wielding this weapon to increase by 12/15/18/21/24% for 16s. Max 3 stacks. This character will gain 12/15/18/21/24% All Elemental DMG Bonus when they possess 3 stacks.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 碧玉之宝（Primordial Jade Regalia）
+- 效果: 施放元素爆发或产生护盾后的3秒内，装备者可获得「碧玉之宝」效果：每2.5秒恢复4.5/5/5.5/6/6.5点元素能量，并基于每1000点生命值上限获得0.3/0.5/0.7/0.9/1.1%对应元素伤害加成，至多提升12/20/28/36/44%。「碧玉之宝」效果在装备者处于后台时也能生效。
+- 获取: 祈愿
 
 
-## Katsuragikiri Nagamasa
+## 笼钓瓶一心（Kagotsurube Isshin）
+
+- 稀有度: 4星
+- 类型: 单手剑
+- 基础攻击力: 42
+- 副属性: 攻击力
+- 被动: 一心传之理（Isshin Art Clarity）
+- 效果: 普通攻击、重击或下落攻击命中敌人时，将掀起一阵烈风，造成180%攻击力的范围伤害，攻击力提升15%，持续8秒。该效果每8秒至多触发一次。
+- 获取: 任务：终幕之前，回眸一瞥
+
+
+## 神乐之真意（Kagura's Verity）
+
+- 稀有度: 5星
+- 类型: 法器
+- 基础攻击力: 46
+- 副属性: 暴击伤害
+- 被动: 神樱神乐舞（Kagura Dance of the Sacred Sakura）
+- 效果: 施放元素战技时获得「神乐舞」效果，使装备此武器的角色元素战技的伤害提升12/15/18/21/24%，持续16秒。至多叠加3层。持有3层时，该角色获得12/15/18/21/24%全元素伤害加成。
+- 获取: 祈愿
+
+
+## 桂木斩长正（Katsuragikiri Nagamasa）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Samurai Conduct
-- 效果: Increases Elemental Skill DMG by 6/7.5/9/10.5/12%. After Elemental Skill hits an opponent, the character loses 3 Energy but regenerates 3/3.5/4/4.5/5 Energy every 2s for the next 6s. This effect can occur once every 10s. Can be triggered even when the character is not on the field.
-- 获取: Crafting
+- 副属性: 元素充能效率
+- 被动: 武士道（Samurai Conduct）
+- 效果: 元素战技的伤害提升6/7.5/9/10.5/12%。元素战技命中敌人后，角色损失3点元素能量，但之后的6秒内每2秒恢复3/3.5/4/4.5/5点元素能量。该效果每10秒至多触发一次，角色处于后台时也能触发。
+- 获取: 锻造
 
 
-## Key of Khaj-Nisut
+## 圣显之钥（Key of Khaj-Nisut）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: HP
-- 被动: Sunken Song of the Sands
-- 效果: HP increased by 20%. When an Elemental Skill hits opponents, you gain the Grand Hymn effect for 20s. This effect increases the equipping character's Elemental Mastery by 0.12% of their Max HP. This effect can trigger once every 0.3s. Max 3 stacks. When this effect gains 3 stacks, or when the third stack's duration is refreshed, the Elemental Mastery of all nearby party members will be increased by 0.2% of the equipping character's max HP for 20s.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 沉沙之歌（Sunken Song of the Sands）
+- 效果: 生命值提升20%。元素战技命中敌人后获得「宏大颂歌」效果，持续20秒。该效果使装备者的元素精通提升其生命值上限的0.12%。每0.3秒至多触发一次，至多叠加3层。获得3层或刷新第3层持续时间时，附近所有队伍成员的元素精通提升装备者生命值上限的0.2%，持续20秒。
+- 获取: 祈愿
 
 
-## King's Squire
+## 王下近侍（King's Squire）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 41
-- 副属性: ATK
-- 被动: Labyrinth Lord's Instruction
-- 效果: Obtain the Teachings of the Forest effect when unleashing Elemental Skills and Bursts, increasing Elemental Mastery by 60 for 12s. This effect will be removed when switching characters. When the Teachings of the Forest effect ends or is removed, it will deal 100% of ATK as DMG to 1 nearby opponent. The Teachings of the Forest effect can be triggered once every 20s.
-- 获取: Crafting
+- 副属性: 攻击力
+- 被动: 迷宫领主的教导（Labyrinth Lord's Instruction）
+- 效果: 施放元素战技和元素爆发时获得「森林的教诲」效果，元素精通提升60点，持续12秒。切换角色时该效果移除。「森林的教诲」效果结束或被移除时，对附近1名敌人造成100%攻击力的伤害。「森林的教诲」效果每20秒可触发一次。
+- 获取: 锻造
 
 
-## Kitain Cross Spear
+## 喜多院十文字（Kitain Cross Spear）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: Elemental Mastery
-- 被动: Samurai Conduct
-- 效果: Increases Elemental Skill DMG by 6/7.5/9/10.5/12%. After Elemental Skill hits an opponent, the character loses 3 Energy but regenerates 3/3.5/4/4.5/5 Energy every 2s for the next 6s. This effect can occur once every 10s. Can be triggered even when the character is not on the field.
-- 获取: Crafting
+- 副属性: 元素精通
+- 被动: 武士道（Samurai Conduct）
+- 效果: 元素战技的伤害提升6/7.5/9/10.5/12%。元素战技命中敌人后，角色损失3点元素能量，但之后的6秒内每2秒恢复3/3.5/4/4.5/5点元素能量。该效果每10秒至多触发一次，角色处于后台时也能触发。
+- 获取: 锻造
 
 
-## Light of Foliar Incision
+## 裁断萃光（Light of Foliar Incision）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Whitemoon Bristle
-- 效果: CRIT Rate is increased by 4%. After Normal Attacks deal Elemental DMG, the Foliar Incision effect will be obtained, increasing DMG dealt by Normal Attacks and Elemental Skills by 120% of Elemental Mastery.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 白月的锋芒（Whitemoon Bristle）
+- 效果: 暴击率提升4%。普通攻击造成元素伤害后，获得「裁叶」效果，普通攻击和元素战技造成的伤害提升元素精通的120%。
+- 获取: 祈愿
 
 
-## Lion's Roar
+## 匣里龙吟（Lion's Roar）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Bane of Fire and Thunder
-- 效果: Increases DMG against enemies affected by Pyro or Electro by 20/24/28/32/36%.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 火与雷的克星（Bane of Fire and Thunder）
+- 效果: 对处于火元素或雷元素影响下的敌人造成的伤害提升20/24/28/32/36%。
+- 获取: 祈愿
 
 
-## Lithic Blade
+## 千岩古剑（Lithic Blade）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 41
-- 副属性: CRIT DMG
-- 被动: Lithic Axiom - Unity
-- 效果: For every character in the party who hails from Liyue, the character who equips this weapon gains 6/7/8/9/10% ATK increase and 2/3/4/5/6% CRIT Rate increase.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 千岩诀·同心（Lithic Axiom - Unity）
+- 效果: 队伍中每有一位璃月角色，装备该武器的角色攻击力提升6/7/8/9/10%，暴击率提升2/3/4/5/6%。
+- 获取: 祈愿
 
 
-## Lithic Spear
+## 千岩长枪（Lithic Spear）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Lithic Axiom - Unity
-- 效果: For every character in the party who hails from Liyue, the character who equips this weapon gains 7/8/9/10/11% ATK increase and a 3/4/5/6/7% CRIT Rate increase. This effect stacks up to 4 times.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 千岩诀·同心（Lithic Axiom - Unity）
+- 效果: 队伍中每有一位璃月角色，装备该武器的角色攻击力提升7/8/9/10/11%，暴击率提升3/4/5/6/7%。该效果至多叠加4层。
+- 获取: 祈愿
 
 
-## Lost Prayer to the Sacred Winds
+## 四风原典（Lost Prayer to the Sacred Winds）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: Boundless Blessing
-- 效果: Increases Movement SPD by 10%. When in battle, earn a 6/8/10/12/14% Elemental DMG Bonus every 4s. Max 4 stacks. Lasts until the character falls or leaves combat.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 无际之风的祝福（Boundless Blessing）
+- 效果: 移动速度提升10%。在场上每4秒获得6/8/10/12/14%元素伤害加成。至多叠加4层，持续至角色倒下或退出战斗。
+- 获取: 祈愿
 
 
-## Lumidouce Elegy
+## 柔灯挽歌（Lumidouce Elegy）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 46
-- 副属性: CRIT Rate
-- 被动: Bright Dawn Overture
-- 效果: ATK increased by 15%. After the equipping character triggers Burning on an opponent or deals Dendro DMG to Burning opponents, the DMG dealt is increased by 18%. This effect lasts for 8s, max 2 stacks. When 2 stacks are reached or when the duration is refreshed at 2 stacks, restore 12 Energy. Energy can be restored this way once every 12s. The 2 aforementioned effects can be triggered even when the character is off-field.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 黎明序曲（Bright Dawn Overture）
+- 效果: 攻击力提升15%。装备者对敌人触发燃烧反应或对燃烧状态的敌人造成草元素伤害后，造成的伤害提升18%，持续8秒，至多叠加2层。达到2层或在2层时刷新持续时间时，恢复12点元素能量。每12秒至多通过该方式恢复一次。上述两种效果在角色处于后台时也能触发。
+- 获取: 祈愿
 
 
-## Luxurious Sea-Lord
+## 衔珠海皇（Luxurious Sea-Lord）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 41
-- 副属性: ATK
-- 被动: Oceanic Victory
-- 效果: Increases Elemental Burst DMG by 12/15/18/21/24%. When Elemental Burst hits opponents, there is a 100% chance of summoning a huge onrush of tuna that charges and deals 100/125/150/175/200% ATK as AoE DMG. This effect can occur once every 15s.
-- 获取: Moonlight Merriment Event
+- 副属性: 攻击力
+- 被动: 海洋之胜（Oceanic Victory）
+- 效果: 元素爆发的伤害提升12/15/18/21/24%。元素爆发命中敌人时，有100%的概率召唤一大波鲔鱼冲击，造成100/125/150/175/200%攻击力的范围伤害。该效果每15秒至多触发一次。
+- 获取: 韶光抚月活动
 
 
-## Magic Guide
+## 魔导绪论（Magic Guide）
 
 - 稀有度: 3星
 - 类型: 法器
 - 基础攻击力: 38
-- 副属性: Elemental Mastery
-- 被动: Bane of Storm and Tide
-- 效果: Increases DMG against enemies affected by Hydro or Electro by 12/15/18/21/24%.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 风与潮的克星（Bane of Storm and Tide）
+- 效果: 对处于水元素或雷元素影响下的敌人造成的伤害提升12/15/18/21/24%。
+- 获取: 祈愿
 
 
-## Mailed Flower
+## 玛瑙如花（Mailed Flower）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: Elemental Mastery
-- 被动: Whispers of Wind and Flower
-- 效果: Within 8s after the character's Elemental Skill hits an opponent or the character triggers an Elemental Reaction, their ATK and Elemental Mastery will be increased by 12% and 48 respectively.
-- 获取: Windblume's Breath Event
+- 副属性: 元素精通
+- 被动: 风与花的轻语（Whispers of Wind and Flower）
+- 效果: 角色的元素战技命中敌人或触发元素反应后的8秒内，攻击力提升12%，元素精通提升48点。
+- 获取: 风花节活动
 
 
-## Makhaira Aquamarine
+## 玛海璃的水色（Makhaira Aquamarine）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Desert Pavilion
-- 效果: The following effect will trigger every 10s: The equipping character will gain 24% of their Elemental Mastery as bonus ATK for 12s, with nearby party members gaining 30% of this buff for the same duration. Multiple instances of this weapon can allow this buff to stack. This effect will still trigger even if the character is not on the field.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 沙漠殿堂（Desert Pavilion）
+- 效果: 每10秒触发一次以下效果：装备者获得相当于元素精通24%的攻击力加成，持续12秒，附近的队伍成员获得该效果30%的加成，持续时间相同。多把同类武器的效果可以叠加。角色不在场上时也能触发该效果。
+- 获取: 祈愿
 
 
-## Mappa Mare
+## 万国诸海图谱（Mappa Mare）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: Elemental Mastery
-- 被动: Infusion Scroll
-- 效果: Triggering an Elemental reaction grants a 8/10/12/14/16% Elemental DMG Bonus for 10s. Max 2 stacks.
-- 获取: Crafting
+- 副属性: 元素精通
+- 被动: 注能之卷（Infusion Scroll）
+- 效果: 触发元素反应后获得8/10/12/14/16%元素伤害加成，持续10秒。最多叠加2层。
+- 获取: 锻造
 
 
-## Memory of Dust
+## 尘世之锁（Memory of Dust）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 46
-- 副属性: ATK
-- 被动: Golden Majesty
-- 效果: Increase Shield Strength by 20/25/30/35/40%. Scoring hits on opponents increases ATK by 4/5/6/7/8% for 8s. Max 5 stacks. Can only occur once every 0.3s. While protected by a shield, this ATK increase effect is increased by 100%.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 金璋皇极（Golden Majesty）
+- 效果: 护盾强效提升20/25/30/35/40%。攻击命中敌人后，攻击力提升4/5/6/7/8%，持续8秒。最多叠加5层。每0.3秒只能触发一次。处于护盾庇护下时，攻击力提升效果额外提高100%。
+- 获取: 祈愿
 
 
-## Messenger
+## 信使（Messenger）
 
 - 稀有度: 3星
 - 类型: 弓
 - 基础攻击力: 40
-- 副属性: CRIT DMG
-- 被动: Archer's Message
-- 效果: Aimed Shot hits on weak spots deal an additional 100/125/150/175/200% ATK DMG as CRIT DMG. Can only occur once every 10s.
-- 获取: Chest
+- 副属性: 暴击伤害
+- 被动: 弓手的信函（Archer's Message）
+- 效果: 瞄准射击命中弱点时，额外造成100/125/150/175/200%攻击力的暴击伤害。每10秒只能触发一次。
+- 获取: 宝箱
 
 
-## Missive Windspear
+## 风信之锋（Missive Windspear）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: The Wind Unattained
-- 效果: Within 10s after an Elemental Reaction is triggered, ATK is increased by 12/15/18/21/24% and Elemental Mastery is increased by 48/60/72/84/96.
-- 获取: Event: Of Ballads and Brews
+- 副属性: 攻击力
+- 被动: 未竟之风（The Wind Unattained）
+- 效果: 触发元素反应后的10秒内，攻击力提升12/15/18/21/24%，元素精通提升48/60/72/84/96点。
+- 获取: 活动：诗与美酒
 
 
-## Mistsplitter Reforged
+## 雾切之回光（Mistsplitter Reforged）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 48
-- 副属性: CRIT DMG
-- 被动: Mistsplitter's Edge
-- 效果: Gain a 12% Elemental DMG Bonus for every element and receive the might of Mistsplitter's Emblem. At stack levels 1/2/3, Mistsplitter's Emblem provides a 8/16/28% Elemental DMG Bonus for the character's Elemental Type. The character will obtain 1 stack of Mistsplitter's Emblem in each of the following scenarios: Normal Attack deals Elemental DMG (stack lasts 5s), casting Elemental Burst (stack lasts 10s); Energy is less than 100% (stack disappears when Energy is full). Each stack's duration is calculated independently.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 雾切之刃（Mistsplitter's Edge）
+- 效果: 获得所有元素12%元素伤害加成，并获得雾切之印的威能。在1/2/3层雾切之印时，为角色的元素类型提供8/16/28%元素伤害加成。在以下情况下各获得1层雾切之印：普通攻击造成元素伤害（持续5秒），施放元素爆发（持续10秒）；能量低于100%（充能满时消失）。每层持续时间独立计算。
+- 获取: 祈愿
 
 
-## Mitternachts Waltz
+## 暗巷猎手（Mitternachts Waltz）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: Physical DMG Bonus
-- 被动: Evernight Duet
-- 效果: Normal Attack hits on opponents increase Elemental Skill DMG by 20/25/30/35/40% for 5s. Elemental Skill hits on opponents increase Normal Attack DMG by 20/25/30/35/40% for 5s.
-- 获取: Gacha
+- 副属性: 物理伤害加成
+- 被动: 永夜的二重奏（Evernight Duet）
+- 效果: 普通攻击命中敌人后，元素战技伤害提升20/25/30/35/40%，持续5秒。元素战技命中敌人后，普通攻击伤害提升20/25/30/35/40%，持续5秒。
+- 获取: 祈愿
 
 
-## Moonpiercer
+## 贯月之刺（Moonpiercer）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: Elemental Mastery
-- 被动: Stillwood Moonshadow
-- 效果: After triggering Burning, Quicken, Aggravate, Spread, Bloom, Hyperbloom, or Burgeon, a Leaf of Revival will be created around the character for a maximum of 10s. When picked up, the Leaf will grant the character 16% ATK for 12s. Only 1 Leaf can be generated this way every 20s. This effect can still be triggered if the character is not on the field.
-- 获取: Crafting
+- 副属性: 元素精通
+- 被动: 静谧林月影（Stillwood Moonshadow）
+- 效果: 触发燃烧、原激化、超激化、蔓激化、绽放、超绽放或烈绽放后，在角色周围产生一片复苏之叶，最多持续10秒。拾取后角色攻击力提升16%，持续12秒。每20秒只能产生1片复苏之叶。角色不在场上时也能触发该效果。
+- 获取: 锻造
 
 
-## Mouun's Moon
+## 望月（Mouun's Moon）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Watatsumi Wavewalker
-- 效果: For every point of the entire party's combined maximum Energy capacity, the Elemental Burst DMG of the character equipping this weapon is increased by 0.12/0.15/0.18/0.21/0.24%. A maximum of 40/50/60/70/80% increased Elemental Burst DMG can be achieved this way.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 海祇浪船（Watatsumi Wavewalker）
+- 效果: 队伍中所有角色的元素能量上限总和每有1点，装备者的元素爆发伤害提升0.12/0.15/0.18/0.21/0.24%。至多通过这种方式提升40/50/60/70/80%元素爆发伤害。
+- 获取: 祈愿
 
 
-## Oathsworn Eye
+## 誓约之眼（Oathsworn Eye）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: People of the Faltering Light
-- 效果: Increases Energy Recharge by 24/30/36/42/48% for 10s after using an Elemental Skill.
-- 获取: Three Realms Gateway Offering Event
+- 副属性: 攻击力
+- 被动: 微光之民（People of the Faltering Light）
+- 效果: 使用元素战技后的10秒内，元素充能效率提升24/30/36/42/48%。
+- 获取: 三界路飨祭活动
 
 
-## Old Merc's Pal
+## 老兵的伙伴（Old Merc's Pal）
 
 - 稀有度: 2星
 - 类型: 双手剑
@@ -1063,21 +1063,21 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Otherworldly Story
+## 异世行记（Otherworldly Story）
 
 - 稀有度: 3星
 - 类型: 法器
 - 基础攻击力: 39
-- 副属性: Energy Recharge
-- 被动: Energy Shower
-- 效果: Each Elemental Orb or Particle collected restores 1/1.25/1.5/1.75/2% HP.
-- 获取: Chests
+- 副属性: 元素充能效率
+- 被动: 能量沐浴（Energy Shower）
+- 效果: 每获取一个元素晶球或元素微粒，恢复1/1.25/1.5/1.75/2%生命值。
+- 获取: 宝箱
 
 
-## Pocket Grimoire
+## 口袋魔导书（Pocket Grimoire）
 
 - 稀有度: 2星
 - 类型: 法器
@@ -1085,373 +1085,373 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Polar Star
+## 冬极白星（Polar Star）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 46
-- 副属性: CRIT Rate
-- 被动: Daylight's Augury
-- 效果: Elemental Skill and Elemental Burst DMG increased by 12/15/18/21/24%. After a Normal Attack, Charged Attack, Elemental Skill or Elemental Burst hits an opponent, 1 stack of Ashen Nightstar will be gained for 12s. When 1/2/3/4 stacks of Ashen Nightstar are present, ATK is increased by (10/12.5/15/17.5/20)/(20/25/30/35/40)/(30/37.5/45/52.5/60)/(48/60/72/84/96)%. The stack of Ashen Nightstar created by the Normal Attack, Charged Attack, Elemental Skill or Elemental Burst will be counted independently of the others.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 白昼的预言（Daylight's Augury）
+- 效果: 元素战技和元素爆发伤害提升12/15/18/21/24%。普通攻击、重击、元素战技或元素爆发命中敌人后，获得1层灰暗寒星效果，持续12秒。在1/2/3/4层灰暗寒星时，攻击力提升(10/12.5/15/17.5/20)/(20/25/30/35/40)/(30/37.5/45/52.5/60)/(48/60/72/84/96)%。由普通攻击、重击、元素战技或元素爆发各自产生的灰暗寒星层数独立计算。
+- 获取: 祈愿
 
 
-## Portable Power Saw
+## 便携动力锯（Portable Power Saw）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 41
-- 副属性: HP
-- 被动: Sea Shanty
-- 效果: When the wielder is healed or heals others, they will gain a Stoic's Symbol that lasts 30s, up to a maximum of 3 Symbols. When using their Elemental Skill or Burst, all Symbols will be consumed and the Roused effect will be granted for 10s. For each Symbol consumed, gain 40/50/60/70/80 Elemental Mastery, and 2s after the effect occurs, 2/2.5/3/3.5/4 Energy per Symbol consumed will be restored for said character. The Roused effect can be triggered once every 15s, and Symbols can be gained even when the character is not on the field.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 海之号子（Sea Shanty）
+- 效果: 装备者被治疗或治疗他人时，获得一枚坚忍符印，持续30秒，最多叠加3枚。施放元素战技或元素爆发时，消耗所有符印，获得振奋效果，持续10秒。每消耗一枚符印，获得40/50/60/70/80点元素精通，效果触发2秒后，为该角色恢复每枚消耗的符印对应2/2.5/3/3.5/4点元素能量。振奋效果每15秒只能触发一次，角色不在场上时也能获得符印。
+- 获取: 祈愿
 
 
-## Predator
+## 掠食者（Predator）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Strong Strike
-- 效果: This weapon's effect is only applied on the following platform(s):'PlayStation Network' Dealing Cryo DMG to opponents increases this character's Normal and Charged Attack DMG by 10% for 6s. This effect can have a maximum of 2 stacks. Additionally, when Aloy equips Predator, ATK is increased by 66.
-- 获取: Given via the Mail on PS4/PS5 between Version 2.1–2.2, obtainable on PC/Mobile via cross save
+- 副属性: 攻击力
+- 被动: 强力一击（Strong Strike）
+- 效果: 此武器的效果仅在以下平台生效：PlayStation Network。对敌人造成冰元素伤害后，该角色的普通攻击与重击伤害提升10%，持续6秒。该效果最多叠加2层。此外，当埃洛伊装备掠食者时，攻击力提升66点。
+- 获取: 在2.1–2.2版本期间通过PS4/PS5邮件发放，可通过跨平台存档在PC/移动端获取
 
 
-## Primordial Jade Cutter
+## 磐岩结绿（Primordial Jade Cutter）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: Protector's Virtue
-- 效果: HP increased by 20%/25%/30%/35%/40%. Additionally, provides an ATK Bonus based on 1.2%/1.5%/1.8%/2.1%/2.4% of the wielder's Max HP.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 护主的美德（Protector's Virtue）
+- 效果: 生命值提升20/25/30/35/40%。此外，基于装备者生命值上限的1.2/1.5/1.8/2.1/2.4%获得攻击力加成。
+- 获取: 祈愿
 
 
-## Primordial Jade Winged-Spear
+## 和璞鸢（Primordial Jade Winged-Spear）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 48
-- 副属性: CRIT Rate
-- 被动: Eagle Spear of Justice
-- 效果: On hit, increases ATK by 3.2/3.9/4.6/5.3/6% for 6s. Max 7 stacks. Can only occur once every 0.3s. Full stacks increase Skill DMG by 12/16/20/24/28%.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 正义之鹰枪（Eagle Spear of Justice）
+- 效果: 命中后，攻击力提升3.2/3.9/4.6/5.3/6%，持续6秒。最多叠加7层。每0.3秒只能触发一次。满层时元素战技伤害提升12/16/20/24/28%。
+- 获取: 祈愿
 
 
-## Prospector's Drill
+## 勘探者钻头（Prospector's Drill）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Masons' Ditty
-- 效果: When the wielder is healed or heals others, they will gain a Unity's Symbol that lasts 30s, up to a maximum of 3 Symbols. When using their Elemental Skill or Burst, all Symbols will be consumed and the Struggle effect will be granted for 10s. For each Symbol consumed, gain 3/4/5/6/7% ATK and 7/8.5/10/11.5/13% All Elemental DMG Bonus. The Struggle effect can be triggered once every 15s, and Symbols can be gained even when the character is not on the field.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 石匠之歌（Masons' Ditty）
+- 效果: 装备者被治疗或治疗他人时，获得一枚团结符印，持续30秒，最多叠加3枚。施放元素战技或元素爆发时，消耗所有符印，获得奋进效果，持续10秒。每消耗一枚符印，攻击力提升3/4/5/6/7%，全元素伤害加成提升7/8.5/10/11.5/13%。奋进效果每15秒只能触发一次，角色不在场上时也能获得符印。
+- 获取: 祈愿
 
 
-## Prototype Amber
+## 试作金珀（Prototype Amber）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: HP
-- 被动: Gilding
-- 效果: Using an Elemental Burst regenerates 4 Energy every 2s for 6s. All party members will regenerate 4% HP every 2s for this duration.
-- 获取: Crafting
+- 副属性: 生命值
+- 被动: 镀金（Gilding）
+- 效果: 施放元素爆发后，每2秒恢复4点元素能量，持续6秒。队伍中所有角色在此期间每2秒恢复4%生命值。
+- 获取: 锻造
 
 
-## Prototype Archaic
+## 试作古华（Prototype Archaic）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Crush
-- 效果: On hit, Normal or Charged Attacks have a 50% chance to deal an additional 240/300/360/420/480% ATK DMG to enemies within a small radius. Can only occur once every 15s.
-- 获取: Crafting
+- 副属性: 攻击力
+- 被动: 粉碎（Crush）
+- 效果: 命中时，普通攻击或重击有50%的概率对小范围内的敌人造成240/300/360/420/480%攻击力的额外伤害。每15秒只能触发一次。
+- 获取: 锻造
 
 
-## Prototype Crescent
+## 试作澹月（Prototype Crescent）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Unreturning
-- 效果: Aimed Shot hits on weak points increase Movement SPD by 10% and ATK by 6% for 10s.
-- 获取: Crafting
+- 副属性: 攻击力
+- 被动: 不归（Unreturning）
+- 效果: 瞄准射击命中弱点后，移动速度提升10%，攻击力提升6%，持续10秒。
+- 获取: 锻造
 
 
-## Prototype Starglitter
+## 试作星镰（Prototype Starglitter）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Magic Affinity
-- 效果: After using an Elemental Skill, increases Normal and Charged Attack DMG by 8% for 12s. Max 2 stacks.
-- 获取: Crafting
+- 副属性: 元素充能效率
+- 被动: 魔法亲和（Magic Affinity）
+- 效果: 使用元素战技后，普通攻击与重击伤害提升8%，持续12秒。最多叠加2层。
+- 获取: 锻造
 
 
-## Prototype Amber
+## 试作金珀（Prototype Amber）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: HP
-- 被动: Gilding
-- 效果: Using an Elemental Burst regenerates 4/4.5/5/5.5/6 Energy every 2s for 6s. Additionally, all party members will regenerate 4/4.5/5/5.5/6% HP every 2s for this duration.
-- 获取: Crafting
+- 副属性: 生命值
+- 被动: 镀金（Gilding）
+- 效果: 施放元素爆发后，每2秒恢复4/4.5/5/5.5/6点元素能量，持续6秒。队伍中所有角色在此期间每2秒恢复4/4.5/5/5.5/6%生命值。
+- 获取: 锻造
 
 
-## Prototype Rancour
+## 试作斩岩（Prototype Rancour）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: Physical DMG Bonus
-- 被动: Smashed Stone
-- 效果: On hit, Normal or Charged Attacks increase Base ATK and DEF by 4/4.5/5/5.5/6% for 6s. Max 4 stacks. Can only occur once every 0.3s.
-- 获取: Crafting
+- 副属性: 物理伤害加成
+- 被动: 碎石（Smashed Stone）
+- 效果: 命中时，普通攻击或重击使基础攻击力与防御力提升4/4.5/5/5.5/6%，持续6秒。最多叠加4层。每0.3秒只能触发一次。
+- 获取: 锻造
 
 
-## Prototype Starglitter
+## 试作星镰（Prototype Starglitter）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Magic Affinity
-- 效果: After using an Elemental Skill, increases Normal and Charged Attack DMG by 8% for 12s. Max 2 stacks.
-- 获取: forging
+- 副属性: 元素充能效率
+- 被动: 魔法亲和（Magic Affinity）
+- 效果: 使用元素战技后，普通攻击与重击伤害提升8%，持续12秒。最多叠加2层。
+- 获取: 锻造
 
 
-## Quartz
+## 石英（Quartz）
 
 - 稀有度: 3星
 - 类型: 双手剑
 - 基础攻击力: 40
-- 副属性: Elemental Mastery
-- 被动: Residual Heat
-- 效果: Upon causing an Overloaded, Melt, Burning, Vaporize, or a Pyro-infused Swirl reaction, increases Base ATK by 20/25/30/35/40% for 12s.
-- 获取: Chests
+- 副属性: 元素精通
+- 被动: 余热（Residual Heat）
+- 效果: 触发超载、融化、燃烧、蒸发或火元素扩散反应后，基础攻击力提升20/25/30/35/40%，持续12秒。
+- 获取: 宝箱
 
 
-## Rainslasher
+## 雨裁（Rainslasher）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Bane of Storm and Tide
-- 效果: Increases DMG against enemies affected by Hydro or Electro by 20/25/30/35/40%.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 风与潮的克星（Bane of Storm and Tide）
+- 效果: 对处于水元素或雷元素影响下的敌人造成的伤害提升20/25/30/35/40%。
+- 获取: 祈愿
 
 
-## Range Gauge
+## 测距规（Range Gauge）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Masons' Ditty
-- 效果: When the wielder is healed or heals others, they will gain a Unity's Symbol that lasts 30s, up to a maximum of 3 Symbols. When using their Elemental Skill or Burst, all Symbols will be consumed and the Struggle effect will be granted for 10s. For each Symbol consumed, gain 3/4/5/6/7% ATK and 7/8.5/10/11.5/% All Elemental DMG Bonus. The Struggle effect can be triggered once every 15s, and Symbols can be gained even when the character is not on the field.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 石匠之歌（Masons' Ditty）
+- 效果: 装备者被治疗或治疗他人时，获得一枚团结符印，持续30秒，最多叠加3枚。施放元素战技或元素爆发时，消耗所有符印，获得奋进效果，持续10秒。每消耗一枚符印，攻击力提升3/4/5/6/7%，全元素伤害加成提升7/8.5/10/11.5/13%。奋进效果每15秒只能触发一次，角色不在场上时也能获得符印。
+- 获取: 祈愿
 
 
-## Raven Bow
+## 鸦羽弓（Raven Bow）
 
 - 稀有度: 3星
 - 类型: 弓
 - 基础攻击力: 40
-- 副属性: Elemental Mastery
-- 被动: Bane of Flame and Water
-- 效果: Increases DMG against enemies affected by Hydro or Pyro by 12/15/18/21/24%.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 水与火的克星（Bane of Flame and Water）
+- 效果: 对处于水元素或火元素影响下的敌人造成的伤害提升12/15/18/21/24%。
+- 获取: 祈愿
 
 
-## Recurve Bow
+## 反曲弓（Recurve Bow）
 
 - 稀有度: 3星
 - 类型: 弓
 - 基础攻击力: 38
-- 副属性: HP
-- 被动: Cull the Weak
-- 效果: Defeating an opponent restores 8/10/12/14/16% HP.
-- 获取: Chest
+- 副属性: 生命值
+- 被动: 弱者克星（Cull the Weak）
+- 效果: 击败敌人后恢复8/10/12/14/16%生命值。
+- 获取: 宝箱
 
 
-## Redhorn Stonethresher
+## 赤角石溃杵（Redhorn Stonethresher）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Gokadaiou Otogibanashi
-- 效果: DEF is increased by 28/35/42/49/56%. Normal and Charged Attack DMG is increased by 40/50/60/70/80% of DEF.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 御伽大王御伽话（Gokadaiou Otogibanashi）
+- 效果: 防御力提升28/35/42/49/56%。普通攻击与重击的伤害提升，提升值相当于防御力的40/50/60/70/80%。
+- 获取: 祈愿
 
 
-## Rightful Reward
+## 公义的酬报（Rightful Reward）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: HP
-- 被动: Tip of the Spear
-- 效果: When the wielder is healed, restore 8 Energy. This effect can be triggered once every 10s, and can occur even when the character is not on the field.
-- 获取: BP Bounty
+- 副属性: 生命值
+- 被动: 枪尖（Tip of the Spear）
+- 效果: 装备者被治疗时，恢复8点元素能量。该效果每10秒只能触发一次，角色不在场上时也能触发。
+- 获取: 纪行
 
 
-## Royal Bow
+## 宗室长弓（Royal Bow）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Focus
-- 效果: Upon damaging an enemy, increases CRIT Rate by 8%. Max 5 stacks. A CRIT hit removes all stacks.
-- 获取: Starglitter Exchange
+- 副属性: 攻击力
+- 被动: 专注（Focus）
+- 效果: 攻击敌人后，暴击率提升8%。最多叠加5层。暴击命中后移除所有层数。
+- 获取: 星辉兑换
 
 
-## Royal Greatsword
+## 宗室大剑（Royal Greatsword）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 43
-- 副属性: ATK
-- 被动: Focus
-- 效果: Upon damaging an enemy, increases CRIT Rate by 8%. Max 5 stacks. A CRIT hit removes all stacks.
-- 获取: Starglitter Exchange
+- 副属性: 攻击力
+- 被动: 专注（Focus）
+- 效果: 攻击敌人后，暴击率提升8%。最多叠加5层。暴击命中后移除所有层数。
+- 获取: 星辉兑换
 
 
-## Royal Grimoire
+## 宗室秘法录（Royal Grimoire）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Focus
-- 效果: Upon damaging an enemy, increases CRIT Rate by 8%. Max 5 stacks. A CRIT hit removes all stacks.
-- 获取: Starglitter Exchange
+- 副属性: 攻击力
+- 被动: 专注（Focus）
+- 效果: 攻击敌人后，暴击率提升8%。最多叠加5层。暴击命中后移除所有层数。
+- 获取: 星辉兑换
 
 
-## Royal Longsword
+## 宗室长剑（Royal Longsword）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Focus
-- 效果: Upon damaging an enemy, increases CRIT Rate by 8%. Max 5 stacks. A CRIT hit removes all stacks.
-- 获取: Starglitter Exchange
+- 副属性: 攻击力
+- 被动: 专注（Focus）
+- 效果: 攻击敌人后，暴击率提升8%。最多叠加5层。暴击命中后移除所有层数。
+- 获取: 星辉兑换
 
 
-## Royal Spear
+## 宗室猎枪（Royal Spear）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: ATK
-- 被动: Focus
-- 效果: Upon damaging an opponent, increases CRIT Rate by 8%. Max 5 stacks. A CRIT Hit removes all stacks.
-- 获取: Starglitter Exchange
+- 副属性: 攻击力
+- 被动: 专注（Focus）
+- 效果: 攻击敌人后，暴击率提升8%。最多叠加5层。暴击命中后移除所有层数。
+- 获取: 星辉兑换
 
 
-## Rust
+## 弓藏（Rust）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Rapid Firing
-- 效果: Increases Normal Attack DMG by 40/50/60/70/80% but decreases Aimed Shot DMG by 8/9/10/11/12%
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 速射（Rapid Firing）
+- 效果: 普通攻击伤害提升40/50/60/70/80%，但瞄准射击伤害降低8/9/10/11/12%。
+- 获取: 祈愿
 
 
-## Sacrificial Bow
+## 祭礼弓（Sacrificial Bow）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Composed
-- 效果: After damaging an opponent with an Elemental Skill, the skill has a 40/50/60/70/80% chance to end its own CD. Can only occur once every 30/26/22/18/14s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 气定神闲（Composed）
+- 效果: 元素战技造成伤害后，有40/50/60/70/80%的概率重置该技能的冷却时间。每30/26/22/18/14秒只能触发一次。
+- 获取: 祈愿
 
 
-## Sacrificial Fragments
+## 祭礼残章（Sacrificial Fragments）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 41
-- 副属性: Elemental Mastery
-- 被动: Composed
-- 效果: After damaging an opponent with an Elemental Skill, the skill has a 40/50/60/70/80% chance to end its own CD. Can only occur once every 30/26/22/18/14s.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 气定神闲（Composed）
+- 效果: 元素战技造成伤害后，有40/50/60/70/80%的概率重置该技能的冷却时间。每30/26/22/18/14秒只能触发一次。
+- 获取: 祈愿
 
 
-## Sacrificial Greatsword
+## 祭礼大剑（Sacrificial Greatsword）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Composed
-- 效果: After damaging an opponent with an Elemental Skill, the skill has a 40/50/60/70/80% chance to end its own CD. Can only occur once every 30/26/22/18/14s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 气定神闲（Composed）
+- 效果: 元素战技造成伤害后，有40/50/60/70/80%的概率重置该技能的冷却时间。每30/26/22/18/14秒只能触发一次。
+- 获取: 祈愿
 
 
-## Sacrificial Jade
+## 纪行玉章（Sacrificial Jade）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 41
-- 副属性: CRIT Rate
-- 被动: Jade Circulation
-- 效果: When not on the field for more than 5s, Max HP will be increased by 32% and Elemental Mastery will be increased by 40. These effects will be canceled after the wielder has been on the field for 10s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 玉流转（Jade Circulation）
+- 效果: 不在场上超过5秒后，生命值上限提升32%，元素精通提升40点。装备者在场上超过10秒后，该效果消失。
+- 获取: 纪行
 
 
-## Sacrificial Sword
+## 祭礼剑（Sacrificial Sword）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 41
-- 副属性: Energy Recharge
-- 被动: Composed
-- 效果: After damaging an opponent with an Elemental Skill, the skill has a 40/50/60/70/80% chance to end its own CD. Can only occur once every 30/26/22/18/14s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 气定神闲（Composed）
+- 效果: 元素战技造成伤害后，有40/50/60/70/80%的概率重置该技能的冷却时间。每30/26/22/18/14秒只能触发一次。
+- 获取: 祈愿
 
 
-## Sapwood Blade
+## 原木刀（Sapwood Blade）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Forest Sanctuary
-- 效果: After triggering Burning, Quicken, Aggravate, Spread, Bloom, Hyperbloom, or Burgeon, a Leaf of Consciousness will be created around the character for a maximum of 10s. When picked up, the Leaf will grant the character 60 Elemental Mastery for 12s. Only 1 Leaf can be generated this way every 20s. This effect can still be triggered if the character is not on the field. The Leaf of Consciousness' effect cannot stack.
-- 获取: Crafting
+- 副属性: 元素充能效率
+- 被动: 森林圣所（Forest Sanctuary）
+- 效果: 触发燃烧、原激化、超激化、蔓激化、绽放、超绽放或烈绽放后，在角色周围产生一片意识之叶，最多持续10秒。拾取后角色元素精通提升60点，持续12秒。每20秒只能产生1片意识之叶。角色不在场上时也能触发该效果。意识之叶的效果不可叠加。
+- 获取: 锻造
 
 
-## Scion Of The Blazing Sun
+## 烈阳之嗣（Scion Of The Blazing Sun）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: The Way of Sunfire
-- 效果: After a Charged Attack hits an opponent, a Sunfire Arrow will descend upon the opponent hit, dealing 60% ATK as DMG, and applying the Heartsearer effect to the opponent damaged by said Arrow for 10s. Opponents affected by Heartsearer take 28% more Charged Attack DMG from the wielder. A Sunfire Arrow can be triggered once every 10s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 日炎之道（The Way of Sunfire）
+- 效果: 重击命中敌人后，一枚烈阳之矢将降临在被命中的敌人身上，造成60%攻击力的伤害，并对被该箭矢伤害的敌人施加灼心效果，持续10秒。受灼心影响的敌人受到装备者的重击伤害提升28%。烈阳之矢每10秒只能触发一次。
+- 获取: 纪行
 
 
-## Seasoned Hunter's Bow
+## 老练猎弓（Seasoned Hunter's Bow）
 
 - 稀有度: 2星
 - 类型: 弓
@@ -1459,32 +1459,32 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Serpent Spine
+## 螭骨剑（Serpent Spine）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: CRIT Rate
-- 被动: Wavesplitter
-- 效果: Every 4s a character is on the field, they will deal 6% more DMG and take 3% more DMG. This effect has a maximum of 5 stacks and will not be reset if the character leaves the field, but will be cleared when the character takes DMG.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 破浪（Wavesplitter）
+- 效果: 角色在场上每4秒，造成的伤害提升6%，受到的伤害提升3%。该效果最多叠加5层，角色退场后不会重置，但角色受到伤害后会被清除。
+- 获取: 纪行
 
 
-## Sharpshooter's Oath
+## 神射手之誓（Sharpshooter's Oath）
 
 - 稀有度: 3星
 - 类型: 弓
 - 基础攻击力: 39
-- 副属性: CRIT DMG
-- 被动: Precise
-- 效果: Increases DMG against weak spots by 24/30/36/42/48%.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 精确（Precise）
+- 效果: 对弱点造成的伤害提升24/30/36/42/48%。
+- 获取: 祈愿
 
 
-## Silver Sword
+## 银剑（Silver Sword）
 
 - 稀有度: 2星
 - 类型: 单手剑
@@ -1492,488 +1492,486 @@
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Skyrider Greatsword
+## 飞天大御剑（Skyrider Greatsword）
 
 - 稀有度: 3星
 - 类型: 双手剑
 - 基础攻击力: 39
-- 副属性: Physical DMG Bonus
-- 被动: Courage
-- 效果: On hit, Normal or Charged Attacks increase ATK by 6/7/8/9/10% for 6s. Max 4 stacks. Can only occur once every 0.5s.
-- 获取: Stuck inside a stone in Guyun Stone Forest
+- 副属性: 物理伤害加成
+- 被动: 勇气（Courage）
+- 效果: 命中时，普通攻击或重击使攻击力提升6/7/8/9/10%，持续6秒。最多叠加4层。每0.5秒只能触发一次。
+- 获取: 孤云阁插在石头中
 
 
-## Skyrider Sword
+## 飞天御剑（Skyrider Sword）
 
 - 稀有度: 3星
 - 类型: 单手剑
 - 基础攻击力: 38
-- 副属性: Energy Recharge
-- 被动: Determination
-- 效果: Using an Elemental Burst grants a 12/15/18/21/24% increase in ATK and Movement SPD for 12s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 决心（Determination）
+- 效果: 施放元素爆发后，攻击力与移动速度提升12/15/18/21/24%，持续12秒。
+- 获取: 祈愿
 
 
-## Skyward Atlas
+## 天空之卷（Skyward Atlas）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 45
-- 副属性: ATK
-- 被动: Wandering Clouds
-- 效果: Increases Elemental DMG Bonus by 12/15/18/21/24%. Normal Attack hits have a 50% chance to earn the favor of the clouds. which actively seek out nearby enemies to attack for 15s, dealing 160/200/240/280/320% ATK DMG. Can only occur once every 30s.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 浮云（Wandering Clouds）
+- 效果: 元素伤害加成提升12/15/18/21/24%。普通攻击命中时有50%的概率获得浮云的眷顾，主动寻找附近的敌人进行攻击，持续15秒，造成160/200/240/280/320%攻击力的伤害。每30秒只能触发一次。
+- 获取: 祈愿
 
 
-## Skyward Blade
+## 天空之刃（Skyward Blade）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Sky-Piercing Fang
-- 效果: CRIT Rate increased by 4%. Gains Skypiercing Might upon using an Elemental Burst:
-Increases Movement SPD by 10%, increases ATK SPD by 10%, and increases the DMG of Normal and Charged Attack hits by 20% for 12s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 贯天之牙（Sky-Piercing Fang）
+- 效果: 暴击率提升4%。施放元素爆发后获得贯天之势：移动速度提升10%，攻击速度提升10%，普通攻击与重击伤害提升20%，持续12秒。
+- 获取: 祈愿
 
 
-## Skyward Harp
+## 天空之翼（Skyward Harp）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 45
-- 副属性: CRIT Rate
-- 被动: Echoing Ballad
-- 效果: Increases CRIT DMG by 20/25/30/35/40%. Hits have a 60/70/80/90/100% chance to inflict a small AoE attack, dealing 100% Physical ATK DMG. Can only occur once every 4s.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 回响的叙事诗（Echoing Ballad）
+- 效果: 暴击伤害提升20/25/30/35/40%。命中时有60/70/80/90/100%的概率造成小范围群体攻击，造成100%物理攻击力的伤害。每4秒只能触发一次。
+- 获取: 祈愿
 
 
-## Skyward Pride
+## 天空之傲（Skyward Pride）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 45
-- 副属性: Energy Recharge
-- 被动: Sky-Ripping Dragon Spine
-- 效果: Increases all DMG by 8/10/12/14/16%. After using an Elemental Burst, Normal or Charged Attack, on hit, creates a vacuum blade that does 80/100/120/140/160% Physical DMG to enemies along its path. Lasts for 20s or 8 vacuum blades.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 撕裂天空的龙脊（Sky-Ripping Dragon Spine）
+- 效果: 所有伤害提升8/10/12/14/16%。施放元素爆发后，普通攻击或重击命中时会产生真空之刃，对路径上的敌人造成80/100/120/140/160%物理伤害。持续20秒或触发8次真空之刃。
+- 获取: 祈愿
 
 
-## Skyward Spine
+## 天空之脊（Skyward Spine）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 48
-- 副属性: Energy Recharge
-- 被动: Black Wing
-- 效果: Increases CRIT Rate by 8% and increases Normal ATK SPD by 12%. Additionally, Normal and Charged Attacks hits on enemies have a 50% chance to trigger a vacuum blade that deals 40% of ATK as DMG in a small AoE. This effect can occur no more than once every 2s.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 黑翼（Black Wing）
+- 效果: 暴击率提升8%，普通攻击速度提升12%。此外，普通攻击与重击命中敌人时有50%的概率触发真空之刃，在小范围内造成40%攻击力的伤害。该效果每2秒最多触发一次。
+- 获取: 祈愿
 
 
-## Slingshot
+## 弹弓（Slingshot）
 
 - 稀有度: 3星
 - 类型: 弓
 - 基础攻击力: 38
-- 副属性: CRIT Rate
-- 被动: Slingshot
-- 效果: If a Normal Attack or Aimed Shot hits a target within 0.3s of being fired, increases DMG by 36/42/48/54/60%; otherwise, it decreases DMG by 10%.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 弹弓（Slingshot）
+- 效果: 普通攻击或瞄准射击在发射后0.3秒内命中目标，伤害提升36/42/48/54/60%；否则伤害降低10%。
+- 获取: 祈愿
 
 
-## Snow-Tombed Starsilver
+## 雪葬的星银（Snow-Tombed Starsilver）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: Physical DMG Bonus
-- 被动: Frost Burial
-- 效果: Hitting an opponent with Normal and Charged Attacks has a 60% chance of forming and dropping an Everfrost Icicle above them, dealing 80% AoE ATK DMG. Opponents affected by Cryo are dealt 200% ATK DMG. Can only occur once every 10s.
-- 获取: Crafting
+- 副属性: 物理伤害加成
+- 被动: 霜葬（Frost Burial）
+- 效果: 普通攻击与重击命中敌人时有60%的概率在上方形成并坠落一枚永冻冰柱，造成80%攻击力的范围伤害。处于冰元素影响下的敌人受到200%攻击力的伤害。每10秒只能触发一次。
+- 获取: 锻造
 
 
-## Solar Pearl
+## 匣里日月（Solar Pearl）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: CRIT Rate
-- 被动: Solar Shine
-- 效果: Normal Attack hits increase Elemental Skill and Elemental Burst DMG by 20/25/30/35/40% for 6s. Likewise, Elemental Skill or Elemental Burst hits increase Normal Attack DMG by 20/25/30/35/40% for 6s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 日月辉光（Solar Shine）
+- 效果: 普通攻击命中后，元素战技与元素爆发伤害提升20/25/30/35/40%，持续6秒。元素战技或元素爆发命中后，普通攻击伤害提升20/25/30/35/40%，持续6秒。
+- 获取: 纪行
 
 
-## Song of Broken Pines
+## 松籁响起之时（Song of Broken Pines）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 49
-- 副属性: Physical DMG Bonus
-- 被动: Rebel's Banner Hymn
-- 效果: A part of the 'Millennial Movement' that wanders amidst the winds. Increases ATK by 16%, and when Normal or Charged Attacks hit opponents, the character gains a Sigil of Whispers. This effect can be triggered once every 0.3s. When you possess four Sigils of 'Whispers, all of them will be consumed and all nearby party members will obtain the 'Millennial Movement: Banner-Hymn' effect for 12s. 'Millennial Movement: Banner-Hymn' increases Normal ATK SPD by 12% and increases ATK by 20%. Once this effect is triggered, you will not gain Sigils of Whispers for 20s. Of the many effects of the 'Millennial Movement', buffs of the same type will not stack.
-- 获取: Gacha
+- 副属性: 物理伤害加成
+- 被动: 反旗的颂歌（Rebel's Banner Hymn）
+- 效果: 飘游风中的「千年大乐章」的一部分。攻击力提升16%，普通攻击或重击命中敌人时，获得一枚低语之符。每0.3秒只能触发一次。拥有4枚低语之符时，消耗所有低语之符，附近所有队伍成员获得「千年大乐章·反旗颂歌」效果，持续12秒。该效果使普通攻击速度提升12%，攻击力提升20%。触发后20秒内无法再获得低语之符。「千年大乐章」的同类效果不可叠加。
+- 获取: 祈愿
 
 
-## Song Of Stillness
+## 静谧之歌（Song Of Stillness）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Benthic Pulse
-- 效果: After the wielder is healed, they will deal 16% more DMG for 8s. This can be triggered even when the character is not on the field.
-- 获取: BP Bounty
+- 副属性: 攻击力
+- 被动: 深海搏动（Benthic Pulse）
+- 效果: 装备者被治疗后，造成的伤害提升16%，持续8秒。角色不在场上时也能触发。
+- 获取: 纪行
 
 
-## Splendor of Tranquil Waters
+## 静水流涌之辉（Splendor of Tranquil Waters）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Dawn and Dusk by the Lake
-- 效果: When the equipping character's current HP increases or decreases, Elemental Skill DMG dealt will be increased by 8/10/12/14/16% for 6s. Max 3 stacks. This effect can be triggered once every 0.2s. When other party members' current HP increases or decreases, the equipping character's Max HP will be increased by 14/17.5/21/24.5/28% for 6s. Max 2 stacks. This effect can be triggered once every 0.2s. The aforementioned effects can be triggered even if the wielder is off-field.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 湖畔的朝与暮（Dawn and Dusk by the Lake）
+- 效果: 装备者当前生命值提升或降低时，元素战技造成的伤害提升8/10/12/14/16%，持续6秒。最多叠加3层。每0.2秒只能触发一次。其他队伍成员当前生命值提升或降低时，装备者的生命值上限提升14/17.5/21/24.5/28%，持续6秒。最多叠加2层。每0.2秒只能触发一次。上述效果在角色不在场上时也能触发。
+- 获取: 祈愿
 
 
-## Staff of Homa
+## 护摩之杖（Staff of Homa）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 46
-- 副属性: CRIT DMG
-- 被动: Reckless Cinnabar
-- 效果: HP increased by 20/25/30/35/40%. Additionally, provides an ATK Bonus based on 0.8/1/1.2/1.4/1.6% of the wielder's Max HP. When the wielder's HP is less than 50%, this ATK Bonus is increased by an additional 1/1.2/1.4/1.6/1.8% of Max HP.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 无羁的朱砂（Reckless Cinnabar）
+- 效果: 生命值提升20/25/30/35/40%。此外，基于装备者生命值上限的0.8/1/1.2/1.4/1.6%获得攻击力加成。装备者生命值低于50%时，攻击力加成额外提升，提升值相当于生命值上限的1/1.2/1.4/1.6/1.8%。
+- 获取: 祈愿
 
 
-## Moonpiercer
+## 赤沙之杖（Staff of the Scarlet Sands）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: Heat Haze at Horizon's End
-- 效果: The equipping character gains 52% of their Elemental Mastery as bonus ATK. When an Elemental Skill hits opponents, the Dream of the Scarlet Sands effect will be gained for 10s: The equipping character will gain 28% of their Elemental Mastery as bonus ATK. Max 3 stacks.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 地平线的热浪（Heat Haze at Horizon's End）
+- 效果: 装备者获得相当于元素精通52%的攻击力加成。元素战技命中敌人后，获得赤沙之梦效果，持续10秒：装备者获得相当于元素精通28%的攻击力加成。最多叠加3层。
+- 获取: 祈愿
 
 
-## Summit Shaper
+## 斫峰之刃（Summit Shaper）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 46
-- 副属性: ATK
-- 效果: Increases Shield Strength by 20/25/30/35/40%. Scoring hits on opponents increases ATK by 4/5/6/7/8% for 8s. Max 5 stacks. Can only occur once every 0.3s. While protected by a shield, this ATK increase effect is increased by 100%.
-- 获取: Gacha
+- 副属性: 攻击力
+- 效果: 护盾强效提升20/25/30/35/40%。攻击命中敌人后，攻击力提升4/5/6/7/8%，持续8秒。最多叠加5层。每0.3秒只能触发一次。处于护盾庇护下时，攻击力提升效果额外提高100%。
+- 获取: 祈愿
 
 
-## Sword of Descension
+## 降临之剑（Sword of Descension）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 39
-- 副属性: ATK
-- 被动: Descension
-- 效果: Hitting enemies with Normal or Charged Attacks grants a 50% chance to deal 200% ATK as DMG in a small AoE. This effect can only occur once every 10s. Additionally, if the Traveler equips the Sword of Descension, their ATK is increased by 66.
-- 获取: Given via the Mail on PS4/PS5, obtainable on PC/Mobile via cross save
+- 副属性: 攻击力
+- 被动: 降临（Descension）
+- 效果: 普通攻击或重击命中敌人时有50%的概率在小范围内造成200%攻击力的伤害。该效果每10秒只能触发一次。此外，旅行者装备降临之剑时，攻击力提升66点。
+- 获取: PS4/PS5邮件发放，可通过跨平台存档在PC/移动端获取
 
 
-## Sword of Narzissenkreuz
+## 水仙十字剑（Sword of Narzissenkreuz）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Holy Sword
-- 效果: In countless stories, the weapon that befits the legendary hero is also the key to opening all gates, required to surpass the climax and reach destiny's denouement.
-- 获取: Quest: Waking from the Great Dream
+- 副属性: 攻击力
+- 被动: 圣剑（Holy Sword）
+- 效果: 在无数的故事中，配得上传说中英雄的武器，也是开启所有大门的钥匙，跨越高潮抵达命运的终章。
+- 获取: 任务：从大梦中醒来
 
 
-## Talking Stick
+## 聊聊棒（Talking Stick）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: The Silver Tongue
-- 效果: ATK will be increased by 16% for 15s after being affected by Pyro. This effect can be triggered once every 12s. All Elemental DMG Bonus will be increased by 12% for 15s after being affected by Hydro, Cryo, Electro, or Dendro. This effect can be triggered once every 12s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 银舌（The Silver Tongue）
+- 效果: 被火元素附着后，攻击力提升16%，持续15秒。该效果每12秒只能触发一次。被水元素、冰元素、雷元素或草元素附着后，全元素伤害加成提升12%，持续15秒。该效果每12秒只能触发一次。
+- 获取: 纪行
 
 
-## The Alley Flash
+## 暗巷闪光（The Alley Flash）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: CRIT Rate
-- 被动: Itinerant Hero
-- 效果: Continuosly sprinting for at least 1s increases ATK by 28% for 6s. This effect cannot stack.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 流浪英雄（Itinerant Hero）
+- 效果: 持续冲刺至少1秒后，攻击力提升28%，持续6秒。该效果不可叠加。
+- 获取: 祈愿
 
 
-## The Bell
+## 钟剑（The Bell）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: HP
-- 被动: Rebellious Guardian
-- 效果: Taking DMG generates a shield which absorbs DMG up to 20/23/26/29/32% of Max HP. This shield lasts for 10s or until broken, and can only be triggered once every 45s. While protected by the shield, the character gains 12/15/18/21/24% increased DMG.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 反叛的守护者（Rebellious Guardian）
+- 效果: 受到伤害时产生一个护盾，可吸收相当于生命值上限20/23/26/29/32%的伤害。该护盾持续10秒或被打破，每45秒只能触发一次。处于护盾庇护下时，角色造成的伤害提升12/15/18/21/24%。
+- 获取: 祈愿
 
 
-## The Black Sword
+## 黑剑（The Black Sword）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: CRIT Rate
-- 被动: Justice
-- 效果: Increases DMG dealt by Normal and Charged Attacks by 20%.
-Additionally, regenerates 60% of ATK as HP when Normal and Charged Attacks score a CRIT Hit. This effect can occur once every 5s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 正义（Justice）
+- 效果: 普通攻击与重击造成的伤害提升20%。此外，普通攻击与重击暴击时，恢复相当于攻击力60%的生命值。该效果每5秒只能触发一次。
+- 获取: 纪行
 
 
-## The Catch
+## 渔获（The Catch）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Shanty
-- 效果: Increases Elemental Burst DMG by 16/20/24/28/32% and Elemental Burst CRIT Rate by 6/7.5/9/10.5/12%.
-- 获取: Inazuma Fishing Association
+- 副属性: 元素充能效率
+- 被动: 号子（Shanty）
+- 效果: 元素爆发伤害提升16/20/24/28/32%，元素爆发暴击率提升6/7.5/9/10.5/12%。
+- 获取: 稻妻钓鱼协会
 
 
-## The Dockhand's Assistant
+## 码头的助手（The Dockhand's Assistant）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: HP
-- 被动: Sea Shanty
-- 效果: When the wielder is healed or heals others, they will gain a Stoic's Symbol that lasts 30s, up to a maximum of 3 Symbols. When using their Elemental Skill or Burst, all Symbols will be consumed and the Roused effect will be granted for 10s. For each Symbol consumed, gain 40/50/60/70/80 Elemental Mastery, and 2s after the effect occurs, 2/2.5/3/3.5/4 Energy per Symbol consumed will be restored for said character. The Roused effect can be triggered once every 15s, and Symbols can be gained even when the character is not on the field.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 海之号子（Sea Shanty）
+- 效果: 装备者被治疗或治疗他人时，获得一枚坚忍符印，持续30秒，最多叠加3枚。施放元素战技或元素爆发时，消耗所有符印，获得振奋效果，持续10秒。每消耗一枚符印，获得40/50/60/70/80点元素精通，效果触发2秒后，为该角色恢复每枚消耗的符印对应2/2.5/3/3.5/4点元素能量。振奋效果每15秒只能触发一次，角色不在场上时也能获得符印。
+- 获取: 祈愿
 
 
-## The First Great Magic
+## 最初的大魔术（The First Great Magic）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 46
-- 副属性: CRIT DMG
-- 被动: Parsifal the Great
-- 效果: DMG dealt by Charged Attacks increased by 16%. For every party member with the same Elemental Type as the wielder (including the wielder themselves), gain 1 Gimmick stack. For every party member with a different Elemental Type from the wielder, gain 1 Theatrics stack. When the wielder has 1/2/3 or more Gimmick stacks, ATK will be increased by 16%/32%/48%. When the wielder has 1/2/3 or more Theatrics stacks, Movement SPD will be increased by 4%/7%/10%.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 伟大的帕西法尔（Parsifal the Great）
+- 效果: 重击造成的伤害提升16%。每有一个与装备者元素类型相同的队伍成员（包括装备者自身），获得1层花招。每有一个与装备者元素类型不同的队伍成员，获得1层戏剧。装备者拥有1/2/3层或以上花招时，攻击力提升16/32/48%。装备者拥有1/2/3层或以上戏剧时，移动速度提升4/7/10%。
+- 获取: 祈愿
 
 
-## The Flute
+## 笛剑（The Flute）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: Chord
-- 效果: Normal or Charged Attacks grant Harmonic on hits. Gaining 5 Harmonics triggers the power of music and deals 100/125/150/175/200% ATK DMG to surrounding enemies. Harmonics last up to 30s, and a maximum of 1 can be gained every 0.5s.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 和弦（Chord）
+- 效果: 普通攻击或重击命中时获得和弦。集满5个和弦后触发音乐之力，对周围敌人造成100/125/150/175/200%攻击力的伤害。和弦最多持续30秒，每0.5秒最多获得1个。
+- 获取: 祈愿
 
 
-## The Stringless
+## 绝弦（The Stringless）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Arrowless Song
-- 效果: Increases Elemental Skill and Elemental Burst DMG by 24/30/36/42/48%.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 无弦之歌（Arrowless Song）
+- 效果: 元素战技与元素爆发伤害提升24/30/36/42/48%。
+- 获取: 祈愿
 
 
-## The Unforged
+## 无工之剑（The Unforged）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 46
-- 副属性: ATK
-- 被动: Golden Majesty
-- 效果: Increases Shield Strength by 20/25/30/35/40%, scoring hits on opponents increases ATK by 4/5/6/7/8% for 8s. Max 5 stacks. Can only occur once every 0.3s. While protected by a shield this ATK increase effect is increased by 100%
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 金璋皇极（Golden Majesty）
+- 效果: 护盾强效提升20/25/30/35/40%。攻击命中敌人后，攻击力提升4/5/6/7/8%，持续8秒。最多叠加5层。每0.3秒只能触发一次。处于护盾庇护下时，攻击力提升效果额外提高100%。
+- 获取: 祈愿
 
 
-## The Viridescent Hunt
+## 苍翠猎弓（The Viridescent Hunt）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: CRIT Rate
-- 被动: Verdant Wind
-- 效果: Upon hit, Normal and Aimed Shot Attacks have a 50% chance to generate a Cyclone, which will continuously attract surrounding enemies, dealing 40% of ATK as DMG to these enemies every 0.5s for 4s. This effect can only occur once every 14s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 翠绿之风（Verdant Wind）
+- 效果: 命中时，普通攻击与瞄准射击有50%的概率产生旋风，持续吸引周围敌人，每0.5秒对这些敌人造成40%攻击力的伤害，持续4秒。该效果每14秒只能触发一次。
+- 获取: 纪行
 
 
-## The Widsith
+## 流浪乐章（The Widsith）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: CRIT DMG
-- 被动: Debut
-- 效果: When the character takes the field, they gain a random theme song for 10s:
-Recitative: Increases Base ATK by 60%
-Interlude: Elemental Mastery is increased by 240
-Aria: Increases all Elemental DMG by 48%
-Can only occur once every 30s
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 初演（Debut）
+- 效果: 角色登场时随机获得一首主题曲，持续10秒：
+宣叙调：基础攻击力提升60%
+间奏曲：元素精通提升240点
+咏叹调：全元素伤害提升48%
+每30秒只能触发一次
+- 获取: 祈愿
 
 
-## Thrilling Tales of Dragon Slayers
+## 讨龙英杰谭（Thrilling Tales of Dragon Slayers）
 
 - 稀有度: 3星
 - 类型: 法器
 - 基础攻击力: 39
-- 副属性: HP
-- 被动: Legacy
-- 效果: When switching characters, the new character taking the field has their ATK increased by 24/30/36/42/48% for 10s. This effect can only occur once every 20s.
-- 获取: Gacha
+- 副属性: 生命值
+- 被动: 传承（Legacy）
+- 效果: 切换角色后，新登场的角色攻击力提升24/30/36/42/48%，持续10秒。该效果每20秒只能触发一次。
+- 获取: 祈愿
 
 
-## Thundering Pulse
+## 飞雷之弦振（Thundering Pulse）
 
 - 稀有度: 5星
 - 类型: 弓
 - 基础攻击力: 46
-- 副属性: CRIT DMG
-- 被动: Rule By Thunder
-- 效果: Increases ATK by 20% and grants the might of the Thunder Emblem. At stack levels 1/2/3, the Thunder Emblem increases Normal Attack DMG by 12/24/40%. The character will obtain 1 stack of Thunder Emblem in each of the following scenarios: Normal Attack deals DMG (stack lasts 5s), casting Elemental Skill (stack lasts 10s); Energy is less than 100% (stack disappears when Energy is full). Each stack's duration is calculated independently.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 雷霆的统治（Rule By Thunder）
+- 效果: 攻击力提升20%，并获得飞雷之印的威能。在1/2/3层飞雷之印时，普通攻击伤害提升12/24/40%。在以下情况下各获得1层飞雷之印：普通攻击造成伤害（持续5秒），施放元素战技（持续10秒）；能量低于100%（充能满时消失）。每层持续时间独立计算。
+- 获取: 祈愿
 
 
-## Tidal Shadow
+## 潮汐的暗影（Tidal Shadow）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: ATK
-- 被动: White Cruising Wave
-- 效果: After the wielder is healed, ATK will be increased by 24% for 8s. This can be triggered even when the character is not on the field.
-- 获取: BP Bounty
+- 副属性: 攻击力
+- 被动: 白色巡航波（White Cruising Wave）
+- 效果: 装备者被治疗后，攻击力提升24%，持续8秒。角色不在场上时也能触发。
+- 获取: 纪行
 
 
-## Tome of the Eternal Flow
+## 万世流涌大典（Tome of the Eternal Flow）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Aeon Wave
-- 效果: HP is increased by 16/20/24/28/32%. When current HP increases or decreases, Charged Attack DMG will be increased by 14/18/22/26/30% for 4s. Max 3 stacks, can be triggered once every 0.3s. When you have 3 stacks or refresh a third stack's duration, 8/9/10/11/12 Energy will be restored. This Energy restoration effect can be triggered once every 12s.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 永世波澜（Aeon Wave）
+- 效果: 生命值提升16/20/24/28/32%。当前生命值提升或降低时，重击伤害提升14/18/22/26/30%，持续4秒。最多叠加3层，每0.3秒只能触发一次。拥有3层或刷新第三层持续时间时，恢复8/9/10/11/12点元素能量。该能量恢复效果每12秒只能触发一次。
+- 获取: 祈愿
 
 
-## Toukabou Shigure
+## 东花坊时雨（Toukabou Shigure）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Kaidan: Rainfall Earthbinder
-- 效果: After an attack hits opponents, it will inflict an instance of Cursed Parasol upon one of them for 10s. This effect can be triggered once every 15s. If this opponent is defeated during Cursed Parasol's duration, Cursed Parasol's CD will be refreshed immediately. The character wielding this weapon will deal 16/20/24/28/32% more DMG to the opponent affected by Cursed Parasol.
-- 获取: Akitsu Kimodameshi Event
+- 副属性: 元素精通
+- 被动: 阶：降雨缚地（Kaidan: Rainfall Earthbinder）
+- 效果: 攻击命中敌人后，对其中一个敌人施加纸伞缠缘效果，持续10秒。该效果每15秒只能触发一次。若该敌人在纸伞缠缘持续期间被击败，纸伞缠缘的冷却时间将立即刷新。装备该武器的角色对受纸伞缠缘影响的敌人造成的伤害提升16/20/24/28/32%。
+- 获取: 秋津游艺活动
 
 
-## Traveler's Handy Sword
+## 旅行剑（Traveler's Handy Sword）
 
 - 稀有度: 3星
 - 类型: 单手剑
 - 基础攻击力: 40
-- 副属性: DEF
-- 被动: Journey
-- 效果: Each Elemental Orb or Particle collected restores 1/1.25/1.5/1.75/2% HP.
-- 获取: Chest
+- 副属性: 防御力
+- 被动: 旅途（Journey）
+- 效果: 每获取一个元素晶球或元素微粒，恢复1/1.25/1.5/1.75/2%生命值。
+- 获取: 宝箱
 
 
-## Tulaytullah's Remembrance
+## 图莱杜拉的回忆（Tulaytullah's Remembrance）
 
 - 稀有度: 5星
 - 类型: 法器
 - 基础攻击力: 48
-- 副属性: CRIT DMG
-- 被动: Bygone Azure Teardrop
-- 效果: Normal Attack SPD is increased by 10%. After the wielder unleashes an Elemental Skill, Normal Attack DMG will increase by 4.8% every second for 14s. After this character hits an opponent with a Normal Attack during this duration, Normal Attack DMG will be increased by 9.6%. This increase can be triggered once every 0.3s.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 逝去的碧蓝泪滴（Bygone Azure Teardrop）
+- 效果: 普通攻击速度提升10%。装备者施放元素战技后，普通攻击伤害每秒提升4.8%，持续14秒。在此期间该角色普通攻击命中敌人后，普通攻击伤害提升9.6%。该提升每0.3秒只能触发一次。
+- 获取: 祈愿
 
 
-## Twin Nephrite
+## 翡玉法珠（Twin Nephrite）
 
 - 稀有度: 3星
 - 类型: 法器
 - 基础攻击力: 40
-- 副属性: CRIT Rate
-- 被动: Guerilla Tactic
-- 效果: Defeating an enemy increases Movement SPD and ATK by 12/14/16/18/20% for 15s.
-- 获取: Chests
+- 副属性: 暴击率
+- 被动: 游击战术（Guerilla Tactic）
+- 效果: 击败敌人后，移动速度与攻击力提升12/14/16/18/20%，持续15秒。
+- 获取: 宝箱
 
 
-## Ultimate Overlord's Mega Magic Sword
+## 超级霸王魔王大剑（Ultimate Overlord's Mega Magic Sword）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 44
-- 副属性: Energy Recharge
-- 被动: Melussistance!
-- 效果: ATK increased by 12/15/18/21/24%. That's not all! The support from all Melusines you've helped in Merusea Village fills you with strength! Based on the number of them you've helped, your ATK is increased by up to an additional 12/15/18/21/24%.
-- 获取: Event: Roses and Muskets
+- 副属性: 元素充能效率
+- 被动: 美露辛的坚毅！（Melussistance!）
+- 效果: 攻击力提升12/15/18/21/24%。不仅如此！在梅露辛村帮助过的所有梅露辛的支持赋予你力量！根据帮助过的梅露辛数量，攻击力额外提升至多12/15/18/21/24%。
+- 获取: 活动：蔷薇与铳枪
 
 
-## Uraku Misugiri
+## 有乐御簓切（Uraku Misugiri）
 
 - 稀有度: 5星
 - 类型: 单手剑
 - 基础攻击力: 44
-- 副属性: CRIT DMG
-- 被动: Brocade Bloom, Shrine Sword
-- 效果: Normal Attack DMG is increased by 16/20/24/28/32% and Elemental Skill DMG is increased by 24/30/36/42/48%. After a nearby active character deals Geo DMG, the aforementioned effects increase by 100% for 15s. Additionally, the wielder's DEF is increased by 20/25/30/35/40%.
-- 获取: Gacha
+- 副属性: 暴击伤害
+- 被动: 锦之花，神之刀（Brocade Bloom, Shrine Sword）
+- 效果: 普通攻击伤害提升16/20/24/28/32%，元素战技伤害提升24/30/36/42/48%。附近的当前场上角色造成岩元素伤害后，上述效果提升100%，持续15秒。此外，装备者的防御力提升20/25/30/35/40%。
+- 获取: 祈愿
 
 
-## Verdict
+## 裁断（Verdict）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 48
-- 副属性: CRIT Rate
-- 被动: Many Oaths of Dawn and Dusk
-- 效果: Increases ATK by 20/25/30/35/40%. When characters in your party obtain Elemental Shards from Crystallize reactions, the equipping character will gain 1 Seal, increasing Elemental Skill DMG by 18/22.5/27/31.5/36%. The Seal lasts for 15s, and the equipped may have up to 2 Seals at once. All of the equipper's Seals will disappear 0.2s after their Elemental Skill deals DMG.
-- 获取: Gacha
+- 副属性: 暴击率
+- 被动: 朝暮的众多誓约（Many Oaths of Dawn and Dusk）
+- 效果: 攻击力提升20/25/30/35/40%。队伍中的角色通过结晶反应获得元素晶片时，装备者获得1枚印记，元素战技伤害提升18/22.5/27/31.5/36%。印记持续15秒，装备者最多同时持有2枚印记。装备者的元素战技造成伤害0.2秒后，所有印记消失。
+- 获取: 祈愿
 
 
-## Vortex Vanquisher
+## 贯虹之槊（Vortex Vanquisher）
 
 - 稀有度: 5星
 - 类型: 长柄武器
 - 基础攻击力: 46
-- 副属性: ATK
-- 被动: Golden Majesty
-- 效果: Increases Shield Strength by 20/25/30/35/40%, scoring hits on opponents increases ATK by 4/5/6/7/8% for 8s. Max 5 stacks. Can only occur once every 0.3s. While protected by a shield this ATK increase effect is increased by 100%
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 金璋皇极（Golden Majesty）
+- 效果: 护盾强效提升20/25/30/35/40%。攻击命中敌人后，攻击力提升4/5/6/7/8%，持续8秒。最多叠加5层。每0.3秒只能触发一次。处于护盾庇护下时，攻击力提升效果额外提高100%。
+- 获取: 祈愿
 
 
-## Wandering Evenstar
+## 流浪的晚星（Wandering Evenstar）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Wildling Nightstar
-- 效果: The following effect will trigger every 10s: The equipping character will gain 24% of their Elemental Mastery as bonus ATK for 12s, with nearby party members gaining 30% of this buff for the same duration. Multiple instances of this weapon can allow this buff to stack. This effect will still trigger even if the character is not on the field.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 荒野的夜星（Wildling Nightstar）
+- 效果: 每10秒触发一次以下效果：装备者获得相当于元素精通24%的攻击力加成，持续12秒，附近的队伍成员获得该效果30%的加成，持续时间相同。多把同类武器的效果可以叠加。角色不在场上时也能触发该效果。
+- 获取: 祈愿
 
 
-## Waster Greatsword
+## 佣兵重剑（Waster Greatsword）
 
 - 稀有度: 1星
 - 类型: 双手剑
@@ -1981,103 +1979,103 @@ Can only occur once every 30s
 - 副属性: -
 - 被动: -
 - 效果: -
-- 获取: Chest
+- 获取: 宝箱
 
 
-## Wavebreaker's Fin
+## 断浪长鳍（Wavebreaker's Fin）
 
 - 稀有度: 4星
 - 类型: 长柄武器
 - 基础攻击力: 45
-- 副属性: ATK
-- 被动: Watatsumi Wavewalker
-- 效果: For every point of the entire party's combined maximum Energy capacity, the Elemental Burst DMG of the character equipping this weapon is increased by 0.12/0.15/0.18/0.21/0.24%. A maximum of 40/50/60/70/80% increased Elemental Burst DMG can be achieved this way.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 海祇浪船（Watatsumi Wavewalker）
+- 效果: 队伍中所有角色的元素能量上限总和每有1点，装备者的元素爆发伤害提升0.12/0.15/0.18/0.21/0.24%。至多通过这种方式提升40/50/60/70/80%元素爆发伤害。
+- 获取: 祈愿
 
 
-## White Iron Greatsword
+## 白铁大剑（White Iron Greatsword）
 
 - 稀有度: 3星
 - 类型: 双手剑
 - 基础攻击力: 39
-- 副属性: DEF
-- 被动: Cull the Weak
-- 效果: Defeating an opponent restores 8/10/12/14/16% HP.
-- 获取: Chests
+- 副属性: 防御力
+- 被动: 弱者克星（Cull the Weak）
+- 效果: 击败敌人后恢复8/10/12/14/16%生命值。
+- 获取: 宝箱
 
 
-## White Tassel
+## 白缨枪（White Tassel）
 
 - 稀有度: 3星
 - 类型: 长柄武器
 - 基础攻击力: 39
-- 副属性: CRIT Rate
-- 被动: Sharp
-- 效果: Increases Normal Attack DMG by 24/30/36/42/48%.
-- 获取: Chest
+- 副属性: 暴击率
+- 被动: 锐利（Sharp）
+- 效果: 普通攻击伤害提升24/30/36/42/48%。
+- 获取: 宝箱
 
 
-## Whiteblind
+## 白影剑（Whiteblind）
 
 - 稀有度: 4星
 - 类型: 双手剑
 - 基础攻击力: 42
-- 副属性: DEF
-- 被动: Infusion Blade
-- 效果: On hit, Normal or Charged Attacks increase Base ATK and DEF by 6/7.5/9/10.5/12% for 6s. Max 4 stacks. Can only occur once every 0.5s.
-- 获取: Crafting
+- 副属性: 防御力
+- 被动: 注能之刃（Infusion Blade）
+- 效果: 命中时，普通攻击或重击使基础攻击力与防御力提升6/7.5/9/10.5/12%，持续6秒。最多叠加4层。每0.5秒只能触发一次。
+- 获取: 锻造
 
 
-## Windblume Ode
+## 风花之颂（Windblume Ode）
 
 - 稀有度: 4星
 - 类型: 弓
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Windblume Wish
-- 效果: After using an Elemental Skill, receive a boon from the ancient wish of the Windblume, increasing ATK by 16/20/24/28/32% for 6s.
-- 获取: Invitation to Windblume (v1.4) Event Shop
+- 副属性: 元素精通
+- 被动: 风花的愿望（Windblume Wish）
+- 效果: 使用元素战技后，获得风花古老愿望的祝福，攻击力提升16/20/24/28/32%，持续6秒。
+- 获取: 邀请风花（1.4版本）活动商店
 
 
-## Wine and Song
+## 酒与诗（Wine and Song）
 
 - 稀有度: 4星
 - 类型: 法器
 - 基础攻击力: 42
-- 副属性: Energy Recharge
-- 被动: Wind in the Square
-- 效果: For every character in the party who hails from Mondstadt, the character who equips this weapon gains 8/10/12/14/16% ATK increase and 3/3.5/4/4.5/5% Movement SPD increase.
-- 获取: Gacha
+- 副属性: 元素充能效率
+- 被动: 广场之风（Wind in the Square）
+- 效果: 队伍中每有一个来自蒙德的角色，装备该武器的角色攻击力提升8/10/12/14/16%，移动速度提升3/3.5/4/4.5/5%。
+- 获取: 祈愿
 
 
-## Wolf-Fang
+## 狼牙（Wolf-Fang）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: CRIT Rate
-- 被动: Northwind Wolf
-- 效果: DMG dealt by Elemental Skill and Elemental Burst is increased by 16%. When an Elemental Skill hits an opponent, its CRIT Rate will be increased by 2%. When an Elemental Burst hits an opponent, its CRIT Rate will be increased by 2%. Both of these effects last 10s separately, have 4 max stacks, and can be triggered once every 0.1s.
-- 获取: BP Bounty
+- 副属性: 暴击率
+- 被动: 北风之狼（Northwind Wolf）
+- 效果: 元素战技与元素爆发造成的伤害提升16%。元素战技命中敌人时，其暴击率提升2%。元素爆发命中敌人时，其暴击率提升2%。两种效果分别持续10秒，最多叠加4层，每0.1秒只能触发一次。
+- 获取: 纪行
 
 
-## Wolf's Gravestone
+## 狼的末路（Wolf's Gravestone）
 
 - 稀有度: 5星
 - 类型: 双手剑
 - 基础攻击力: 46
-- 副属性: ATK
-- 被动: Wolfish Tracker
-- 效果: Increases Base ATK by 20/25/30/35/40%. On hit, attacks against enemies with less than 30% HP increase all party members' Base ATK by 40/50/60/70/80% for 12s. Can only occur once every 30s.
-- 获取: Gacha
+- 副属性: 攻击力
+- 被动: 狼的追踪者（Wolfish Tracker）
+- 效果: 基础攻击力提升20/25/30/35/40%。命中时，对生命值低于30%的敌人的攻击使所有队伍成员的基础攻击力提升40/50/60/70/80%，持续12秒。每30秒只能触发一次。
+- 获取: 祈愿
 
 
-## Xiphos' Moonlight
+## 西福斯的月光（Xiphos' Moonlight）
 
 - 稀有度: 4星
 - 类型: 单手剑
 - 基础攻击力: 42
-- 副属性: Elemental Mastery
-- 被动: Jinni's Whisper
-- 效果: The following effect will trigger every 10s: The equipping character will gain 0.036% Energy Recharge for each point of Elemental Mastery they possess for 12s, with nearby party members gaining 30% of this buff for the same duration. Multiple instances of this weapon can allow this buff to stack. This effect will still trigger even if the character is not on the field.
-- 获取: Gacha
+- 副属性: 元素精通
+- 被动: 精灵的低语（Jinni's Whisper）
+- 效果: 每10秒触发一次以下效果：装备者每拥有一点元素精通，获得0.036%元素充能效率，持续12秒，附近的队伍成员获得该效果30%的加成，持续时间相同。多把同类武器的效果可以叠加。角色不在场上时也能触发该效果。
+- 获取: 祈愿
