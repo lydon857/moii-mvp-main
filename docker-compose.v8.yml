@@ -33,7 +33,7 @@ services:
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       DB_NAME: ${DB_DATABASE:-dify}
       LANGGRAPH_API_TOKEN: ${LANGGRAPH_API_TOKEN:-}
       DEPLOY_ENV: ${DEPLOY_ENV:-DEVELOPMENT}

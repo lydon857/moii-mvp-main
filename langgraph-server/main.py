@@ -52,7 +52,10 @@ ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localh
 API_AUTH_TOKEN = os.getenv("LANGGRAPH_API_TOKEN", "")
 
 if not API_AUTH_TOKEN:
-    logging.warning("⚠️  LANGGRAPH_API_TOKEN 未设置 — 所有接口无认证保护！生产环境必须设置此变量")
+    if _is_production:
+        raise RuntimeError("LANGGRAPH_API_TOKEN 未设置，生产环境禁止启动")
+    else:
+        logging.warning("⚠️  LANGGRAPH_API_TOKEN 未设置 — 所有接口无认证保护！仅限开发环境")
 
 # ── 简易速率限制（内存计数器，单实例场景够用）──────────────
 import time as _time

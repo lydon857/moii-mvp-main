@@ -68,7 +68,7 @@ async def call_fee_api(path: str, body: dict, retries: int = 3) -> dict:
         except httpx.TimeoutException:
             return {"code": 500, "msg": "8圈服务响应超时", "data": None}
         except Exception as e:
-            return {"code": 500, "msg": f"请求异常: {str(e)}", "data": None}
+            return {"code": 500, "msg": f"上游服务连接失败", "data": None}
     return {"code": 500, "msg": "重试耗尽", "data": None}
 
 
@@ -150,5 +150,5 @@ async def health():
         result["fee_api"] = "connected" if resp.status_code in (200, 400) else f"HTTP {resp.status_code}"
     except Exception as e:
         result["status"] = "degraded"
-        result["fee_api"] = str(e)
+        result["fee_api"] = "unreachable"
     return result
