@@ -1,4 +1,4 @@
-# 8PClaw RAG 知识库
+# MOII RAG 知识库
 
 > 本目录存放 AI 智能助手的所有知识库内容和接口文档。
 > 提交前请阅读 [知识库需求规范](../docs/knowledge-base-requirements.md)。

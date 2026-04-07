@@ -17,9 +17,9 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="mb-8 text-center">
-          <img src="/logo.png" alt="8pclaw" className="mx-auto h-16 w-16" />
-          <h1 className="mt-4 text-3xl font-black gradient-text">8pclaw</h1>
-          <p className="mt-1 text-sm text-on-surface-variant">电竞娱乐 AI Agent 管理后台</p>
+          <img src="/logo.png" alt="MOII" className="mx-auto h-16 w-16" />
+          <h1 className="mt-4 text-3xl font-black gradient-text">MOII</h1>
+          <p className="mt-1 text-sm text-on-surface-variant">墨一 · 电竞娱乐 AI Agent 管理后台</p>
         </div>
 
         <form onSubmit={handleLogin} className="neon-path glass overflow-hidden rounded-2xl bg-surface-mid/60 p-8">

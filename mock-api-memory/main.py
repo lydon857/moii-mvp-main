@@ -1,5 +1,5 @@
 """
-8PClaw 用户画像服务 — 独立 pclaw 数据库
+MOII 用户画像服务 — 独立 pclaw 数据库
 功能：用户初始化、画像读写、行为记录、会话管理
 后续支持：门店本地 ↔ 云端总控 同步（sync_version）
 """
@@ -50,7 +50,7 @@ async def lifespan(app: FastAPI):
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
-    title="8PClaw 用户画像服务",
+    title="MOII 用户画像服务",
     description="独立 pclaw 数据库，跨店用户画像+行为记录+会话管理",
     version="v2.0.0",
     lifespan=lifespan,

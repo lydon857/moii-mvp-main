@@ -1,7 +1,7 @@
 {
-  "name": "8pclaw-desktop-pet",
+  "name": "MOII-desktop-pet",
   "version": "0.1.0",
-  "description": "8PClaw 电竞桌面宠物 — 点击聊天，陪你开黑",
+  "description": "MOII 电竞桌面宠物 — 点击聊天，陪你开黑",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,8 +1,8 @@
-# 8PClaw — 架构演进路线图
+# MOII — 架构演进路线图
 
 > **版本:** v1.1 | **日期:** 2026-03-26 | **作者:** 邓晖（Tech Lead）
 >
-> 本文档定义 8PClaw 从 MVP 到成熟产品的三阶段架构演进路线。
+> 本文档定义 MOII 从 MVP 到成熟产品的三阶段架构演进路线。
 > 核心理念：**云端管脑（配置管理、数据汇聚），本地跑腿（推理执行、业务对接）。**
 
 ---
@@ -100,7 +100,7 @@ sequenceDiagram
 
     alt 版本有更新
         L->>C: GET /api/sync/download/dsl/v5.1.0
-        C-->>L: 8pclaw-chatflow.yml
+        C-->>L: MOII-chatflow.yml
         L->>C: GET /api/sync/download/knowledge/game-kb-v3.json
         C-->>L: 知识库文档
         L->>L: 校验签名
@@ -126,7 +126,7 @@ sequenceDiagram
 
 ```mermaid
 timeline
-    title 8PClaw 架构演进时间线
+    title MOII 架构演进时间线
     section MVP（4月）
         本地独立运行 : Dify + Ollama Qwen2.5-7B
                      : Adapter × 3（Mock → 真实）
@@ -211,7 +211,7 @@ graph TB
     end
 
     subgraph Repo["配置仓库（Git / 对象存储）"]
-        F1["/dsl/v5.1.0/8pclaw-chatflow.yml"]
+        F1["/dsl/v5.1.0/MOII-chatflow.yml"]
         F2["/prompts/v5.1.0/*.txt"]
         F3["/knowledge/game-kb-v3.json"]
         F4["/knowledge/faq-common-v2.json"]

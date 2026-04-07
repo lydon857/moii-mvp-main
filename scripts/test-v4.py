@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""8claw v4 Chatflow 自动化测试脚本 - 通过 Dify Chat API"""
+"""MOII v4 Chatflow 自动化测试脚本 - 通过 Dify Chat API"""
 
 import json
 import time
@@ -41,7 +41,7 @@ TEST_CASES = [
     ("游戏", "推荐几个FPS游戏", None),
 
     # 5. FAQ 知识库
-    ("FAQ", "WiFi密码是多少", ["8claw2024", "wifi", "WiFi", "密码"]),
+    ("FAQ", "WiFi密码是多少", ["MOII2024", "wifi", "WiFi", "密码"]),
     ("FAQ", "你们几点关门", ["24小时", "营业", "不关"]),
     ("FAQ", "电竞馆在哪里", ["地址", "XX路", "位置", "路"]),
 
@@ -102,7 +102,7 @@ def check_keywords(answer: str, keywords: list) -> bool:
 def run_tests():
     """运行所有测试"""
     print("=" * 60)
-    print("  8claw v4 Chatflow 自动化测试")
+    print("  MOII v4 Chatflow 自动化测试")
     print("=" * 60)
     print()
 

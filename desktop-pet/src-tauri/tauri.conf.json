@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicedocker/schemas/tauri-v2/schema.json",
-  "productName": "pclaw-desktop-pet",
+  "productName": "MOII-desktop-pet",
   "version": "0.1.0",
-  "identifier": "com.pclaw.desktop-pet",
+  "identifier": "com.MOII.desktop-pet",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1420",
@@ -15,7 +15,7 @@
     "windows": [
       {
         "label": "pet",
-        "title": "8PClaw Pet",
+        "title": "MOII Pet",
         "url": "/index.html",
         "width": 200,
         "height": 220,
@@ -32,7 +32,7 @@
     "trayIcon": {
       "iconPath": "icons/icon.png",
       "iconAsTemplate": true,
-      "tooltip": "8PClaw 桌面宠物"
+      "tooltip": "MOII 桌面宠物"
     },
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://localhost:* http://127.0.0.1:* https://*"

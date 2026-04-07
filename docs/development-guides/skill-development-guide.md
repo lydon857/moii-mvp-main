@@ -1,4 +1,4 @@
-# 8claw MVP — Skill 开发规范
+# MOII MVP — Skill 开发规范
 
 > **版本:** v1.0 | **日期:** 2026-03-24 | **作者:** 邓晖
 
@@ -60,7 +60,7 @@ Skill（用户可感知的能力）
 ### 1.3 目录结构
 
 ```
-8claw/
+MOII/
 ├── mock-api-billing/            # 计费系统 Mock
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -82,7 +82,7 @@ Skill（用户可感知的能力）
 ├── mock-api/                    # [已废弃] 旧的合并版本，保留作参考
 │
 ├── dify/dsl/                    # Chatflow DSL 导出
-│   └── 8claw-chatflowv4.yml
+│   └── 8moii-chatflowv4.yml
 │
 ├── knowledge-base/              # 知识库文件
 │   ├── game_*.md
@@ -225,7 +225,7 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "{port}"]
     build:
       context: ./mock-api-{name}
       dockerfile: Dockerfile
-    container_name: 8claw-mock-api-{name}
+    container_name: MOII-mock-api-{name}
     restart: always
     ports:
       - "{port}:{port}"
@@ -303,9 +303,9 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "{port}"]
 
 ```bash
 # 检查各服务的请求日志
-docker logs 8claw-mock-api-billing    2>&1 | grep "HTTP/1.1"
-docker logs 8claw-mock-api-maintenance 2>&1 | grep "HTTP/1.1"
-docker logs 8claw-mock-api-menu        2>&1 | grep "HTTP/1.1"
+docker logs MOII-mock-api-billing    2>&1 | grep "HTTP/1.1"
+docker logs MOII-mock-api-maintenance 2>&1 | grep "HTTP/1.1"
+docker logs MOII-mock-api-menu        2>&1 | grep "HTTP/1.1"
 ```
 
 5. 确认每个 Agent 回复的数据都有对应的 API 请求（防止幻觉）

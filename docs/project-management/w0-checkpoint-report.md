@@ -1,4 +1,4 @@
-# 8claw MVP — W0 检查点汇报
+# MOII MVP — W0 检查点汇报
 
 > **日期:** 2026-03-25 | **汇报人:** 邓晖（Tech Lead）
 >
@@ -148,7 +148,7 @@
 | `mock-api-billing/main.py` | 3 个接口增加 `summary` 字段 |
 | `mock-api-maintenance/main.py` | 3 个接口增加 `summary` 字段 |
 | `mock-api-menu/main.py` | 2 个查询接口增加 `summary` 字段 |
-| `dify/dsl/8claw-chatflowv4.yml` | 计费、运维、点单 3 个 Agent prompt 全部更新 |
+| `dify/dsl/8moii-chatflowv4.yml` | 计费、运维、点单 3 个 Agent prompt 全部更新 |
 
 **验证结果（全部通过）：**
 

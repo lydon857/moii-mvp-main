@@ -53,10 +53,13 @@ test-v4-debug.sh
 test-v4.sh
 
 # LobeChat source (if cloned)
-8pclaw-chat/
+MOII-chat/
 
 # Monaco Editor compiled assets
 webapp-conversation/public/vs/
 
 # QQ adapter runtime data (contains per-store Dify API keys)
 qq-adapter/data/
+mooi-promo-video/*.mp4
+knowledge-base/dota2/*.json
+knowledge-base/dota2/*.py

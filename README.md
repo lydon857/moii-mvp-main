@@ -1,4 +1,4 @@
-# 8PClaw — 电竞馆智能助手
+# 墨一(MOII) — 电竞馆智能助手
 
 > Dify + Ollama + Qwen2.5-7B 本地主用 + 云端 DeepSeek fallback 的电竞馆 AI 助手 MVP
 
@@ -28,7 +28,7 @@ docker compose up -d
 ## 项目结构
 
 ```
-8claw/
+MOII/
 ├── chatflow-dsl/            # Dify Chatflow DSL（v1-v5 + Ollama Qwen2.5-7B）
 ├── dify2openai/             # 协议转换（已弃用，LobeChat 时代遗留，:3000）
 ├── mock-api-billing/        # 计费系统 Mock(:8001)
@@ -61,5 +61,5 @@ docker compose up -d
 
 - [x] W0：技术验证通过（Dify + Ollama Qwen2.5-7B + 5 Skill + Dify WebApp）
 - [ ] W1：计费 Skill 对接真实 8 圈 API
-- [ ] W2：全部 Skill 上线 + QQ 机器人
+- [ ] W2：全部 Skill 上线 + 机器人通信跑通 + 趣上网APP
 - [ ] W3：测试 + 部署包 + 首批电竞馆上线

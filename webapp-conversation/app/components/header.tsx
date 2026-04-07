@@ -41,8 +41,8 @@ const Header: FC<IHeaderProps> = ({
             background: 'linear-gradient(90deg, #f59e0b, #fbbf24)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-          }}>8PClaw</div>
-          <div className="text-xs" style={{ color: '#666' }}>电竞馆智能助手</div>
+          }}>MOII</div>
+          <div className="text-xs" style={{ color: '#666' }}>墨一 · 电竞馆智能助手</div>
         </div>
       </div>
       {isMobile

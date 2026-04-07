@@ -1,4 +1,4 @@
-# 8PClaw — Mock → Adapter 对接指南
+# MOII — Mock → Adapter 对接指南
 
 > 当真实 API 文档到手后，按本指南将 Mock API 替换为真实 API Adapter。
 >

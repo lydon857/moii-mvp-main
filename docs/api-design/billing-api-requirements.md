@@ -2,14 +2,14 @@
 
 > **版本:** v1.0 | **日期:** 2026-03-27 | **负责人:** 邓晖
 >
-> 本文档描述 8PClaw AI 助手对接 8 圈计费系统所需的 API 接口，
+> 本文档描述 MOII AI 助手对接 8 圈计费系统所需的 API 接口，
 > 供 8 圈技术团队评估和对接。
 
 ---
 
 ## 一、背景
 
-8PClaw 是部署在电竞馆的 AI 助手，通过对话方式帮助顾客查询余额、消费记录、
+MOII 是部署在电竞馆的 AI 助手，通过对话方式帮助顾客查询余额、消费记录、
 套餐价格等计费信息。系统当前使用 Mock API 开发验证，**需要对接 8 圈真实 API
 替换 Mock 数据**。
 
@@ -311,4 +311,4 @@ Adapter 职责：
 | 外部需求清单 | `docs/external-requirements.md` |
 | 架构路线图 | `docs/architecture-roadmap.md` |
 | Adapter 开发指南 | `docs/adapter-development-guide.md` |
-| 最新 Chatflow DSL | `chatflow-dsl/8PClaw-v6-enhanced.yml` |
+| 最新 Chatflow DSL | `chatflow-dsl/MOII-v6-enhanced.yml` |

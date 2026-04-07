@@ -1,4 +1,4 @@
-# 8claw MVP — 产品 Leader 执行手册
+# MOII MVP — 产品 Leader 执行手册
 
 > **版本:** v1.0 | **日期:** 2026-03-24 | **适用角色:** 产品负责人 / Tech Lead
 >
@@ -153,7 +153,7 @@ flowchart LR
 
 ```mermaid
 mindmap
-  root((8claw<br/>5个Skill))
+  root((MOII<br/>5个Skill))
     计费查询
       对接: 8圈计费系统
       Tool: balance_query<br/>consume_records<br/>package_query
@@ -542,7 +542,7 @@ flowchart TB
 ### 5.1 Prompt 结构模板
 
 ```
-你是8claw电竞馆智能助手。你的职责是[具体职责描述]。
+你是MOII电竞馆智能助手。你的职责是[具体职责描述]。
 
 ## 工作规则
 1. 回复必须全部使用中文
@@ -721,8 +721,8 @@ flowchart TB
 docs/
 ├── external-requirements.md   # 外部需求清单（已有）
 ├── product-leader-playbook.md # 本手册（已有）
-├── 8claw-dev-plan.md          # 开发计划（已有）
-├── 8claw-v4-tech-report.md    # 技术验证报告（已有）
+├── MOII-dev-plan.md          # 开发计划（已有）
+├── MOII-v4-tech-report.md    # 技术验证报告（已有）
 ├── prd/                       # PRD 目录（待创建）
 │   ├── skill-billing.md       # 计费 Skill PRD
 │   ├── skill-maintenance.md   # 报障 Skill PRD

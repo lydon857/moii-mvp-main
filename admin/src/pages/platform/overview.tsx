@@ -54,7 +54,7 @@ export default function PlatformOverview() {
 
   return (
     <div className="pb-8">
-      <Header title="全局概览" subtitle="8pclaw 平台运营总览" />
+      <Header title="全局概览" subtitle="MOII 平台运营总览" />
 
       {/* Global KPIs */}
       <div className="grid grid-cols-1 gap-5 px-8 sm:grid-cols-2 xl:grid-cols-4">
