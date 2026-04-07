@@ -2,7 +2,7 @@
 
 > 基于 langgraph-server v8.1 现状，覆盖四个阶段的完整演进路线
 > 团队规模：2-3 人，前后端可并行
-> 最后更新：2026-04-03（三次验证后修订）
+> 最后更新：2026-04-03（记忆系统三轮 review 修正后修订）
 
 ---
 
@@ -66,6 +66,16 @@
 ### 部署前提
 
 每家网吧独立部署一套 langgraph-server + PostgreSQL + Ollama。用户入口为 site_id + machine_id。各店数据物理隔离，本地 DB 里只有本店数据。云端平台尚未搭建，但数据模型需为未来同步预留字段。
+
+### 待确认决策（2026-04-03 提出，实施前必须对齐）
+
+| # | 问题 | 状态 |
+|---|------|------|
+| 1 | **DB 连接方式**：memory_writer.py 需要直查 PG，现有系统用什么？asyncpg / SQLAlchemy async / 其他？ | 待确认 |
+| 2 | **memory.get 迁移影响范围**：当前 schema 有 `site_id` 参数，单店部署后是否去掉？还是保持兼容、内部忽略？ | 待确认 |
+| 3 | **intake 读取时机**：每轮对话都读画像，还是只在 session start 时读一次？ | 待确认 |
+| 4 | **画像定时任务调度**：APScheduler 进程内、crontab、还是 Docker Compose 单独 scheduler 容器？ | 待确认 |
+| 5 | **session flush 触发方**：前端主动调、后端空闲超时自动触发、还是两者都支持？ | 待确认 |
 
 ### 2.1 数据模型设计
 
@@ -162,6 +172,34 @@ Session 结束
 | seat / social | local | 座位布局和社交关系跟店绑定 |
 | food / game / spending / style | syncable | 口味和偏好跨店有效 |
 
+**key 命名规范：**
+
+统一用 `{动词/形容词}_{对象}` 的小写蛇形格式，保证可枚举、不冲突：
+
+| category | key 示例 | 说明 |
+|----------|----------|------|
+| food | `favorite_drink`, `favorite_snack`, `dislike_drink`, `last_order` | 偏好用 favorite_/dislike_ 前缀，最近一次用 last_ 前缀 |
+| game | `main_game`, `played_{game_name}`, `preferred_genre` | 主力游戏用 main_，玩过的用 played_ 前缀 |
+| seat | `preferred_seat`, `preferred_zone` | 座位/区域偏好 |
+| spending | `last_balance`, `avg_session_cost`, `membership_tier` | 消费相关 |
+| social | `group_with_{user_id}`, `avg_group_size` | 社交关系 |
+| style | `preferred_time`, `session_frequency` | 行为风格 |
+
+新增 key 时必须遵循此规范，memory_writer.py 中用常量定义所有合法 key。
+
+**expired_at 赋值规则：**
+
+| category | expired_at | 原因 |
+|----------|-----------|------|
+| food (last_order) | NOW() + 30天 | 上次点餐只在近期有参考价值 |
+| spending (last_balance) | NOW() + 7天 | 余额变动频繁，短期过期 |
+| game (main_game, played_*) | NULL（不过期） | 游戏偏好相对稳定 |
+| food (favorite_*, dislike_*) | NULL（不过期） | 口味偏好长期有效 |
+| seat / social | NULL（不过期） | 习惯性行为，长期有效 |
+| style | NULL（不过期） | 行为风格长期有效 |
+
+规则：事实性数据（last_ 前缀）设短过期，偏好性数据（favorite_/main_/preferred_）不设过期。memory_writer.py 中按 key 前缀自动赋值。
+
 **实现位置：** 新增 `memory_writer.py`，在 `/v1/session/{session_id}/learn` 端点触发（替代现有 `learn_from_session()`）。
 
 ### 2.3 记忆读取（agent 上下文注入）
@@ -207,6 +245,7 @@ async def upsert_fact(user_id, category, key, value, source, scope="syncable"):
             VALUES ($1, $2, $3, $4, 1.0, 'explicit', $5, $6, 'pending')
             ON CONFLICT (user_id, category, key) DO UPDATE SET
                 value = $4, confidence = 1.0, source = 'explicit',
+                scope = $5,  -- 显式更新 scope，防止旧值残留
                 sync_status = 'pending', sync_version = memory_facts.sync_version + 1,
                 updated_at = NOW()
         """, user_id, category, key, value, scope, SITE_ID)
@@ -219,6 +258,7 @@ async def upsert_fact(user_id, category, key, value, source, scope="syncable"):
                 value = $4,
                 confidence = LEAST(memory_facts.confidence + 0.1, 0.9),
                 source_count = memory_facts.source_count + 1,
+                scope = $5,  -- 显式更新 scope，防止旧值残留
                 sync_status = 'pending', sync_version = memory_facts.sync_version + 1,
                 updated_at = NOW()
         """, user_id, category, key, value, scope, SITE_ID)
@@ -232,6 +272,24 @@ async def upsert_fact(user_id, category, key, value, source, scope="syncable"):
 
 - **触发条件：** 用户的 fact 累计变更超过 5 条，或距上次生成超过 7 天
 - **生成方式：** 用 LLM 对该用户的所有 local + syncable facts 做一次压缩总结，输出 ≤150 字的自然语言画像
+- **LLM prompt 模板：**
+
+```
+你是网吧用户画像生成器。根据以下用户行为事实，生成一段简洁的用户画像描述（≤150字）。
+
+要求：
+- 用第三人称（"该用户"或"TA"）
+- 按重要性排序：消费习惯 > 游戏偏好 > 饮食口味 > 社交特征 > 时间习惯
+- 只写有数据支撑的内容，不要推测
+- confidence < 0.5 的事实用"可能"修饰
+- 输出纯文本，不要 markdown
+
+用户事实：
+{facts_formatted}
+```
+
+其中 `{facts_formatted}` 格式为每行一条：`[{category}] {key}: {value} (confidence: {confidence}, source: {source})`
+
 - **存入：** memory_profiles.local_profile
 - **模型选择：** 优先用云端大模型（DeepSeek），画像生成是异步任务不在请求链路，可容忍延迟；DeepSeek 不可用时用本地 Ollama 兜底
 
@@ -252,7 +310,7 @@ async def upsert_fact(user_id, category, key, value, source, scope="syncable"):
 |----------|----------|
 | conversation_store.learn_from_session() | 提取逻辑（正则模式）迁移到 memory_writer.py，输出改为写 memory_facts 表 |
 | user_profiles 表 | 保留不动，现有功能继续用；新功能读写 memory_facts + memory_profiles |
-| tools/memory.py (memory.get) | intake 改为直接读本地 DB 的 memory_profiles，不再走外部 MEMORY_API_URL |
+| tools/memory.py (memory.get) | **迁移方案：保持 memory.get 接口签名不变**，将内部实现从 `requests.get(MEMORY_API_URL)` 改为直接查本地 DB（`SELECT local_profile, global_profile FROM memory_profiles WHERE user_id = ?`）。调用方（intake 节点、skill prompt）无需任何修改。同时删除 MEMORY_API_URL 环境变量依赖。 |
 | tools/memory.py (memory.save_action) | 保留，用于记录行为事件日志（与 fact 提取是两件事）|
 | profile_learn_log 表 | 被 memory_fact_log 替代，保留做历史参考 |
 
@@ -277,8 +335,12 @@ async def upsert_fact(user_id, category, key, value, source, scope="syncable"):
 
 - [ ] 三张新表建好（memory_facts / memory_profiles / memory_fact_log），migration 脚本就绪
 - [ ] memory_writer.py 实现事实采集（复用现有正则模式 + UPSERT 写入）
+  - [ ] 定义所有合法 key 的常量（遵循命名规范）
+  - [ ] expired_at 按 key 前缀自动赋值（last_ 短过期，favorite_/main_ 不过期）
+  - [ ] UPSERT 语句中 scope 显式出现在 UPDATE SET 中
 - [ ] intake 节点改造：从 memory_profiles 读取画像注入 state.user_memory
-- [ ] 画像生成定时任务跑通
+- [ ] memory.get 迁移：内部实现改为直查本地 DB，接口签名不变，删除 MEMORY_API_URL 依赖
+- [ ] 画像生成定时任务跑通（含 LLM prompt 模板）
 - [ ] `/v1/session/{session_id}/flush` 端点替代现有 learn 逻辑
 - [ ] 管理后台 API（facts 查询 / 手动修正）
 - [ ] 验证：用户多次 session 后 facts 正确累积，画像自动生成且内容准确
