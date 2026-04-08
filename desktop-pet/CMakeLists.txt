@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.10.0  REQUIRED COMPONENTS Core Gui Widgets Network)
+find_package(Qt6 6.10.0  REQUIRED COMPONENTS Core Gui Widgets Network Multimedia)
 # Uncomment when hardware integration is needed:
 # find_package(Qt6 REQUIRED COMPONENTS SerialPort Bluetooth)
 
@@ -30,6 +30,8 @@ qt_add_executable(DesktopPet
     src/gameoverlay.h
     src/agentclient.cpp
     src/agentclient.h
+    src/audiorecorder.cpp
+    src/audiorecorder.h
     resources/resources.qrc
 )
 
@@ -38,6 +40,7 @@ target_link_libraries(DesktopPet PRIVATE
     Qt6::Gui
     Qt6::Widgets
     Qt6::Network
+    Qt6::Multimedia
     # Qt6::SerialPort
     # Qt6::Bluetooth
 )
