@@ -42,16 +42,17 @@ void AgentClient::sendMessage(const QString &query)
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
-    // Build body
-    QJsonObject body;
-    body["inputs"] = QJsonObject();
-    body["query"] = query;
-    body["response_mode"] = "streaming";
-    body["user"] = m_user;
+    // Build body via QVariantMap to avoid QJsonObject default construction (Qt 6.10+)
+    QVariantMap bodyMap;
+    bodyMap["inputs"] = QVariantMap{};
+    bodyMap["query"] = query;
+    bodyMap["response_mode"] = "streaming";
+    bodyMap["user"] = m_user;
     if (!m_conversationId.isEmpty()) {
-        body["conversation_id"] = m_conversationId;
+        bodyMap["conversation_id"] = m_conversationId;
     }
 
+    QJsonObject body = QJsonObject::fromVariantMap(bodyMap);
     QByteArray data = QJsonDocument(body).toJson(QJsonDocument::Compact);
 
     m_reply = m_nam->post(req, data);
