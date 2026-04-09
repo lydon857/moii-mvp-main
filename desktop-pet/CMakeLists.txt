@@ -17,8 +17,6 @@ qt_add_executable(DesktopPet
     src/webchatwindow.h
     src/chathttpserver.cpp
     src/chathttpserver.h
-    src/agentclient.cpp
-    src/agentclient.h
     resources/resources.qrc
 )
 
