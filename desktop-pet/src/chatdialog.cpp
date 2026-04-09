@@ -808,14 +808,8 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     metricsTimer->start(5000);
 
     // ---- Agent client (Dify) ----
+    // 服务器地址和 Key 在 AgentClient 构造函数中配置
     m_agent = new AgentClient(this);
-    // Configure from environment variables, fallback to defaults
-    QString endpoint = qEnvironmentVariable("DIFY_ENDPOINT",
-        "http://localhost/v1/chat-messages");
-    QString apiKey = qEnvironmentVariable("DIFY_API_KEY", "");
-    m_agent->setEndpoint(endpoint);
-    m_agent->setApiKey(apiKey);
-    m_agent->setUser("desktop-pet");
     connect(m_agent, &AgentClient::tokenReceived,  this, &ChatDialog::onTokenReceived);
     connect(m_agent, &AgentClient::replyFinished,   this, &ChatDialog::onReplyFinished);
     connect(m_agent, &AgentClient::errorOccurred,   this, &ChatDialog::onAgentError);

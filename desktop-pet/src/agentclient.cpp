@@ -8,7 +8,7 @@ AgentClient::AgentClient(QObject *parent)
     : QObject(parent)
 {
     m_nam = new QNetworkAccessManager(this);
-    m_endpoint = "http://192.168.1.29/v1";
+    m_endpoint = "http://192.168.1.29/v1/chat-messages";
     m_apiKey = "app-nwLIMXyVyvSVWlzahUQHvSrk";
     m_user = "desktop-pet";
 }
@@ -20,10 +20,11 @@ void AgentClient::setUser(const QString &user)     { m_user = user; }
 void AgentClient::sendMessage(const QString &query)
 {
     if (m_busy) {
-        qWarning() << "AgentClient: already busy, ignoring request";
+        qWarning() << "[AgentClient] busy, ignoring:" << query;
         return;
     }
     if (m_apiKey.isEmpty()) {
+        qWarning() << "[AgentClient] API key is empty!";
         emit errorOccurred("API Key not configured");
         return;
     }
@@ -31,6 +32,8 @@ void AgentClient::sendMessage(const QString &query)
     m_busy = true;
     m_accumulatedReply.clear();
     m_sseBuffer.clear();
+
+    qDebug() << "[AgentClient] POST" << m_endpoint << "query:" << query;
 
     QNetworkRequest req(QUrl(m_endpoint));
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
@@ -44,7 +47,10 @@ void AgentClient::sendMessage(const QString &query)
     if (!m_conversationId.isEmpty())
         body["conversation_id"] = m_conversationId;
 
-    m_reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    QByteArray bodyData = QJsonDocument(body).toJson(QJsonDocument::Compact);
+    qDebug() << "[AgentClient] body:" << bodyData;
+
+    m_reply = m_nam->post(req, bodyData);
     connect(m_reply, &QNetworkReply::readyRead, this, &AgentClient::onReadyRead);
     connect(m_reply, &QNetworkReply::finished,  this, &AgentClient::onFinished);
 }
@@ -110,8 +116,12 @@ void AgentClient::onFinished()
 {
     if (!m_reply) return;
 
+    int httpCode = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    qDebug() << "[AgentClient] finished, HTTP" << httpCode
+             << "error:" << m_reply->error()
+             << m_reply->errorString();
+
     if (m_reply->error() != QNetworkReply::NoError) {
-        int httpCode = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         QString errStr = m_reply->errorString();
         if (httpCode > 0)
             errStr = QString("HTTP %1: %2").arg(httpCode).arg(errStr);
