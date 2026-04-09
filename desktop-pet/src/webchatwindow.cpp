@@ -9,6 +9,9 @@
 #include <QDir>
 #include <QUrl>
 #include <QEasingCurve>
+#include <QWebEnginePage>
+#include <QWebEngineSettings>
+#include <QDebug>
 
 // ============================================================
 //  WebChatWindow
@@ -25,6 +28,13 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     // ---- WebEngineView（填满整个窗口）----
     m_view = new QWebEngineView(this);
     m_view->setGeometry(0, 0, 480, 720);
+
+    // ---- 允许本地 file:// 页面加载同源的 JS/CSS 资源 ----
+    // Vue dist 里的 index.html 需要访问 assets/ 下的 JS/CSS，
+    // 不开这两项 WebEngine 默认会拦截，页面一片空白。
+    auto *ws = m_view->settings();
+    ws->setAttribute(QWebEngineSettings::LocalContentCanAccessLocalUrls, true);
+    ws->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
 
     // ---- 麦克风权限：Vue 页面请求录音时自动授权 ----
     connect(m_view->page(), &QWebEnginePage::featurePermissionRequested,
@@ -79,10 +89,13 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     };
     QString htmlPath;
     for (const QString &c : candidates) {
+        qDebug() << "[WebChatWindow] checking:" << c;
         if (QDir().exists(c)) { htmlPath = c; break; }
     }
     if (htmlPath.isEmpty()) {
         qWarning() << "[WebChatWindow] dist/index.html not found, checked:" << candidates;
+    } else {
+        qDebug() << "[WebChatWindow] loading:" << htmlPath;
     }
     m_view->load(QUrl::fromLocalFile(htmlPath));
 
