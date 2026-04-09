@@ -40,14 +40,14 @@ void AgentClient::sendMessage(const QString &query)
     QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
+    req.setTransferTimeout(30000); // 30 秒超时
 
     QVariantMap bodyMap;
-    bodyMap["inputs"]        = QVariantMap();
-    bodyMap["query"]         = query;
-    bodyMap["response_mode"] = QStringLiteral("streaming");
-    bodyMap["user"]          = m_user;
-    if (!m_conversationId.isEmpty())
-        bodyMap["conversation_id"] = m_conversationId;
+    bodyMap["inputs"]           = QVariantMap();
+    bodyMap["query"]            = query;
+    bodyMap["response_mode"]    = QStringLiteral("streaming");
+    bodyMap["conversation_id"]  = m_conversationId; // 首次为 ""，后续为服务端返回的 id
+    bodyMap["user"]             = m_user;
 
     QByteArray bodyData = QJsonDocument(QJsonObject::fromVariantMap(bodyMap))
                               .toJson(QJsonDocument::Compact);
@@ -125,9 +125,27 @@ void AgentClient::onFinished()
              << m_reply->errorString();
 
     if (m_reply->error() != QNetworkReply::NoError) {
-        QString errStr = m_reply->errorString();
-        if (httpCode > 0)
-            errStr = QString("HTTP %1: %2").arg(httpCode).arg(errStr);
+        QString errStr;
+        switch (m_reply->error()) {
+        case QNetworkReply::ConnectionRefusedError:
+            errStr = QStringLiteral("连接被拒绝，请确认服务器是否启动");
+            break;
+        case QNetworkReply::HostNotFoundError:
+            errStr = QStringLiteral("找不到服务器地址，请检查 IP 配置");
+            break;
+        case QNetworkReply::TimeoutError:
+        case QNetworkReply::OperationCanceledError:
+            errStr = QStringLiteral("连接超时，请检查网络或服务器状态");
+            break;
+        case QNetworkReply::AuthenticationRequiredError:
+            errStr = QStringLiteral("认证失败，请检查 API Key");
+            break;
+        default:
+            errStr = httpCode > 0
+                ? QString("HTTP %1: %2").arg(httpCode).arg(m_reply->errorString())
+                : m_reply->errorString();
+            break;
+        }
         emit errorOccurred(errStr);
     }
 

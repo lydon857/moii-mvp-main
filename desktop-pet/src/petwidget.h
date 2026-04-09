@@ -8,7 +8,7 @@
 #include <QElapsedTimer>
 #include <QShortcut>
 #include "petanimation.h"
-#include "chatdialog.h"
+#include "webchatwindow.h"
 #include "minibar.h"
 #include "lockscreen.h"
 #include "alertbubble.h"
@@ -92,7 +92,7 @@ private:
     QTimer m_proactiveTimer;           // 主动消息推送定时器
     QTimer m_focusCheckTimer;          // 全屏/焦点检测定时器
     QMenu *m_contextMenu;
-    ChatDialog *m_chatDialog = nullptr;
+    WebChatWindow *m_chatDialog = nullptr;
     MiniBar *m_miniBar = nullptr;
     LockScreen *m_lockScreen = nullptr;
     AlertBubble *m_alertBubble = nullptr;

@@ -248,11 +248,11 @@ void PetWidget::toggleChat()
     }
 
     if (!m_chatDialog) {
-        m_chatDialog = new ChatDialog(this);
-        connect(m_chatDialog, &ChatDialog::dialogClosed, this, [this]() {
+        m_chatDialog = new WebChatWindow(this);
+        connect(m_chatDialog, &WebChatWindow::dialogClosed, this, [this]() {
             m_chatVisible = false;
         });
-        connect(m_chatDialog, &ChatDialog::actionTriggered, this, [this](const QString &action) {
+        connect(m_chatDialog, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
             if (action == "lock") lockScreen();
         });
     }
