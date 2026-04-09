@@ -17,8 +17,9 @@ import { ref, computed } from 'vue'
 const emit = defineEmits(['send', 'voice-start', 'voice-end'])
 
 // ── 文字输入状态 ──────────────────────────────────────
-const inputText = ref('')
-const inputRef  = ref(null)
+const inputText   = ref('')
+const inputRef    = ref(null)
+const isComposing = ref(false) // 是否正在输入法选字中
 
 // ── 语音状态 ─────────────────────────────────────────
 const isVoiceMode   = ref(false) // 当前是否处于语音输入模式
@@ -44,9 +45,9 @@ function send() {
   inputText.value = ''
 }
 
-/** Enter 键发送，Shift+Enter 换行（此处为单行输入，直接发送） */
+/** Enter 键发送，输入法选字中不触发 */
 function handleKeydown(e) {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !isComposing.value) {
     e.preventDefault()
     send()
   }
@@ -163,6 +164,8 @@ function stopRecording() {
         type="text"
         placeholder="输入消息..."
         @keydown="handleKeydown"
+        @compositionstart="isComposing = true"
+        @compositionend="isComposing = false"
       />
 
       <!-- 发送按钮：有内容时变紫色激活 -->
@@ -349,7 +352,7 @@ input::placeholder { color: #bbb; }
 
 .keyboard-btn {
   position: absolute;
-  right: 16px;
+  left: 16px;
   width: 40px;
   height: 40px;
   border-radius: 10px;

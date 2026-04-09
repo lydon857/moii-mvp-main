@@ -42,10 +42,11 @@ PetWidget::PetWidget(QWidget *parent)
     move(sg.right() - width() - 24, sg.bottom() - height() - 24);
 
 #ifdef Q_OS_WIN
-    // Windows 上定时重置 HWND_TOPMOST，防止被其他窗口遮盖
+    // 定时重置 HWND_TOPMOST，并在窗口被隐藏时重新显示
     // SWP_NOACTIVATE 确保不抢夺输入焦点
     auto *topmostTimer = new QTimer(this);
     connect(topmostTimer, &QTimer::timeout, this, [this]() {
+        if (!isVisible()) show();
         SetWindowPos(reinterpret_cast<HWND>(winId()), HWND_TOPMOST,
                      0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     });
