@@ -1,14 +1,14 @@
 [
   {
-    "keywords": ["有什么吃", "有什么喝", "饿了", "渴了", "推荐吃", "推荐喝", "热销"],
-    "required_context": [],
-    "tool": "food.hot",
-    "args": {}
+    "keywords": ["有什么吃", "有什么喝", "饿了", "渴了", "推荐吃", "推荐喝", "热销", "完整菜单", "全部菜单", "所有商品", "菜单"],
+    "required_context": ["site_id"],
+    "tool": "food.list",
+    "args": {"site_id": "$site_id"}
   },
   {
-    "keywords": ["完整菜单", "全部菜单", "所有商品", "菜单"],
-    "required_context": [],
-    "tool": "food.menu",
-    "args": {}
+    "keywords": ["分类", "品类"],
+    "required_context": ["site_id"],
+    "tool": "food.categories",
+    "args": {"site_id": "$site_id"}
   }
 ]

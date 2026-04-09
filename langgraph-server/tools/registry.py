@@ -26,7 +26,11 @@ _client: httpx.AsyncClient | None = None
 async def get_client() -> httpx.AsyncClient:
     global _client
     if _client is None or _client.is_closed:
-        _client = httpx.AsyncClient(timeout=EXECUTOR_TIMEOUT)
+        from request_id import _httpx_inject_rid
+        _client = httpx.AsyncClient(
+            timeout=EXECUTOR_TIMEOUT,
+            event_hooks={"request": [_httpx_inject_rid]},
+        )
     return _client
 
 
@@ -78,7 +82,11 @@ class ToolDef:
 TOOL_REGISTRY: dict[str, ToolDef] = {}
 
 # ── 工具结果缓存（幂等工具，TTL 10 秒）──────────────────
-IDEMPOTENT_TOOLS = {"billing.balance", "billing.package", "billing.consume", "user.info", "food.menu", "food.hot"}
+IDEMPOTENT_TOOLS = {
+    "billing.balance", "billing.package", "billing.consume", "user.info",
+    "food.categories", "food.list", "food.stock",
+    "food.order_list", "food.order_detail", "food.calc_price",
+}
 _tool_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
 CACHE_TTL = 10  # 秒
 
@@ -154,7 +162,10 @@ def list_tools() -> dict[str, dict]:
 
 
 # ── 统一执行器（验证 → 重试 → 执行 → 错误处理） ────────
+from tracing import observe as _observe
 
+
+@_observe(name="tool:execute")
 async def execute_tool(tool_name: str, args: dict) -> dict:
     """
     统一工具执行入口。生命周期：

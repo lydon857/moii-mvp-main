@@ -383,6 +383,10 @@ JSON格式二选一:
                 if "client_id" in args and context.get("machine_id"):
                     args["client_id"] = context["machine_id"]
 
+            # food.*：site_id 一律由 context 注入，LLM 不允许伪造
+            if context and tool_name.startswith("food.") and context.get("site_id"):
+                args["site_id"] = context["site_id"]
+
             result = await execute_tool(tool_name, args)
             tool_calls_log.append({"tool": tool_name, "args": args, "result": result})
 

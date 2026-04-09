@@ -1,9 +1,28 @@
 """计费域工具 — 余额、消费流水、套餐、上机状态"""
 
+import logging
 import re
 
 from config import BILLING_API_URL
 from tools.registry import register_tool, UpstreamError, BusinessError
+
+logger = logging.getLogger("tools.billing")
+
+
+async def _post(client, url: str, body: dict) -> dict:
+    logger.info("[billing] POST %s body=%s", url, body)
+    resp = await client.post(url, json=body)
+    logger.info("[billing] ← %s status=%s body=%s", url, resp.status_code, resp.text[:500])
+    resp.raise_for_status()
+    return resp.json()
+
+
+async def _get(client, url: str) -> dict:
+    logger.info("[billing] GET %s", url)
+    resp = await client.get(url)
+    logger.info("[billing] ← %s status=%s body=%s", url, resp.status_code, resp.text[:500])
+    resp.raise_for_status()
+    return resp.json()
 
 
 def _validate_paper_id(pid: str) -> str:
@@ -28,9 +47,7 @@ def _validate_client_id(cid: str) -> str:
 )
 async def balance_query(args: dict, client) -> dict:
     pid = _validate_paper_id(args["paper_id"])
-    resp = await client.post(f"{BILLING_API_URL}/api/balance", json={"paper_id": pid})
-    resp.raise_for_status()
-    return resp.json()
+    return await _post(client, f"{BILLING_API_URL}/api/balance", {"paper_id": pid})
 
 
 @register_tool(
@@ -44,10 +61,8 @@ async def consume_query(args: dict, client) -> dict:
     pid = _validate_paper_id(args["paper_id"])
     body = {"paper_id": pid}
     if "limit" in args:
-        body["limit"] = min(int(args["limit"]), 50)  # 限制最大查询条数
-    resp = await client.post(f"{BILLING_API_URL}/api/consume", json=body)
-    resp.raise_for_status()
-    return resp.json()
+        body["limit"] = min(int(args["limit"]), 50)
+    return await _post(client, f"{BILLING_API_URL}/api/consume", body)
 
 
 @register_tool(
@@ -58,9 +73,7 @@ async def consume_query(args: dict, client) -> dict:
 )
 async def package_query(args: dict, client) -> dict:
     pid = _validate_paper_id(args["paper_id"])
-    resp = await client.post(f"{BILLING_API_URL}/api/package", json={"paper_id": pid})
-    resp.raise_for_status()
-    return resp.json()
+    return await _post(client, f"{BILLING_API_URL}/api/package", {"paper_id": pid})
 
 
 @register_tool(
@@ -72,6 +85,4 @@ async def package_query(args: dict, client) -> dict:
 async def session_query(args: dict, client) -> dict:
     from config import USER_API_URL
     client_id = _validate_client_id(args.get("client_id") or args.get("machine_id", ""))
-    resp = await client.get(f"{USER_API_URL}/api/client-user/{client_id}")
-    resp.raise_for_status()
-    return resp.json()
+    return await _get(client, f"{USER_API_URL}/api/client-user/{client_id}")

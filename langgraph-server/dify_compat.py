@@ -18,9 +18,17 @@ import logging
 from graph import compiled_graph
 from state import AgentState
 from conversation_store import save_message, learn_from_session
+from request_id import _current_rid
+
+
+def _current_rid_get() -> str:
+    try:
+        return _current_rid.get() or ""
+    except Exception:
+        return ""
 from db_pool import get_pool
 from session_store import load_session, save_session
-from cost_tracker import start_tracking, finish_tracking
+from cost_tracker import start_tracking, finish_tracking, set_intent, set_path_type, get_tracker
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +57,13 @@ async def handle_chat_blocking(
         if tr.get("tool"):
             tools_used.append(tr["tool"])
 
-    # ── 成本追踪 ──
+    # ── 成本追踪（langgraph 节点 copy_context 导致子上下文 set 不回传，这里从 result 回填） ──
+    tracker = get_tracker()
+    if tracker:
+        if intent and not tracker.intent:
+            tracker.intent = intent
+        if result.get("path_type") and not tracker.path_type:
+            tracker.path_type = result["path_type"]
     cost_data = finish_tracking()
 
     # ── 异步持久化（不阻塞响应返回） ──
@@ -67,6 +81,7 @@ async def handle_chat_blocking(
             "usage": {},
             "retriever_resources": [],
             "intent": intent,
+            "trace_id": _current_rid_get(),
         },
         "created_at": int(time.time()),
     }
@@ -216,6 +231,7 @@ async def handle_chat_streaming(
         "metadata": {
             "usage": {},
             "retriever_resources": [],
+            "trace_id": _current_rid_get(),
         },
     })
 

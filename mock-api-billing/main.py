@@ -12,9 +12,14 @@
 import os
 from datetime import datetime
 
+import logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
+
 import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+
+from request_id import install_tracing, httpx_inject_rid
 
 # ── 配置 ──────────────────────────────────────────────
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")
@@ -24,6 +29,7 @@ app = FastAPI(
     description="代理真实8圈计费接口，对Dify Agent暴露友好格式（分→元 + summary）",
     version="v4.0.0",
 )
+install_tracing(app)
 
 
 # ── 辅助 ──────────────────────────────────────────────
@@ -49,12 +55,19 @@ _http_client: httpx.AsyncClient | None = None
 async def _get_http_client() -> httpx.AsyncClient:
     global _http_client
     if _http_client is None or _http_client.is_closed:
-        _http_client = httpx.AsyncClient(timeout=10)
+        _http_client = httpx.AsyncClient(
+            timeout=10,
+            event_hooks={"request": [httpx_inject_rid]},
+        )
     return _http_client
 
 
 async def call_fee_api(path: str, body: dict, retries: int = 2) -> dict:
-    """调用 8 圈真实接口，复用连接池，偶发 400 自动重试"""
+    """调用 8 圈真实接口，复用连接池，偶发 400 自动重试。
+
+    上游文档只定义 200/400 两种 code。adapter 自身故障一律用 502，
+    并通过 `adapter_error: true` 标记，避免伪装成上游响应。
+    """
     client = await _get_http_client()
     for attempt in range(retries):
         try:
@@ -66,12 +79,12 @@ async def call_fee_api(path: str, body: dict, retries: int = 2) -> dict:
         except httpx.ConnectError:
             if attempt < retries - 1:
                 continue
-            return {"code": 500, "msg": f"8圈服务连接失败({FEE_API_HOST})", "data": None}
+            return {"code": 502, "msg": f"8圈服务连接失败({FEE_API_HOST})", "data": None, "adapter_error": True}
         except httpx.TimeoutException:
-            return {"code": 500, "msg": "8圈服务响应超时", "data": None}
-        except Exception as e:
-            return {"code": 500, "msg": f"上游服务连接失败", "data": None}
-    return {"code": 500, "msg": "重试耗尽", "data": None}
+            return {"code": 502, "msg": "8圈服务响应超时", "data": None, "adapter_error": True}
+        except Exception:
+            return {"code": 502, "msg": "上游服务连接失败", "data": None, "adapter_error": True}
+    return {"code": 502, "msg": "重试耗尽", "data": None, "adapter_error": True}
 
 
 # ── Agent 调用的接口（POST body + summary）──────────────
@@ -132,6 +145,9 @@ async def query_consume(req: ConsumeRequest):
     if raw["code"] != 200 or not raw.get("data"):
         return {"summary": "暂无消费记录", "records": [], "total_count": 0}
 
+    # busi_type / account_type 枚举：
+    # 文档明确：busi_type=6 充值；account_type 0=现金、2=网费
+    # 其余值为项目内部约定（文档备注"参考项目内业务定义"），未知值会显示原始数字
     busi_map = {1: "上机扣费", 2: "商品消费", 3: "套餐购买", 6: "充值", 7: "退款"}
     acct_map = {0: "现金", 1: "赠送", 2: "网费"}
 
@@ -219,7 +235,6 @@ async def proxy_query_consume_log(body: dict):
 async def proxy_query_package_list(body: dict):
     """透传 8 圈 queryPackageList 原始接口"""
     return await call_fee_api("/queryPackageList", body)
-
 
 @app.get("/health", operation_id="health")
 async def health():

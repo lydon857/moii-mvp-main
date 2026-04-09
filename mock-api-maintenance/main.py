@@ -3,9 +3,14 @@ import random
 from contextlib import asynccontextmanager
 from datetime import datetime
 
+import logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
+
 import asyncpg
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
+
+from request_id import install_tracing
 
 # ── Database config ──────────────────────────────────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")
@@ -96,9 +101,29 @@ async def seed_data(conn: asyncpg.Connection):
 
 
 # ── Lifespan ─────────────────────────────────────────────────────────────────
+async def _ensure_database() -> None:
+    """升级兜底:旧站点已有数据卷会绕过 postgres-init,启动时自动建库。"""
+    try:
+        sys_conn = await asyncpg.connect(
+            host=DB_HOST, port=DB_PORT,
+            user=DB_USER, password=DB_PASSWORD, database="postgres",
+        )
+    except Exception:
+        return
+    try:
+        exists = await sys_conn.fetchval(
+            "SELECT 1 FROM pg_database WHERE datname = $1", DB_NAME
+        )
+        if not exists:
+            await sys_conn.execute(f'CREATE DATABASE "{DB_NAME}"')
+    finally:
+        await sys_conn.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
+    await _ensure_database()
     pool = await asyncpg.create_pool(
         host=DB_HOST, port=DB_PORT,
         user=DB_USER, password=DB_PASSWORD,
@@ -113,6 +138,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="无盘系统 Mock API", lifespan=lifespan)
+install_tracing(app)
 
 
 # ── Endpoints ────────────────────────────────────────────────────────────────

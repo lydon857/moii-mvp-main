@@ -12,8 +12,13 @@
 import os
 from contextlib import asynccontextmanager
 
+import logging
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
+
 import httpx
 from fastapi import FastAPI
+
+from request_id import install_tracing, httpx_inject_rid
 
 # ── 配置 ──────────────────────────────────────────────
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")
@@ -25,7 +30,10 @@ _client: httpx.AsyncClient | None = None
 async def _get_client() -> httpx.AsyncClient:
     global _client
     if _client is None or _client.is_closed:
-        _client = httpx.AsyncClient(timeout=10)
+        _client = httpx.AsyncClient(
+            timeout=10,
+            event_hooks={"request": [httpx_inject_rid]},
+        )
     return _client
 
 
@@ -43,6 +51,7 @@ app = FastAPI(
     version="v1.0.0",
     lifespan=lifespan,
 )
+install_tracing(app)
 
 
 # ── 辅助 ──────────────────────────────────────────────

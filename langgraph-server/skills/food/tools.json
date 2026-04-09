@@ -1,23 +1,51 @@
 [
   {
-    "name": "food.menu",
-    "params": [],
-    "required_context": [],
+    "name": "food.categories",
+    "params": ["site_id"],
+    "required_context": ["site_id"],
     "idempotent": true,
-    "description": "获取完整菜单（饮品/零食/简餐）"
+    "description": "获取商品分类列表"
   },
   {
-    "name": "food.hot",
-    "params": [],
-    "required_context": [],
+    "name": "food.list",
+    "params": ["site_id", "category_id", "area_id", "level_id"],
+    "required_context": ["site_id"],
     "idempotent": true,
-    "description": "获取热销商品"
+    "description": "获取商品列表，可按 category_id 过滤"
   },
   {
-    "name": "food.order",
-    "params": ["paper_id", "items"],
-    "required_context": ["paper_id"],
+    "name": "food.stock",
+    "params": ["site_id", "goods_id", "type_id", "warehouse_id"],
+    "required_context": ["site_id"],
+    "idempotent": true,
+    "description": "查询商品库存"
+  },
+  {
+    "name": "food.calc_price",
+    "params": ["site_id", "goods", "packages"],
+    "required_context": ["site_id"],
+    "idempotent": true,
+    "description": "下单前试算价格（含活动/规格/小料）"
+  },
+  {
+    "name": "food.create_order",
+    "params": ["site_id", "goods", "packages"],
+    "required_context": ["site_id"],
     "idempotent": false,
-    "description": "下单，paper_id从context拿，items是JSON字符串如'[{\"name\":\"可乐\",\"qty\":1}]'"
+    "description": "创建订单（入参结构与 calc_price 一致）"
+  },
+  {
+    "name": "food.order_list",
+    "params": ["site_id", "limit"],
+    "required_context": ["site_id"],
+    "idempotent": true,
+    "description": "查询订单列表"
+  },
+  {
+    "name": "food.order_detail",
+    "params": ["site_id", "order_code"],
+    "required_context": ["site_id"],
+    "idempotent": true,
+    "description": "查询订单详情"
   }
 ]

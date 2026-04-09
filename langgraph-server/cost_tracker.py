@@ -118,7 +118,7 @@ def finish_tracking() -> dict | None:
 
     total_s = data["total_ms"] / 1000
     llm_s = data["llm"]["duration_ms"] / 1000
-    path = data["path_type"] or "unknown"
+    path = data["path_type"] or data["intent"] or "unknown"
 
     sug = data["suggestions"]
     sug_info = f"Sug: {sug['generated']}→{sug['approved']}" if sug["generated"] else "Sug: 0"

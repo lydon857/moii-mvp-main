@@ -55,15 +55,15 @@ async def aggregator_node(state: AgentState) -> dict:
             answer = "系统暂时查不到数据，你可以去前台确认一下~"
 
         # ── 质量控制 2：金额操作二次确认 ──
-        has_order = any(tc.get("tool") == "food.order" for tc in tool_calls)
+        has_order = any(tc.get("tool") == "food.create_order" for tc in tool_calls)
         if has_order:
             # 检查是否有金额信息，提醒用户确认
             for tc in tool_calls:
-                if tc.get("tool") == "food.order" and tc.get("result", {}).get("success"):
-                    order_data = tc["result"].get("data", {})
-                    total = order_data.get("total_amount", 0)
-                    if total and "确认" not in last_msg and "好的" not in last_msg and "下单" not in last_msg:
-                        answer += f"\n（从你卡里扣了{total}元，有问题找前台~）"
+                if tc.get("tool") == "food.create_order" and tc.get("result", {}).get("success"):
+                    data = tc["result"].get("data", {}) or {}
+                    order_code = (data.get("data") or {}).get("order_code") or data.get("order_code")
+                    if order_code and "确认" not in last_msg and "好的" not in last_msg and "下单" not in last_msg:
+                        answer += "\n（已下单，有问题找前台~）"
     else:
         # ── 多 Agent → LLM 融合 ──
         intent = "multi"

@@ -10,7 +10,9 @@ import os
 from contextlib import asynccontextmanager
 
 # 配置日志级别，让 middleware 和 tools 的日志可见
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
+# 关键:必须在任何业务 import 之前注入 LogRecordFactory,否则模块 import 期间的日志会因缺 rid 字段崩
+import request_id  # noqa: E402,F401
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,12 +27,15 @@ from mcp_server import router as mcp_router
 from mcp_sse import router as mcp_sse_router
 from tools import close_client
 from skill_loader import preload_all as preload_skills
+from request_id import install_tracing  # noqa: F811
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     preload_skills()
     yield
+    from tracing import flush as flush_tracing
+    await flush_tracing()
     await close_client()
     await close_db_pool()
 
@@ -64,6 +69,8 @@ from collections import defaultdict as _defaultdict
 _rate_counters: dict[str, list[float]] = _defaultdict(list)
 RATE_LIMIT_WINDOW = 60   # 秒
 RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "30"))  # 每 IP 每分钟最大请求数
+
+install_tracing(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -156,20 +163,36 @@ async def chat_messages(req: ChatRequest):
 
 class AgentChatRequest(BaseModel):
     query: str
+    conversation_id: str = ""
 
 @app.post("/v1/agent/chat")
-async def agent_chat(req: AgentChatRequest):
+async def agent_chat(req: AgentChatRequest, request: Request):
     """
     Dify Agent 通过 Function Calling 调用此接口。
     接收用户消息（含上下文），执行完整 LangGraph 编排，返回回复。
+
+    全链路追踪:rid 优先级
+      1. body.conversation_id(Dify 工具参数注入)
+      2. header X-Request-ID(下游手动指定)
+      3. middleware 自动生成
     """
+    from request_id import _current_rid
+    rid_from_body = (req.conversation_id or "").strip()
+    if rid_from_body:
+        _current_rid.set(rid_from_body)
+    # 回退顺序:body → middleware 已设置的 rid(header 或自动生成)
+    effective_rid = rid_from_body or _current_rid.get() or ""
+
     result = await handle_chat_blocking(
         query=req.query,
-        conversation_id="",
+        conversation_id=effective_rid,
         user="dify-agent",
         inputs={},
     )
-    return {"answer": result.get("answer", "抱歉，我没理解你的意思")}
+    return {
+        "answer": result.get("answer", "抱歉，我没理解你的意思"),
+        "trace_id": effective_rid,
+    }
 
 
 # ── 健康检查 ─────────────────────────────────────────────

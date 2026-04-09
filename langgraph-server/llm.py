@@ -17,6 +17,7 @@ from config import (
     OLLAMA_BASE_URL,
     LLM_MODEL,
     LLM_TEMPERATURE,
+    LLM_PRIMARY,
     DEEPSEEK_API_KEY,
     DEEPSEEK_BASE_URL,
     DEEPSEEK_MODEL,
@@ -99,28 +100,46 @@ def _get_ollama_llm(
     return ChatOllama(**kwargs)
 
 
+def _attach_tracing(llm: BaseChatModel) -> BaseChatModel:
+    """挂 Langfuse callback;未启用则原样返回"""
+    try:
+        from tracing import get_lc_callbacks
+        cbs = get_lc_callbacks()
+        if cbs:
+            return llm.with_config(callbacks=cbs)
+    except Exception:
+        pass
+    return llm
+
+
 async def get_llm(
     temperature: float | None = None,
     json_mode: bool = False,
 ) -> BaseChatModel:
     """
     获取 LLM 实例。策略:
-    1. 优先 DeepSeek 云端（质量高、速度快）
-    2. DeepSeek 不可用 → 本地 Ollama 兜底
-    3. 都不可用 → 强制尝试 Ollama
+    - LLM_PRIMARY 控制主提供方(ollama | deepseek),默认 ollama
+    - 主提供方调用失败 → 自动 fallback 到另一方
+    - 两者都失败 → 抛异常,上层显示"系统繁忙"提示
+    使用 langchain 原生 with_fallbacks,任何 Exception 都会触发切换
     """
-    # 优先 DeepSeek 云端
-    if DEEPSEEK_API_KEY:
-        return _get_deepseek_llm(temperature=temperature, json_mode=json_mode)
+    ollama_llm = _get_ollama_llm(temperature=temperature, json_mode=json_mode)
+    deepseek_llm = (
+        _get_deepseek_llm(temperature=temperature, json_mode=json_mode)
+        if DEEPSEEK_API_KEY else None
+    )
 
-    # 兜底 Ollama 本地
-    if await _check_ollama():
-        logger.info("🔄 DeepSeek 未配置，使用本地 Ollama 兜底")
-        return _get_ollama_llm(temperature=temperature, json_mode=json_mode)
-
-    # 都不行，强制尝试 Ollama
-    logger.warning("⚠️ DeepSeek 和 Ollama 均不可用，强制尝试 Ollama")
-    return _get_ollama_llm(temperature=temperature, json_mode=json_mode)
+    if LLM_PRIMARY == "deepseek" and deepseek_llm is not None:
+        chain = deepseek_llm.with_fallbacks([ollama_llm])
+    elif deepseek_llm is not None:
+        chain = ollama_llm.with_fallbacks([deepseek_llm])
+    else:
+        if LLM_PRIMARY == "deepseek":
+            logger.warning("⚠️ LLM_PRIMARY=deepseek 但 DEEPSEEK_API_KEY 未配置,降级到 Ollama")
+        else:
+            logger.warning("⚠️ DEEPSEEK_API_KEY 未配置,无云端兜底")
+        chain = ollama_llm
+    return _attach_tracing(chain)
 
 
 def reset_ollama_cache():

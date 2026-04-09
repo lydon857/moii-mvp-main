@@ -23,9 +23,13 @@ _TOOLS_DESC = """可用工具列表：
 - fault.status(machine_id): 查询机器运行状态
 - fault.report(machine_id, reason): 报告故障
 - fault.restart(machine_id): 远程重启机器
-- food.menu(): 获取完整菜单
-- food.hot(): 获取热销商品
-- food.order(paper_id, items): 下单点餐
+- food.categories(site_id): 商品分类
+- food.list(site_id, category_id?): 商品列表
+- food.stock(site_id, goods_id): 库存查询
+- food.calc_price(site_id, goods, packages): 下单前试算
+- food.create_order(site_id, goods, packages): 创建订单
+- food.order_list(site_id, limit?): 订单列表
+- food.order_detail(site_id, order_code): 订单详情
 - rag.game(query): 搜索游戏推荐知识库
 - rag.faq(query): 搜索电竞馆FAQ知识库
 - memory.get(user_id): 获取用户画像
@@ -116,7 +120,8 @@ def _make_simple_plan(
         return []
 
     elif intent == "food":
-        return [{"step": 1, "action": "获取菜单", "tool": "food.menu", "args": {}}]
+        site_id = state.get("site_id", "")
+        return [{"step": 1, "action": "获取商品列表", "tool": "food.list", "args": {"site_id": site_id}}]
 
     elif intent == "game":
         return [{"step": 1, "action": "搜索游戏推荐", "tool": "rag.game", "args": {"query": last_msg}}]

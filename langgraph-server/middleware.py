@@ -15,8 +15,12 @@ logger = logging.getLogger("middleware")
 
 
 def with_logging(node_name: str):
-    """节点日志 + 计时中间件"""
+    """节点日志 + 计时 + Langfuse 追踪中间件"""
+    from tracing import observe
+
     def decorator(fn: Callable[..., Awaitable[dict]]):
+        fn = observe(name=f"node:{node_name}")(fn)
+
         @wraps(fn)
         async def wrapper(state: dict) -> dict:
             start = time.monotonic()

@@ -1,5 +1,5 @@
 """
-MOII 用户画像服务 — 独立 pclaw 数据库
+MOII 用户画像服务 — 独立 moii 数据库
 功能：用户初始化、画像读写、行为记录、会话管理
 后续支持：门店本地 ↔ 云端总控 同步（sync_version）
 """
@@ -18,12 +18,15 @@ import asyncpg
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
+from request_id import install_tracing
+
 # ── 配置 ──────────────────────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")
 DB_PORT = int(os.getenv("DB_PORT", 5432))
 DB_USER = os.getenv("DB_USER", "postgres")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
-DB_NAME = os.getenv("DB_NAME", "pclaw")  # 独立数据库，不再用 dify
+DB_NAME = os.getenv("DB_NAME", "moii")  # 独立数据库，不再用 dify
 
 pool: asyncpg.Pool = None
 
@@ -32,9 +35,32 @@ AUTO_LEARN_INTERVAL = int(os.getenv("AUTO_LEARN_INTERVAL", 300))  # 秒，默认
 AUTO_LEARN_IDLE = int(os.getenv("AUTO_LEARN_IDLE", 300))  # 空闲多久触发学习，默认5分钟
 
 
+async def _ensure_database() -> None:
+    """升级兜底:postgres-init/*.sql 仅在 PGDATA 全新初始化时执行,
+    旧站点已有 dify 数据卷会绕过它,这里启动时自动建库。"""
+    try:
+        sys_conn = await asyncpg.connect(
+            host=DB_HOST, port=DB_PORT,
+            user=DB_USER, password=DB_PASSWORD, database="postgres",
+        )
+    except Exception as e:
+        logger.warning("ensure_database: 连接 postgres 系统库失败,跳过: %s", e)
+        return
+    try:
+        exists = await sys_conn.fetchval(
+            "SELECT 1 FROM pg_database WHERE datname = $1", DB_NAME
+        )
+        if not exists:
+            await sys_conn.execute(f'CREATE DATABASE "{DB_NAME}"')
+            logger.warning("ensure_database: 已自动创建数据库 %s", DB_NAME)
+    finally:
+        await sys_conn.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
+    await _ensure_database()
     pool = await asyncpg.create_pool(
         host=DB_HOST, port=DB_PORT,
         user=DB_USER, password=DB_PASSWORD,
@@ -51,10 +77,11 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     title="MOII 用户画像服务",
-    description="独立 pclaw 数据库，跨店用户画像+行为记录+会话管理",
+    description="独立 moii 数据库，跨店用户画像+行为记录+会话管理",
     version="v2.0.0",
     lifespan=lifespan,
 )
+install_tracing(app)
 
 app.add_middleware(
     CORSMiddleware,

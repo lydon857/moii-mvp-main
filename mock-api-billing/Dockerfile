@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py .
+COPY main.py request_id.py ./
 
 RUN useradd -m -s /bin/bash appuser && chown -R appuser:appuser /app
 USER appuser
