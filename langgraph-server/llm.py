@@ -11,6 +11,7 @@ import time as _time
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import Runnable
 from langchain_ollama import ChatOllama
 
 from config import (
@@ -18,12 +19,35 @@ from config import (
     LLM_MODEL,
     LLM_TEMPERATURE,
     LLM_PRIMARY,
+    LLM_REQUEST_TIMEOUT,
     DEEPSEEK_API_KEY,
     DEEPSEEK_BASE_URL,
     DEEPSEEK_MODEL,
 )
+import circuit_breaker as cb
 
 logger = logging.getLogger(__name__)
+
+
+from contextvars import ContextVar
+_last_provider: ContextVar[str] = ContextVar("last_provider", default="")
+
+
+def get_last_provider() -> str:
+    """返回本次 async 上下文中最近成功的 provider(ollama/deepseek)"""
+    return _last_provider.get()
+
+
+def _wrap_breaker(llm: Runnable, provider: str) -> Runnable:
+    """用 with_listeners 把成功/失败回报到熔断器 + 记录实际服务 provider"""
+    def _on_end(_run_obj):
+        cb.record_success(provider)
+        _last_provider.set(provider)
+
+    def _on_error(_run_obj):
+        cb.record_failure(provider)
+
+    return llm.with_listeners(on_end=_on_end, on_error=_on_error)
 
 # 缓存 Ollama 可用状态，避免每次都探测
 _ollama_available: bool | None = None
@@ -78,6 +102,8 @@ def _get_deepseek_llm(
         "base_url": DEEPSEEK_BASE_URL,
         "model": DEEPSEEK_MODEL,
         "temperature": temperature if temperature is not None else LLM_TEMPERATURE,
+        "timeout": LLM_REQUEST_TIMEOUT,
+        "max_retries": 0,  # 交给熔断器 + with_fallbacks,不要 SDK 自己重试
     }
     if json_mode:
         kwargs["model_kwargs"] = {"response_format": {"type": "json_object"}}
@@ -94,6 +120,7 @@ def _get_ollama_llm(
         "model": LLM_MODEL,
         "temperature": temperature if temperature is not None else LLM_TEMPERATURE,
         "keep_alive": "1h",  # 模型常驻内存，避免冷启动
+        "client_kwargs": {"timeout": LLM_REQUEST_TIMEOUT},
     }
     if json_mode:
         kwargs["format"] = "json"
@@ -115,30 +142,52 @@ def _attach_tracing(llm: BaseChatModel) -> BaseChatModel:
 async def get_llm(
     temperature: float | None = None,
     json_mode: bool = False,
-) -> BaseChatModel:
+    prefer: str | None = None,
+) -> Runnable:
     """
     获取 LLM 实例。策略:
     - LLM_PRIMARY 控制主提供方(ollama | deepseek),默认 ollama
-    - 主提供方调用失败 → 自动 fallback 到另一方
-    - 两者都失败 → 抛异常,上层显示"系统繁忙"提示
-    使用 langchain 原生 with_fallbacks,任何 Exception 都会触发切换
+    - prefer 参数临时覆盖主级(router/分类等场景强制本地)
+    - 主提供方调用失败 → with_fallbacks 自动切另一方
+    - 熔断器记录连续失败 ≥3 次 → 跳过该 provider,30s 后半开试探
+    - 两者都 unhealthy → 仍保留一次试探机会;试探失败抛异常,上层显示"系统繁忙"
     """
-    ollama_llm = _get_ollama_llm(temperature=temperature, json_mode=json_mode)
+    ollama_llm = _wrap_breaker(
+        _get_ollama_llm(temperature=temperature, json_mode=json_mode), "ollama"
+    )
     deepseek_llm = (
-        _get_deepseek_llm(temperature=temperature, json_mode=json_mode)
-        if DEEPSEEK_API_KEY else None
+        _wrap_breaker(
+            _get_deepseek_llm(temperature=temperature, json_mode=json_mode), "deepseek"
+        ) if DEEPSEEK_API_KEY else None
     )
 
-    if LLM_PRIMARY == "deepseek" and deepseek_llm is not None:
-        chain = deepseek_llm.with_fallbacks([ollama_llm])
-    elif deepseek_llm is not None:
-        chain = ollama_llm.with_fallbacks([deepseek_llm])
+    # 决定主级(prefer > LLM_PRIMARY)
+    primary_name = (prefer or LLM_PRIMARY or "ollama").lower()
+
+    # 熔断器过滤:unhealthy provider 后置
+    providers: list[tuple[str, Runnable]] = []
+    if primary_name == "deepseek" and deepseek_llm is not None:
+        providers.append(("deepseek", deepseek_llm))
+        providers.append(("ollama", ollama_llm))
     else:
-        if LLM_PRIMARY == "deepseek":
-            logger.warning("⚠️ LLM_PRIMARY=deepseek 但 DEEPSEEK_API_KEY 未配置,降级到 Ollama")
-        else:
-            logger.warning("⚠️ DEEPSEEK_API_KEY 未配置,无云端兜底")
-        chain = ollama_llm
+        providers.append(("ollama", ollama_llm))
+        if deepseek_llm is not None:
+            providers.append(("deepseek", deepseek_llm))
+
+    healthy = [(n, l) for n, l in providers if cb.is_available(n)]
+    unhealthy = [(n, l) for n, l in providers if not cb.is_available(n)]
+    ordered = healthy + unhealthy  # 全部熔断时仍保留试探路径
+    if unhealthy:
+        logger.info(f"🔌 provider 重排: healthy={[n for n,_ in healthy]} unhealthy={[n for n,_ in unhealthy]}")
+
+    if not ordered:
+        logger.warning("⚠️ 无可用 LLM provider,强制使用 Ollama")
+        chain: Runnable = ollama_llm
+    elif len(ordered) == 1:
+        chain = ordered[0][1]
+    else:
+        chain = ordered[0][1].with_fallbacks([l for _, l in ordered[1:]])
+
     return _attach_tracing(chain)
 
 

@@ -13,6 +13,10 @@ LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.3"))
 # 主提供方: ollama | deepseek;失败会自动 fallback 到另一方
 LLM_PRIMARY = os.getenv("LLM_PRIMARY", "ollama").lower()
+# 单次 LLM 请求超时(秒),超时触发熔断器失败计数
+LLM_REQUEST_TIMEOUT = float(os.getenv("LLM_REQUEST_TIMEOUT", "5"))
+# router/分类场景强制走本地 Ollama(降低云端成本)
+ROUTER_USE_LOCAL = os.getenv("ROUTER_USE_LOCAL", "1") == "1"
 
 # DeepSeek 云端兜底
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")

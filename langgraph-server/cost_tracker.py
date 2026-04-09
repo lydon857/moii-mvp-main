@@ -54,6 +54,11 @@ class RequestTracker:
     total_prompt_tokens: int = 0
     total_completion_tokens: int = 0
     total_llm_duration_ms: int = 0
+    # 本地/云端细分
+    local_calls: int = 0
+    cloud_calls: int = 0
+    local_tokens: int = 0  # prompt+completion
+    cloud_tokens: int = 0
 
     # 工具
     tool_calls: list[ToolCall] = field(default_factory=list)
@@ -81,6 +86,10 @@ class RequestTracker:
                 "completion_tokens": self.total_completion_tokens,
                 "duration_ms": self.total_llm_duration_ms,
                 "used_deepseek": self.used_deepseek,
+                "local_calls": self.local_calls,
+                "cloud_calls": self.cloud_calls,
+                "local_tokens": self.local_tokens,
+                "cloud_tokens": self.cloud_tokens,
             },
             "tools": {
                 "calls": self.total_tool_calls,
@@ -125,12 +134,15 @@ def finish_tracking() -> dict | None:
     if sug["guardrail_violations"]:
         sug_info += f" ⚠{len(sug['guardrail_violations'])}违规"
 
+    llm_data = data["llm"]
     logger.info(
         f"[cost] {path} | {total_s:.1f}s | "
-        f"LLM: {data['llm']['calls']}次 {llm_s:.1f}s | "
+        f"LLM: {llm_data['calls']}次 {llm_s:.1f}s "
+        f"(local={llm_data['local_calls']}/{llm_data['local_tokens']}tk "
+        f"cloud={llm_data['cloud_calls']}/{llm_data['cloud_tokens']}tk) | "
         f"Tools: {data['tools']['calls']}次 (cached={data['tools']['cached']}) | "
         f"{sug_info} | "
-        f"deepseek={'Y' if data['llm']['used_deepseek'] else 'N'}"
+        f"deepseek={'Y' if llm_data['used_deepseek'] else 'N'}"
     )
 
     _current_tracker.set(None)
@@ -145,10 +157,16 @@ def track_llm_call(
     duration_ms: int = 0,
     purpose: str = "",
 ):
-    """记录一次 LLM 调用"""
+    """记录一次 LLM 调用。provider 为空时从 llm 模块的 ContextVar 读取实际服务者"""
     tracker = _current_tracker.get()
     if not tracker:
         return
+    if not provider:
+        try:
+            from llm import get_last_provider
+            provider = get_last_provider()
+        except Exception:
+            pass
     call = LLMCall(
         model=model, provider=provider,
         prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
@@ -159,8 +177,15 @@ def track_llm_call(
     tracker.total_prompt_tokens += prompt_tokens
     tracker.total_completion_tokens += completion_tokens
     tracker.total_llm_duration_ms += duration_ms
-    if provider == "deepseek":
-        tracker.used_deepseek = True
+    tokens = prompt_tokens + completion_tokens
+    if provider == "ollama":
+        tracker.local_calls += 1
+        tracker.local_tokens += tokens
+    elif provider:
+        tracker.cloud_calls += 1
+        tracker.cloud_tokens += tokens
+        if provider == "deepseek":
+            tracker.used_deepseek = True
 
 
 def track_tool_call(tool_name: str = "", duration_ms: int = 0, success: bool = True, cached: bool = False):

@@ -151,8 +151,9 @@ async def dispatcher_node(state: AgentState) -> dict:
 
 
 async def _decompose_intents(message: str) -> list[dict]:
-    """用 LLM 将多意图消息拆分成子任务"""
-    llm = await get_llm(temperature=0.1, json_mode=True)
+    """用 LLM 将多意图消息拆分成子任务(分类场景,强制本地)"""
+    from config import ROUTER_USE_LOCAL
+    llm = await get_llm(temperature=0.1, json_mode=True, prefer="ollama" if ROUTER_USE_LOCAL else None)
 
     resp = await llm.ainvoke([
         {"role": "system", "content": _build_decompose_system()},

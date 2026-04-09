@@ -245,8 +245,9 @@ async def _router_impl(state: AgentState) -> dict:
     if is_vague:
         return {"intent": "clarify", "confidence": 0.3}
 
-    # ── 阶段2: LLM 分类 ──
-    llm = await get_llm(temperature=0.1, json_mode=True)
+    # ── 阶段2: LLM 分类(ROUTER_USE_LOCAL=1 时强制本地) ──
+    from config import ROUTER_USE_LOCAL
+    llm = await get_llm(temperature=0.1, json_mode=True, prefer="ollama" if ROUTER_USE_LOCAL else None)
 
     resp = await llm.ainvoke([
         {"role": "system", "content": _build_router_system()},
