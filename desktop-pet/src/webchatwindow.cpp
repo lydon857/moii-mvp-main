@@ -26,6 +26,16 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     m_view = new QWebEngineView(this);
     m_view->setGeometry(0, 0, 480, 720);
 
+    // ---- 麦克风权限：Vue 页面请求录音时自动授权 ----
+    connect(m_view->page(), &QWebEnginePage::featurePermissionRequested,
+            this, [this](const QUrl &url, QWebEnginePage::Feature feature) {
+        if (feature == QWebEnginePage::MediaAudioCapture ||
+            feature == QWebEnginePage::MediaAudioVideoCapture) {
+            m_view->page()->setFeaturePermission(
+                url, feature, QWebEnginePage::PermissionGrantedByUser);
+        }
+    });
+
     // ---- QWebChannel：将 ChatBridge 对象暴露给 JS ----
     m_bridge  = new ChatBridge(this);
     m_channel = new QWebChannel(this);
@@ -55,14 +65,24 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     connect(m_agent, &AgentClient::replyFinished,  m_bridge, &ChatBridge::replyDoneToJS);
     connect(m_agent, &AgentClient::errorOccurred,  m_bridge, &ChatBridge::errorToJS);
 
-    // ---- 加载 chat.html ----
-    // macOS bundle：Contents/Resources/chat.html
-    // 开发构建目录：与可执行文件同级
-    QString htmlPath = QCoreApplication::applicationDirPath()
-                       + QStringLiteral("/../Resources/chat.html");
-    if (!QDir().exists(htmlPath)) {
-        htmlPath = QCoreApplication::applicationDirPath()
-                   + QStringLiteral("/chat.html");
+    // ---- 加载 Vue dist/index.html ----
+    // 优先级：
+    //   1. macOS bundle：Contents/Resources/dist/index.html
+    //   2. 可执行文件同级 dist/index.html（开发构建目录）
+    //   3. 源码目录 dist/index.html（由编译期宏注入）
+    QStringList candidates = {
+        QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/dist/index.html"),
+        QCoreApplication::applicationDirPath() + QStringLiteral("/dist/index.html"),
+#ifdef DIST_SOURCE_DIR
+        QStringLiteral(DIST_SOURCE_DIR) + QStringLiteral("/index.html"),
+#endif
+    };
+    QString htmlPath;
+    for (const QString &c : candidates) {
+        if (QDir().exists(c)) { htmlPath = c; break; }
+    }
+    if (htmlPath.isEmpty()) {
+        qWarning() << "[WebChatWindow] dist/index.html not found, checked:" << candidates;
     }
     m_view->load(QUrl::fromLocalFile(htmlPath));
 

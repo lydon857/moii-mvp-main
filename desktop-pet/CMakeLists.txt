@@ -35,7 +35,6 @@ qt_add_executable(DesktopPet
     src/audiorecorder.cpp
     src/audiorecorder.h
     resources/resources.qrc
-    resources/chat.html
 )
 
 target_link_libraries(DesktopPet PRIVATE
@@ -50,21 +49,34 @@ target_link_libraries(DesktopPet PRIVATE
     # Qt6::Bluetooth
 )
 
+# Vue dist 源目录（相对于本 CMakeLists.txt）
+set(DIST_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
+
+# 将源码路径注入编译期宏，用于开发模式下直接读取 dist/
+target_compile_definitions(DesktopPet PRIVATE
+    DIST_SOURCE_DIR="${DIST_SOURCE_DIR}"
+)
+
 # macOS specific
 if(APPLE)
-    set_source_files_properties(resources/chat.html PROPERTIES
-        MACOSX_PACKAGE_LOCATION Resources
-    )
     set_target_properties(DesktopPet PROPERTIES
         MACOSX_BUNDLE TRUE
         MACOSX_BUNDLE_GUI_IDENTIFIER "com.mooi.desktoppet"
         MACOSX_BUNDLE_BUNDLE_NAME "DesktopPet"
     )
-else()
-    # Non-bundle: copy chat.html next to the executable
+    # 将整个 dist/ 目录复制进 app bundle 的 Resources/dist/
     add_custom_command(TARGET DesktopPet POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${CMAKE_CURRENT_SOURCE_DIR}/resources/chat.html
-            $<TARGET_FILE_DIR:DesktopPet>/chat.html
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${DIST_SOURCE_DIR}"
+            "$<TARGET_BUNDLE_DIR:DesktopPet>/Contents/Resources/dist"
+        COMMENT "Copying Vue dist into app bundle Resources/dist"
+    )
+else()
+    # 非 bundle：将 dist/ 复制到可执行文件同级目录
+    add_custom_command(TARGET DesktopPet POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${DIST_SOURCE_DIR}"
+            "$<TARGET_FILE_DIR:DesktopPet>/dist"
+        COMMENT "Copying Vue dist next to executable"
     )
 endif()
