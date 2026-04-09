@@ -248,7 +248,7 @@ void FeedItem::paintEvent(QPaintEvent *)
         p.setFont(f);
         p.setPen(kText);
 
-        QString cursor = m_streaming ? QString::fromUtf8(" \xe2\x96\x8c") : "";
+        QString cursor = m_streaming ? QStringLiteral(" ▌") : "";
         p.drawText(28, 6, width()-42, height()-12,
                    Qt::AlignLeft|Qt::AlignTop|Qt::TextWordWrap,
                    m_displayText + cursor);
@@ -308,7 +308,7 @@ void FeedItem::paintEvent(QPaintEvent *)
         f.setPixelSize(14);
         p.setFont(f);
         p.drawText(bx + 10, by, 20, bh, Qt::AlignVCenter,
-                   QString::fromUtf8("\xf0\x9f\x8e\x99")); // 🎙
+                   QStringLiteral("🎙")); // 🎙
 
         // Voice waveform bars
         p.setPen(Qt::NoPen);
@@ -388,7 +388,7 @@ void FeedItem::paintEvent(QPaintEvent *)
         } else {
             p.setPen(kGreenBright);
             p.drawText(14, 0, 16, height(), Qt::AlignVCenter|Qt::AlignCenter,
-                       QString::fromUtf8("\xe2\x9c\x93"));
+                       QStringLiteral("✓"));
         }
         QFont mono = f;
         mono.setFamily("Menlo");
@@ -426,7 +426,7 @@ void FeedItem::paintEvent(QPaintEvent *)
             p.setPen(kGreenBright);
             f.setPixelSize(10); p.setFont(f);
             p.drawText(cx-8, cy-8, 16, 16, Qt::AlignCenter,
-                       QString::fromUtf8("\xe2\x9c\x93"));
+                       QStringLiteral("✓"));
         } else {
             qreal pulse = 0.5 + 0.5 * qSin(m_dots * 0.3);
             p.setPen(Qt::NoPen);
@@ -515,8 +515,8 @@ void VoiceButton::paintEvent(QPaintEvent *)
     p.setPen(m_listening ? QColor(220, 60, 80) : kAccent);
 
     QString label = m_listening ?
-        QString::fromUtf8("\xe6\xad\xa3\xe5\x9c\xa8\xe8\x81\x86\xe5\x90\xac...") : // 正在聆听...
-        QString::fromUtf8("\xe7\x82\xb9\xe5\x87\xbb\xe8\xaf\xb4\xe8\xaf\x9d");      // 点击说话
+        QStringLiteral("正在聆听...") : // 正在聆听...
+        QStringLiteral("点击说话");      // 点击说话
     int labelW = QFontMetrics(f).horizontalAdvance(label);
 
     // Draw label to the right of the circle
@@ -591,7 +591,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     header->addWidget(aiStatus);
     header->addStretch();
 
-    auto *closeBtn = new QPushButton(QString::fromUtf8("\xc3\x97"));
+    auto *closeBtn = new QPushButton(QStringLiteral("×"));
     closeBtn->setFixedSize(28,28);
     closeBtn->setCursor(Qt::PointingHandCursor);
     closeBtn->setStyleSheet(
@@ -655,7 +655,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     voiceLay->addStretch();
 
     // Keyboard toggle button (switch to text)
-    m_toTextBtn = new QPushButton(QString::fromUtf8("\xe2\x8c\xa8")); // ⌨
+    m_toTextBtn = new QPushButton(QStringLiteral("⌨")); // ⌨
     m_toTextBtn->setFixedSize(36, 36);
     m_toTextBtn->setCursor(Qt::PointingHandCursor);
     m_toTextBtn->setToolTip(QString::fromUtf8(
@@ -677,7 +677,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     textLay->setSpacing(8);
 
     // Mic toggle button (switch to voice)
-    m_toVoiceBtn = new QPushButton(QString::fromUtf8("\xf0\x9f\x8e\x99")); // 🎙
+    m_toVoiceBtn = new QPushButton(QStringLiteral("🎙")); // 🎙
     m_toVoiceBtn->setFixedSize(36, 36);
     m_toVoiceBtn->setCursor(Qt::PointingHandCursor);
     m_toVoiceBtn->setToolTip(QString::fromUtf8(
@@ -707,7 +707,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     connect(m_input, &QLineEdit::returnPressed, this, &ChatDialog::onSend);
     textLay->addWidget(m_input, 1);
 
-    m_sendBtn = new QPushButton(QString::fromUtf8("\xe2\x86\x91")); // ↑
+    m_sendBtn = new QPushButton(QStringLiteral("↑")); // ↑
     m_sendBtn->setFixedSize(40, 40);
     m_sendBtn->setCursor(Qt::PointingHandCursor);
     m_sendBtn->setStyleSheet(QString(
@@ -763,13 +763,13 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
             // Switch to text mode, fill and send
             if (m_voiceMode) toggleInputMode();
             if (act == "status") {
-                m_input->setText(QString::fromUtf8("\xe6\x9f\xa5\xe8\xaf\xa2\xe4\xbd\x99\xe9\xa2\x9d"));
+                m_input->setText(QStringLiteral("查询余额"));
             } else if (act == "games") {
-                m_input->setText(QString::fromUtf8("\xe5\x90\xaf\xe5\x8a\xa8\xe6\xb8\xb8\xe6\x88\x8f"));
+                m_input->setText(QStringLiteral("启动游戏"));
             } else if (act == "food") {
-                m_input->setText(QString::fromUtf8("\xe7\x82\xb9\xe9\xa4\x90"));
+                m_input->setText(QStringLiteral("点餐"));
             } else if (act == "recharge") {
-                m_input->setText(QString::fromUtf8("\xe5\x85\x85\xe5\x80\xbc"));
+                m_input->setText(QStringLiteral("充值"));
             }
             onSend();
         });
@@ -860,7 +860,7 @@ void ChatDialog::onVoiceEnd()
 
     // Show recognized text
     addFeedItem(FeedItem::AgentStatus,
-        QString::fromUtf8("\xf0\x9f\x93\x9d ") + recognized); // 📝 + text
+        QStringLiteral("📝 ") + recognized); // 📝 + text
 
     // Show thinking and send to real agent
     m_thinkingItem = addFeedItem(FeedItem::AgentThinking, QString::fromUtf8(
@@ -905,7 +905,7 @@ void ChatDialog::runBootSequence()
 
     QTimer::singleShot(200, this, [this]() {
         addFeedItem(FeedItem::ToolCall,
-            QString::fromUtf8("call system.connect(\xe7\xbd\x91\xe5\x90\xa7\xe4\xb8\xad\xe6\x8e\xa7)"));
+            QStringLiteral("call system.connect(网吧中控)"));
     });
 
     QTimer::singleShot(900, this, [this]() {
@@ -956,7 +956,7 @@ void ChatDialog::runBootSequence()
     QTimer::singleShot(5200, this, [this]() {
         auto *card = addFeedItem(FeedItem::ActionCard, QString::fromUtf8(
             "\xf0\x9f\x8e\xaf \xe6\xa3\x80\xe6\xb5\x8b\xe5\x88\xb0\xe4\xbd\xa0\xe5\xb8\xb8\xe7\x8e\xa9\xe3\x80\x8c\xe6\x97\xa0\xe7\x95\x8f\xe5\xa5\x91\xe7\xba\xa6\xe3\x80\x8d\xef\xbc\x88\xe7\xb4\xaf\xe8\xae\xa1 128h\xef\xbc\x89\xef\xbc\x8c\xe5\xb7\xb2\xe9\xa2\x84\xe5\x8a\xa0\xe8\xbd\xbd\xe3\x80\x82"));
-        card->addAction(QString::fromUtf8("\xe2\x96\xb6 \xe4\xb8\x80\xe9\x94\xae\xe5\x90\xaf\xe5\x8a\xa8"), [this]() {
+        card->addAction(QStringLiteral("▶ 一键启动"), [this]() {
             emit actionTriggered("launch:valorant");
             addFeedItem(FeedItem::ToolCall, "call game.launch(valorant)");
             QTimer::singleShot(1000, this, [this]() {
@@ -1098,7 +1098,7 @@ void ChatDialog::onAgentError(const QString &error)
 
     // Show error in feed
     addFeedItem(FeedItem::AgentStatus,
-        QString::fromUtf8("\xe2\x9a\xa0 ") + error); // ⚠ + error
+        QStringLiteral("⚠ ") + error); // ⚠ + error
 }
 
 // ---- Show / Hide ----

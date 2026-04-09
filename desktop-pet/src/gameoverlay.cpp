@@ -192,7 +192,7 @@ void GameOverlay::paintEvent(QPaintEvent *)
     p.setPen(QColor(180, 190, 210));
     // ⌘M 唤出
     p.drawText(x, (int)bar.top(), width() - x - 10, (int)bar.height(), Qt::AlignVCenter,
-               QString::fromUtf8("\xe2\x8c\x98M \xe5\x94\xa4\xe5\x87\xba"));
+               QStringLiteral("⌘M 唤出"));
 
     // ---- Toast area (bottom 36px, only if visible) ----
     if (m_toastVisible && height() > 36) {

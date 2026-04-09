@@ -106,42 +106,42 @@ void PetWidget::setupContextMenu()
 {
     m_contextMenu = new QMenu(this);
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\x94\x92 \xe6\x9a\x82\xe7\xa6\xbb\xe9\x94\x81\xe5\xb1\x8f"),
+        QStringLiteral("🔒 暂离锁屏"),
         this, &PetWidget::lockScreen);
     m_contextMenu->addSeparator();
     // 站起来
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\x90\xb1 \xe7\xab\x99\xe8\xb5\xb7\xe6\x9d\xa5"), [this]() {
+        QStringLiteral("🐱 站起来"), [this]() {
         m_state = State::Idle; m_idleFrames = 0; m_actionFrames = 0;
     });
     // 坐下
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\xaa\x91 \xe5\x9d\x90\xe4\xb8\x8b"), [this]() {
+        QStringLiteral("🪑 坐下"), [this]() {
         m_state = State::Sitting; m_idleFrames = 0; m_actionFrames = 0;
     });
     // 眨眼
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\x98\x89 \xe7\x9c\xa8\xe7\x9c\xbc"), [this]() {
+        QStringLiteral("😉 眨眼"), [this]() {
         m_state = State::Blinking; m_idleFrames = 0; m_actionFrames = 12;
     });
     // 伸懒腰
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\x92\xaa \xe4\xbc\xb8\xe6\x87\x92\xe8\x85\xb0"), [this]() {
+        QStringLiteral("💪 伸懒腰"), [this]() {
         m_state = State::Stretching; m_idleFrames = 0; m_actionFrames = 18;
     });
     // 舔毛
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\x90\xbe \xe8\x88\x94\xe6\xaf\x9b"), [this]() {
+        QStringLiteral("🐾 舔毛"), [this]() {
         m_state = State::Grooming; m_idleFrames = 0; m_actionFrames = 18;
     });
     // 招手
     m_contextMenu->addAction(
-        QString::fromUtf8("\xf0\x9f\x91\x8b \xe6\x8b\x9b\xe6\x89\x8b"), [this]() {
+        QStringLiteral("👋 招手"), [this]() {
         m_state = State::Pawing; m_idleFrames = 0; m_actionFrames = 12;
     });
     m_contextMenu->addSeparator();
     m_contextMenu->addAction(
-        QString::fromUtf8("\xe9\x80\x80\xe5\x87\xba"), this, &PetWidget::quit);
+        QStringLiteral("退出"), this, &PetWidget::quit);
 }
 
 void PetWidget::drawAIGlow(QPainter &painter)

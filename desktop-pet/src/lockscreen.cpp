@@ -99,7 +99,7 @@ void LockScreen::paintEvent(QPaintEvent *)
     p.setFont(f);
     p.setPen(QColor(255, 255, 255, 60));
     p.drawText(cx - 30, cy - 100, 60, 60, Qt::AlignCenter,
-               QString::fromUtf8("\xf0\x9f\x94\x92"));
+               QStringLiteral("🔒"));
 
     // "暂时离开"
     f.setPixelSize(28);
@@ -107,7 +107,7 @@ void LockScreen::paintEvent(QPaintEvent *)
     p.setFont(f);
     p.setPen(QColor(238, 240, 248));
     p.drawText(0, cy - 30, width(), 40, Qt::AlignCenter,
-               QString::fromUtf8("\xe6\x9a\x82\xe6\x97\xb6\xe7\xa6\xbb\xe5\xbc\x80"));
+               QStringLiteral("暂时离开"));
 
     // Current time
     f.setPixelSize(56);
@@ -124,7 +124,7 @@ void LockScreen::paintEvent(QPaintEvent *)
     p.setPen(QColor(125, 132, 158));
     // 剩余时长: Xh XXm
     p.drawText(0, cy + 95, width(), 30, Qt::AlignCenter,
-               QString::fromUtf8("\xe5\x89\xa9\xe4\xbd\x99\xe6\x97\xb6\xe9\x95\xbf: %1h%2m")
+               QStringLiteral("剩余时长: %1h%2m")
                .arg(hours).arg(mins, 2, 10, QChar('0')));
 
     // Hint at bottom
@@ -133,7 +133,7 @@ void LockScreen::paintEvent(QPaintEvent *)
     p.setPen(QColor(125, 132, 158, 150));
     // 点击任意位置解锁
     p.drawText(0, height() - 60, width(), 30, Qt::AlignCenter,
-               QString::fromUtf8("\xe7\x82\xb9\xe5\x87\xbb\xe4\xbb\xbb\xe6\x84\x8f\xe4\xbd\x8d\xe7\xbd\xae\xe8\xa7\xa3\xe9\x94\x81"));
+               QStringLiteral("点击任意位置解锁"));
 }
 
 void LockScreen::mousePressEvent(QMouseEvent *)

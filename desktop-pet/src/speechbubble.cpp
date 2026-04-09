@@ -134,7 +134,7 @@ void SpeechBubble::paintEvent(QPaintEvent *)
 
     QString display = m_displayText;
     if (m_streamIndex < m_fullText.length()) {
-        display += QString::fromUtf8("\xe2\x96\x8c"); // blinking cursor ▌
+        display += QStringLiteral("▌"); // blinking cursor ▌
     }
 
     p.drawText(bubble.adjusted(14, 8, -14, -8).toRect(),

@@ -135,7 +135,7 @@ void MiniBar::paintEvent(QPaintEvent *)
         p.setFont(f);
         p.setPen(kTextDim);
         p.drawText(225, 0, 28, height(), Qt::AlignVCenter | Qt::AlignCenter,
-                   QString::fromUtf8("\xf0\x9f\x94\x92"));
+                   QStringLiteral("🔒"));
     }
 }
 
