@@ -51,7 +51,7 @@ void AgentClient::sendMessage(const QString &query)
 
     QByteArray bodyData = QJsonDocument(QJsonObject::fromVariantMap(bodyMap))
                               .toJson(QJsonDocument::Compact);
-    qDebug() << "[AgentClient] body:" << bodyData;
+    qDebug() << "[AgentClient] body:" << QString::fromUtf8(bodyData);
 
     m_reply = m_nam->post(req, bodyData);
     connect(m_reply, &QNetworkReply::readyRead, this, &AgentClient::onReadyRead);
