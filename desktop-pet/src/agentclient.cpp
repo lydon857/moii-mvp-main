@@ -35,12 +35,13 @@ void AgentClient::sendMessage(const QString &query)
 
     qDebug() << "[AgentClient] POST" << m_endpoint << "query:" << query;
 
-    QNetworkRequest req(QUrl(m_endpoint));
+    QUrl url(m_endpoint);
+    QNetworkRequest req(url);
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
     QJsonObject body;
-    body["inputs"]        = QJsonObject{};
+    body["inputs"]        = QJsonObject();
     body["query"]         = query;
     body["response_mode"] = "streaming";
     body["user"]          = m_user;
