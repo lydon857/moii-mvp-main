@@ -14,6 +14,7 @@
 #include <QStackedWidget>
 
 class AgentClient; // forward declare
+class AlertBubble; // forward declare
 
 // ============================================================
 //  FeedItem — single item in the agent activity stream
@@ -196,6 +197,8 @@ private:
     int m_voiceSimStep = 0;
 
     QString m_lastUserText;
+
+    AlertBubble *m_alertBubble = nullptr;
 };
 
 #endif // CHATDIALOG_H

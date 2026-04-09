@@ -1,5 +1,7 @@
 #include "chatdialog.h"
 #include "agentclient.h"
+#include "alertbubble.h"
+#include "audiorecorder.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QKeyEvent>
@@ -783,6 +785,8 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     m_popupAnim->setDuration(280);
     m_popupAnim->setEasingCurve(QEasingCurve::OutBack);
 
+    m_alertBubble = new AlertBubble();
+
     m_sessionClock.start();
 
     connect(&m_agentTimer, &QTimer::timeout, this, &ChatDialog::onAgentTick);
@@ -819,6 +823,14 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
 
 void ChatDialog::toggleInputMode()
 {
+    // 切换到语音模式前检查麦克风是否可用
+    if (!m_voiceMode && !AudioRecorder::canRecord()) {
+        m_alertBubble->showAlert(
+            QStringLiteral("未检测到麦克风，无法使用语音"),
+            AlertBubble::Urgent,
+            mapToGlobal(rect().center()));
+        return;
+    }
     m_voiceMode = !m_voiceMode;
     m_inputStack->setCurrentIndex(m_voiceMode ? 0 : 1);
     if (!m_voiceMode) m_input->setFocus();
@@ -826,9 +838,15 @@ void ChatDialog::toggleInputMode()
 
 void ChatDialog::onVoiceStart()
 {
+    if (!AudioRecorder::canRecord()) {
+        m_alertBubble->showAlert(
+            QStringLiteral("未检测到麦克风，无法录音"),
+            AlertBubble::Urgent,
+            mapToGlobal(rect().center()));
+        return;
+    }
     // Show listening indicator in feed
-    addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-        "\xf0\x9f\x8e\x99 \xe6\xad\xa3\xe5\x9c\xa8\xe8\x81\x86\xe5\x90\xac...")); // 🎙 正在聆听...
+    addFeedItem(FeedItem::AgentStatus, QStringLiteral("🎙 正在聆听..."));
 }
 
 void ChatDialog::onVoiceEnd()
