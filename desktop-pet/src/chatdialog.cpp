@@ -724,9 +724,9 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
 
     m_inputStack->addWidget(textPanel);
 
-    // Default to voice mode
-    m_inputStack->setCurrentIndex(0);
-    m_voiceMode = true;
+    // Default to text mode
+    m_inputStack->setCurrentIndex(1);
+    m_voiceMode = false;
 
     m_mainLayout->addWidget(m_inputStack);
     m_mainLayout->addSpacing(6);

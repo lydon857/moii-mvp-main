@@ -161,7 +161,7 @@ private:
     QLabel *m_metricsLabel;
 
     // Input mode
-    bool m_voiceMode = true;
+    bool m_voiceMode = false;
     QStackedWidget *m_inputStack;
     // Voice panel
     VoiceButton *m_voiceBtn;
