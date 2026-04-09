@@ -100,7 +100,7 @@ void AudioRecorder::start()
     m_audioDevice = m_audioSource->start();
     if (!m_audioDevice) {
         m_recording = false;
-        emit errorOccurred(tr("无法启动录音：") + m_audioSource->error());
+        emit errorOccurred(tr("无法启动录音，错误码：%1").arg(static_cast<int>(m_audioSource->error())));
         return;
     }
 
