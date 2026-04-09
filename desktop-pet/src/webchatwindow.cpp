@@ -33,7 +33,7 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     // Vue dist 里的 index.html 需要访问 assets/ 下的 JS/CSS，
     // 不开这两项 WebEngine 默认会拦截，页面一片空白。
     auto *ws = m_view->settings();
-    ws->setAttribute(QWebEngineSettings::LocalContentCanAccessLocalUrls, true);
+    ws->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, true);
     ws->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
 
     // ---- 麦克风权限：Vue 页面请求录音时自动授权 ----
