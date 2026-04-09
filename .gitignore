@@ -15,6 +15,9 @@ docker/volumes/
 # Claude Code
 .claude/
 
+# 临时交付文档（不入库，只作整理来源）
+已交付文档/
+
 # IDE
 .idea/
 .vscode/
@@ -26,6 +29,7 @@ docker/volumes/
 .env
 .env.local
 *.env
+.env.production
 
 # Logs
 *.log
@@ -38,10 +42,14 @@ chroma_db/
 
 # Dify middleware data
 middleware/
-ssrf_proxy/
 certbot/
+# nginx/ 和 ssrf_proxy/ 含 compose 必需的模板/脚本,必须入库
 # Dify source (submodule, not tracked)
 dify/
+
+# Deployment bundles
+*.zip
+moii-deploy/
 
 # Node.js
 node_modules/

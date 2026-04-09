@@ -1,14 +1,123 @@
 #!/bin/bash
-# ── 8PClaw 场地部署初始化脚本 ──
+# ── 墨一(MOOI) 场地部署初始化脚本 ──
 # 为每个网吧场地生成唯一的强密码，写入 .env
-# 用法: bash scripts/init-deploy-env.sh [site_name]
+# 用法:
+#   bash scripts/init-deploy-env.sh [site_name]   # 生成 .env
+#   bash scripts/init-deploy-env.sh --verify      # 仅做部署后环境检测
 
 set -e
+
+# ── 部署后环境检测模式 ──
+if [ "${1:-}" = "--verify" ] || [ "${1:-}" = "verify" ]; then
+    ENV_FILE=".env"
+    COMPOSE_FILE="${COMPOSE_FILE:-docker-compose.yaml}"
+    FAIL=0
+    pass() { echo "  ✅ $1"; }
+    fail() { echo "  ❌ $1"; FAIL=$((FAIL+1)); }
+    warn() { echo "  ⚠️  $1"; }
+
+    echo "🔍 墨一(MOOI) 部署后环境检测"
+    echo ""
+
+    # 1. 必需命令
+    echo "[1/6] 检查依赖命令"
+    for cmd in docker curl openssl; do
+        command -v "$cmd" >/dev/null 2>&1 && pass "$cmd 已安装" || fail "$cmd 缺失"
+    done
+    docker compose version >/dev/null 2>&1 && pass "docker compose v2 可用" || fail "docker compose v2 不可用"
+    echo ""
+
+    # 2. .env 必填项
+    echo "[2/6] 检查 .env 必填项"
+    if [ ! -f "$ENV_FILE" ]; then
+        fail ".env 不存在"
+    else
+        REQUIRED_VARS=(
+            DB_PASSWORD REDIS_PASSWORD LANGGRAPH_API_TOKEN SECRET_KEY DEPLOY_ENV
+            DEEPSEEK_API_KEY DIFY_DATASET_API_KEY FEE_API_HOST
+        )
+        for v in "${REQUIRED_VARS[@]}"; do
+            val=$(grep -E "^${v}=" "$ENV_FILE" | head -1 | cut -d= -f2-)
+            if [ -z "$val" ]; then
+                fail "$v 未设置"
+            elif echo "$val" | grep -qiE "your-|change-?me|todo|xxx|example"; then
+                fail "$v 仍是占位值: ${val:0:20}..."
+            else
+                pass "$v 已设置"
+            fi
+        done
+    fi
+    echo ""
+
+    # 3. compose 文件 + 容器状态
+    echo "[3/6] 检查 Docker Compose 服务"
+    if [ ! -f "$COMPOSE_FILE" ]; then
+        fail "$COMPOSE_FILE 不存在"
+    else
+        UNHEALTHY=$(docker compose -f "$COMPOSE_FILE" ps --format '{{.Service}} {{.State}} {{.Status}}' 2>/dev/null | awk '$2!="running"{print $1}')
+        if [ -z "$UNHEALTHY" ]; then
+            pass "所有容器 running"
+        else
+            fail "未运行的服务: $(echo "$UNHEALTHY" | tr '\n' ' ')"
+        fi
+        # 列出 health=unhealthy
+        UH=$(docker compose -f "$COMPOSE_FILE" ps --format '{{.Service}} {{.Status}}' 2>/dev/null | grep -i unhealthy || true)
+        [ -z "$UH" ] && pass "无 unhealthy 容器" || fail "unhealthy: $UH"
+    fi
+    echo ""
+
+    # 4. 端口监听
+    echo "[4/6] 检查关键端口"
+    for port in 5001 8100 80; do
+        if (echo > /dev/tcp/127.0.0.1/$port) >/dev/null 2>&1; then
+            pass "端口 $port 监听中"
+        else
+            warn "端口 $port 未监听(若该服务未启用可忽略)"
+        fi
+    done
+    echo ""
+
+    # 5. HTTP 健康探针
+    echo "[5/6] 检查服务健康端点"
+    LG_PORT="${LANGGRAPH_PORT:-8100}"
+    if curl -fsS --max-time 5 "http://127.0.0.1:${LG_PORT}/health" >/dev/null 2>&1; then
+        pass "langgraph-server /health OK"
+    else
+        fail "langgraph-server /health 不可达 (port=${LG_PORT})"
+    fi
+    if curl -fsS --max-time 5 "http://127.0.0.1/" >/dev/null 2>&1; then
+        pass "Dify Web 入口可达"
+    else
+        warn "Dify Web 入口不可达(若未部署 Dify 可忽略)"
+    fi
+    echo ""
+
+    # 6. 上游依赖连通性
+    echo "[6/6] 检查上游依赖"
+    FEE_HOST=$(grep -E "^FEE_API_HOST=" "$ENV_FILE" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+    if [ -n "$FEE_HOST" ]; then
+        if curl -fsS --max-time 5 "${FEE_HOST}/health" >/dev/null 2>&1 \
+           || curl -fsS --max-time 5 "${FEE_HOST}" >/dev/null 2>&1; then
+            pass "8圈计费 API 可达: $FEE_HOST"
+        else
+            warn "8圈计费 API 不可达: $FEE_HOST"
+        fi
+    fi
+    echo ""
+
+    if [ "$FAIL" -eq 0 ]; then
+        echo "🎉 检测通过，可以开始联调"
+        exit 0
+    else
+        echo "❌ 检测失败：$FAIL 项需要处理"
+        exit 1
+    fi
+fi
 
 SITE_NAME="${1:-default}"
 ENV_FILE=".env"
 
-echo "🔧 8PClaw 场地部署初始化 — ${SITE_NAME}"
+echo "🔧 墨一(MOOI) 场地部署初始化 — ${SITE_NAME}"
 echo ""
 
 # ── 生成随机密码 ──
@@ -104,4 +213,7 @@ echo "  2. 更新 DIFY_DATASET_API_KEY（从 Dify 后台获取）"
 echo "  3. 确认 FEE_API_HOST 指向正确的 8 圈计费服务地址"
 echo ""
 echo "🚀 完成后启动服务："
-echo "  docker compose -f docker-compose.v8.yml up -d"
+echo "  docker compose up -d"
+echo ""
+echo "🔍 启动后运行环境检测："
+echo "  bash scripts/init-deploy-env.sh --verify"

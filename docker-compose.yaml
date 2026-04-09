@@ -58,7 +58,7 @@ x-shared-env: &shared-api-worker-env
   NEXT_PUBLIC_ENABLE_SINGLE_DOLLAR_LATEX: ${NEXT_PUBLIC_ENABLE_SINGLE_DOLLAR_LATEX:-false}
   DB_TYPE: ${DB_TYPE:-postgresql}
   DB_USERNAME: ${DB_USERNAME:-postgres}
-  DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
   DB_HOST: ${DB_HOST:-db_postgres}
   DB_PORT: ${DB_PORT:-5432}
   DB_DATABASE: ${DB_DATABASE:-dify}
@@ -869,14 +869,15 @@ services:
       ENABLE_WEBSITE_FIRECRAWL: ${ENABLE_WEBSITE_FIRECRAWL:-true}
       ENABLE_WEBSITE_WATERCRAWL: ${ENABLE_WEBSITE_WATERCRAWL:-true}
 
-  # The PostgreSQL database. (MVP: 默认启动，去掉 profiles)
+  # PostgreSQL (pgvector) — 同时承载 dify + moii 两个数据库
   db_postgres:
     image: pgvector/pgvector:pg15
+    container_name: moii-db-postgres
     restart: always
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-difyai123456}
-      POSTGRES_DB: ${DB_DATABASE:-dify}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: dify
       PGDATA: ${PGDATA:-/var/lib/postgresql/data/pgdata}
     command: >
       postgres -c 'max_connections=${POSTGRES_MAX_CONNECTIONS:-100}'
@@ -890,6 +891,7 @@ services:
       - "5433:5432"
     volumes:
       - ./volumes/db/data:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         [
@@ -900,7 +902,7 @@ services:
           "-U",
           "${DB_USERNAME:-postgres}",
           "-d",
-          "${DB_DATABASE:-dify}",
+          "dify",
         ]
       interval: 1s
       timeout: 3s
@@ -913,7 +915,7 @@ services:
       - mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-difyai123456}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       MYSQL_DATABASE: ${DB_DATABASE:-dify}
     command: >
       --max_connections=1000
@@ -930,7 +932,7 @@ services:
           "ping",
           "-u",
           "root",
-          "-p${DB_PASSWORD:-difyai123456}",
+          "-p${DB_PASSWORD:?DB_PASSWORD is required}",
         ]
       interval: 1s
       timeout: 3s
@@ -971,8 +973,8 @@ services:
       SANDBOX_PORT: ${SANDBOX_PORT:-8194}
       PIP_MIRROR_URL: ${PIP_MIRROR_URL:-}
     volumes:
-      - ./dify/docker/volumes/sandbox/dependencies:/dependencies
-      - ./dify/docker/volumes/sandbox/conf:/conf
+      - ./volumes/sandbox/dependencies:/dependencies
+      - ./volumes/sandbox/conf:/conf
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8194/health"]
     networks:
@@ -1058,8 +1060,8 @@ services:
     image: ubuntu/squid:latest
     restart: always
     volumes:
-      - ./dify/docker/ssrf_proxy/squid.conf.template:/etc/squid/squid.conf.template
-      - ./dify/docker/ssrf_proxy/docker-entrypoint.sh:/docker-entrypoint-mount.sh
+      - ./ssrf_proxy/squid.conf.template:/etc/squid/squid.conf.template
+      - ./ssrf_proxy/docker-entrypoint.sh:/docker-entrypoint-mount.sh
     entrypoint:
       [
         "sh",
@@ -1103,12 +1105,12 @@ services:
     image: nginx:latest
     restart: always
     volumes:
-      - ./dify/docker/nginx/nginx.conf.template:/etc/nginx/nginx.conf.template
-      - ./dify/docker/nginx/proxy.conf.template:/etc/nginx/proxy.conf.template
-      - ./dify/docker/nginx/https.conf.template:/etc/nginx/https.conf.template
-      - ./dify/docker/nginx/conf.d:/etc/nginx/conf.d
-      - ./dify/docker/nginx/docker-entrypoint.sh:/docker-entrypoint-mount.sh
-      - ./dify/docker/nginx/ssl:/etc/ssl # cert dir (legacy)
+      - ./nginx/nginx.conf.template:/etc/nginx/nginx.conf.template
+      - ./nginx/proxy.conf.template:/etc/nginx/proxy.conf.template
+      - ./nginx/https.conf.template:/etc/nginx/https.conf.template
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/docker-entrypoint.sh:/docker-entrypoint-mount.sh
+      - ./nginx/ssl:/etc/ssl # cert dir (legacy)
       - ./volumes/certbot/conf/live:/etc/letsencrypt/live # cert dir (with certbot container)
       - ./volumes/certbot/conf:/etc/letsencrypt
       - ./volumes/certbot/www:/var/www/html
@@ -1123,7 +1125,7 @@ services:
       NGINX_HTTPS_ENABLED: ${NGINX_HTTPS_ENABLED:-false}
       NGINX_SSL_PORT: ${NGINX_SSL_PORT:-443}
       NGINX_PORT: ${NGINX_PORT:-80}
-      # You're required to add your own SSL certificates/keys to the `./dify/docker/nginx/ssl` directory
+      # You're required to add your own SSL certificates/keys to the `./nginx/ssl` directory
       # and modify the env vars below in .env if HTTPS_ENABLED is true.
       NGINX_SSL_CERT_FILENAME: ${NGINX_SSL_CERT_FILENAME:-dify.crt}
       NGINX_SSL_CERT_KEY_FILENAME: ${NGINX_SSL_CERT_KEY_FILENAME:-dify.key}
@@ -1629,48 +1631,71 @@ services:
   # 8圈 Mock API — 按业务系统拆分为 3 个独立服务
   # =================================================================
 
-  # 计费系统 Mock（对接 8 圈计费）
+  # 共用 moii 数据库环境(所有 mock-api + langgraph 都连 db_postgres 的 moii 库)
+  # 使用 x-moii-db-env 锚点
   mock-api-billing:
     build:
       context: ./mock-api-billing
       dockerfile: Dockerfile
-    container_name: MOII-mock-api-billing
+    container_name: moii-mock-api-billing
     restart: always
     ports:
       - "8001:8001"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: moii
+      FEE_API_HOST: ${FEE_API_HOST:?FEE_API_HOST is required}
+    depends_on:
+      - db_postgres
     networks:
       - default
 
-  # 无盘系统 Mock（对接电竞馆无盘系统）
   mock-api-maintenance:
     build:
       context: ./mock-api-maintenance
       dockerfile: Dockerfile
-    container_name: MOII-mock-api-maintenance
+    container_name: moii-mock-api-maintenance
     restart: always
     ports:
       - "8002:8002"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: moii
+    depends_on:
+      - db_postgres
     networks:
       - default
 
-  # 菜单/商品系统 Mock（对接收银系统）
   mock-api-menu:
     build:
       context: ./mock-api-menu
       dockerfile: Dockerfile
-    container_name: MOII-mock-api-menu
+    container_name: moii-mock-api-menu
     restart: always
     ports:
       - "8003:8003"
+    environment:
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: moii
+    depends_on:
+      - db_postgres
     networks:
       - default
 
-  # 用户记忆服务（PostgreSQL + pgvector 存储跨店用户画像）
   mock-api-memory:
     build:
       context: ./mock-api-memory
       dockerfile: Dockerfile
-    container_name: MOII-mock-api-memory
+    container_name: moii-mock-api-memory
     restart: always
     ports:
       - "8004:8004"
@@ -1678,10 +1703,74 @@ services:
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-difyai123456}
-      DB_NAME: ${DB_DATABASE:-dify}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: moii
     depends_on:
       - db_postgres
+    networks:
+      - default
+
+  mock-api-user:
+    build:
+      context: ./mock-api-user
+      dockerfile: Dockerfile
+    container_name: moii-mock-api-user
+    restart: always
+    ports:
+      - "8015:8005"
+    environment:
+      FEE_API_HOST: ${FEE_API_HOST:?FEE_API_HOST is required}
+    networks:
+      - default
+
+  langgraph-server:
+    build:
+      context: ./langgraph-server
+      dockerfile: Dockerfile
+    container_name: moii-langgraph-server
+    restart: always
+    ports:
+      - "8100:8100"
+    environment:
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LLM_PRIMARY: ${LLM_PRIMARY:-ollama}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      DIFY_API_BASE: http://nginx/v1
+      DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
+      DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-}
+      DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
+      BILLING_API_URL: http://mock-api-billing:8001
+      MAINTENANCE_API_URL: http://mock-api-maintenance:8002
+      MENU_API_URL: ${MENU_API_URL:-http://120.27.130.123:8010}
+      MEMORY_API_URL: http://mock-api-memory:8004
+      USER_API_URL: http://mock-api-user:8005
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: moii
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      LANGGRAPH_API_TOKEN: ${LANGGRAPH_API_TOKEN:?LANGGRAPH_API_TOKEN is required}
+      DEPLOY_ENV: ${DEPLOY_ENV:-PRODUCTION}
+      SERVER_PORT: 8100
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+    depends_on:
+      - db_postgres
+      - redis
+      - mock-api-billing
+      - mock-api-maintenance
+      - mock-api-menu
+      - mock-api-memory
+      - mock-api-user
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - default
 
@@ -1689,7 +1778,7 @@ services:
     build:
       context: ./agent-shopkeeper
       dockerfile: Dockerfile
-    container_name: 8moii-agent-shopkeeper
+    container_name: moii-agent-shopkeeper
     restart: always
     ports:
       - "8005:8005"
@@ -1712,7 +1801,7 @@ services:
       context: ./mcp-server
       dockerfile: Dockerfile
 
-    container_name: MOII-mcp-server
+    container_name: moii-mcp-server
     restart: always
     ports:
       - "8007:8007"
@@ -1736,7 +1825,7 @@ services:
     build:
       context: ./qq-adapter
       dockerfile: Dockerfile
-    container_name: MOII-qq-adapter
+    container_name: moii-qq-adapter
     restart: always
     ports:
       - "8006:8006"
@@ -1746,6 +1835,114 @@ services:
       DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
       BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
       ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
+    networks:
+      - default
+
+  # ── Langfuse self-host(全链路追踪)──────────────────────
+  langfuse-db:
+    image: postgres:15
+    restart: always
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-langfuse}
+      POSTGRES_DB: langfuse
+    volumes:
+      - ./volumes/langfuse-db:/var/lib/postgresql/data
+    networks:
+      - default
+
+  # ── Langfuse v3 基础设施 ────────────────────────────────
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:24.3
+    restart: always
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?required}
+    volumes:
+      - ./volumes/langfuse-clickhouse/data:/var/lib/clickhouse
+      - ./volumes/langfuse-clickhouse/logs:/var/log/clickhouse-server
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    networks:
+      - default
+
+  langfuse-redis:
+    image: redis:7-alpine
+    restart: always
+    command: >
+      --requirepass ${LANGFUSE_REDIS_PASSWORD:?required}
+    volumes:
+      - ./volumes/langfuse-redis:/data
+    networks:
+      - default
+
+  langfuse-minio:
+    image: minio/minio:latest
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${LANGFUSE_MINIO_ROOT_USER:?required}
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_ROOT_PASSWORD:?required}
+    volumes:
+      - ./volumes/langfuse-minio:/data
+    networks:
+      - default
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    restart: always
+    depends_on:
+      - langfuse-db
+      - langfuse-clickhouse
+      - langfuse-redis
+      - langfuse-minio
+    environment: &langfuse-env
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:-langfuse}@langfuse-db:5432/langfuse
+      SALT: ${LANGFUSE_SALT:-please-change-me-langfuse-salt}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?required}
+      TELEMETRY_ENABLED: "false"
+      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: "true"
+      CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+      CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?required}
+      CLICKHOUSE_CLUSTER_ENABLED: "false"
+      REDIS_HOST: langfuse-redis
+      REDIS_PORT: "6379"
+      REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?required}
+      LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+      LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_MINIO_ROOT_USER:?required}
+      LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_ROOT_PASSWORD:?required}
+      LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+      LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+      LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+      LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: ${LANGFUSE_MINIO_ROOT_USER:?required}
+      LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_ROOT_PASSWORD:?required}
+      LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-minio:9000
+      LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+      LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+      LANGFUSE_INGESTION_QUEUE_DELAY_MS: "0"
+      LANGFUSE_INGESTION_CLICKHOUSE_WRITE_INTERVAL_MS: "5000"
+    networks:
+      - default
+
+  langfuse:
+    image: langfuse/langfuse:3
+    restart: always
+    depends_on:
+      - langfuse-worker
+    ports:
+      - "3010:3000"
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-please-change-me-langfuse-secret}
+      NEXTAUTH_URL: ${LANGFUSE_PUBLIC_URL:-http://localhost:3010}
     networks:
       - default
 
