@@ -2,7 +2,6 @@
 #include <QNetworkRequest>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonArray>
 #include <QDebug>
 
 AgentClient::AgentClient(QObject *parent)
@@ -10,7 +9,6 @@ AgentClient::AgentClient(QObject *parent)
 {
     m_nam = new QNetworkAccessManager(this);
 
-    // Default config — override with setEndpoint/setApiKey
     m_endpoint = "http://localhost/v1/chat-messages";
     m_apiKey = "";
     m_user = "desktop-pet";
@@ -26,7 +24,6 @@ void AgentClient::sendMessage(const QString &query)
         qWarning() << "AgentClient: already busy, ignoring request";
         return;
     }
-
     if (m_apiKey.isEmpty()) {
         emit errorOccurred("API Key not configured");
         return;
@@ -36,29 +33,26 @@ void AgentClient::sendMessage(const QString &query)
     m_accumulatedReply.clear();
     m_sseBuffer.clear();
 
-    // Build request
-    QUrl url(m_endpoint);
-    QNetworkRequest req(url);
+    QNetworkRequest req(QUrl(m_endpoint));
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
-    // Build body via QVariantMap to avoid QJsonObject default construction (Qt 6.10+)
-    QVariantMap bodyMap;
-    bodyMap["inputs"] = QVariantMap{};
-    bodyMap["query"] = query;
-    bodyMap["response_mode"] = "streaming";
-    bodyMap["user"] = m_user;
-    if (!m_conversationId.isEmpty()) {
-        bodyMap["conversation_id"] = m_conversationId;
-    }
+    QJsonObject body;
+    body["inputs"]        = QJsonObject{};
+    body["query"]         = query;
+    body["response_mode"] = "streaming";
+    body["user"]          = m_user;
+    if (!m_conversationId.isEmpty())
+        body["conversation_id"] = m_conversationId;
 
-    QJsonObject body = QJsonObject::fromVariantMap(bodyMap);
-    QByteArray data = QJsonDocument(body).toJson(QJsonDocument::Compact);
-
-    m_reply = m_nam->post(req, data);
+    m_reply = m_nam->post(req, QJsonDocument(body).toJson(QJsonDocument::Compact));
     connect(m_reply, &QNetworkReply::readyRead, this, &AgentClient::onReadyRead);
-    connect(m_reply, &QNetworkReply::finished, this, &AgentClient::onFinished);
+    connect(m_reply, &QNetworkReply::finished,  this, &AgentClient::onFinished);
 }
+
+// ─── SSE 解析 ─────────────────────────────────────────────────────────────────
+// Dify 流式格式：每行 "data: {...JSON...}"，事件之间用 \n\n 分隔
+// message 事件的 answer 字段是增量 delta，不是累积文本
 
 void AgentClient::onReadyRead()
 {
@@ -66,97 +60,49 @@ void AgentClient::onReadyRead()
 
     m_sseBuffer += m_reply->readAll();
 
-    // Parse SSE: each event is "data: {...}\n\n"
+    // 按行处理，遇到不完整行留在缓冲区等待下次
     while (true) {
-        int idx = m_sseBuffer.indexOf("\n\n");
-        if (idx < 0) {
-            // Also try single \n for some servers
-            idx = m_sseBuffer.indexOf("\n");
-            if (idx < 0) break;
-            // Check if next char is also \n or if this line starts with "data:"
-            QByteArray line = m_sseBuffer.left(idx).trimmed();
-            if (!line.startsWith("data:")) {
-                m_sseBuffer = m_sseBuffer.mid(idx + 1);
-                continue;
-            }
-            // Single line event
-            m_sseBuffer = m_sseBuffer.mid(idx + 1);
+        int newline = m_sseBuffer.indexOf('\n');
+        if (newline < 0) break;
 
-            // Parse "data: {...}"
-            QByteArray jsonData = line.mid(5).trimmed(); // skip "data:"
-            if (jsonData.isEmpty() || jsonData == "[DONE]") continue;
+        QByteArray line = m_sseBuffer.left(newline).trimmed();
+        m_sseBuffer = m_sseBuffer.mid(newline + 1);
 
-            QJsonParseError err;
-            QJsonDocument doc = QJsonDocument::fromJson(jsonData, &err);
-            if (err.error != QJsonParseError::NoError) continue;
+        // 跳过空行和非 data: 行（SSE 注释、心跳等）
+        if (!line.startsWith("data:")) continue;
 
-            QJsonObject obj = doc.object();
-            QString event = obj["event"].toString();
+        QByteArray jsonData = line.mid(5).trimmed();
+        if (jsonData.isEmpty() || jsonData == "[DONE]") continue;
 
-            if (event == "message" || event == "agent_message") {
-                QString answer = obj["answer"].toString();
-                if (!answer.isEmpty()) {
-                    // Dify streams cumulative text, we need the delta
-                    if (answer.length() > m_accumulatedReply.length()) {
-                        QString delta = answer.mid(m_accumulatedReply.length());
-                        m_accumulatedReply = answer;
-                        emit tokenReceived(delta);
-                    }
-                }
-                // Save conversation_id
-                QString cid = obj["conversation_id"].toString();
-                if (!cid.isEmpty()) m_conversationId = cid;
-            }
-            else if (event == "message_end") {
-                QString cid = obj["conversation_id"].toString();
-                if (!cid.isEmpty()) m_conversationId = cid;
-            }
-            else if (event == "error") {
-                QString errMsg = obj["message"].toString();
-                emit errorOccurred(errMsg.isEmpty() ? "Unknown agent error" : errMsg);
-            }
+        QJsonParseError err;
+        QJsonDocument doc = QJsonDocument::fromJson(jsonData, &err);
+        if (err.error != QJsonParseError::NoError) {
+            qWarning() << "AgentClient: JSON parse error:" << err.errorString();
             continue;
         }
 
-        // Double newline found
-        QByteArray chunk = m_sseBuffer.left(idx).trimmed();
-        m_sseBuffer = m_sseBuffer.mid(idx + 2);
+        QJsonObject obj = doc.object();
+        QString event = obj["event"].toString();
 
-        // Could be multi-line event, process each "data:" line
-        for (const QByteArray &line : chunk.split('\n')) {
-            QByteArray trimmed = line.trimmed();
-            if (!trimmed.startsWith("data:")) continue;
+        // 保存 conversation_id（多轮对话用）
+        QString cid = obj["conversation_id"].toString();
+        if (!cid.isEmpty()) m_conversationId = cid;
 
-            QByteArray jsonData = trimmed.mid(5).trimmed();
-            if (jsonData.isEmpty() || jsonData == "[DONE]") continue;
-
-            QJsonParseError err;
-            QJsonDocument doc = QJsonDocument::fromJson(jsonData, &err);
-            if (err.error != QJsonParseError::NoError) continue;
-
-            QJsonObject obj = doc.object();
-            QString event = obj["event"].toString();
-
-            if (event == "message" || event == "agent_message") {
-                QString answer = obj["answer"].toString();
-                if (!answer.isEmpty()) {
-                    if (answer.length() > m_accumulatedReply.length()) {
-                        QString delta = answer.mid(m_accumulatedReply.length());
-                        m_accumulatedReply = answer;
-                        emit tokenReceived(delta);
-                    }
-                }
-                QString cid = obj["conversation_id"].toString();
-                if (!cid.isEmpty()) m_conversationId = cid;
+        if (event == "message" || event == "agent_message") {
+            // answer 是本次增量 delta，直接 emit
+            QString delta = obj["answer"].toString();
+            if (!delta.isEmpty()) {
+                m_accumulatedReply += delta;
+                emit tokenReceived(delta);
             }
-            else if (event == "message_end") {
-                QString cid = obj["conversation_id"].toString();
-                if (!cid.isEmpty()) m_conversationId = cid;
-            }
-            else if (event == "error") {
-                QString errMsg = obj["message"].toString();
-                emit errorOccurred(errMsg.isEmpty() ? "Unknown agent error" : errMsg);
-            }
+        }
+        else if (event == "message_end") {
+            // 流结束，触发完整回复信号
+            emit replyFinished(m_accumulatedReply);
+        }
+        else if (event == "error") {
+            QString msg = obj["message"].toString();
+            emit errorOccurred(msg.isEmpty() ? "Unknown agent error" : msg);
         }
     }
 }
@@ -166,17 +112,17 @@ void AgentClient::onFinished()
     if (!m_reply) return;
 
     if (m_reply->error() != QNetworkReply::NoError) {
-        QString errStr = m_reply->errorString();
         int httpCode = m_reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (httpCode > 0) {
+        QString errStr = m_reply->errorString();
+        if (httpCode > 0)
             errStr = QString("HTTP %1: %2").arg(httpCode).arg(errStr);
-        }
         emit errorOccurred(errStr);
     }
 
-    // Emit final reply
+    // 如果服务端没有发送 message_end（异常断流），也补发 replyFinished
     if (!m_accumulatedReply.isEmpty()) {
         emit replyFinished(m_accumulatedReply);
+        m_accumulatedReply.clear();
     }
 
     m_reply->deleteLater();
