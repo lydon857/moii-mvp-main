@@ -8,9 +8,8 @@ AgentClient::AgentClient(QObject *parent)
     : QObject(parent)
 {
     m_nam = new QNetworkAccessManager(this);
-
-    m_endpoint = "http://localhost/v1/chat-messages";
-    m_apiKey = "";
+    m_endpoint = "http://192.168.1.29/v1";
+    m_apiKey = "app-nwLIMXyVyvSVWlzahUQHvSrk";
     m_user = "desktop-pet";
 }
 
