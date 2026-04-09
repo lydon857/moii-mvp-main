@@ -7,12 +7,14 @@
 #include <QString>
 
 // ============================================================
-//  AgentClient — connects to Dify Chat API with SSE streaming
+//  AgentClient — Dify Chat API 流式请求客户端
+//  通过 SSE（Server-Sent Events）与 Dify 后端通信
+//  支持多轮对话（自动维护 conversation_id）
 //
-//  Usage:
+//  典型用法：
 //    client->sendMessage("查余额");
-//    connect(client, &AgentClient::tokenReceived, ...);  // streaming tokens
-//    connect(client, &AgentClient::replyFinished, ...);   // full reply done
+//    connect(client, &AgentClient::tokenReceived, ...);  // 接收流式 token
+//    connect(client, &AgentClient::replyFinished, ...);  // 回复完整结束
 // ============================================================
 
 class AgentClient : public QObject
@@ -22,35 +24,42 @@ class AgentClient : public QObject
 public:
     explicit AgentClient(QObject *parent = nullptr);
 
-    // Configure the Dify endpoint
-    void setEndpoint(const QString &url);   // e.g. "http://server/v1/chat-messages"
-    void setApiKey(const QString &key);      // e.g. "app-xxxxxxxxxxxx"
-    void setUser(const QString &user);       // e.g. "desktop-pet-user"
+    // 设置 Dify 接口地址，例如 "http://server/v1/chat-messages"
+    void setEndpoint(const QString &url);
 
-    // Send a message to the agent (streaming SSE)
+    // 设置 API 鉴权密钥，例如 "app-xxxxxxxxxxxx"
+    void setApiKey(const QString &key);
+
+    // 设置用户标识符，例如 "desktop-pet-user"
+    void setUser(const QString &user);
+
+    // 向 Agent 发送一条消息，以 SSE 流式方式接收回复
     void sendMessage(const QString &query);
 
-    // Check if a request is in progress
+    // 当前是否有请求正在进行中
     bool isBusy() const { return m_busy; }
 
-    // Get current conversation ID (for multi-turn)
+    // 获取当前多轮对话 ID（用于保持上下文连续性）
     QString conversationId() const { return m_conversationId; }
 
-    // Reset conversation (start fresh)
+    // 重置对话，清空 conversation_id，下次发送从新对话开始
     void resetConversation() { m_conversationId.clear(); }
 
 signals:
-    // Emitted for each streaming token chunk
+    // 每收到一个流式 token 片段时触发
     void tokenReceived(const QString &token);
 
-    // Emitted when the full reply is complete
+    // 整条回复接收完毕时触发，携带完整文字
     void replyFinished(const QString &fullReply);
 
-    // Emitted on error
+    // 请求出错时触发，携带错误描述
     void errorOccurred(const QString &error);
 
 private slots:
+    // 网络数据就绪回调，解析 SSE 数据行并提取 token
     void onReadyRead();
+
+    // 请求结束回调，处理错误或收尾逻辑
     void onFinished();
 
 private:
@@ -60,10 +69,10 @@ private:
     QString m_endpoint;
     QString m_apiKey;
     QString m_user;
-    QString m_conversationId;
+    QString m_conversationId;     // 多轮对话 ID，由服务端返回后保存
 
-    QString m_accumulatedReply;
-    QByteArray m_sseBuffer;
+    QString m_accumulatedReply;   // 累积的完整回复文字
+    QByteArray m_sseBuffer;       // SSE 数据缓冲区（处理半包问题）
     bool m_busy = false;
 };
 
