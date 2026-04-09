@@ -2,6 +2,7 @@
 #include <QNetworkRequest>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QVariantMap>
 #include <QDebug>
 
 AgentClient::AgentClient(QObject *parent)
@@ -40,15 +41,16 @@ void AgentClient::sendMessage(const QString &query)
     req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
     req.setRawHeader("Authorization", ("Bearer " + m_apiKey).toUtf8());
 
-    QJsonObject body;
-    body["inputs"]        = QJsonObject();
-    body["query"]         = query;
-    body["response_mode"] = "streaming";
-    body["user"]          = m_user;
+    QVariantMap bodyMap;
+    bodyMap["inputs"]        = QVariantMap();
+    bodyMap["query"]         = query;
+    bodyMap["response_mode"] = QStringLiteral("streaming");
+    bodyMap["user"]          = m_user;
     if (!m_conversationId.isEmpty())
-        body["conversation_id"] = m_conversationId;
+        bodyMap["conversation_id"] = m_conversationId;
 
-    QByteArray bodyData = QJsonDocument(body).toJson(QJsonDocument::Compact);
+    QByteArray bodyData = QJsonDocument(QJsonObject::fromVariantMap(bodyMap))
+                              .toJson(QJsonDocument::Compact);
     qDebug() << "[AgentClient] body:" << bodyData;
 
     m_reply = m_nam->post(req, bodyData);
