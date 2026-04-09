@@ -322,7 +322,7 @@ workflow:
           \    # 个人数据/动作类问题强制走 LangGraph 工具，不走 RAG\n\
           \    q = (query or '').lower()\n    tool_keywords = ['余额','多少钱','充值','我的','我还','账户','卡里','订单','下单','点单','点餐','买','报修','故障','坏了','维修','修一下','卡顿','蓝屏','黑屏','开机','关机','重启','发票','开票']\n\
           \    if any(k in q for k in tool_keywords):\n        return {'has_rag': False, 'rag_text': ''}\n\
-          \    has_result = bool(text and len(text) > 10)\n    return {\n        'has_rag': has_result,\n        'rag_text': text if has_result else '',\n    }\n"
+          \    has_result = bool(text)\n    return {\n        'has_rag': has_result,\n        'rag_text': text if has_result else '',\n    }\n"
         code_language: python3
         desc: 判断知识库是否检索到有效内容
         outputs:
