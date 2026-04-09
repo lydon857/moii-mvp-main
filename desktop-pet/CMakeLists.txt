@@ -56,3 +56,6 @@ else()
         COMMENT "Copying Vue dist next to executable"
     )
 endif()
+
+# C:\Qt\6.10.0\msvc2022_64\bin\windeployqt6.exe D:\PCProJect\moii-mvp\desktop-pet\cmake-build-release-visual-studio\DesktopPet.exe
+# copy D:\vcpkg\vcpkg\installed\x64-windows\bin\*.dll D:\PCProJect\moii-mvp\desktop-pet\cmake-build-release-visual-studio
