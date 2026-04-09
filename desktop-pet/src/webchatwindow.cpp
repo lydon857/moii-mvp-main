@@ -1,5 +1,6 @@
 #include "webchatwindow.h"
 #include "agentclient.h"
+#include "chathttpserver.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -29,12 +30,9 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     m_view = new QWebEngineView(this);
     m_view->setGeometry(0, 0, 480, 720);
 
-    // ---- 允许本地 file:// 页面加载同源的 JS/CSS 资源 ----
-    // Vue dist 里的 index.html 需要访问 assets/ 下的 JS/CSS，
-    // 不开这两项 WebEngine 默认会拦截，页面一片空白。
-    auto *ws = m_view->settings();
-    ws->setAttribute(QWebEngineSettings::LocalContentCanAccessFileUrls, true);
-    ws->setAttribute(QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
+    // ---- 允许页面调用远端 API（Dify 等）----
+    m_view->settings()->setAttribute(
+        QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
 
     // ---- 麦克风权限：Vue 页面请求录音时自动授权 ----
     connect(m_view->page(), &QWebEnginePage::featurePermissionRequested,
@@ -75,29 +73,32 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     connect(m_agent, &AgentClient::replyFinished,  m_bridge, &ChatBridge::replyDoneToJS);
     connect(m_agent, &AgentClient::errorOccurred,  m_bridge, &ChatBridge::errorToJS);
 
-    // ---- 加载 Vue dist/index.html ----
+    // ---- 查找 dist/ 目录 ----
     // 优先级：
-    //   1. macOS bundle：Contents/Resources/dist/index.html
-    //   2. 可执行文件同级 dist/index.html（开发构建目录）
-    //   3. 源码目录 dist/index.html（由编译期宏注入）
-    QStringList candidates = {
-        QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/dist/index.html"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/dist/index.html"),
+    //   1. macOS bundle：Contents/Resources/dist
+    //   2. 可执行文件同级 dist/（构建目录）
+    //   3. 源码目录 dist/（编译期宏注入，开发模式）
+    QStringList distCandidates = {
+        QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/dist"),
+        QCoreApplication::applicationDirPath() + QStringLiteral("/dist"),
 #ifdef DIST_SOURCE_DIR
-        QStringLiteral(DIST_SOURCE_DIR) + QStringLiteral("/index.html"),
+        QStringLiteral(DIST_SOURCE_DIR),
 #endif
     };
-    QString htmlPath;
-    for (const QString &c : candidates) {
-        qDebug() << "[WebChatWindow] checking:" << c;
-        if (QDir().exists(c)) { htmlPath = c; break; }
+    QString distDir;
+    for (const QString &c : distCandidates) {
+        if (QDir(c).exists(QStringLiteral("index.html"))) { distDir = c; break; }
+        qDebug() << "[WebChatWindow] dist not found at:" << c;
     }
-    if (htmlPath.isEmpty()) {
-        qWarning() << "[WebChatWindow] dist/index.html not found, checked:" << candidates;
+
+    // ---- 启动本地 HTTP 服务器伺服 dist/ ----
+    m_httpServer = new ChatHttpServer(this);
+    if (!distDir.isEmpty() && m_httpServer->start(distDir)) {
+        qDebug() << "[WebChatWindow] HTTP server at" << m_httpServer->url();
+        m_view->load(QUrl(m_httpServer->url()));
     } else {
-        qDebug() << "[WebChatWindow] loading:" << htmlPath;
+        qWarning() << "[WebChatWindow] failed to start HTTP server, distDir:" << distDir;
     }
-    m_view->load(QUrl::fromLocalFile(htmlPath));
 
     // ---- 弹出动画（透明度 0→1 / 1→0）----
     m_popupAnim = new QPropertyAnimation(this, "popupProgress", this);

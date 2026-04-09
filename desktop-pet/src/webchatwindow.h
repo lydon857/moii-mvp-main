@@ -5,6 +5,7 @@
 #include <QWebEngineView>
 #include <QWebChannel>
 #include <QPropertyAnimation>
+#include "chathttpserver.h"
 
 class AgentClient;
 
@@ -67,10 +68,11 @@ protected:
     void paintEvent(QPaintEvent *event) override;
 
 private:
-    QWebEngineView   *m_view    = nullptr;
-    QWebChannel      *m_channel = nullptr;
-    ChatBridge       *m_bridge  = nullptr;
-    AgentClient      *m_agent   = nullptr;
+    QWebEngineView   *m_view       = nullptr;
+    QWebChannel      *m_channel   = nullptr;
+    ChatBridge       *m_bridge    = nullptr;
+    AgentClient      *m_agent     = nullptr;
+    ChatHttpServer   *m_httpServer = nullptr;
     QWidget          *m_anchorWidget;
 
     QPropertyAnimation *m_popupAnim = nullptr;

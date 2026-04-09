@@ -20,6 +20,8 @@ qt_add_executable(DesktopPet
     src/chatdialog.h
     src/webchatwindow.cpp
     src/webchatwindow.h
+    src/chathttpserver.cpp
+    src/chathttpserver.h
     src/minibar.cpp
     src/minibar.h
     src/lockscreen.cpp
