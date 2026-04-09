@@ -10,11 +10,11 @@ from tools.registry import register_tool, BusinessError
     "user.init",
     description="用户初始化：创建/更新用户画像+创建会话，返回 user_memory 和 session_id",
     required_args=["paper_id"],
-    optional_args=["user_name", "site_id", "store_name", "account_level", "area_name", "sex"],
+    optional_args=["user_name", "site_id", "store_name", "machine_id", "account_level", "area_name", "sex"],
 )
 async def user_init(args: dict, client) -> dict:
     body = {"paper_id": args["paper_id"]}
-    for k in ("user_name", "store_name", "account_level", "area_name", "sex"):
+    for k in ("user_name", "store_name", "machine_id", "account_level", "area_name", "sex"):
         if k in args:
             body[k] = args[k]
     # site_id → store_id for DB backward compat

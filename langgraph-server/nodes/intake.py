@@ -83,7 +83,7 @@ async def intake_node(state: AgentState) -> dict:
     session_id = state.get("session_id")
 
     if paper_id and not session_id:
-        init_args = {"paper_id": paper_id, "site_id": site_id}
+        init_args = {"paper_id": paper_id, "site_id": site_id, "machine_id": machine_id}
         if user_info:
             init_args["user_name"] = user_info.get("real_name", "")
             init_args["account_level"] = user_info.get("account_level", 0)

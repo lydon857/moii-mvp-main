@@ -66,6 +66,15 @@ async def lifespan(app: FastAPI):
         user=DB_USER, password=DB_PASSWORD,
         database=DB_NAME, min_size=2, max_size=10,
     )
+    # 向 user_sessions 补 machine_id 列(幂等)
+    async with pool.acquire() as conn:
+        has_col = await conn.fetchval("""
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name='user_sessions' AND column_name='machine_id'
+        """)
+        if not has_col:
+            await conn.execute("ALTER TABLE user_sessions ADD COLUMN machine_id TEXT DEFAULT ''")
+            logger.info("user_sessions: 已补 machine_id 列")
     # 启动自动画像学习后台任务
     task = asyncio.create_task(_auto_learn_loop())
     yield
@@ -98,6 +107,7 @@ class UserInitRequest(BaseModel):
     user_name: str = ""
     site_id: str = Field("", alias="store_id")
     store_name: str = ""
+    machine_id: str = ""
     account_level: int = 0
     area_name: str = ""
     sex: int = 0
@@ -253,9 +263,9 @@ async def init_user(req: UserInitRequest):
             session_id = active_session["id"]
         else:
             session_id = await conn.fetchval("""
-                INSERT INTO user_sessions (paper_id, store_id, store_name)
-                VALUES ($1, $2, $3) RETURNING id
-            """, req.paper_id, req.site_id, req.store_name)
+                INSERT INTO user_sessions (paper_id, store_id, store_name, machine_id)
+                VALUES ($1, $2, $3, $4) RETURNING id
+            """, req.paper_id, req.site_id, req.store_name, req.machine_id)
 
     user_memory = _build_memory_summary(dict(user), dict(profile) if profile else None, dict(last_session) if last_session else None)
 
@@ -419,12 +429,12 @@ async def learn_by_machine(machine_id: str):
     if not re.fullmatch(r'(?:PC|VIP)\d{1,5}', machine_id, re.IGNORECASE):
         return {"summary": "机器号格式不对", "machine_id": machine_id}
     async with pool.acquire() as conn:
-        # store_id 存的就是 machine_id（user.init 时写入）
+        # 通过 machine_id 列找到该机器最近的活跃会话
         session = await conn.fetchrow("""
-            SELECT s.id, s.paper_id FROM user_sessions s
-            WHERE s.ended_at IS NULL AND s.message_count > 0
-              AND s.store_id = $1
-            ORDER BY s.created_at DESC LIMIT 1
+            SELECT id, paper_id FROM user_sessions
+            WHERE ended_at IS NULL AND message_count > 0
+              AND machine_id = $1
+            ORDER BY created_at DESC LIMIT 1
         """, machine_id.upper())
         if not session:
             return {"summary": "无活跃会话", "machine_id": machine_id}

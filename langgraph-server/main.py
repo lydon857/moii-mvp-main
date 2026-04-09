@@ -107,9 +107,6 @@ async def auth_and_rate_limit_middleware(request: Request, call_next):
     # 清理过期记录
     cutoff = now - RATE_LIMIT_WINDOW
     _rate_counters[client_ip] = [t for t in reqs if t > cutoff]
-    if not _rate_counters[client_ip]:
-        del _rate_counters[client_ip]
-        return await call_next(request)
     if len(_rate_counters[client_ip]) >= RATE_LIMIT_MAX:
         return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
     _rate_counters[client_ip].append(now)
