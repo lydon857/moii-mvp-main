@@ -587,7 +587,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
 
     // · 自主守护中
     auto *aiStatus = new QLabel(QString::fromUtf8(
-        " \xc2\xb7  \xe8\x87\xaa\xe4\xb8\xbb\xe5\xae\x88\xe6\x8a\xa4\xe4\xb8\xad"));
+        " ·  自主守护中"));
     aiStatus->setStyleSheet(QString(
         "font-size:11px; color:%1;").arg(kGreenBright.name()));
     header->addWidget(aiStatus);
@@ -661,7 +661,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     m_toTextBtn->setFixedSize(36, 36);
     m_toTextBtn->setCursor(Qt::PointingHandCursor);
     m_toTextBtn->setToolTip(QString::fromUtf8(
-        "\xe5\x88\x87\xe6\x8d\xa2\xe6\x96\x87\xe5\xad\x97\xe8\xbe\x93\xe5\x85\xa5")); // 切换文字输入
+        "切换文字输入")); // 切换文字输入
     m_toTextBtn->setStyleSheet(
         "QPushButton{background:rgba(0,0,0,0.04);border:1px solid rgba(0,0,0,0.08);"
         "border-radius:12px;color:#6e768c;font-size:18px;}"
@@ -683,7 +683,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     m_toVoiceBtn->setFixedSize(36, 36);
     m_toVoiceBtn->setCursor(Qt::PointingHandCursor);
     m_toVoiceBtn->setToolTip(QString::fromUtf8(
-        "\xe5\x88\x87\xe6\x8d\xa2\xe8\xaf\xad\xe9\x9f\xb3\xe8\xbe\x93\xe5\x85\xa5")); // 切换语音输入
+        "切换语音输入")); // 切换语音输入
     m_toVoiceBtn->setStyleSheet(
         "QPushButton{background:rgba(0,0,0,0.04);border:1px solid rgba(0,0,0,0.08);"
         "border-radius:12px;color:#6e768c;font-size:16px;}"
@@ -696,7 +696,7 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     m_input->setFixedHeight(40);
     // 输入消息...
     m_input->setPlaceholderText(QString::fromUtf8(
-        "\xe8\xbe\x93\xe5\x85\xa5\xe6\xb6\x88\xe6\x81\xaf..."));
+        "输入消息..."));
     m_input->setStyleSheet(QString(
         "QLineEdit{"
         "  border:1px solid rgba(0,0,0,0.10);"
@@ -735,11 +735,11 @@ ChatDialog::ChatDialog(QWidget *anchorWidget, QWidget *parent)
     auto *pillRow = new QHBoxLayout; pillRow->setSpacing(6);
     struct Pill { const char *icon; const char *label; const char *action; };
     Pill pills[] = {
-        {"\xf0\x9f\x94\x92", "\xe9\x94\x81\xe5\xb1\x8f", "lock"},
-        {"\xe2\x9a\xa1", "\xe5\x85\x85\xe5\x80\xbc", "recharge"},
-        {"\xf0\x9f\x8e\xae", "\xe6\xb8\xb8\xe6\x88\x8f", "games"},
-        {"\xf0\x9f\x8d\x9c", "\xe7\x82\xb9\xe9\xa4\x90", "food"},
-        {"\xf0\x9f\x93\x8a", "\xe7\x8a\xb6\xe6\x80\x81", "status"},
+        {"🔒", "锁屏", "lock"},
+        {"⚡", "充值", "recharge"},
+        {"🎮", "游戏", "games"},
+        {"🍜", "点餐", "food"},
+        {"📊", "状态", "status"},
     };
     for (auto &pill : pills) {
         auto *btn = new QPushButton(
@@ -856,11 +856,11 @@ void ChatDialog::onVoiceEnd()
     voiceIdx++;
 
     static const char* voiceResults[] = {
-        "\xe6\x9f\xa5\xe8\xaf\xa2\xe4\xbd\x99\xe9\xa2\x9d",       // 查询余额
-        "\xe5\xb8\xae\xe6\x88\x91\xe5\x8f\xab\xe4\xb8\x80\xe4\xb8\x8b\xe7\xbd\x91\xe7\xae\xa1", // 帮我叫一下网管
-        "\xe6\x8e\xa8\xe8\x8d\x90\xe4\xb8\xaa\xe6\xb8\xb8\xe6\x88\x8f",   // 推荐个游戏
-        "\xe6\x9d\xa5\xe6\x9d\xaf\xe7\xbe\x8e\xe5\xbc\x8f\xe5\x92\x96\xe5\x95\xa1", // 来杯美式咖啡
-        "\xe6\xb5\x8b\xe8\xaf\x95\xe4\xb8\x80\xe4\xb8\x8b\xe7\xbd\x91\xe9\x80\x9f", // 测试一下网速
+        "查询余额",       // 查询余额
+        "帮我叫一下网管", // 帮我叫一下网管
+        "推荐个游戏",   // 推荐个游戏
+        "来杯美式咖啡", // 来杯美式咖啡
+        "测试一下网速", // 测试一下网速
     };
     int count = 5;
     int idx = (voiceIdx - 1) % count;
@@ -868,7 +868,7 @@ void ChatDialog::onVoiceEnd()
 
     // Show voice recognition result
     addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-        "\xe2\x9c\x93 \xe8\xaf\x86\xe5\x88\xab\xe5\xae\x8c\xe6\x88\x90")); // ✓ 识别完成
+        "✓ 识别完成")); // ✓ 识别完成
     addFeedItem(FeedItem::UserVoice, "3\"");
 
     m_lastUserText = recognized;
@@ -882,7 +882,7 @@ void ChatDialog::onVoiceEnd()
 
     // Show thinking and send to real agent
     m_thinkingItem = addFeedItem(FeedItem::AgentThinking, QString::fromUtf8(
-        "\xe6\x80\x9d\xe8\x80\x83\xe4\xb8\xad"));
+        "思考中"));
     m_agent->sendMessage(recognized);
 }
 
@@ -939,41 +939,41 @@ void ChatDialog::runBootSequence()
             if (item->itemType() == FeedItem::ToolCall) item->markDone();
         // 💾 记忆: VIP3 · 常玩FPS · 上次点了美式咖啡
         addFeedItem(FeedItem::ContextRecall, QString::fromUtf8(
-            "\xf0\x9f\x92\xbe \xe8\xae\xb0\xe5\xbf\x86: VIP3 \xc2\xb7 \xe5\xb8\xb8\xe7\x8e\xa9"
-            "FPS \xc2\xb7 \xe4\xb8\x8a\xe6\xac\xa1\xe7\x82\xb9\xe4\xba\x86\xe7\xbe\x8e\xe5\xbc\x8f\xe5\x92\x96\xe5\x95\xa1"));
+            "💾 记忆: VIP3 · 常玩"
+            "FPS · 上次点了美式咖啡"));
     });
 
     QTimer::singleShot(2200, this, [this]() {
         addFeedItem(FeedItem::SessionCard, QString::fromUtf8(
-            "\xf0\x9f\x92\xb0 \xc2\xa5" "15.50   \xf0\x9f\x95\x90 3h12m   \xe2\xad\x90 VIP 3   \xf0\x9f\x94\xa5 \xe8\xbf\x9e\xe7\xbb\xad\xe7\xad\xbe\xe5\x88\xb0 5 \xe5\xa4\xa9"));
+            "💰 ¥" "15.50   🕐 3h12m   ⭐ VIP 3   🔥 连续签到 5 天"));
     });
 
     QTimer::singleShot(2800, this, [this]() {
         auto *s1 = addFeedItem(FeedItem::ChainStep, QString::fromUtf8(
-            "\xe6\x89\xab\xe6\x8f\x8f\xe7\xbd\x91\xe7\xbb\x9c\xe7\x8e\xaf\xe5\xa2\x83"));
+            "扫描网络环境"));
         QTimer::singleShot(600, this, [s1]() { s1->markDone(); });
     });
 
     QTimer::singleShot(3200, this, [this]() {
         auto *s2 = addFeedItem(FeedItem::ChainStep, QString::fromUtf8(
-            "\xe6\xa3\x80\xe6\xb5\x8b\xe6\xb8\xb8\xe6\x88\x8f\xe8\xbf\x90\xe8\xa1\x8c\xe7\x8e\xaf\xe5\xa2\x83"));
+            "检测游戏运行环境"));
         QTimer::singleShot(500, this, [s2]() { s2->markDone(); });
     });
 
     QTimer::singleShot(3600, this, [this]() {
         auto *s3 = addFeedItem(FeedItem::ChainStep, QString::fromUtf8(
-            "\xe5\x88\x86\xe6\x9e\x90\xe7\x94\xa8\xe6\x88\xb7\xe8\xa1\x8c\xe4\xb8\xba\xe5\x81\x8f\xe5\xa5\xbd"));
+            "分析用户行为偏好"));
         QTimer::singleShot(700, this, [s3]() { s3->markDone(); });
     });
 
     QTimer::singleShot(4500, this, [this]() {
         addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-            "\xe2\x9c\x93 \xe5\xbb\xb6\xe8\xbf\x9f 8ms \xc2\xb7 \xe4\xb8\x8b\xe8\xa1\x8c 98Mbps \xc2\xb7 \xe4\xb8\xa2\xe5\x8c\x85 0%"));
+            "✓ 延迟 8ms · 下行 98Mbps · 丢包 0%"));
     });
 
     QTimer::singleShot(5200, this, [this]() {
         auto *card = addFeedItem(FeedItem::ActionCard, QString::fromUtf8(
-            "\xf0\x9f\x8e\xaf \xe6\xa3\x80\xe6\xb5\x8b\xe5\x88\xb0\xe4\xbd\xa0\xe5\xb8\xb8\xe7\x8e\xa9\xe3\x80\x8c\xe6\x97\xa0\xe7\x95\x8f\xe5\xa5\x91\xe7\xba\xa6\xe3\x80\x8d\xef\xbc\x88\xe7\xb4\xaf\xe8\xae\xa1 128h\xef\xbc\x89\xef\xbc\x8c\xe5\xb7\xb2\xe9\xa2\x84\xe5\x8a\xa0\xe8\xbd\xbd\xe3\x80\x82"));
+            "🎯 检测到你常玩「无畏契约」（累计 128h），已预加载。"));
         card->addAction(QStringLiteral("▶ 一键启动"), [this]() {
             emit actionTriggered("launch:valorant");
             addFeedItem(FeedItem::ToolCall, "call game.launch(valorant)");
@@ -983,18 +983,18 @@ void ChatDialog::runBootSequence()
                     if (item->itemType() == FeedItem::ToolCall && !item->isHidden())
                         item->markDone();
                 addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-                    "\xe2\x9c\x93 \xe6\x97\xa0\xe7\x95\x8f\xe5\xa5\x91\xe7\xba\xa6\xe5\xb7\xb2\xe5\x90\xaf\xe5\x8a\xa8"));
+                    "✓ 无畏契约已启动"));
             });
         });
     });
 
     QTimer::singleShot(6500, this, [this]() {
         auto *reply = addFeedItem(FeedItem::AgentReply, QString::fromUtf8(
-            "\xe5\x88\x9d\xe5\xa7\x8b\xe5\x8c\x96\xe5\xae\x8c\xe6\x88\x90\xe3\x80\x82"
-            "\xe6\x88\x91\xe6\xad\xa3\xe5\x9c\xa8\xe6\x8c\x81\xe7\xbb\xad\xe7\x9b\x91\xe6\x8e\xa7"
-            "\xe7\xbd\x91\xe7\xbb\x9c\xe3\x80\x81\xe4\xbc\x9a\xe8\xaf\x9d\xe5\x92\x8c\xe7\xb3\xbb"
-            "\xe7\xbb\x9f\xe7\x8a\xb6\xe6\x80\x81\xef\xbc\x8c\xe6\x9c\x89\xe4\xbb\xbb\xe4\xbd\x95"
-            "\xe9\x9c\x80\xe8\xa6\x81\xe9\x9a\x8f\xe6\x97\xb6\xe5\x91\x8a\xe8\xaf\x89\xe6\x88\x91\xe3\x80\x82"));
+            "初始化完成。"
+            "我正在持续监控"
+            "网络、会话和系"
+            "统状态，有任何"
+            "需要随时告诉我。"));
         reply->startStreaming();
     });
 
@@ -1012,26 +1012,26 @@ void ChatDialog::onAgentTick()
     case 1: {
         int ping = 5 + QRandomGenerator::global()->bounded(12);
         addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-            "\xe2\x9c\x93 \xe7\xbd\x91\xe7\xbb\x9c\xe5\xb7\xa1\xe6\xa3\x80: \xe5\xbb\xb6\xe8\xbf\x9f %1ms \xc2\xb7 \xe7\xa8\xb3\xe5\xae\x9a")
+            "✓ 网络巡检: 延迟 %1ms · 稳定")
             .arg(ping));
         break;
     }
     case 2:
         addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-            "\xe2\x9c\x93 \xe4\xbc\x9a\xe8\xaf\x9d\xe7\x9b\x91\xe6\x8e\xa7: \xe4\xb8\x80\xe5\x88\x87\xe6\xad\xa3\xe5\xb8\xb8"));
+            "✓ 会话监控: 一切正常"));
         break;
     case 3: {
         int cpu = 38 + QRandomGenerator::global()->bounded(15);
         int mem = 55 + QRandomGenerator::global()->bounded(20);
         addFeedItem(FeedItem::AgentStatus, QString::fromUtf8(
-            "\xe2\x9c\x93 \xe7\xb3\xbb\xe7\xbb\x9f\xe7\x8a\xb6\xe6\x80\x81: "
-            "CPU %1\xc2\xb0" "C \xc2\xb7 \xe5\x86\x85\xe5\xad\x98 %2%")
+            "✓ 系统状态: "
+            "CPU %1°" "C · 内存 %2%")
             .arg(cpu).arg(mem));
         break;
     }
     case 0:
         addFeedItem(FeedItem::ContextRecall, QString::fromUtf8(
-            "\xf0\x9f\x92\xa1 \xe4\xbd\xa0\xe5\xb7\xb2\xe8\xbf\x9e\xe7\xbb\xad\xe5\x9c\xa8\xe7\xba\xbf %1 \xe5\x88\x86\xe9\x92\x9f\xef\xbc\x8c\xe6\xb3\xa8\xe6\x84\x8f\xe4\xbc\x91\xe6\x81\xaf")
+            "💡 你已连续在线 %1 分钟，注意休息")
             .arg((int)(m_sessionClock.elapsed() / 60000)));
         break;
     }
@@ -1054,7 +1054,7 @@ void ChatDialog::onSend()
 
     // Show thinking indicator
     m_thinkingItem = addFeedItem(FeedItem::AgentThinking, QString::fromUtf8(
-        "\xe6\x80\x9d\xe8\x80\x83\xe4\xb8\xad"));
+        "思考中"));
 
     // Send to real Dify agent
     m_agent->sendMessage(text);
