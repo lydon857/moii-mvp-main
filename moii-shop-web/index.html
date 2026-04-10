@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>MOII 店长端 · QT 嵌入网页设计稿</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-canvas: #08090a;       /* outermost desktop bg */
+    --bg-app:    #0f1011;       /* app shell bg */
+    --bg-panel:  #131416;       /* sidebar / panels */
+    --bg-card:   #191a1b;       /* card surfaces */
+    --bg-card-hi:#1f2023;       /* elevated card hover */
+    --bg-input:  rgba(255,255,255,0.025);
+
+    --tx-1:      #f7f8f8;       /* primary text */
+    --tx-2:      #d0d6e0;       /* secondary text */
+    --tx-3:      #8a8f98;       /* tertiary / muted */
+    --tx-4:      #62666d;       /* quaternary / very subdued */
+
+    --br-1:      rgba(255,255,255,0.05);
+    --br-2:      rgba(255,255,255,0.08);
+    --br-3:      rgba(255,255,255,0.12);
+
+    --brand:     #5e6ad2;       /* indigo brand */
+    --brand-hi:  #7170ff;       /* accent violet */
+    --brand-2:   #828fff;       /* hover */
+
+    --ok:        #27a644;
+    --ok-2:      #10b981;
+    --warn:      #f5a524;
+    --err:       #f43f5e;
+    --info:      #4d8bff;
+  }
+
+  html, body {
+    background: #050505;
+    color: var(--tx-1);
+    font-family: 'Inter', -apple-system, system-ui, sans-serif;
+    font-feature-settings: "cv01","ss03";
+    -webkit-font-smoothing: antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+  }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, SF Mono, Menlo, monospace; font-feature-settings: normal; }
+
+  /* Window chrome — Windows 11 风格 */
+  .win-frame {
+    background: var(--bg-app);
+    border: 1px solid var(--br-2);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,0.02),
+      0 30px 80px -20px rgba(0,0,0,0.85),
+      0 10px 30px -10px rgba(0,0,0,0.6);
+  }
+  .win-titlebar {
+    height: 36px;
+    background: linear-gradient(180deg, #1a1b1e 0%, #131416 100%);
+    border-bottom: 1px solid var(--br-1);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    user-select: none;
+  }
+  .win-btn {
+    width: 46px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--tx-3);
+    transition: background 0.15s;
+  }
+  .win-btn:hover { background: rgba(255,255,255,0.06); color: var(--tx-1); }
+  .win-btn.close:hover { background: #e81123; color: #fff; }
+
+  /* sidebar */
+  .nav-section { font-size: 10px; font-weight: 510; color: var(--tx-4); text-transform: uppercase; letter-spacing: 0.08em; padding: 16px 16px 6px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 7px 12px;
+    margin: 1px 8px;
+    border-radius: 6px;
+    color: var(--tx-2);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    line-height: 1;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.04); color: var(--tx-1); }
+  .nav-item.active {
+    background: rgba(94,106,210,0.12);
+    color: var(--tx-1);
+    box-shadow: inset 0 0 0 1px rgba(94,106,210,0.25);
+  }
+  .nav-item.active .nav-icon { color: var(--brand-2); }
+  .nav-icon { color: var(--tx-3); flex-shrink: 0; }
+  .nav-badge {
+    margin-left: auto;
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(244,63,94,0.15);
+    color: #ff8597;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  /* card */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--br-2);
+    border-radius: 10px;
+  }
+  .card-hi {
+    background: linear-gradient(180deg, #1d1e21 0%, #16171a 100%);
+    border: 1px solid var(--br-2);
+    border-radius: 10px;
+  }
+
+  /* KPI */
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--br-2);
+    border-radius: 10px;
+    padding: 16px 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at top right, rgba(94,106,210,0.08), transparent 60%);
+    pointer-events: none;
+  }
+  .kpi-label { font-size: 11px; color: var(--tx-3); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 510; }
+  .kpi-value { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; color: var(--tx-1); margin-top: 6px; }
+  .kpi-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
+  .kpi-delta.up { color: #10b981; background: rgba(16,185,129,0.1); }
+  .kpi-delta.down { color: #f43f5e; background: rgba(244,63,94,0.1); }
+
+  /* Pill / chip */
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 510;
+    border: 1px solid var(--br-2);
+    background: rgba(255,255,255,0.02);
+    color: var(--tx-2);
+  }
+  .chip.ok { color: #6ee7a7; border-color: rgba(16,185,129,0.25); background: rgba(16,185,129,0.06); }
+  .chip.warn { color: #fbbf24; border-color: rgba(245,165,36,0.25); background: rgba(245,165,36,0.06); }
+  .chip.err { color: #fb7185; border-color: rgba(244,63,94,0.25); background: rgba(244,63,94,0.06); }
+  .chip.brand { color: #a5acff; border-color: rgba(94,106,210,0.3); background: rgba(94,106,210,0.08); }
+  .chip-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+  /* button */
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 30px; padding: 0 12px;
+    border-radius: 6px;
+    font-size: 12.5px; font-weight: 510;
+    background: rgba(255,255,255,0.04);
+    color: var(--tx-1);
+    border: 1px solid var(--br-2);
+    transition: all 0.15s;
+    cursor: pointer;
+  }
+  .btn:hover { background: rgba(255,255,255,0.07); border-color: var(--br-3); }
+  .btn-primary {
+    background: var(--brand);
+    color: #fff;
+    border-color: transparent;
+  }
+  .btn-primary:hover { background: var(--brand-2); }
+  .btn-icon {
+    width: 30px; height: 30px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--br-2);
+    color: var(--tx-2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-icon:hover { background: rgba(255,255,255,0.06); color: var(--tx-1); }
+
+  /* seat map */
+  .seat {
+    aspect-ratio: 1;
+    border-radius: 5px;
+    border: 1px solid var(--br-2);
+    background: var(--bg-card);
+    color: var(--tx-4);
+    font-size: 9px;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s;
+  }
+  .seat:hover { transform: scale(1.06); z-index: 5; }
+  .seat.in-use {
+    background: linear-gradient(135deg, rgba(94,106,210,0.45), rgba(94,106,210,0.18));
+    border-color: rgba(113,112,255,0.4);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(113,112,255,0.15), 0 0 8px rgba(94,106,210,0.2);
+  }
+  .seat.warning {
+    background: rgba(245,165,36,0.18);
+    border-color: rgba(245,165,36,0.4);
+    color: #fbbf24;
+  }
+  .seat.fault {
+    background: rgba(244,63,94,0.18);
+    border-color: rgba(244,63,94,0.4);
+    color: #fb7185;
+  }
+  .seat.idle { background: var(--bg-card); border-color: var(--br-2); color: var(--tx-4); }
+
+  /* event feed */
+  .event-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 6px; transition: background 0.15s; }
+  .event-row:hover { background: rgba(255,255,255,0.025); }
+  .event-time { font-size: 10px; color: var(--tx-4); width: 36px; flex-shrink: 0; padding-top: 3px; font-family: 'JetBrains Mono', monospace; }
+  .event-icon { width: 22px; height: 22px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-size: 11px; }
+
+  /* AI chat */
+  .chat-msg { padding: 9px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.55; max-width: 92%; }
+  .chat-msg.user { background: rgba(94,106,210,0.14); color: var(--tx-1); margin-left: auto; border: 1px solid rgba(94,106,210,0.2); }
+  .chat-msg.ai { background: var(--bg-card); color: var(--tx-2); border: 1px solid var(--br-2); }
+  .chat-msg.ai .label { font-size: 10px; color: var(--brand-2); font-weight: 510; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; display: block; }
+
+  /* misc */
+  .divider { height: 1px; background: var(--br-1); }
+  .scroll-x::-webkit-scrollbar, .scroll-y::-webkit-scrollbar { width: 6px; height: 6px; }
+  .scroll-x::-webkit-scrollbar-thumb, .scroll-y::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 3px; }
+
+  /* live dot */
+  .live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 0 rgba(16,185,129,0.7); animation: pulse 2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
+    70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+    100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+  }
+
+  /* spark bar */
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 28px; }
+  .spark-bar { flex: 1; background: rgba(94,106,210,0.4); border-radius: 1px; min-height: 2px; }
+  .spark-bar.alt { background: rgba(16,185,129,0.4); }
+
+  /* big section title */
+  .panel-title { font-size: 13px; font-weight: 600; color: var(--tx-1); letter-spacing: -0.01em; }
+  .panel-sub { font-size: 11px; color: var(--tx-4); }
+
+  /* logo */
+  .logo-mark {
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #5e6ad2, #7170ff);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; color: #fff; font-size: 13px;
+    box-shadow: 0 4px 12px rgba(94,106,210,0.3), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+
+  /* desktop wallpaper hint */
+  .desktop-bg {
+    background:
+      radial-gradient(circle at 20% 10%, rgba(94,106,210,0.08), transparent 50%),
+      radial-gradient(circle at 80% 90%, rgba(16,185,129,0.05), transparent 50%),
+      #050505;
+  }
+</style>
+</head>
+<body class="desktop-bg">
+
+<!-- ================= DESKTOP CONTAINER ================= -->
+<div class="min-h-screen p-8 flex items-start justify-center">
+
+  <div class="win-frame" style="width: 1440px; height: 900px; display: flex; flex-direction: column;">
+
+    <!-- ============ Windows 标题栏 ============ -->
+    <div class="win-titlebar">
+      <div class="flex items-center gap-2">
+        <div class="logo-mark" style="width: 18px; height: 18px; border-radius: 4px; font-size: 9px;">M</div>
+        <span class="text-[12px] font-medium" style="color: var(--tx-2);">MOII 店长端</span>
+        <span class="text-[11px]" style="color: var(--tx-4);">·</span>
+        <span class="text-[11px]" style="color: var(--tx-4);">观音桥旗舰店 · 重庆</span>
+      </div>
+      <div class="ml-auto flex">
+        <div class="win-btn">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M0 5h10" stroke="currentColor" stroke-width="1"/></svg>
+        </div>
+        <div class="win-btn">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><rect x="0.5" y="0.5" width="9" height="9" stroke="currentColor" stroke-width="1"/></svg>
+        </div>
+        <div class="win-btn close">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" stroke-width="1"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ App body: sidebar + main + ai panel ============ -->
+    <div class="flex-1 flex" style="min-height: 0;">
+
+      <!-- ============ SIDEBAR ============ -->
+      <aside style="width: 232px; background: var(--bg-panel); border-right: 1px solid var(--br-1);" class="flex flex-col">
+
+        <!-- Store switcher -->
+        <div class="p-4">
+          <div class="card-hi p-3 flex items-center gap-2.5 cursor-pointer hover:bg-white/[0.04] transition" style="border-radius: 8px;">
+            <div class="logo-mark">M</div>
+            <div class="flex-1 min-w-0">
+              <div class="text-[12.5px] font-semibold truncate" style="color: var(--tx-1);">观音桥旗舰店</div>
+              <div class="text-[10.5px] mono" style="color: var(--tx-4);">SHOP-CQ-001 · 在线</div>
+            </div>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--tx-3);"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>
+          </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto scroll-y" style="min-height: 0;">
+
+          <div class="nav-section">运营</div>
+          <div class="nav-item active">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+            仪表盘
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            机位监控
+            <span class="nav-badge" style="background: rgba(16,185,129,0.12); color: #6ee7a7;">42/68</span>
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+            实时工单
+            <span class="nav-badge">3</span>
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            AI 对话流
+          </div>
+
+          <div class="nav-section">经营</div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            会员管理
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            商品 & 餐饮
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+            团购核销
+            <span class="nav-badge" style="background: rgba(245,165,36,0.12); color: #fbbf24;">12</span>
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
+            营收报表
+          </div>
+
+          <div class="nav-section">AI 中枢</div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg>
+            8圈机器人
+            <span class="chip-dot" style="background: var(--ok-2); margin-left: auto;"></span>
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg>
+            知识库
+          </div>
+          <div class="nav-item">
+            <svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            技能配置
+          </div>
+
+        </div>
+
+        <!-- footer -->
+        <div class="border-t p-3" style="border-color: var(--br-1);">
+          <div class="flex items-center gap-2.5 px-2 py-1.5 rounded-md hover:bg-white/[0.04] cursor-pointer">
+            <div class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold" style="background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff;">王店</div>
+            <div class="flex-1 min-w-0">
+              <div class="text-[12px] font-semibold truncate">王建华</div>
+              <div class="text-[10px]" style="color: var(--tx-4);">店长 · 在线</div>
+            </div>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color: var(--tx-3);"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ============ MAIN ============ -->
+      <main class="flex-1 flex flex-col" style="background: var(--bg-app); min-width: 0;">
+
+        <!-- Top status bar -->
+        <header class="flex items-center px-7 border-b" style="height: 56px; border-color: var(--br-1); background: rgba(255,255,255,0.01);">
+          <div>
+            <h1 class="text-[18px] font-semibold tracking-tight">仪表盘</h1>
+          </div>
+
+          <div class="ml-auto flex items-center gap-3">
+            <!-- 营业状态 -->
+            <div class="chip ok">
+              <span class="live-dot"></span>
+              营业中 · 09:00-23:00
+            </div>
+
+            <!-- 时钟 -->
+            <div class="text-[12px] mono px-3" style="color: var(--tx-3);">
+              <span style="color: var(--tx-2);">2026/04/09</span>
+              <span class="mx-1.5" style="color: var(--tx-4);">·</span>
+              <span style="color: var(--tx-1); font-weight: 510;">15:42:18</span>
+            </div>
+
+            <!-- search -->
+            <div class="flex items-center gap-2 px-3 h-8 rounded-md border" style="border-color: var(--br-2); background: var(--bg-input); width: 200px;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color: var(--tx-3);"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+              <input class="bg-transparent outline-none flex-1 text-[12px] placeholder:text-white/30" placeholder="搜索机位 / 会员 / 工单..." />
+              <span class="text-[10px] mono px-1.5 py-0.5 rounded" style="background: rgba(255,255,255,0.05); color: var(--tx-4);">⌘K</span>
+            </div>
+
+            <!-- 通知 -->
+            <button class="btn-icon relative">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg>
+              <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center" style="background: #f43f5e; color: #fff;">3</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Body scroll -->
+        <div class="flex-1 overflow-y-auto scroll-y px-7 py-6">
+
+          <!-- ============ KPI ROW ============ -->
+          <div class="grid grid-cols-4 gap-4 mb-6">
+
+            <div class="kpi-card">
+              <div class="flex items-center justify-between">
+                <span class="kpi-label">在座机位</span>
+                <span class="kpi-delta up">+5</span>
+              </div>
+              <div class="kpi-value">42<span class="text-[15px] font-normal ml-1.5" style="color: var(--tx-3);">/ 68</span></div>
+              <div class="mt-2 flex items-center gap-2">
+                <div class="flex-1 h-1 rounded-full overflow-hidden" style="background: rgba(255,255,255,0.06);">
+                  <div class="h-full rounded-full" style="width: 61.7%; background: linear-gradient(90deg, #5e6ad2, #7170ff);"></div>
+                </div>
+                <span class="text-[11px] mono" style="color: var(--tx-3);">61.7%</span>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="flex items-center justify-between">
+                <span class="kpi-label">今日营收</span>
+                <span class="kpi-delta up">+12.4%</span>
+              </div>
+              <div class="kpi-value">¥<span class="mono">8,247</span></div>
+              <div class="mt-2 spark">
+                <div class="spark-bar" style="height: 30%"></div>
+                <div class="spark-bar" style="height: 22%"></div>
+                <div class="spark-bar" style="height: 55%"></div>
+                <div class="spark-bar" style="height: 48%"></div>
+                <div class="spark-bar" style="height: 70%"></div>
+                <div class="spark-bar" style="height: 65%"></div>
+                <div class="spark-bar" style="height: 80%"></div>
+                <div class="spark-bar" style="height: 90%"></div>
+                <div class="spark-bar" style="height: 75%"></div>
+                <div class="spark-bar" style="height: 85%"></div>
+                <div class="spark-bar" style="height: 95%; background: rgba(113,112,255,0.7);"></div>
+                <div class="spark-bar" style="height: 78%"></div>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="flex items-center justify-between">
+                <span class="kpi-label">AI 处理事项</span>
+                <span class="kpi-delta up">+38</span>
+              </div>
+              <div class="kpi-value">142</div>
+              <div class="mt-2 flex items-center gap-2 text-[10px] mono" style="color: var(--tx-3);">
+                <span><span style="color: #6ee7a7;">●</span> 自助 128</span>
+                <span><span style="color: #fbbf24;">●</span> 转人工 14</span>
+              </div>
+            </div>
+
+            <div class="kpi-card">
+              <div class="flex items-center justify-between">
+                <span class="kpi-label">待处理工单</span>
+                <span class="kpi-delta down">−2</span>
+              </div>
+              <div class="kpi-value" style="color: #fb7185;">3</div>
+              <div class="mt-2 flex items-center gap-1.5 text-[10.5px]" style="color: var(--tx-3);">
+                <span class="chip err" style="padding: 1px 6px; font-size: 10px;">高 1</span>
+                <span class="chip warn" style="padding: 1px 6px; font-size: 10px;">中 2</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ GRID: seat map + revenue ============ -->
+          <div class="grid grid-cols-3 gap-4 mb-6">
+
+            <!-- Seat map (col-span 2) -->
+            <div class="card col-span-2 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <div class="panel-title">机位实时状态</div>
+                  <div class="panel-sub mt-0.5">68 台 · 4 个区域 · 自动 8 秒刷新</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="chip"><span class="chip-dot" style="color: var(--tx-3);"></span> 空闲 26</span>
+                  <span class="chip brand"><span class="chip-dot"></span> 在用 42</span>
+                  <span class="chip warn"><span class="chip-dot"></span> 警告 0</span>
+                  <span class="chip err"><span class="chip-dot"></span> 故障 0</span>
+                </div>
+              </div>
+
+              <!-- Region: 普通区 -->
+              <div class="mb-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="text-[11px] font-medium" style="color: var(--tx-2);">普通区</span>
+                  <span class="text-[10px] mono" style="color: var(--tx-4);">P01–P32 · ¥5/h</span>
+                  <span class="text-[10px] mono ml-auto" style="color: var(--tx-3);">22/32 在用</span>
+                </div>
+                <div class="grid gap-1.5" style="grid-template-columns: repeat(16, 1fr);">
+                  <div class="seat in-use">P01</div><div class="seat in-use">P02</div><div class="seat in-use">P03</div><div class="seat idle">P04</div>
+                  <div class="seat in-use">P05</div><div class="seat in-use">P06</div><div class="seat in-use">P07</div><div class="seat in-use">P08</div>
+                  <div class="seat idle">P09</div><div class="seat idle">P10</div><div class="seat in-use">P11</div><div class="seat in-use">P12</div>
+                  <div class="seat in-use">P13</div><div class="seat in-use">P14</div><div class="seat idle">P15</div><div class="seat in-use">P16</div>
+                  <div class="seat in-use">P17</div><div class="seat in-use">P18</div><div class="seat idle">P19</div><div class="seat in-use">P20</div>
+                  <div class="seat in-use">P21</div><div class="seat in-use">P22</div><div class="seat in-use">P23</div><div class="seat idle">P24</div>
+                  <div class="seat idle">P25</div><div class="seat in-use">P26</div><div class="seat in-use">P27</div><div class="seat in-use">P28</div>
+                  <div class="seat idle">P29</div><div class="seat idle">P30</div><div class="seat in-use">P31</div><div class="seat in-use">P32</div>
+                </div>
+              </div>
+
+              <!-- Region: 电竞区 -->
+              <div class="mb-4">
+                <div class="flex items-center gap-2 mb-2">
+                  <span class="text-[11px] font-medium" style="color: var(--tx-2);">电竞区</span>
+                  <span class="text-[10px] mono" style="color: var(--tx-4);">E01–E24 · ¥8/h</span>
+                  <span class="text-[10px] mono ml-auto" style="color: var(--tx-3);">15/24 在用</span>
+                </div>
+                <div class="grid gap-1.5" style="grid-template-columns: repeat(16, 1fr);">
+                  <div class="seat in-use">E01</div><div class="seat in-use">E02</div><div class="seat in-use">E03</div><div class="seat in-use">E04</div>
+                  <div class="seat in-use">E05</div><div class="seat in-use">E06</div><div class="seat idle">E07</div><div class="seat idle">E08</div>
+                  <div class="seat in-use">E09</div><div class="seat in-use">E10</div><div class="seat in-use">E11</div><div class="seat in-use">E12</div>
+                  <div class="seat in-use">E13</div><div class="seat idle">E14</div><div class="seat in-use">E15</div><div class="seat in-use">E16</div>
+                  <div class="seat in-use">E17</div><div class="seat idle">E18</div><div class="seat in-use">E19</div><div class="seat idle">E20</div>
+                  <div class="seat in-use">E21</div><div class="seat idle">E22</div><div class="seat idle">E23</div><div class="seat idle">E24</div>
+                </div>
+              </div>
+
+              <!-- Region: VIP / 包间 -->
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <div class="flex items-center gap-2 mb-2">
+                    <span class="text-[11px] font-medium" style="color: var(--tx-2);">VIP 区</span>
+                    <span class="text-[10px] mono" style="color: var(--tx-4);">V01–V08 · ¥15/h</span>
+                    <span class="text-[10px] mono ml-auto" style="color: var(--tx-3);">5/8</span>
+                  </div>
+                  <div class="grid gap-1.5" style="grid-template-columns: repeat(8, 1fr);">
+                    <div class="seat in-use">V01</div><div class="seat in-use">V02</div><div class="seat idle">V03</div><div class="seat in-use">V04</div>
+                    <div class="seat in-use">V05</div><div class="seat idle">V06</div><div class="seat in-use">V07</div><div class="seat idle">V08</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 mb-2">
+                    <span class="text-[11px] font-medium" style="color: var(--tx-2);">包间</span>
+                    <span class="text-[10px] mono" style="color: var(--tx-4);">B01–B04 · ¥80/h 起</span>
+                    <span class="text-[10px] mono ml-auto" style="color: var(--tx-3);">0/4</span>
+                  </div>
+                  <div class="grid gap-1.5" style="grid-template-columns: repeat(4, 1fr);">
+                    <div class="seat idle" style="aspect-ratio: 2;">B01 · 6人</div>
+                    <div class="seat idle" style="aspect-ratio: 2;">B02 · 6人</div>
+                    <div class="seat idle" style="aspect-ratio: 2;">B03 · 8人</div>
+                    <div class="seat idle" style="aspect-ratio: 2;">B04 · 10人</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Revenue breakdown -->
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <div class="panel-title">营收构成</div>
+                  <div class="panel-sub mt-0.5">今日 · 截至 15:42</div>
+                </div>
+                <button class="text-[11px]" style="color: var(--tx-3);">本周 ▾</button>
+              </div>
+
+              <div class="text-[28px] font-semibold mono mb-1">¥8,247.<span class="text-[16px]" style="color: var(--tx-3);">50</span></div>
+              <div class="text-[11px]" style="color: var(--tx-3);">较昨日同时段 <span style="color: #10b981;">↑ 12.4%</span></div>
+
+              <!-- Stacked bar -->
+              <div class="mt-5 mb-4 h-2 flex rounded-full overflow-hidden" style="background: rgba(255,255,255,0.04);">
+                <div style="width: 58%; background: #5e6ad2;"></div>
+                <div style="width: 22%; background: #7170ff;"></div>
+                <div style="width: 12%; background: #10b981;"></div>
+                <div style="width: 8%;  background: #f59e0b;"></div>
+              </div>
+
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between text-[12px]">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background: #5e6ad2;"></span>
+                    <span style="color: var(--tx-2);">网费</span>
+                  </div>
+                  <span class="mono font-medium">¥4,783</span>
+                </div>
+                <div class="flex items-center justify-between text-[12px]">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background: #7170ff;"></span>
+                    <span style="color: var(--tx-2);">充值</span>
+                  </div>
+                  <span class="mono font-medium">¥1,820</span>
+                </div>
+                <div class="flex items-center justify-between text-[12px]">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background: #10b981;"></span>
+                    <span style="color: var(--tx-2);">餐饮</span>
+                  </div>
+                  <span class="mono font-medium">¥988</span>
+                </div>
+                <div class="flex items-center justify-between text-[12px]">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full" style="background: #f59e0b;"></span>
+                    <span style="color: var(--tx-2);">团购核销</span>
+                  </div>
+                  <span class="mono font-medium">¥656</span>
+                </div>
+              </div>
+
+              <div class="divider my-4"></div>
+
+              <div class="text-[10.5px]" style="color: var(--tx-4);">
+                AI 提示
+              </div>
+              <div class="mt-1.5 text-[12px] leading-relaxed" style="color: var(--tx-2);">
+                今日餐饮占比 12%，低于上周均值 18%。建议在 8圈机器人 上推送"下午茶套餐"提醒。
+              </div>
+            </div>
+          </div>
+
+          <!-- ============ GRID: events + tickets ============ -->
+          <div class="grid grid-cols-3 gap-4">
+
+            <!-- Live event feed -->
+            <div class="card col-span-2 p-5">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <div class="panel-title flex items-center gap-2">
+                    实时事件流
+                    <span class="live-dot"></span>
+                  </div>
+                  <div class="panel-sub mt-0.5">最近 1 小时 · 共 47 条</div>
+                </div>
+                <div class="flex gap-1.5">
+                  <button class="chip brand">全部</button>
+                  <button class="chip">上下机</button>
+                  <button class="chip">AI 处理</button>
+                  <button class="chip">工单</button>
+                </div>
+              </div>
+
+              <div class="space-y-0.5">
+                <div class="event-row">
+                  <div class="event-time">15:42</div>
+                  <div class="event-icon" style="background: rgba(94,106,210,0.15); color: #a5acff;">↑</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">E11</span> 上机
+                    · <span style="color: var(--tx-3);">会员 王小明</span>
+                    · <span class="mono" style="color: var(--tx-3);">余额 ¥124</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:40</div>
+                  <div class="event-icon" style="background: rgba(16,185,129,0.15); color: #6ee7a7;">✓</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span class="chip brand" style="padding: 0 6px; font-size: 10px;">8圈AI</span>
+                    完成了 <span style="color: var(--tx-1);">P17</span> 的余额查询请求
+                    <span style="color: var(--tx-4);"> · 1.2s</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:38</div>
+                  <div class="event-icon" style="background: rgba(245,165,36,0.15); color: #fbbf24;">!</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">P22</span> 报修：鼠标右键失灵
+                    · <span class="chip warn" style="padding: 0 6px; font-size: 10px;">已派单</span>
+                    <span style="color: var(--tx-4);"> · 接单：李师傅</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:35</div>
+                  <div class="event-icon" style="background: rgba(16,185,129,0.15); color: #6ee7a7;">¥</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">V04</span> 充值
+                    <span class="mono font-semibold" style="color: var(--tx-1);">¥200</span>
+                    · <span style="color: var(--tx-3);">微信支付</span>
+                    · <span class="chip ok" style="padding: 0 6px; font-size: 10px;">送 ¥40</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:33</div>
+                  <div class="event-icon" style="background: rgba(245,165,36,0.15); color: #fbbf24;">▣</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">P08</span> 团购核销
+                    · <span style="color: var(--tx-3);">抖音 · 4小时网费包 ¥18</span>
+                    · <span class="chip ok" style="padding: 0 6px; font-size: 10px;">已到账</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:31</div>
+                  <div class="event-icon" style="background: rgba(16,185,129,0.15); color: #6ee7a7;">✓</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span class="chip brand" style="padding: 0 6px; font-size: 10px;">8圈AI</span>
+                    给 <span style="color: var(--tx-1);">E03</span> 推荐了 <span style="color: var(--tx-2);">中单·阿狸</span>
+                    · 用户已采纳
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:28</div>
+                  <div class="event-icon" style="background: rgba(94,106,210,0.15); color: #a5acff;">🍔</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">E15</span> 点单
+                    <span style="color: var(--tx-2);">红牛 ×1, 老坛酸菜 ×1</span>
+                    · <span class="mono" style="color: var(--tx-3);">¥14</span>
+                    · <span class="chip warn" style="padding: 0 6px; font-size: 10px;">配送中</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:25</div>
+                  <div class="event-icon" style="background: rgba(94,106,210,0.15); color: #a5acff;">↓</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">P19</span> 下机
+                    · <span style="color: var(--tx-3);">临时卡 · 消费 ¥17.5</span>
+                  </div>
+                </div>
+
+                <div class="event-row">
+                  <div class="event-time">15:22</div>
+                  <div class="event-icon" style="background: rgba(244,63,94,0.15); color: #fb7185;">★</div>
+                  <div class="flex-1 text-[12.5px]">
+                    <span style="color: var(--tx-1);">V07</span> 新办会员
+                    · <span style="color: var(--tx-3);">首充 ¥100 · 高级会员</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Pending tickets -->
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <div class="panel-title">待处理工单</div>
+                  <div class="panel-sub mt-0.5">3 条 · 平均响应 4 分钟</div>
+                </div>
+                <button class="btn-icon">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path d="M12 8v4l3 2"/></svg>
+                </button>
+              </div>
+
+              <!-- Ticket 1 -->
+              <div class="rounded-md p-3 mb-2.5" style="background: rgba(244,63,94,0.06); border: 1px solid rgba(244,63,94,0.2);">
+                <div class="flex items-center justify-between mb-1.5">
+                  <div class="flex items-center gap-2">
+                    <span class="chip err" style="padding: 1px 6px; font-size: 10px;">高 · 紧急</span>
+                    <span class="text-[11px] mono" style="color: var(--tx-3);">P22</span>
+                  </div>
+                  <span class="text-[10px] mono" style="color: var(--tx-3);">15:38</span>
+                </div>
+                <div class="text-[12.5px]" style="color: var(--tx-1);">显示器闪屏，无法正常使用</div>
+                <div class="mt-2 flex items-center gap-2 text-[10.5px]" style="color: var(--tx-4);">
+                  <span>👤 张三 · 临时卡</span>
+                  <span>·</span>
+                  <span style="color: #fb7185;">未派单</span>
+                </div>
+                <div class="mt-2 flex gap-1.5">
+                  <button class="btn btn-primary" style="height: 24px; padding: 0 10px; font-size: 11px;">立即派单</button>
+                  <button class="btn" style="height: 24px; padding: 0 10px; font-size: 11px;">详情</button>
+                </div>
+              </div>
+
+              <!-- Ticket 2 -->
+              <div class="rounded-md p-3 mb-2.5" style="background: rgba(245,165,36,0.05); border: 1px solid rgba(245,165,36,0.18);">
+                <div class="flex items-center justify-between mb-1.5">
+                  <div class="flex items-center gap-2">
+                    <span class="chip warn" style="padding: 1px 6px; font-size: 10px;">中</span>
+                    <span class="text-[11px] mono" style="color: var(--tx-3);">P22</span>
+                  </div>
+                  <span class="text-[10px] mono" style="color: var(--tx-3);">15:38</span>
+                </div>
+                <div class="text-[12.5px]" style="color: var(--tx-1);">鼠标右键失灵</div>
+                <div class="mt-2 flex items-center gap-2 text-[10.5px]" style="color: var(--tx-4);">
+                  <span>👤 王小明</span>
+                  <span>·</span>
+                  <span style="color: #fbbf24;">李师傅 · 处理中</span>
+                </div>
+              </div>
+
+              <!-- Ticket 3 -->
+              <div class="rounded-md p-3" style="background: rgba(245,165,36,0.05); border: 1px solid rgba(245,165,36,0.18);">
+                <div class="flex items-center justify-between mb-1.5">
+                  <div class="flex items-center gap-2">
+                    <span class="chip warn" style="padding: 1px 6px; font-size: 10px;">中</span>
+                    <span class="text-[11px] mono" style="color: var(--tx-3);">E18</span>
+                  </div>
+                  <span class="text-[10px] mono" style="color: var(--tx-3);">15:12</span>
+                </div>
+                <div class="text-[12.5px]" style="color: var(--tx-1);">耳机左声道没声音</div>
+                <div class="mt-2 flex items-center gap-2 text-[10.5px]" style="color: var(--tx-4);">
+                  <span>👤 李四 · 高级会员</span>
+                  <span>·</span>
+                  <span style="color: #fbbf24;">王师傅 · 处理中</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="h-6"></div>
+        </div>
+      </main>
+
+      <!-- ============ AI ASSIST PANEL ============ -->
+      <aside style="width: 340px; background: var(--bg-panel); border-left: 1px solid var(--br-1);" class="flex flex-col">
+
+        <div class="px-5 py-4 border-b flex items-center justify-between" style="border-color: var(--br-1);">
+          <div class="flex items-center gap-2.5">
+            <div class="logo-mark" style="background: linear-gradient(135deg, #5e6ad2, #10b981); width: 26px; height: 26px; font-size: 11px;">8</div>
+            <div>
+              <div class="text-[13px] font-semibold flex items-center gap-1.5">
+                8圈机器人
+                <span class="live-dot"></span>
+              </div>
+              <div class="text-[10px]" style="color: var(--tx-4);">店长 AI 助手 · 在线</div>
+            </div>
+          </div>
+          <button class="btn-icon" title="收起">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <!-- Quick actions -->
+        <div class="px-5 pt-3 pb-2">
+          <div class="text-[10px] mono mb-2" style="color: var(--tx-4); letter-spacing: 0.06em;">快捷指令</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button class="chip">📊 今日营收对比</button>
+            <button class="chip">⚠️ 异常机位</button>
+            <button class="chip">🎯 上座低谷</button>
+            <button class="chip">📦 商品库存</button>
+          </div>
+        </div>
+
+        <div class="divider mx-5 my-2"></div>
+
+        <!-- Chat -->
+        <div class="flex-1 px-5 overflow-y-auto scroll-y space-y-3 py-2" style="min-height: 0;">
+
+          <div class="chat-msg ai">
+            <span class="label">8圈AI</span>
+            早上好，王店 ☀️ 我是 8圈机器人，你的店务助手。
+            我可以帮你：
+            <ul class="mt-1.5 space-y-0.5 text-[12px]" style="color: var(--tx-3);">
+              <li>· 查营收 / 看上座 / 对比同期</li>
+              <li>· 找异常机位 / 处理工单</li>
+              <li>· 推送消息 / 出方案 / 查排班</li>
+            </ul>
+          </div>
+
+          <div class="chat-msg user">
+            今天营收和昨天比怎么样？
+          </div>
+
+          <div class="chat-msg ai">
+            <span class="label">营收分析</span>
+            截至 15:42 · 今日营收 <span class="mono font-semibold" style="color: var(--tx-1);">¥8,247</span>
+            <div class="mt-2 p-2 rounded" style="background: rgba(255,255,255,0.03);">
+              <div class="flex items-center justify-between text-[11px]">
+                <span style="color: var(--tx-3);">昨日同时段</span>
+                <span class="mono">¥7,335</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] mt-1">
+                <span style="color: var(--tx-3);">同比变化</span>
+                <span class="mono" style="color: #10b981;">↑ 12.4%</span>
+              </div>
+              <div class="flex items-center justify-between text-[11px] mt-1">
+                <span style="color: var(--tx-3);">主因</span>
+                <span style="color: var(--tx-2);">电竞区上座 +18%</span>
+              </div>
+            </div>
+            <div class="mt-2 text-[11.5px]" style="color: var(--tx-3);">
+              💡 餐饮占比偏低（12% vs 周均 18%），建议配一个下午茶促销——<span style="color: var(--tx-2);">活动需要你去后台配置</span>，配好后我帮你推送通知。
+            </div>
+            <div class="mt-2 flex gap-1.5">
+              <button class="btn btn-primary" style="height: 24px; padding: 0 10px; font-size: 11px;">去后台配活动</button>
+              <button class="btn" style="height: 24px; padding: 0 10px; font-size: 11px;">看明细</button>
+            </div>
+          </div>
+
+          <div class="chat-msg user">
+            E区现在还有几台空闲？
+          </div>
+
+          <div class="chat-msg ai">
+            <span class="label">机位查询</span>
+            电竞区 (E01–E24) 当前 <span class="mono" style="color: var(--tx-1);">9 台空闲</span>，分布如下：
+            <div class="mt-2 grid grid-cols-3 gap-1 text-[10px] mono">
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E07</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E08</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E14</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E18</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E20</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E22</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E23</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">E24</div>
+              <div class="px-1.5 py-0.5 rounded text-center" style="background: rgba(255,255,255,0.04);">+1</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Input -->
+        <div class="px-5 py-4 border-t" style="border-color: var(--br-1);">
+          <div class="flex items-end gap-2 p-2.5 rounded-lg border" style="background: var(--bg-input); border-color: var(--br-2);">
+            <textarea rows="1" class="flex-1 bg-transparent outline-none text-[13px] placeholder:text-white/30 resize-none" placeholder="问问 8圈AI..."></textarea>
+            <button class="w-7 h-7 rounded-md flex items-center justify-center" style="background: var(--brand); color: #fff;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            </button>
+          </div>
+          <div class="mt-2 flex items-center justify-between text-[10px]" style="color: var(--tx-4);">
+            <span class="mono">Powered by Dify · GPT-4o</span>
+            <span>↵ 发送 · ⇧↵ 换行</span>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+
+  </div>
+
+  <!-- 注释说明 -->
+  <div class="fixed left-8 bottom-6 text-[11px] mono" style="color: rgba(255,255,255,0.25);">
+    QT WebView 嵌入网页设计稿 · MOII 店长端 v0.1 · 1440×900 (Win 11 frame)
+  </div>
+
+</div>
+
+</body>
+</html>
