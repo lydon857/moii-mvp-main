@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MOII · 电竞馆里的 AI 好队友</title>
+<meta name="description" content="MOII 是为电竞玩家打造的 AI 伙伴。查余额、报故障、点美食、推游戏、问攻略、找队友 —— 一句话搞定。"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://cdn.jsdelivr.net/npm/harmonyos-sans@1.0.1/HarmonyOS_Sans_SC/HarmonyOS_Sans_SC.min.css" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #060812;
+    --bg-1: #0A0E1C;
+    --bg-2: #0F1428;
+    --bg-card: rgba(18, 22, 40, 0.6);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text: #FFFFFF;
+    --text-2: rgba(255, 255, 255, 0.78);
+    --text-3: rgba(255, 255, 255, 0.52);
+    --text-4: rgba(255, 255, 255, 0.34);
+
+    --blue: #4D8BFF;
+    --blue-light: #7AABFF;
+    --violet: #8B5CF6;
+    --violet-light: #B794FF;
+    --cyan: #00E5FF;
+    --red: #FF3B5C;
+    --gold: #FFB020;
+    --orange: #FF6B35;
+  }
+
+  * { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+  html { scroll-behavior: smooth; }
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "HarmonyOS Sans SC", "Space Grotesk", -apple-system, "PingFang SC", sans-serif;
+    font-feature-settings: "ss01", "cv11";
+    line-height: 1.6;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+  /* === Atmosphere === */
+  .ambient {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(900px 550px at 12% -5%, rgba(77, 139, 255, 0.18), transparent 60%),
+      radial-gradient(800px 500px at 90% 0%, rgba(139, 92, 246, 0.16), transparent 60%),
+      radial-gradient(900px 600px at 50% 100%, rgba(0, 229, 255, 0.10), transparent 60%);
+  }
+  .grid-bg {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 30%, transparent 80%);
+  }
+  .noise {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0.05;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* === Hero background image layer === */
+  /* Source: 三角洲行动 (Delta Force) 官方素材 — 3840x1800 key visual */
+  .hero-bg-img {
+    position: absolute; inset: 0;
+    background-image: url("https://game.gtimg.cn/images/dfm/cp/a20260120ma1season/bg0.jpg");
+    background-size: cover;
+    background-position: center 30%;
+    opacity: 0.32;
+    mix-blend-mode: screen;
+    mask-image: radial-gradient(ellipse 90% 75% at 50% 35%, #000 0%, transparent 75%);
+    pointer-events: none;
+    filter: saturate(0.9) hue-rotate(-10deg);
+  }
+  /* Hero secondary asset layer — LoL Yone splash for samurai depth */
+  .hero-bg-img-2 {
+    position: absolute; inset: 0;
+    background-image: url("https://game.gtimg.cn/images/lol/act/img/skin/big777000.jpg");
+    background-size: 60% auto;
+    background-position: 95% 40%;
+    background-repeat: no-repeat;
+    opacity: 0.18;
+    mix-blend-mode: screen;
+    mask-image: radial-gradient(ellipse 50% 60% at 80% 40%, #000 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* === Typography === */
+  .h-display {
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+    background: linear-gradient(180deg, #FFFFFF 0%, rgba(255,255,255,0.6) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .magic-text {
+    background: linear-gradient(135deg, #4D8BFF 0%, #8B5CF6 50%, #00E5FF 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .blue-text {
+    background: linear-gradient(135deg, #7AABFF 0%, #4D8BFF 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .violet-text {
+    background: linear-gradient(135deg, #B794FF 0%, #8B5CF6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .cyan-text {
+    background: linear-gradient(135deg, #00E5FF 0%, #00B5CC 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .gold-text {
+    background: linear-gradient(135deg, #FFD699 0%, #FFB020 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  p { line-height: 1.75; }
+  .lead { line-height: 1.7; }
+
+  /* === Chip === */
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 14px; border-radius: 999px;
+    background: rgba(77, 139, 255, 0.08);
+    border: 1px solid rgba(77, 139, 255, 0.3);
+    color: #A5C2FF;
+    font-size: 12px; font-weight: 500;
+    backdrop-filter: blur(10px);
+    line-height: 1.4;
+  }
+  .chip-violet { background: rgba(139, 92, 246, 0.08); border-color: rgba(139, 92, 246, 0.3); color: #C8B0FF; }
+  .chip-cyan { background: rgba(0, 229, 255, 0.08); border-color: rgba(0, 229, 255, 0.3); color: #95F0FF; }
+  .chip-gold { background: rgba(255, 176, 32, 0.08); border-color: rgba(255, 176, 32, 0.3); color: #FFD699; }
+  .chip-dot {
+    width: 6px; height: 6px; border-radius: 999px; background: currentColor;
+    box-shadow: 0 0 10px currentColor;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* === Buttons === */
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 24px; border-radius: 12px;
+    background: linear-gradient(135deg, #4D8BFF 0%, #8B5CF6 100%);
+    color: #FFF; font-weight: 600; font-size: 14px;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.15) inset,
+      0 8px 30px -8px rgba(77, 139, 255, 0.7),
+      0 12px 40px -12px rgba(139, 92, 246, 0.5);
+    transition: all 0.2s ease;
+    position: relative; overflow: hidden;
+    line-height: 1;
+  }
+  .btn-primary::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.4) 50%, transparent 70%);
+    transform: translateX(-100%);
+    transition: transform 0.6s ease;
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255,255,255,0.2) inset, 0 12px 40px -8px rgba(77, 139, 255, 0.9); }
+  .btn-primary:hover::after { transform: translateX(100%); }
+
+  .btn-ghost {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 24px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #FFF; font-weight: 500; font-size: 14px;
+    backdrop-filter: blur(10px);
+    transition: all 0.2s ease;
+    line-height: 1;
+  }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); }
+
+  /* === Card === */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+  }
+  .card::before {
+    content: ""; position: absolute; inset: 0; border-radius: 18px;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(77, 139, 255, 0.5), transparent 30%, transparent 70%, rgba(139, 92, 246, 0.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0; transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+  .card:hover { border-color: var(--border-strong); transform: translateY(-3px); }
+  .card:hover::before { opacity: 1; }
+
+  /* === Game card === */
+  .game-card {
+    position: relative;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    aspect-ratio: 4 / 3;
+    background: var(--bg-card);
+    transition: all 0.4s ease;
+    cursor: pointer;
+  }
+  .game-card::after {
+    content: ""; position: absolute; inset: 0; border-radius: 20px;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(77, 139, 255, 0.6), transparent 40%, transparent 60%, rgba(139, 92, 246, 0.6));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0; transition: opacity 0.4s ease;
+    pointer-events: none;
+  }
+  .game-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(77, 139, 255, 0.4);
+    box-shadow: 0 24px 60px -20px rgba(77, 139, 255, 0.4);
+  }
+  .game-card:hover::after { opacity: 1; }
+  .game-card-bg {
+    position: absolute; inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.45;
+    filter: saturate(0.85) brightness(0.6);
+    transition: all 0.6s ease;
+  }
+  .game-card:hover .game-card-bg {
+    opacity: 0.6;
+    transform: scale(1.08);
+    filter: saturate(1.1) brightness(0.7);
+  }
+  .game-card-overlay {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(6,8,18,0.4) 0%, rgba(6,8,18,0.6) 50%, rgba(6,8,18,0.96) 100%);
+  }
+  .game-card-content {
+    position: absolute; inset: 0;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  /* === Rank badge === */
+  .rank-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #FFB020 0%, #FF6B35 100%);
+    color: #1A0F00;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: "JetBrains Mono", monospace;
+    box-shadow: 0 4px 16px -4px rgba(255, 176, 32, 0.6), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .rank-badge-violet {
+    background: linear-gradient(135deg, #B794FF 0%, #8B5CF6 100%);
+    color: #1A0030;
+    box-shadow: 0 4px 16px -4px rgba(139, 92, 246, 0.6), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .rank-badge-cyan {
+    background: linear-gradient(135deg, #00E5FF 0%, #0EA5E9 100%);
+    color: #001F2A;
+    box-shadow: 0 4px 16px -4px rgba(0, 229, 255, 0.6), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+  .rank-badge-red {
+    background: linear-gradient(135deg, #FF6B35 0%, #FF3B5C 100%);
+    color: #FFF;
+    box-shadow: 0 4px 16px -4px rgba(255, 59, 92, 0.6), inset 0 1px 0 rgba(255,255,255,0.3);
+  }
+
+  /* === Nav === */
+  .nav-blur {
+    background: rgba(6, 8, 18, 0.6);
+    backdrop-filter: blur(20px) saturate(180%);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-link {
+    color: var(--text-2); font-size: 14px; font-weight: 500;
+    transition: color 0.2s ease;
+  }
+  .nav-link:hover { color: var(--text); }
+
+  /* === Logo === */
+  .logo-mark {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, #4D8BFF 0%, #8B5CF6 50%, #00E5FF 100%);
+    box-shadow: 0 0 24px rgba(77, 139, 255, 0.6), inset 0 1px 0 rgba(255,255,255,0.4);
+    display: flex; align-items: center; justify-content: center;
+    color: white; font-weight: 800; font-size: 14px;
+    font-family: "JetBrains Mono", monospace;
+  }
+
+  /* === Marquee === */
+  .marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+  .marquee-track { display: flex; gap: 56px; animation: marquee 35s linear infinite; width: max-content; align-items: center; }
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .marquee-item {
+    display: flex; align-items: center; gap: 12px;
+    color: rgba(255,255,255,0.35);
+  }
+  .marquee-item .dot {
+    width: 6px; height: 6px; border-radius: 999px;
+    background: linear-gradient(135deg, #4D8BFF, #8B5CF6);
+    box-shadow: 0 0 12px rgba(77, 139, 255, 0.6);
+  }
+  .marquee-item .name { font-size: 22px; font-weight: 700; }
+
+  /* === Animations === */
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.85); } }
+  @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(77, 139, 255, 0.6); } 50% { box-shadow: 0 0 0 10px rgba(77, 139, 255, 0); } }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @keyframes blink { 50% { opacity: 0.3; } }
+  @keyframes msg-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin-slow { to { transform: rotate(360deg); } }
+
+  .pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+  .float-y { animation: float 6s ease-in-out infinite; }
+  .blink { animation: blink 1.2s steps(2, start) infinite; }
+  .msg-in { animation: msg-in 0.5s ease-out both; }
+  .spin-slow { animation: spin-slow 20s linear infinite; }
+
+  /* === Chat mockup === */
+  .chat-window {
+    background: linear-gradient(180deg, #101428 0%, #08091A 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 22px;
+    box-shadow:
+      0 0 0 1px rgba(77, 139, 255, 0.1),
+      0 60px 120px -40px rgba(0, 0, 0, 0.8),
+      0 30px 80px -20px rgba(77, 139, 255, 0.3);
+    overflow: hidden;
+    position: relative;
+  }
+  .chat-window::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(77, 139, 255, 0.6), rgba(139, 92, 246, 0.6), transparent);
+  }
+
+  .msg-user {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px 16px 4px 16px;
+    padding: 12px 16px;
+    max-width: 75%;
+    margin-left: auto;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .msg-ai {
+    background: linear-gradient(135deg, rgba(77, 139, 255, 0.15) 0%, rgba(139, 92, 246, 0.1) 100%);
+    border: 1px solid rgba(77, 139, 255, 0.3);
+    border-radius: 16px 16px 16px 4px;
+    padding: 12px 16px;
+    max-width: 80%;
+    font-size: 14px;
+    line-height: 1.65;
+    backdrop-filter: blur(10px);
+  }
+
+  /* === Skill card === */
+  .skill-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .skill-card:hover {
+    background: rgba(77, 139, 255, 0.05);
+    border-color: rgba(77, 139, 255, 0.3);
+    transform: translateY(-3px);
+  }
+  .skill-card::after {
+    content: ""; position: absolute; left: -100%; top: 0; width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+    transition: left 0.6s ease;
+  }
+  .skill-card:hover::after { left: 100%; }
+
+  /* === Channel card === */
+  .channel-card {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 20px;
+    text-align: center;
+    transition: all 0.3s ease;
+  }
+  .channel-card:hover {
+    background: linear-gradient(180deg, rgba(77, 139, 255, 0.08), rgba(139, 92, 246, 0.04));
+    border-color: rgba(77, 139, 255, 0.3);
+    transform: translateY(-4px);
+  }
+
+  /* === Section line === */
+  .section-line {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  }
+
+  /* === Misc === */
+  .text-mute { color: var(--text-2); }
+  .text-dim { color: var(--text-3); }
+  .text-faint { color: var(--text-4); }
+
+  .top-notice {
+    background: linear-gradient(90deg, rgba(77, 139, 255, 0.10), rgba(139, 92, 246, 0.10));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 12px;
+  }
+
+  .glow-blob {
+    position: absolute; pointer-events: none; border-radius: 999px;
+    filter: blur(80px); opacity: 0.55;
+  }
+
+  /* === Esports gear decoration === */
+  .gear-deco {
+    position: absolute; pointer-events: none;
+    color: rgba(77, 139, 255, 0.12);
+  }
+
+  /* === Floating bubble (Doubao 风格散落卡) === */
+  .bubble-card {
+    position: absolute;
+    background: linear-gradient(180deg, rgba(20, 24, 44, 0.92) 0%, rgba(12, 16, 32, 0.92) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 14px;
+    padding: 10px 14px;
+    backdrop-filter: blur(20px);
+    box-shadow:
+      0 20px 50px -15px rgba(0, 0, 0, 0.8),
+      0 0 0 1px rgba(77, 139, 255, 0.06) inset,
+      0 8px 24px -8px rgba(77, 139, 255, 0.3);
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.4;
+    white-space: nowrap;
+    pointer-events: auto;
+    transition: transform 0.4s ease, box-shadow 0.4s ease;
+  }
+  .bubble-card:hover {
+    transform: translateY(-3px) rotate(0deg) !important;
+    box-shadow:
+      0 30px 60px -15px rgba(0, 0, 0, 0.9),
+      0 0 0 1px rgba(77, 139, 255, 0.4) inset,
+      0 12px 40px -8px rgba(77, 139, 255, 0.5);
+  }
+  .bubble-card .bb-icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 7px;
+    margin-right: 8px;
+    font-size: 11px;
+    vertical-align: middle;
+  }
+  .bubble-card .bb-text {
+    vertical-align: middle;
+    font-weight: 500;
+  }
+  .bubble-card .bb-tag {
+    display: inline-block;
+    margin-left: 8px;
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    color: var(--text-3);
+    font-family: "JetBrains Mono", monospace;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  @keyframes float-rotate-1 {
+    0%, 100% { transform: translateY(0) rotate(-6deg); }
+    50% { transform: translateY(-10px) rotate(-6deg); }
+  }
+  @keyframes float-rotate-2 {
+    0%, 100% { transform: translateY(0) rotate(4deg); }
+    50% { transform: translateY(-12px) rotate(4deg); }
+  }
+  @keyframes float-rotate-3 {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-8px) rotate(-3deg); }
+  }
+  @keyframes float-rotate-4 {
+    0%, 100% { transform: translateY(0) rotate(7deg); }
+    50% { transform: translateY(-14px) rotate(7deg); }
+  }
+  @keyframes float-rotate-5 {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-9px) rotate(-2deg); }
+  }
+  .bb-anim-1 { animation: float-rotate-1 7s ease-in-out infinite; }
+  .bb-anim-2 { animation: float-rotate-2 8s ease-in-out infinite; animation-delay: -2s; }
+  .bb-anim-3 { animation: float-rotate-3 9s ease-in-out infinite; animation-delay: -4s; }
+  .bb-anim-4 { animation: float-rotate-4 7.5s ease-in-out infinite; animation-delay: -1s; }
+  .bb-anim-5 { animation: float-rotate-5 8.5s ease-in-out infinite; animation-delay: -3s; }
+
+  /* === Feature row mockup card (Doubao 大白卡风) === */
+  .feat-mockup {
+    background: linear-gradient(180deg, #0F1428 0%, #060812 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 24px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1px rgba(77, 139, 255, 0.08),
+      0 50px 100px -30px rgba(0, 0, 0, 0.7),
+      0 25px 60px -15px rgba(77, 139, 255, 0.2);
+  }
+  .feat-mockup::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(77, 139, 255, 0.6), rgba(139, 92, 246, 0.6), transparent);
+  }
+  .feat-mockup::after {
+    content: ""; position: absolute; inset: 0; border-radius: 24px;
+    background: radial-gradient(ellipse 60% 50% at 80% 0%, rgba(77, 139, 255, 0.08), transparent 70%);
+    pointer-events: none;
+  }
+  .feat-mockup-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 16px; margin-bottom: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .mockup-msg-user {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px 14px 4px 14px;
+    padding: 10px 14px;
+    max-width: 85%;
+    margin-left: auto;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .mockup-msg-ai {
+    background: linear-gradient(135deg, rgba(77, 139, 255, 0.12) 0%, rgba(139, 92, 246, 0.08) 100%);
+    border: 1px solid rgba(77, 139, 255, 0.25);
+    border-radius: 14px 14px 14px 4px;
+    padding: 12px 14px;
+    max-width: 90%;
+    font-size: 13px;
+    line-height: 1.6;
+    backdrop-filter: blur(8px);
+  }
+
+  .btn-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 22px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: var(--text); font-weight: 500; font-size: 13px;
+    backdrop-filter: blur(10px);
+    transition: all 0.2s ease;
+    line-height: 1;
+  }
+  .btn-pill:hover {
+    background: rgba(77, 139, 255, 0.1);
+    border-color: rgba(77, 139, 255, 0.5);
+    transform: translateX(2px);
+  }
+  .btn-pill .arrow { transition: transform 0.2s ease; }
+  .btn-pill:hover .arrow { transform: translateX(3px); }
+
+  /* === CTA bg === */
+  /* Source: 三角洲行动 官方 key visual */
+  .cta-bg-img {
+    position: absolute; inset: 0;
+    background-image: url("https://game.gtimg.cn/images/dfm/cp/a20260120ma1season/bg7.jpg");
+    background-size: cover;
+    background-position: center;
+    opacity: 0.28;
+    mix-blend-mode: screen;
+    mask-image: radial-gradient(ellipse 85% 80% at 50% 50%, #000 20%, transparent 80%);
+    filter: saturate(0.85);
+  }
+</style>
+</head>
+<body class="relative">
+
+<div class="ambient"></div>
+<div class="grid-bg"></div>
+<div class="noise"></div>
+
+<!-- ============ TOP NOTICE ============ -->
+<div class="top-notice relative z-20">
+  <div class="max-w-7xl mx-auto px-6 py-2.5 flex items-center justify-center gap-3 text-center">
+    <span class="mono text-[11px] text-[#7AABFF]">[v0.9.4]</span>
+    <span class="text-mute">MOII 已上线全国 17 家电竞馆 · 4 月 11 日成都首场玩家见面会</span>
+    <a href="#cta" class="text-[#7AABFF] hover:underline flex items-center gap-1">查看详情 <span>→</span></a>
+  </div>
+</div>
+
+<!-- ============ NAV ============ -->
+<nav class="nav-blur sticky top-0 z-50">
+  <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div class="flex items-center gap-10">
+      <a href="#" class="flex items-center gap-2.5">
+        <div class="logo-mark">M</div>
+        <span class="text-[18px] font-bold tracking-tight">MOII</span>
+      </a>
+      <div class="hidden md:flex items-center gap-8">
+        <a href="#features" class="nav-link">能干什么</a>
+        <a href="#games" class="nav-link">游戏宇宙</a>
+        <a href="#skills" class="nav-link">技能矩阵</a>
+        <a href="#channels" class="nav-link">在哪用</a>
+        <a href="#voices" class="nav-link">玩家说</a>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="#cta" class="btn-primary !py-2.5 !px-4 text-[13px]">
+        立即体验 <span>→</span>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<section class="relative z-10 pt-20 pb-24 overflow-hidden">
+  <!-- Hero esports background image (Delta Force 官方 key visual) -->
+  <div class="hero-bg-img"></div>
+  <!-- Hero secondary layer (LoL 永恩 splash) -->
+  <div class="hero-bg-img-2"></div>
+
+  <!-- Decorative SVG: keyboard outline top right -->
+  <svg class="gear-deco hidden lg:block" style="top: 80px; right: -40px; width: 280px;" viewBox="0 0 200 80" fill="none" stroke="currentColor" stroke-width="0.8">
+    <rect x="2" y="14" width="196" height="52" rx="4"/>
+    <rect x="10" y="22" width="10" height="10" rx="1"/>
+    <rect x="22" y="22" width="10" height="10" rx="1"/>
+    <rect x="34" y="22" width="10" height="10" rx="1"/>
+    <rect x="46" y="22" width="10" height="10" rx="1"/>
+    <rect x="58" y="22" width="10" height="10" rx="1"/>
+    <rect x="70" y="22" width="10" height="10" rx="1"/>
+    <rect x="82" y="22" width="10" height="10" rx="1"/>
+    <rect x="94" y="22" width="10" height="10" rx="1"/>
+    <rect x="106" y="22" width="10" height="10" rx="1"/>
+    <rect x="118" y="22" width="10" height="10" rx="1"/>
+    <rect x="130" y="22" width="10" height="10" rx="1"/>
+    <rect x="142" y="22" width="10" height="10" rx="1"/>
+    <rect x="154" y="22" width="10" height="10" rx="1"/>
+    <rect x="166" y="22" width="10" height="10" rx="1"/>
+    <rect x="178" y="22" width="10" height="10" rx="1"/>
+    <rect x="14" y="34" width="10" height="10" rx="1"/>
+    <rect x="26" y="34" width="10" height="10" rx="1"/>
+    <rect x="38" y="34" width="10" height="10" rx="1"/>
+    <rect x="50" y="34" width="10" height="10" rx="1"/>
+    <rect x="62" y="34" width="10" height="10" rx="1"/>
+    <rect x="74" y="34" width="10" height="10" rx="1"/>
+    <rect x="86" y="34" width="10" height="10" rx="1"/>
+    <rect x="98" y="34" width="10" height="10" rx="1"/>
+    <rect x="110" y="34" width="10" height="10" rx="1"/>
+    <rect x="122" y="34" width="10" height="10" rx="1"/>
+    <rect x="134" y="34" width="10" height="10" rx="1"/>
+    <rect x="146" y="34" width="10" height="10" rx="1"/>
+    <rect x="158" y="34" width="10" height="10" rx="1"/>
+    <rect x="170" y="34" width="10" height="10" rx="1"/>
+    <rect x="40" y="46" width="120" height="10" rx="1"/>
+  </svg>
+
+  <div class="max-w-7xl mx-auto px-6 relative">
+    <div class="grid lg:grid-cols-[1.3fr_0.9fr] gap-12 items-center">
+      <!-- LEFT -->
+      <div>
+        <div class="chip mb-7">
+          <span class="chip-dot"></span>
+          AI 电竞搭子 · 24/7 在线
+        </div>
+        <h1 class="h-display text-[44px] sm:text-[52px] lg:text-[54px] xl:text-[68px] mb-7 lg:whitespace-nowrap">
+          电竞馆里的 <span class="magic-text">AI 好队友</span>
+        </h1>
+        <p class="text-[19px] text-mute lead max-w-[580px] mb-10">
+          查余额、报故障、点饮料、推游戏、问攻略、找队友 —— 一句话就能搞定。MOII 是住在电竞馆里、懂你也懂游戏的 AI 伙伴。
+        </p>
+        <div class="flex flex-wrap gap-3 mb-14">
+          <a href="#cta" class="btn-primary">
+            打个招呼 <span>→</span>
+          </a>
+          <a href="#features" class="btn-ghost">
+            <span class="mono text-xs">▶</span>
+            看看能干啥
+          </a>
+        </div>
+        <div class="grid grid-cols-3 gap-6 max-w-[520px]">
+          <div>
+            <div class="text-[32px] blue-text font-bold mono leading-none">17<span class="text-base ml-1">家</span></div>
+            <div class="text-xs text-dim mt-2">已上线电竞馆</div>
+          </div>
+          <div>
+            <div class="text-[32px] violet-text font-bold mono leading-none">10<span class="text-base ml-1">+</span></div>
+            <div class="text-xs text-dim mt-2">AI 技能</div>
+          </div>
+          <div>
+            <div class="text-[32px] cyan-text font-bold mono leading-none">24<span class="text-base ml-1">/7</span></div>
+            <div class="text-xs text-dim mt-2">永远在线</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Chat mockup -->
+      <div class="relative">
+        <div class="glow-blob bg-[#4D8BFF] w-64 h-64 -top-10 -right-10"></div>
+        <div class="glow-blob bg-[#8B5CF6] w-48 h-48 -bottom-10 -left-10"></div>
+
+        <!-- Floating chips -->
+        <div class="absolute -top-6 -right-2 z-20 float-y">
+          <div class="card !rounded-full px-3.5 py-2 flex items-center gap-2" style="border-color: rgba(0, 229, 255, 0.35);">
+            <span class="mono text-xs text-[#00E5FF]">⚡</span>
+            <span class="text-xs">余额已查到 ¥48.20</span>
+          </div>
+        </div>
+
+        <div class="absolute top-1/2 -left-6 z-20 float-y" style="animation-delay: -2s">
+          <div class="card !rounded-full px-3.5 py-2 flex items-center gap-2" style="border-color: rgba(139, 92, 246, 0.35);">
+            <span class="mono text-xs text-[#8B5CF6]">★</span>
+            <span class="text-xs">饮料已下单</span>
+          </div>
+        </div>
+
+        <!-- Rank badge floating card -->
+        <div class="absolute -top-16 left-1/2 -translate-x-1/2 z-30 float-y" style="animation-delay: -4s">
+          <div class="card px-3 py-2.5 flex items-center gap-2.5" style="border-color: rgba(255, 176, 32, 0.4);">
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: linear-gradient(135deg, #FFB020, #FF6B35); box-shadow: 0 0 16px rgba(255, 176, 32, 0.5);">
+              <svg class="w-4 h-4 text-black" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>
+            </div>
+            <div>
+              <div class="text-[11px] text-faint mono">CURRENT RANK</div>
+              <div class="text-xs font-bold gold-text">峡谷之巅 · 287 LP</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-window p-5 relative">
+          <!-- Header -->
+          <div class="flex items-center justify-between mb-5 pb-4 border-b border-white/[0.08]">
+            <div class="flex items-center gap-3">
+              <div class="logo-mark !w-10 !h-10 !text-base">M</div>
+              <div>
+                <div class="font-bold text-sm flex items-center gap-2">
+                  MOII
+                  <span class="chip !py-0.5 !px-2 !text-[10px] !gap-1">
+                    <span class="chip-dot !w-1.5 !h-1.5"></span>
+                    在线
+                  </span>
+                </div>
+                <div class="text-[11px] text-dim mt-0.5">你的 AI 电竞搭子</div>
+              </div>
+            </div>
+            <div class="text-dim">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+            </div>
+          </div>
+
+          <!-- Messages -->
+          <div class="space-y-3 mb-5">
+            <div class="msg-user msg-in" style="animation-delay: 0.1s">
+              我余额还有多少？
+            </div>
+            <div class="msg-ai msg-in" style="animation-delay: 0.4s">
+              <div class="flex items-center gap-2 mb-1.5">
+                <div class="w-1.5 h-1.5 rounded-full bg-[#4D8BFF]"></div>
+                <div class="mono text-[10px] text-[#A5C2FF]">查询账户</div>
+              </div>
+              你好呀 12 号机的玩家 👋 账户余额 <span class="font-bold text-[#00E5FF]">¥48.20</span>，按当前费率还能上 <span class="font-bold">9 小时 38 分</span>。
+            </div>
+            <div class="msg-user msg-in" style="animation-delay: 0.9s">
+              帮我点杯冰可乐
+            </div>
+            <div class="msg-ai msg-in" style="animation-delay: 1.3s">
+              <div class="flex items-center gap-2 mb-2">
+                <div class="w-1.5 h-1.5 rounded-full bg-[#8B5CF6]"></div>
+                <div class="mono text-[10px] text-[#C8B0FF]">点单</div>
+              </div>
+              <div>已下单 ✨</div>
+              <div class="mt-2 p-2 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center gap-2 text-xs">
+                <div class="w-8 h-8 rounded bg-gradient-to-br from-[#4D8BFF] to-[#8B5CF6]"></div>
+                <div class="flex-1">
+                  <div class="font-bold">冰可乐 × 1</div>
+                  <div class="text-dim text-[10px] mt-0.5">¥6 · 预计 3 分钟送达</div>
+                </div>
+                <div class="text-[#00E5FF] mono text-[10px]">已支付</div>
+              </div>
+            </div>
+            <div class="msg-user msg-in" style="animation-delay: 2s">
+              CS2 这把推荐什么阵容？
+            </div>
+            <div class="msg-ai msg-in" style="animation-delay: 2.4s">
+              <div class="flex items-center gap-2 mb-1.5">
+                <div class="w-1.5 h-1.5 rounded-full bg-[#00E5FF]"></div>
+                <div class="mono text-[10px] text-[#95F0FF]">游戏攻略</div>
+              </div>
+              基于你近 10 把数据 + 当前赛季 meta：
+              <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.08]">AK 突破手</span>
+                <span class="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.08]">AWP</span>
+                <span class="px-2 py-0.5 rounded bg-white/[0.06] border border-white/[0.08]">闪光手</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Input -->
+          <div class="flex items-center gap-2 p-2 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+            <div class="flex-1 px-2 text-sm text-faint">问点啥？比如 "查余额"<span class="blink">|</span></div>
+            <button class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#4D8BFF] to-[#8B5CF6] flex items-center justify-center">
+              <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TRUST BAR ============ -->
+<section class="relative z-10 py-12 border-y border-white/[0.06]">
+  <div class="max-w-7xl mx-auto px-6 mb-7">
+    <div class="text-center text-xs text-faint uppercase tracking-[0.2em] mono">
+      // 已支持游戏 · 全部接入实时数据
+    </div>
+  </div>
+  <div class="marquee">
+    <div class="marquee-track">
+      <div class="marquee-item"><div class="dot"></div><div class="name">英雄联盟</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">CS 2</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">王者荣耀</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">无畏契约</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">三角洲行动</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">DOTA 2</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">永劫无间</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">绝地求生</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">英雄联盟</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">CS 2</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">王者荣耀</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">无畏契约</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">三角洲行动</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">DOTA 2</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">永劫无间</div></div>
+      <div class="marquee-item"><div class="dot"></div><div class="name">绝地求生</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GAMES ============ -->
+<section id="games" class="relative z-10 py-32">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-20">
+      <div class="chip chip-gold mb-6">
+        <span class="chip-dot"></span>
+        游戏宇宙
+      </div>
+      <h2 class="h-display text-[44px] md:text-[56px] mb-6 max-w-4xl mx-auto">
+        懂游戏的 AI，<span class="magic-text">才是好搭子</span>
+      </h2>
+      <p class="text-mute max-w-2xl mx-auto text-[17px] lead">
+        MOII 接入主流电竞游戏的实时数据 + 战术知识库，比百度快、比贴吧准。
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <!-- LOL -->
+      <div class="game-card">
+        <!-- 英雄联盟 · 金克丝 splash 官方 CDN -->
+        <div class="game-card-bg" style="background-image: url('https://game.gtimg.cn/images/lol/act/img/skin/big222000.jpg'); background-position: 30% center;"></div>
+        <div class="game-card-overlay"></div>
+        <div class="game-card-content">
+          <div class="flex items-start justify-between">
+            <div class="text-[10px] mono text-faint tracking-wider">RIOT GAMES</div>
+            <div class="rank-badge">峡谷之巅</div>
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold mb-2">英雄联盟</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+              <span class="flex items-center gap-1">
+                <span class="w-1 h-1 rounded-full bg-[#4D8BFF]"></span>
+                全英雄数据
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="w-1 h-1 rounded-full bg-[#4D8BFF]"></span>
+                BP 推荐
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="w-1 h-1 rounded-full bg-[#4D8BFF]"></span>
+                对线技巧
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CS2 -->
+      <div class="game-card">
+        <!-- 三角洲行动 bg7 复用 — 同为 FPS 题材 -->
+        <div class="game-card-bg" style="background-image: url('https://game.gtimg.cn/images/dfm/cp/a20260120ma1season/bg7.jpg'); background-position: 60% center;"></div>
+        <div class="game-card-overlay"></div>
+        <div class="game-card-content">
+          <div class="flex items-start justify-between">
+            <div class="text-[10px] mono text-faint tracking-wider">VALVE</div>
+            <div class="rank-badge rank-badge-red">全球精英</div>
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold mb-2">CS 2</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FF6B35]"></span>武器配置</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FF6B35]"></span>地图战术</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FF6B35]"></span>Pro 数据</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 王者荣耀 -->
+      <div class="game-card">
+        <!-- 用 LoL 阿狸 splash 占位 (同为 MOBA 紫色调) -->
+        <div class="game-card-bg" style="background-image: url('https://game.gtimg.cn/images/lol/act/img/skin/big103000.jpg'); background-position: 40% center;"></div>
+        <div class="game-card-overlay"></div>
+        <div class="game-card-content">
+          <div class="flex items-start justify-between">
+            <div class="text-[10px] mono text-faint tracking-wider">TENCENT</div>
+            <div class="rank-badge rank-badge-violet">最强王者</div>
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold mb-2">王者荣耀</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#B794FF]"></span>英雄推荐</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#B794FF]"></span>出装攻略</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#B794FF]"></span>实时段位</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 无畏契约 -->
+      <div class="game-card">
+        <!-- 无畏契约 · 官方 key visual CDN -->
+        <div class="game-card-bg" style="background-image: url('https://game.gtimg.cn/images/val/ag_w/main/kv.jpg'); background-position: center 35%;"></div>
+        <div class="game-card-overlay"></div>
+        <div class="game-card-content">
+          <div class="flex items-start justify-between">
+            <div class="text-[10px] mono text-faint tracking-wider">RIOT · 腾讯代理</div>
+            <div class="rank-badge rank-badge-red">不朽 III</div>
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold mb-2">无畏契约</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FF3B5C]"></span>Agent 选择</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FF3B5C]"></span>投掷物点位</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FF3B5C]"></span>经济管理</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 三角洲行动 -->
+      <div class="game-card">
+        <!-- 三角洲行动 · 玛厄斯赛季 官方 CDN -->
+        <div class="game-card-bg" style="background-image: url('https://game.gtimg.cn/images/dfm/cp/a20260120ma1season/bg1_1.jpg'); background-position: center 30%;"></div>
+        <div class="game-card-overlay"></div>
+        <div class="game-card-content">
+          <div class="flex items-start justify-between">
+            <div class="text-[10px] mono text-faint tracking-wider">TENCENT · TIMI J3</div>
+            <div class="rank-badge rank-badge-cyan">玛厄斯 S1</div>
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold mb-2">三角洲行动</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#00E5FF]"></span>干员选择</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#00E5FF]"></span>大战场战术</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#00E5FF]"></span>烽火地带打法</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DOTA 2 -->
+      <div class="game-card">
+        <!-- LoL 卡莎 splash 占位 (同为 MOBA 金色调) -->
+        <div class="game-card-bg" style="background-image: url('https://game.gtimg.cn/images/lol/act/img/skin/big145000.jpg'); background-position: center;"></div>
+        <div class="game-card-overlay"></div>
+        <div class="game-card-content">
+          <div class="flex items-start justify-between">
+            <div class="text-[10px] mono text-faint tracking-wider">VALVE</div>
+            <div class="rank-badge">万古流芳</div>
+          </div>
+          <div>
+            <h3 class="text-2xl font-bold mb-2">DOTA 2</h3>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-dim">
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FFB020]"></span>英雄克制</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FFB020]"></span>物品出装</span>
+              <span class="flex items-center gap-1"><span class="w-1 h-1 rounded-full bg-[#FFB020]"></span>当前 meta</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center mt-12">
+      <div class="text-xs text-faint mono">// 更多游戏持续接入中 · 想要 MOII 支持你常玩的游戏？告诉我们</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section id="features" class="relative z-10 py-32">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-20">
+      <div class="chip mb-6">
+        <span class="chip-dot"></span>
+        MOII 能干什么
+      </div>
+      <h2 class="h-display text-[44px] md:text-[60px] mb-6 max-w-4xl mx-auto">
+        住在电竞馆里的 <span class="magic-text">AI 万能搭子</span>
+      </h2>
+      <p class="text-mute max-w-2xl mx-auto text-[17px] lead">
+        以前找服务员要喊半天，找队友要靠运气，问攻略要等百度。现在一句话就够了。
+      </p>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+      <!-- F1 -->
+      <div class="card p-10">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl" style="background: linear-gradient(135deg, rgba(77, 139, 255, 0.2), rgba(77, 139, 255, 0.05)); border: 1px solid rgba(77, 139, 255, 0.3);">
+            <span class="blue-text font-bold">¥</span>
+          </div>
+          <div class="chip">
+            <span class="chip-dot"></span>
+            一句话搞定
+          </div>
+        </div>
+        <h3 class="text-2xl font-bold mb-4 leading-tight">查余额、查时长、查充值</h3>
+        <p class="text-mute text-[15px] lead">
+          不用喊店员、不用回吧台。问 MOII 一句"我还能上多久"，立刻知道账户余额、剩余时长、最近一笔充值记录。
+        </p>
+      </div>
+
+      <!-- F2 -->
+      <div class="card p-10">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.2), rgba(139, 92, 246, 0.05)); border: 1px solid rgba(139, 92, 246, 0.3);">
+            <span class="violet-text font-bold">!</span>
+          </div>
+          <div class="chip chip-violet">
+            <span class="chip-dot"></span>
+            自动派工
+          </div>
+        </div>
+        <h3 class="text-2xl font-bold mb-4 leading-tight">机器坏了？一秒报修</h3>
+        <p class="text-mute text-[15px] lead">
+          鼠标失灵、耳机没声音、显示器闪屏 —— 描述一下，MOII 立刻识别问题、派单到吧台、告诉你几分钟能解决。
+        </p>
+      </div>
+
+      <!-- F3 -->
+      <div class="card p-10">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl" style="background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(0, 229, 255, 0.05)); border: 1px solid rgba(0, 229, 255, 0.3);">
+            <span class="cyan-text font-bold">★</span>
+          </div>
+          <div class="chip chip-cyan">
+            <span class="chip-dot"></span>
+            送到机位
+          </div>
+        </div>
+        <h3 class="text-2xl font-bold mb-4 leading-tight">点餐、点饮料、点零食</h3>
+        <p class="text-mute text-[15px] lead">
+          想吃想喝直接说。MOII 帮你下单、扣款、通知吧台送到机位，全程不用离开座位、不用打断游戏。
+        </p>
+      </div>
+
+      <!-- F4 -->
+      <div class="card p-10">
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-12 h-12 rounded-xl flex items-center justify-center text-2xl" style="background: linear-gradient(135deg, rgba(255, 176, 32, 0.2), rgba(255, 176, 32, 0.05)); border: 1px solid rgba(255, 176, 32, 0.3);">
+            <span style="color: #FFB020" class="font-bold">◆</span>
+          </div>
+          <div class="chip chip-gold">
+            <span class="chip-dot"></span>
+            真懂游戏
+          </div>
+        </div>
+        <h3 class="text-2xl font-bold mb-4 leading-tight">问攻略、问 BP、问 meta</h3>
+        <p class="text-mute text-[15px] lead">
+          这把该选谁、克制什么阵容、当前版本强势位 —— MOII 接入了大模型 + 实时游戏数据，比身边那个云玩家朋友靠谱多了。
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SKILLS MATRIX ============ -->
+<section id="skills" class="relative z-10 py-32">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-20">
+      <div class="chip chip-cyan mb-6">
+        <span class="chip-dot"></span>
+        技能矩阵
+      </div>
+      <h2 class="h-display text-[44px] md:text-[56px] mb-6 max-w-4xl mx-auto">
+        十种技能，<span class="cyan-text">一个 MOII</span>
+      </h2>
+      <p class="text-mute max-w-2xl mx-auto text-[17px] lead">
+        每一项都是真正能落地的能力，不是 PPT 展示。
+      </p>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">💰</div>
+        <div class="font-bold text-sm mb-1.5">查余额</div>
+        <div class="text-[11px] text-dim leading-snug">实时账户信息</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">🔧</div>
+        <div class="font-bold text-sm mb-1.5">报故障</div>
+        <div class="text-[11px] text-dim leading-snug">秒派工到吧台</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">🍔</div>
+        <div class="font-bold text-sm mb-1.5">点餐</div>
+        <div class="text-[11px] text-dim leading-snug">送餐到机位</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">🎮</div>
+        <div class="font-bold text-sm mb-1.5">游戏推荐</div>
+        <div class="text-[11px] text-dim leading-snug">基于战绩 + meta</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">📚</div>
+        <div class="font-bold text-sm mb-1.5">问攻略</div>
+        <div class="text-[11px] text-dim leading-snug">大模型 + 知识库</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">👥</div>
+        <div class="font-bold text-sm mb-1.5">找队友</div>
+        <div class="text-[11px] text-dim leading-snug">同店玩家撮合</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">🎟️</div>
+        <div class="font-bold text-sm mb-1.5">团购核销</div>
+        <div class="text-[11px] text-dim leading-snug">一键自助核销</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">🎁</div>
+        <div class="font-bold text-sm mb-1.5">查活动</div>
+        <div class="text-[11px] text-dim leading-snug">充值送、签到</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">⏰</div>
+        <div class="font-bold text-sm mb-1.5">查包时</div>
+        <div class="text-[11px] text-dim leading-snug">价格 + 适用区域</div>
+      </div>
+      <div class="skill-card">
+        <div class="text-2xl mb-2.5">💬</div>
+        <div class="font-bold text-sm mb-1.5">闲聊吐槽</div>
+        <div class="text-[11px] text-dim leading-snug">游戏没赢心情差？</div>
+      </div>
+    </div>
+
+    <div class="text-center mt-12">
+      <div class="text-xs text-faint mono">// 更多技能持续上线中 · 你想要什么 MOII 能干？</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CHANNELS ============ -->
+<section id="channels" class="relative z-10 py-32">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-20">
+      <div class="chip chip-violet mb-6">
+        <span class="chip-dot"></span>
+        在哪都能找到 MOII
+      </div>
+      <h2 class="h-display text-[44px] md:text-[56px] mb-6 max-w-4xl mx-auto">
+        无论你在哪，<span class="violet-text">MOII 都在身边</span>
+      </h2>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-5 max-w-5xl mx-auto">
+      <div class="channel-card">
+        <div class="text-4xl mb-3.5">💻</div>
+        <div class="font-bold mb-1.5">电脑客户端</div>
+        <div class="text-xs text-dim leading-snug">桌面悬浮窗，随时呼唤</div>
+      </div>
+      <div class="channel-card">
+        <div class="text-4xl mb-3.5">🤖</div>
+        <div class="font-bold mb-1.5">8 圈机器人</div>
+        <div class="text-xs text-dim leading-snug">就在你机位旁边</div>
+      </div>
+      <div class="channel-card">
+        <div class="text-4xl mb-3.5">📱</div>
+        <div class="font-bold mb-1.5">微信小程序</div>
+        <div class="text-xs text-dim leading-snug">出门也能查、能问</div>
+      </div>
+      <div class="channel-card">
+        <div class="text-4xl mb-3.5">🎯</div>
+        <div class="font-bold mb-1.5">去哒 App</div>
+        <div class="text-xs text-dim leading-snug">官方 App 内嵌入口</div>
+      </div>
+    </div>
+
+    <div class="mt-14 max-w-3xl mx-auto card p-10 text-center">
+      <div class="chip mb-5 inline-flex">
+        <span class="chip-dot"></span>
+        统一记忆
+      </div>
+      <h3 class="text-2xl font-bold mb-4 leading-tight">在客户端聊到一半，机器人接着聊</h3>
+      <p class="text-[15px] text-mute lead max-w-xl mx-auto">
+        MOII 会跨渠道记住你的上下文。你在客户端问的余额，机器人记得；你在小程序点的餐，回到机位 MOII 知道。
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VOICES ============ -->
+<section id="voices" class="relative z-10 py-32">
+  <div class="max-w-7xl mx-auto px-6">
+    <div class="text-center mb-20">
+      <div class="chip chip-gold mb-6">
+        <span class="chip-dot"></span>
+        玩家在说
+      </div>
+      <h2 class="h-display text-[44px] md:text-[56px] mb-6 max-w-4xl mx-auto">
+        他们已经把 MOII <span class="magic-text">当朋友了</span>
+      </h2>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="card p-9">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#4D8BFF] to-[#8B5CF6] flex items-center justify-center font-bold">小</div>
+          <div>
+            <div class="font-bold text-sm flex items-center gap-2">
+              小白 · 22 岁
+              <div class="rank-badge !text-[9px] !px-1.5 !py-0.5">万古流芳</div>
+            </div>
+            <div class="text-[11px] text-dim mt-0.5">DOTA 2 主玩</div>
+          </div>
+        </div>
+        <p class="text-[15px] text-mute lead">
+          以前点饮料要喊店员两三次，现在客户端打一行字就行。最爽的是输完游戏 MOII 还会安慰我两句，比我女朋友还懂事 😂
+        </p>
+      </div>
+
+      <div class="card p-9">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#00E5FF] to-[#0EA5E9] flex items-center justify-center font-bold">阿</div>
+          <div>
+            <div class="font-bold text-sm flex items-center gap-2">
+              阿杰 · 28 岁
+              <div class="rank-badge rank-badge-red !text-[9px] !px-1.5 !py-0.5">全球精英</div>
+            </div>
+            <div class="text-[11px] text-dim mt-0.5">CS 2 主玩</div>
+          </div>
+        </div>
+        <p class="text-[15px] text-mute lead">
+          MOII 是真懂 CS2 的，问它当前 meta、地图打法都答得上来。以前要开浏览器查贴吧，现在直接问，少花 5 分钟，多打一把。
+        </p>
+      </div>
+
+      <div class="card p-9">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#8B5CF6] to-[#FFB020] flex items-center justify-center font-bold">兔</div>
+          <div>
+            <div class="font-bold text-sm flex items-center gap-2">
+              兔子 · 19 岁
+              <div class="rank-badge rank-badge-violet !text-[9px] !px-1.5 !py-0.5">最强王者</div>
+            </div>
+            <div class="text-[11px] text-dim mt-0.5">王者荣耀 主玩</div>
+          </div>
+        </div>
+        <p class="text-[15px] text-mute lead">
+          一个人来电竞馆不知道该上谁，问 MOII 它会从同店的玩家里推荐能配合的，帮我开了好几次黑车。这功能太离谱了！
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FINAL CTA ============ -->
+<section id="cta" class="relative z-10 py-32">
+  <div class="max-w-5xl mx-auto px-6">
+    <div class="card p-16 text-center relative overflow-hidden">
+      <div class="cta-bg-img"></div>
+      <div class="glow-blob bg-[#4D8BFF] w-[500px] h-[300px] -top-20 left-1/2 -translate-x-1/2"></div>
+      <div class="glow-blob bg-[#8B5CF6] w-[300px] h-[200px] bottom-0 right-0"></div>
+      <div style="background-image: linear-gradient(rgba(77,139,255,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(77,139,255,0.08) 1px, transparent 1px); background-size: 32px 32px;" class="absolute inset-0 opacity-40 pointer-events-none"></div>
+
+      <div class="relative">
+        <div class="chip mb-6 inline-flex">
+          <span class="chip-dot"></span>
+          MOII 已上线 17 家电竞馆
+        </div>
+        <h2 class="h-display text-[48px] md:text-[68px] mb-6 max-w-3xl mx-auto leading-[1.05]">
+          下次去电竞馆，<span class="magic-text">叫它 MOII</span>
+        </h2>
+        <p class="text-[18px] text-mute lead mb-12 max-w-2xl mx-auto">
+          不用下载、不用注册。坐在机位上、客户端里直接呼唤它，或扫码进入小程序。
+        </p>
+        <div class="flex flex-wrap gap-4 justify-center">
+          <a href="#" class="btn-primary">
+            扫码体验 <span>→</span>
+          </a>
+          <a href="#" class="btn-ghost">
+            查看支持的电竞馆
+          </a>
+        </div>
+        <div class="mt-12 text-xs text-faint mono">
+          // 全国 17 家电竞馆已支持 · 重庆 / 成都 / 西安 / 武汉
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer class="relative z-10 border-t border-white/[0.06] mt-10">
+  <div class="max-w-7xl mx-auto px-6 py-16">
+    <div class="grid md:grid-cols-5 gap-12 mb-12">
+      <div class="md:col-span-2">
+        <div class="flex items-center gap-2.5 mb-5">
+          <div class="logo-mark">M</div>
+          <span class="text-[18px] font-bold">MOII</span>
+        </div>
+        <p class="text-sm text-mute lead max-w-sm mb-6">
+          为电竞玩家打造的 AI 伙伴。住在电竞馆里，懂你也懂游戏，让上机这件事变得更轻松、更有趣。
+        </p>
+        <div class="text-xs text-faint mono">
+          © 2026 MOII Technology · 蜀 ICP 备 XXXXXX 号
+        </div>
+      </div>
+
+      <div>
+        <div class="text-sm font-bold mb-4">产品</div>
+        <ul class="space-y-3 text-sm text-mute">
+          <li><a href="#features" class="hover:text-white transition">能干什么</a></li>
+          <li><a href="#games" class="hover:text-white transition">游戏宇宙</a></li>
+          <li><a href="#skills" class="hover:text-white transition">技能矩阵</a></li>
+          <li><a href="#channels" class="hover:text-white transition">在哪用</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="text-sm font-bold mb-4">下载</div>
+        <ul class="space-y-3 text-sm text-mute">
+          <li><a href="#" class="hover:text-white transition">电脑客户端</a></li>
+          <li><a href="#" class="hover:text-white transition">微信小程序</a></li>
+          <li><a href="#" class="hover:text-white transition">去哒 App</a></li>
+          <li><a href="#" class="hover:text-white transition">支持的电竞馆</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <div class="text-sm font-bold mb-4">关于</div>
+        <ul class="space-y-3 text-sm text-mute">
+          <li><a href="#" class="hover:text-white transition">关于 MOII</a></li>
+          <li><a href="#" class="hover:text-white transition">联系我们</a></li>
+          <li><a href="#" class="hover:text-white transition">用户协议</a></li>
+          <li><a href="#" class="hover:text-white transition">隐私政策</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="section-line mb-8"></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="text-xs text-faint mono">
+        v0.9.4 · LAST UPDATED 2026-04-09
+      </div>
+      <div class="flex items-center gap-2">
+        <div class="w-2 h-2 rounded-full bg-[#4D8BFF] pulse-glow"></div>
+        <span class="text-xs text-mute mono">MOII 在线 · 已为玩家服务 17 家电竞馆</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
