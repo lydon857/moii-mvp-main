@@ -1,24 +1,3 @@
----
-keywords: 网络, WiFi, 密码, 网速, 延迟, ping, 加速器, 下载, U盘, VPN, 外网, 翻墙, 传文件, QQ传文件, 网页打不开
-common_questions:
-  - WiFi密码是多少
-  - 网速好慢
-  - ping好高怎么办
-  - 有加速器吗
-  - 能下载东西吗
-  - U盘能用吗
-  - 能上外网吗
-  - 能翻墙吗
-  - 能用VPN吗
-  - 怎么传文件到电脑
-  - 网页打不开
-related_docs: [troubleshooting.md, game_faq.md, facilities.md]
----
-
-# 网络相关常见问题
-
-> 用户问网络连接、网速、加速器、下载、文件传输相关问题时使用本文件。电脑硬件故障见 troubleshooting.md。
-
 ## WiFi密码是多少
 
 - WiFi密码请到**前台咨询**，工作人员会告知当日密码

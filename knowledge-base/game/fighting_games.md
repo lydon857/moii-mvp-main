@@ -1,19 +1,3 @@
----
-keywords: 格斗, 街霸, 铁拳, 真人快打, 拳皇, 对战, 搓招, 连招, 格斗游戏
-common_questions:
-  - 有什么格斗游戏
-  - 街霸6好玩吗
-  - 铁拳怎么玩
-  - 格斗游戏新手玩什么
-  - 有什么双人对战游戏
-games_included: [街霸6, 铁拳8, 真人快打1, 拳皇15, 龙珠斗士Z]
-related_docs: [scene_recommend.md, action_classic.md]
----
-
-# 格斗游戏
-
-> 用户问格斗、对战、搓招游戏时使用本文件。
-
 ## 街霸6（Street Fighter 6）
 - 类型：格斗
 - 开发商：CAPCOM
