@@ -173,9 +173,16 @@ async def router_node(state: AgentState) -> dict:
 
 
 async def _router_impl(state: AgentState) -> dict:
+    import logging
+    import intent_cache
+    _log = logging.getLogger(__name__)
+
     last_msg = get_last_user_message(state)
-    q = _normalize(last_msg.strip())
+    # 剥离 [上下文: ...] 元数据，避免 machine_id 等字段干扰关键词匹配
+    q_raw = re.sub(r"\s*\[上下文:.*?\]", "", last_msg.strip())
+    q = _normalize(q_raw)
     last_intent = state.get("last_intent", "")
+    _log.info("[router] q=%r last_intent=%s cache_size=%d", q, last_intent or "无", intent_cache.cache_size())
 
     # ── 阶段0a: 安全拦截（最优先）──
     security_deny_kw = [
@@ -203,7 +210,6 @@ async def _router_impl(state: AgentState) -> dict:
     has_correction = (_has_strong or _has_bushi_combo) and len(q) > 6
 
     # ── 阶段1: 动态关键词缓存查找（纠正语气时跳过）──
-    import intent_cache
     await _ensure_seed_loaded()
 
     cached_intent = None
