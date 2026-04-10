@@ -714,30 +714,48 @@ async def order_create(req: CalcRequest):
     order_code = f"SP{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
     pay_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    order_goods = [
-        {
-            "goods_id": d["goods_id"],
-            "goods_name": d["goods_name"],
-            "goods_images": None,
-            "price_id": d["price_id"],
-            "num": d["num"],
-            "sale_price": d["sale_price"],
-            "total_price": d["subtotal"],
-        }
-        for d in calc["goods_details"]
-    ]
-    order_packages = [
-        {
-            "package_id": str(d["package_id"]) if d["package_id"] is not None else None,
-            "package_name": d["package_name"],
-            "num": d["num"],
-            "total_price": d["subtotal"],
-            "goods": d["goods_infos"],
-        }
-        for d in calc["packages"]
-    ]
-
     async with pool.acquire() as conn:
+        # 查 goods_images，按文档 order/detail 的 goods 字段格式存储
+        order_goods = []
+        for d in calc["goods_details"]:
+            row = await conn.fetchrow(
+                "SELECT goods_images FROM goods_items WHERE id=$1", d["goods_id"]
+            )
+            order_goods.append({
+                "goods_id": d["goods_id"],
+                "goods_name": d["goods_name"],
+                "goods_images": row["goods_images"] if row else None,
+                "price_id": d["price_id"],
+                "num": d["num"],
+                "sale_price": d["sale_price"],
+                "total_price": d["subtotal"],
+            })
+
+        # 按文档 order/detail 的 packages.goods 字段格式存储
+        order_packages = []
+        for d in calc["packages"]:
+            pkg_goods = []
+            for ig in d["goods_infos"]:
+                row = await conn.fetchrow(
+                    "SELECT goods_images FROM goods_items WHERE id=$1", ig["goods_id"]
+                )
+                pkg_goods.append({
+                    "goods_id": ig["goods_id"],
+                    "goods_name": ig["goods_name"],
+                    "goods_images": row["goods_images"] if row else None,
+                    "price_id": ig["price_id"],
+                    "num": ig["num"],
+                    "sale_price": ig["sale_price"],
+                    "total_price": ig["sale_price"] * (ig["num"] or 1),
+                })
+            order_packages.append({
+                "package_id": str(d["package_id"]) if d["package_id"] is not None else None,
+                "package_name": d["package_name"],
+                "num": d["num"],
+                "total_price": d["subtotal"],
+                "goods": pkg_goods,
+            })
+
         await conn.execute(
             "INSERT INTO goods_orders (order_code, site_id, order_status, total_price, pay_time, "
             "user_name, goods, packages) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb)",

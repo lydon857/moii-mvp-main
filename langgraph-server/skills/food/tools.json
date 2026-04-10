@@ -11,41 +11,41 @@
     "params": ["site_id", "category_id", "area_id", "level_id"],
     "required_context": ["site_id"],
     "idempotent": true,
-    "description": "获取商品列表，可按 category_id 过滤"
+    "description": "获取商品列表，可按 category_id 过滤。返回字段中 sale_price (单位:分) 需除以100转换为元展示"
   },
   {
     "name": "food.stock",
     "params": ["site_id", "goods_id", "type_id", "warehouse_id"],
     "required_context": ["site_id"],
     "idempotent": true,
-    "description": "查询商品库存"
+    "description": "查询商品库存，返回 total_inventory_num 为当前总库存数量"
   },
   {
     "name": "food.calc_price",
-    "params": ["site_id", "goods", "packages"],
+    "params": ["site_id", "client_id", "area_id", "user_card_md5", "shift_id", "user_level", "level_id", "from_type", "order_type", "sale_address", "goods", "packages", "user_id", "user_name", "operator_name"],
     "required_context": ["site_id"],
     "idempotent": true,
-    "description": "下单前试算价格（含活动/规格/小料）"
+    "description": "下单前试算价格（含活动/规格/小料折扣）。返回字段 original_total_price / total_discount / total_price / sale_price / subtotal 单位均为分，展示时除以100转换为元"
   },
   {
     "name": "food.create_order",
-    "params": ["site_id", "goods", "packages"],
+    "params": ["site_id", "client_id", "area_id", "user_card_md5", "shift_id", "user_level", "level_id", "from_type", "order_type", "sale_address", "goods", "packages", "user_id", "user_name", "operator_name"],
     "required_context": ["site_id"],
     "idempotent": false,
-    "description": "创建订单（入参结构与 calc_price 一致）"
+    "description": "创建订单，入参结构与 calc_price 完全一致。必须先调用 calc_price 试算确认后再调用本接口。返回 order_id 和 order_code"
   },
   {
     "name": "food.order_list",
     "params": ["site_id", "limit"],
     "required_context": ["site_id"],
     "idempotent": true,
-    "description": "查询订单列表"
+    "description": "查询订单列表。返回字段 total_price (单位:分) 需除以100转换为元展示。order_status: 1=未完结 2=已完结"
   },
   {
     "name": "food.order_detail",
     "params": ["site_id", "order_code"],
     "required_context": ["site_id"],
     "idempotent": true,
-    "description": "查询订单详情"
+    "description": "查询订单详情。返回字段 total_price / sale_price (单位:分) 需除以100转换为元展示。order_status: 1=未完结 2=已完结"
   }
 ]
