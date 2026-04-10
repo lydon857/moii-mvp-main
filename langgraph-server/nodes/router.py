@@ -51,7 +51,7 @@ _SEED_KEYWORDS: list[tuple[str, list[str]]] = [
     ("billing", [
         "余额", "还剩", "卡里", "消费记录", "花了多少", "充值", "查余额", "剩多少钱",
         "套餐", "包时", "包夜套餐", "时长套餐",
-        "扣费", "余额不足", "欠费", "多少钱了", "账单", "流水",
+        "扣费", "余额不足", "欠费", "多少钱了", "多少钱", "账单", "流水",
     ]),
     ("fault", [
         "蓝屏", "死机", "卡了", "卡顿", "黑屏", "断网", "没网", "打不开",
@@ -240,11 +240,22 @@ async def _router_impl(state: AgentState) -> dict:
                     "intent": last_intent,
                     "confidence": 0.8,
                 }
+        # 短消息：如果关键词缓存命中了不同意图，优先用缓存（用户换话题了）
         if len(q) <= 15:
-            return {
-                "intent": last_intent,
-                "confidence": 0.75,
-            }
+            if cached_intent and cached_intent != last_intent:
+                _log.info("[router] 短消息换话题: %s → %s", last_intent, cached_intent)
+                return {
+                    "intent": cached_intent,
+                    "confidence": 0.9,
+                }
+            if not cached_intent:
+                # 缓存未命中，走 LLM 判断而不是直接沿用上次意图
+                pass
+            else:
+                return {
+                    "intent": last_intent,
+                    "confidence": 0.75,
+                }
 
     # ── 模糊问题检测 ──
     pure_vague = ["帮我", "看看", "有什么好的", "咋样", "啥", "能不能"]
