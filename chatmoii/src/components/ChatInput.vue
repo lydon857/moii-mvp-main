@@ -12,7 +12,7 @@
     voice-end (duration)   — 录音结束时通知父组件，携带时长（秒）
 -->
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useRecorder } from '@/composables/useRecorder'
 
 const emit = defineEmits(['send', 'voice-start', 'voice-end'])
@@ -46,11 +46,25 @@ const canSend = computed(() => inputText.value.trim().length > 0)
 
 // ── 文字发送 ─────────────────────────────────────────
 
+function autoResize() {
+  const el = inputRef.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = el.scrollHeight + 'px'
+}
+
+function clearInput() {
+  inputText.value = ''
+  nextTick(() => autoResize())
+  inputRef.value?.focus()
+}
+
 function send() {
   const content = inputText.value.trim()
   if (!content) return
   emit('send', content)
   inputText.value = ''
+  nextTick(() => autoResize())
 }
 
 function handleKeydown(e) {
@@ -99,15 +113,23 @@ function toggleRecord() {
         </svg>
       </button>
 
-      <input
-        ref="inputRef"
-        v-model="inputText"
-        type="text"
-        placeholder="输入消息..."
-        @keydown="handleKeydown"
-        @compositionstart="isComposing = true"
-        @compositionend="isComposing = false"
-      />
+      <div class="input-box">
+        <textarea
+          ref="inputRef"
+          v-model="inputText"
+          placeholder="输入消息..."
+          rows="1"
+          @keydown="handleKeydown"
+          @compositionstart="isComposing = true"
+          @compositionend="isComposing = false"
+          @input="autoResize"
+        />
+        <button v-if="inputText" class="clear-btn" @click="clearInput">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
 
       <!-- 发送按钮：有内容时变紫色激活 -->
       <button class="send-btn" :class="{ active: canSend }" @click="send">
@@ -176,7 +198,7 @@ function toggleRecord() {
 /* ── 文字输入行 ── */
 .input-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 8px;
   padding: 10px 12px;
 }
@@ -201,25 +223,59 @@ function toggleRecord() {
   color: #6c63ff;
 }
 
-input {
+/* 外层容器：border 在这里，内部 flex 排列 */
+.input-box {
   flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
   border: 1.5px solid #ebebeb;
-  border-radius: 22px;
-  padding: 9px 16px;
-  font-size: 14px;
-  color: #333;
-  outline: none;
+  border-radius: 18px;
   background: #fafafa;
+  padding: 9px 12px;
   transition: border-color 0.2s, background 0.2s;
-  font-family: inherit;
 }
 
-input:focus {
+.input-box:focus-within {
   border-color: #6c63ff;
   background: #fff;
 }
 
-input::placeholder { color: #bbb; }
+textarea {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14px;
+  color: #333;
+  font-family: inherit;
+  resize: none;
+  line-height: 1.5;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 0;
+}
+
+textarea::placeholder { color: #bbb; }
+
+.clear-btn {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: #ccc;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+  align-self: center;
+  transition: background 0.15s;
+}
+
+.clear-btn:hover { background: #999; }
 
 .send-btn {
   width: 38px;

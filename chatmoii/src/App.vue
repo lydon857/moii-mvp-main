@@ -13,6 +13,7 @@ import ChatHeader   from './components/ChatHeader.vue'
 import ChatMessages from './components/ChatMessages.vue'
 import ChatInput    from './components/ChatInput.vue'
 import { streamChat } from './api/chat.js'
+import { uploadAudio } from './api/upload.js'
 
 // ── 共享状态 ──────────────────────────────────────────
 
@@ -109,23 +110,14 @@ function handleVoiceStart() {
  * @param {number} duration 录音时长（秒）
  * @param {Blob}   blob     录音音频数据（可用于上传或本地播放）
  */
-function handleVoiceEnd(duration, blob) {
+async function handleVoiceEnd(duration, blob) {
   const time = formatTime(new Date())
-
-  messages.value.push({
-    id: Date.now(),
-    type: 'system',
-    icon: '✓',
-    iconColor: '#4caf50',
-    content: '识别完成',
-    time,
-  })
 
   // Blob 转 Object URL，供气泡点击时播放；页面关闭前会自动释放
   const audioUrl = blob ? URL.createObjectURL(blob) : null
 
   messages.value.push({
-    id: Date.now() + 1,
+    id: Date.now(),
     type: 'voice',
     duration,
     audioUrl,
@@ -133,6 +125,15 @@ function handleVoiceEnd(duration, blob) {
   })
 
   chatMessages.value?.scrollToBottom()
+
+  // 上传音频到后台
+  try {
+    const result = await uploadAudio(blob, duration)
+    console.log('上传成功:', result)
+    // TODO: 根据 result 做后续处理，比如展示识别文字
+  } catch (err) {
+    console.error('上传失败:', err)
+  }
 }
 </script>
 
