@@ -13,6 +13,53 @@
 -->
 <script setup>
 import { ref, computed } from 'vue'
+import lamejs from 'lamejs'
+
+/**
+ * 将 WebM/Opus Blob 转换为 MP3 Blob
+ * 流程：WebM → AudioBuffer (PCM) → lamejs → MP3
+ */
+async function convertToMp3(webmBlob) {
+  const arrayBuffer = await webmBlob.arrayBuffer()
+  const audioCtx = new AudioContext()
+  const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer)
+  audioCtx.close()
+
+  const numChannels = Math.min(audioBuffer.numberOfChannels, 2)
+  const sampleRate = audioBuffer.sampleRate
+  const bitRate = 128
+
+  const mp3Encoder = new lamejs.Mp3Encoder(numChannels, sampleRate, bitRate)
+  const mp3Data = []
+
+  // 获取 PCM 数据并转换为 Int16
+  const toInt16 = (floatArr) => {
+    const int16 = new Int16Array(floatArr.length)
+    for (let i = 0; i < floatArr.length; i++) {
+      const s = Math.max(-1, Math.min(1, floatArr[i]))
+      int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff
+    }
+    return int16
+  }
+
+  const left = toInt16(audioBuffer.getChannelData(0))
+  const right = numChannels > 1 ? toInt16(audioBuffer.getChannelData(1)) : left
+
+  const blockSize = 1152
+  for (let i = 0; i < left.length; i += blockSize) {
+    const leftChunk = left.subarray(i, i + blockSize)
+    const rightChunk = right.subarray(i, i + blockSize)
+    const encoded = numChannels > 1
+      ? mp3Encoder.encodeBuffer(leftChunk, rightChunk)
+      : mp3Encoder.encodeBuffer(leftChunk)
+    if (encoded.length > 0) mp3Data.push(encoded)
+  }
+
+  const flushed = mp3Encoder.flush()
+  if (flushed.length > 0) mp3Data.push(flushed)
+
+  return new Blob(mp3Data, { type: 'audio/mp3' })
+}
 
 const emit = defineEmits(['send', 'voice-start', 'voice-end'])
 
@@ -104,14 +151,20 @@ async function startRecording() {
       if (e.data.size > 0) audioChunks.push(e.data)
     }
 
-    // 录音停止后：合并数据，创建 Blob，通知父组件
-    mediaRecorder.onstop = () => {
+    // 录音停止后：合并数据，转码为 MP3，通知父组件
+    mediaRecorder.onstop = async () => {
       // 停止所有音轨，释放麦克风占用
       stream.getTracks().forEach(t => t.stop())
 
-      const blob = new Blob(audioChunks, { type: mimeType })
-      // 通知父组件：携带时长（秒）和音频 Blob
-      emit('voice-end', recordSeconds.value || 1, blob)
+      const webmBlob = new Blob(audioChunks, { type: mimeType })
+      let finalBlob = webmBlob
+      try {
+        finalBlob = await convertToMp3(webmBlob)
+      } catch (e) {
+        console.warn('MP3 转码失败，回退使用 WebM:', e)
+      }
+      // 通知父组件：携带时长（秒）和音频 Blob（MP3 格式）
+      emit('voice-end', recordSeconds.value || 1, finalBlob)
     }
 
     mediaRecorder.start()
