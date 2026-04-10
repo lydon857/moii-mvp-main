@@ -88,7 +88,10 @@ IDEMPOTENT_TOOLS = {
     "food.order_list", "food.order_detail", "food.calc_price",
 }
 _tool_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
-CACHE_TTL = 10  # 秒
+CACHE_TTL = 10  # 秒（默认）
+# 不常变的数据缓存更久
+_LONG_CACHE_TOOLS = {"food.categories", "user.info"}
+CACHE_TTL_LONG = 300  # 5 分钟
 
 
 def _cache_key(tool_name: str, args: dict) -> str:
@@ -105,7 +108,7 @@ def _get_cached(key: str) -> dict | None:
     return None
 
 
-def _set_cache(key: str, result: dict):
+def _set_cache(key: str, result: dict, ttl: float = CACHE_TTL):
     # 限制缓存大小
     if len(_tool_cache) > 500:
         # 清理过期条目
@@ -113,7 +116,11 @@ def _set_cache(key: str, result: dict):
         expired = [k for k, (exp, _) in _tool_cache.items() if now >= exp]
         for k in expired:
             del _tool_cache[k]
-    _tool_cache[key] = (time.monotonic() + CACHE_TTL, result)
+    _tool_cache[key] = (time.monotonic() + ttl, result)
+
+
+def _get_ttl(tool_name: str) -> float:
+    return CACHE_TTL_LONG if tool_name in _LONG_CACHE_TOOLS else CACHE_TTL
 
 
 def register_tool(
@@ -208,7 +215,7 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
             track_tool_call(tool_name=tool_name, duration_ms=elapsed_ms, success=True, cached=False)
             ret = {"success": True, "data": result}
             if cache_hit_key:
-                _set_cache(cache_hit_key, ret)
+                _set_cache(cache_hit_key, ret, _get_ttl(tool_name))
             return ret
 
         except UpstreamError as e:

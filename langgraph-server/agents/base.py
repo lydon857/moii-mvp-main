@@ -45,6 +45,23 @@ def _resolve_args(args_template: dict, ctx: dict, msg: str) -> dict:
 
 
 # ─────────────────────────────────────────────
+# 安全上下文注入
+# ─────────────────────────────────────────────
+
+def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
+    """将可信的 context 参数注入工具调用，覆盖 LLM 伪造的身份参数"""
+    if not context:
+        return
+    if tool_name.startswith("billing."):
+        if "paper_id" in args and context.get("paper_id"):
+            args["paper_id"] = context["paper_id"]
+        if "client_id" in args and context.get("machine_id"):
+            args["client_id"] = context["machine_id"]
+    if tool_name.startswith("food.") and context.get("site_id"):
+        args["site_id"] = context["site_id"]
+
+
+# ─────────────────────────────────────────────
 # 快速路径
 # ─────────────────────────────────────────────
 
@@ -104,6 +121,16 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                             "answer": answer,
                             "tool_calls": [{"tool": tool_name, "args": args, "result": result}],
                             "success": True,
+                        }
+
+                    elif result_type == "inject":
+                        # 注入型：不直接返回，把工具结果注入 ReAct 上下文，省一轮 LLM
+                        logger.info(f"快速路径预注入: {tool_name}")
+                        return {
+                            "_inject": True,
+                            "tool": tool_name,
+                            "args": args,
+                            "result": result,
                         }
 
                     else:
@@ -269,9 +296,14 @@ async def run_react_agent(
     fallback_message = cfg.get("fallback_message", "稍等一下，有点忙，你也可以去前台问~")
 
     # ── 快速路径 ──
+    inject_data = None
     fast_result = await _try_fast_path(user_message, context, intent)
     if fast_result:
-        return fast_result
+        if fast_result.get("_inject"):
+            # 注入型快速路径：不直接返回，数据注入 ReAct 上下文
+            inject_data = fast_result
+        else:
+            return fast_result
 
     # ── 预取路径 ──
     prefetch_data = await _prefetch_context(user_message, available_tools, context, intent)
@@ -295,8 +327,9 @@ async def run_react_agent(
 
 工具: {tools_desc}
 
-JSON格式二选一:
+JSON格式三选一:
 调工具: {{"thought":"想法","action":"tool_call","tool":"工具名","args":{{"参数":"值"}}}}
+并行调多个工具: {{"thought":"想法","action":"parallel_tool_calls","calls":[{{"tool":"工具名1","args":{{}}}},{{"tool":"工具名2","args":{{}}}}]}}
 最终回复: {{"thought":"想法","action":"final_answer","answer":"回复内容"}}
 
 规则: 用真实数据，最多{max_iter}轮。用"你"不用"您"，口语化，不暴露工具名/JSON。"""
@@ -316,6 +349,22 @@ JSON格式二选一:
     messages.append({"role": "user", "content": user_message})
 
     tool_calls_log = []
+
+    # 快速路径注入：把已执行的工具结果直接注入上下文，省一轮 LLM
+    if inject_data:
+        inj_tool = inject_data["tool"]
+        inj_args = inject_data["args"]
+        inj_result = inject_data["result"]
+        fake_call = json.dumps(
+            {"thought": f"已预取 {inj_tool} 结果", "action": "tool_call", "tool": inj_tool, "args": inj_args},
+            ensure_ascii=False,
+        )
+        messages.append({"role": "assistant", "content": fake_call})
+        result_str = json.dumps(inj_result, ensure_ascii=False, default=str)
+        if len(result_str) > 1500:
+            result_str = result_str[:1500] + "..."
+        messages.append({"role": "user", "content": f"[工具 {inj_tool} 返回]\n{result_str}"})
+        tool_calls_log.append({"tool": inj_tool, "args": inj_args, "result": inj_result})
 
     # 有预取 RAG 结果，注入后直接走 final_answer 轮
     if prefetch_data:
@@ -376,16 +425,7 @@ JSON格式二选一:
                 })
                 continue
 
-            # 安全：身份参数只用可信 context，忽略 LLM 从消息提取的
-            if context and tool_name.startswith("billing."):
-                if "paper_id" in args and context.get("paper_id"):
-                    args["paper_id"] = context["paper_id"]
-                if "client_id" in args and context.get("machine_id"):
-                    args["client_id"] = context["machine_id"]
-
-            # food.*：site_id 一律由 context 注入，LLM 不允许伪造
-            if context and tool_name.startswith("food.") and context.get("site_id"):
-                args["site_id"] = context["site_id"]
+            _inject_context(tool_name, args, context)
 
             result = await execute_tool(tool_name, args)
             tool_calls_log.append({"tool": tool_name, "args": args, "result": result})
@@ -398,6 +438,34 @@ JSON格式二选一:
                 "role": "user",
                 "content": f"[工具 {tool_name} 返回]\n{result_str}",
             })
+
+        elif action == "parallel_tool_calls":
+            calls = parsed.get("calls", [])
+            valid_calls = []
+            for call in calls:
+                tn = call.get("tool", "")
+                ta = call.get("args", {})
+                if tn in tool_names:
+                    _inject_context(tn, ta, context)
+                    valid_calls.append((tn, ta))
+
+            if valid_calls:
+                import asyncio
+                results = await asyncio.gather(
+                    *(execute_tool(tn, ta) for tn, ta in valid_calls)
+                )
+                messages.append({"role": "assistant", "content": raw})
+                combined_results = []
+                for (tn, ta), result in zip(valid_calls, results):
+                    tool_calls_log.append({"tool": tn, "args": ta, "result": result})
+                    result_str = json.dumps(result, ensure_ascii=False, default=str)
+                    if len(result_str) > 1500:
+                        result_str = result_str[:1500] + "..."
+                    combined_results.append(f"[工具 {tn} 返回]\n{result_str}")
+                messages.append({
+                    "role": "user",
+                    "content": "\n\n".join(combined_results),
+                })
         else:
             return {
                 "answer": parsed.get("answer", thought or raw),
