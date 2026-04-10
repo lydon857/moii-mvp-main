@@ -48,14 +48,15 @@
 **调用链**：
 1. `food.categories` → 根据商品名猜测分类（如"可乐"→ 饮料/饮品）→ `food.list(category_id=分类id)` → 找到目标商品，确认 price_info 为空（无多规格）
 2. 如果商品有 feature_info（如温度），问用户选择："要冰的还是常温？"
-3. 用户选好后 → `food.calc_price` 算价，传入：
+3. `food.stock(goods_id=商品id)` → 检查库存，无库存则提示"不好意思，{商品名}卖完了，要不看看别的？"并终止流程
+4. 用户选好后 → `food.calc_price` 算价，传入：
    ```
    goods: [{ id: 商品id, num: 数量, features: [{ id: 特征id, nature: "冰" }] }]
    ```
-4. 展示试算结果：商品名 × 数量 = 总价（元），有活动折扣的展示折扣
-5. 问用户"要下单不？"
-6. 用户确认 → `food.create_order`（入参与 calc_price 一致）
-7. 拿到 order_code → "下单成功，马上给你送到~"
+5. 展示试算结果：商品名 × 数量 = 总价（元），有活动折扣的展示折扣
+6. 问用户"要下单不？"
+7. 用户确认 → `food.create_order`（入参与 calc_price 一致）
+8. 拿到 order_code → "下单成功，马上给你送到~"
 
 ### 场景3：用户点单品（有多规格）
 
@@ -69,7 +70,8 @@
 4. 检查是否有 feature_info，有则问用户（如温度）
 5. 检查是否有 material_infos（小料），告知用户可加小料：
    > 要不要加布丁？2元一份
-6. `food.calc_price` 传入完整参数：
+6. `food.stock(goods_id=商品id)` → 检查库存，无库存则提示"不好意思，{商品名}卖完了，要不看看别的？"并终止流程
+7. `food.calc_price` 传入完整参数：
    ```
    goods: [{
      id: 商品id,
@@ -79,8 +81,8 @@
      goods_materials: [{ id: 小料记录id, material_id: 原料id, material_name: "布丁", num: 1 }]
    }]
    ```
-7. 展示试算价格（含活动折扣），确认下单
-8. `food.create_order` → 完成
+8. 展示试算价格（含活动折扣），确认下单
+9. `food.create_order` → 完成
 
 ### 场景4：用户点套餐
 
@@ -90,7 +92,8 @@
 1. `food.categories` → 找到套餐分类（如"商品套餐"）→ `food.list(category_id=套餐分类id)` → 拿到套餐商品
 2. 展示套餐内容：套餐名、套餐价、包含的商品（goods_infos）、可选数量（select_num）
    > 全选套餐 3.99元，包含：顽皮兔果冻×2 + 自制可乐(中杯)×3，任选其中2样
-3. 用户选好后 → `food.calc_price` 传入 packages：
+3. 对套餐中的每个商品调 `food.stock(goods_id=商品id)` → 检查库存，有商品无库存则提示并终止
+4. 用户选好后 → `food.calc_price` 传入 packages：
    ```
    packages: [{
      id: 套餐id,
@@ -101,7 +104,7 @@
      ]
    }]
    ```
-4. 展示试算价格 → 确认 → `food.create_order`
+5. 展示试算价格 → 确认 → `food.create_order`
 
 ### 场景5：用户问库存
 
