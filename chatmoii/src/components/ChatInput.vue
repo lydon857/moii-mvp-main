@@ -13,78 +13,39 @@
 -->
 <script setup>
 import { ref, computed } from 'vue'
-import lamejs from 'lamejs'
-
-/**
- * 将 WebM/Opus Blob 转换为 MP3 Blob
- * 流程：WebM → AudioBuffer (PCM) → lamejs → MP3
- */
-async function convertToMp3(webmBlob) {
-  const arrayBuffer = await webmBlob.arrayBuffer()
-  const audioCtx = new AudioContext()
-  const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer)
-  audioCtx.close()
-
-  const numChannels = Math.min(audioBuffer.numberOfChannels, 2)
-  const sampleRate = audioBuffer.sampleRate
-  const bitRate = 128
-
-  const mp3Encoder = new lamejs.Mp3Encoder(numChannels, sampleRate, bitRate)
-  const mp3Data = []
-
-  // 获取 PCM 数据并转换为 Int16
-  const toInt16 = (floatArr) => {
-    const int16 = new Int16Array(floatArr.length)
-    for (let i = 0; i < floatArr.length; i++) {
-      const s = Math.max(-1, Math.min(1, floatArr[i]))
-      int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff
-    }
-    return int16
-  }
-
-  const left = toInt16(audioBuffer.getChannelData(0))
-  const right = numChannels > 1 ? toInt16(audioBuffer.getChannelData(1)) : left
-
-  const blockSize = 1152
-  for (let i = 0; i < left.length; i += blockSize) {
-    const leftChunk = left.subarray(i, i + blockSize)
-    const rightChunk = right.subarray(i, i + blockSize)
-    const encoded = numChannels > 1
-      ? mp3Encoder.encodeBuffer(leftChunk, rightChunk)
-      : mp3Encoder.encodeBuffer(leftChunk)
-    if (encoded.length > 0) mp3Data.push(encoded)
-  }
-
-  const flushed = mp3Encoder.flush()
-  if (flushed.length > 0) mp3Data.push(flushed)
-
-  return new Blob(mp3Data, { type: 'audio/mp3' })
-}
+import { useRecorder } from '@/composables/useRecorder'
 
 const emit = defineEmits(['send', 'voice-start', 'voice-end'])
 
 // ── 文字输入状态 ──────────────────────────────────────
 const inputText   = ref('')
 const inputRef    = ref(null)
-const isComposing = ref(false) // 是否正在输入法选字中
+const isComposing = ref(false)
 
 // ── 语音状态 ─────────────────────────────────────────
-const isVoiceMode   = ref(false) // 当前是否处于语音输入模式
-const isRecording   = ref(false) // 当前是否正在录音
-const recordTimer   = ref(null)  // 计时器句柄
-const recordSeconds = ref(0)     // 已录音秒数
-const recordError   = ref('')    // 录音错误信息（麦克风被拒等）
+const isVoiceMode = ref(false)
+const isRecording = ref(false)
+const recordError = ref('')
 
-// MediaRecorder 相关
-let mediaRecorder = null  // MediaRecorder 实例
-let audioChunks   = []    // 录音数据块，停止后合并为完整音频
+const recorder = useRecorder({
+  onStart() {
+    isRecording.value = true
+    emit('voice-start')
+  },
+  onStop(duration, blob) {
+    isRecording.value = false
+    emit('voice-end', duration, blob)
+  },
+  onError(msg) {
+    isRecording.value = false
+    recordError.value = msg
+  },
+})
 
-// 发送按钮是否可点击（有文字内容才激活）
 const canSend = computed(() => inputText.value.trim().length > 0)
 
 // ── 文字发送 ─────────────────────────────────────────
 
-/** 发送当前输入框内容 */
 function send() {
   const content = inputText.value.trim()
   if (!content) return
@@ -92,7 +53,6 @@ function send() {
   inputText.value = ''
 }
 
-/** Enter 键发送，输入法选字中不触发 */
 function handleKeydown(e) {
   if (e.key === 'Enter' && !isComposing.value) {
     e.preventDefault()
@@ -100,102 +60,30 @@ function handleKeydown(e) {
   }
 }
 
-/** 快捷操作按钮：直接以预设文字发送 */
 function quickAction(text) {
   emit('send', text)
 }
 
 // ── 语音模式切换 ──────────────────────────────────────
 
-/** 切换到语音输入模式 */
 function switchToVoice() {
   isVoiceMode.value = true
 }
 
-/** 切换回文字输入模式，若正在录音则先停止 */
 function switchToText() {
   isVoiceMode.value = false
-  if (isRecording.value) stopRecording()
+  if (isRecording.value) recorder.stop()
 }
 
 // ── 录音控制 ─────────────────────────────────────────
 
-/** 切换录音开关 */
 function toggleRecord() {
-  isRecording.value ? stopRecording() : startRecording()
-}
-
-/**
- * 开始录音
- * 1. 申请麦克风权限（Qt 侧需提前授权 MediaAudioCapture）
- * 2. 创建 MediaRecorder，监听数据块
- * 3. 启动计时器，最长 60 秒自动停止
- */
-async function startRecording() {
-  recordError.value = ''
-  audioChunks = []
-
-  try {
-    // 申请麦克风权限，Qt 侧必须在 featurePermissionRequested 中授权
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-
-    // 创建录音器，优先使用 webm/opus，不支持则降级
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-      ? 'audio/webm;codecs=opus'
-      : 'audio/webm'
-
-    mediaRecorder = new MediaRecorder(stream, { mimeType })
-
-    // 每次有数据块时收集
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) audioChunks.push(e.data)
-    }
-
-    // 录音停止后：合并数据，转码为 MP3，通知父组件
-    mediaRecorder.onstop = async () => {
-      // 停止所有音轨，释放麦克风占用
-      stream.getTracks().forEach(t => t.stop())
-
-      const webmBlob = new Blob(audioChunks, { type: mimeType })
-      let finalBlob = webmBlob
-      try {
-        finalBlob = await convertToMp3(webmBlob)
-      } catch (e) {
-        console.warn('MP3 转码失败，回退使用 WebM:', e)
-      }
-      // 通知父组件：携带时长（秒）和音频 Blob（MP3 格式）
-      emit('voice-end', recordSeconds.value || 1, finalBlob)
-    }
-
-    mediaRecorder.start()
-    isRecording.value   = true
-    recordSeconds.value = 0
-    emit('voice-start')
-
-    // 计时器：每秒 +1，超过 60 秒自动停止
-    recordTimer.value = setInterval(() => {
-      recordSeconds.value++
-      if (recordSeconds.value >= 60) stopRecording()
-    }, 1000)
-
-  } catch (err) {
-    // 常见原因：用户拒绝麦克风权限，或 Qt 未授权
-    recordError.value = err.name === 'NotAllowedError'
-      ? '麦克风权限被拒绝'
-      : `录音失败: ${err.message}`
+  if (isRecording.value) {
+    recorder.stop()
+  } else {
+    recordError.value = ''
+    recorder.start()
   }
-}
-
-/**
- * 停止录音
- * 清理计时器 → 调用 mediaRecorder.stop()
- * 实际的 emit('voice-end') 在 onstop 回调中触发
- */
-function stopRecording() {
-  if (!isRecording.value) return
-  isRecording.value = false
-  clearInterval(recordTimer.value)
-  mediaRecorder?.stop()
 }
 </script>
 
