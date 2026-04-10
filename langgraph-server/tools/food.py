@@ -60,14 +60,14 @@ async def goods_stock(args: dict, client) -> dict:
 # ── 3. 获取商品列表 ────────────────────────────────────
 @register_tool(
     "food.list",
-    description="获取商品列表（可按分类/区域/会员等级过滤）",
-    required_args=["site_id"],
-    optional_args=["category_id", "area_id", "level_id"],
+    description="获取商品列表（必须传 category_id，不知道分类 ID 请先调 food.categories）",
+    required_args=["site_id", "category_id"],
+    optional_args=["area_id", "level_id"],
 )
 async def goods_list(args: dict, client) -> dict:
-    _require(args, "site_id")
-    params = {"site_id": args["site_id"]}
-    for k in ("category_id", "area_id", "level_id"):
+    _require(args, "site_id", "category_id")
+    params = {"site_id": args["site_id"], "category_id": args["category_id"]}
+    for k in ("area_id", "level_id"):
         if args.get(k) is not None:
             params[k] = args[k]
     return await _get(client, "/api/goods/list", params)

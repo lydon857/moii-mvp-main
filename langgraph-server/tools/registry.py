@@ -179,6 +179,7 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
         return {"success": False, "error": f"未知工具: {tool_name}"}
 
     # ── 参数验证 ──
+    logger.info(f"工具 {tool_name} 调用参数: {args}")
     missing = [k for k in tool.required_args if not args.get(k)]
     if missing:
         return {"success": False, "error": f"缺少必填参数: {missing}"}

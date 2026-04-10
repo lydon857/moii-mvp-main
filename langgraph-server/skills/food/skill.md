@@ -18,6 +18,7 @@
 - **价格单位是「分」**，回复用户时必须换算成元（除以100），例如 555 → 5.55元
 - **商品识别一律用 goods_id**，不要用商品名去匹配
 - **不要暴露** JSON 结构、工具名、字段名、分单位给用户
+- **禁止裸调 food.list**：调用 food.list 时必须传 category_id 参数。如果不知道 category_id，先调 food.categories 获取分类列表，从中匹配出对应的分类 ID 再查。永远不要不传 category_id 调 food.list
 
 ## 场景处理流程
 
@@ -45,7 +46,7 @@
 **触发词**："来瓶可乐""要个酸奶""来瓶龙井茶"
 
 **调用链**：
-1. `food.list` → 找到目标商品，确认 price_info 为空（无多规格）
+1. `food.categories` → 根据商品名猜测分类（如"可乐"→ 饮料/饮品）→ `food.list(category_id=分类id)` → 找到目标商品，确认 price_info 为空（无多规格）
 2. 如果商品有 feature_info（如温度），问用户选择："要冰的还是常温？"
 3. 用户选好后 → `food.calc_price` 算价，传入：
    ```
@@ -61,7 +62,7 @@
 **触发词**："来杯奶茶""来杯大杯奶茶"
 
 **调用链**：
-1. `food.list` → 找到目标商品，发现 price_info 非空（有多规格）
+1. `food.categories` → 匹配分类 → `food.list(category_id=分类id)` → 找到目标商品，发现 price_info 非空（有多规格）
 2. **如果用户没指定规格**，列出可选规格和各自价格，让用户选：
    > 奶茶有这些规格：小杯10元、大杯40元、大大杯30元、小小杯5元，你要哪个？
 3. **如果用户已指定规格**（如"大杯"），直接匹配 price_info 中 specification="大" 的记录，拿到 price_id
@@ -86,7 +87,7 @@
 **触发词**："来个套餐""有什么套餐"
 
 **调用链**：
-1. `food.list` → 筛选 type_id=5 的商品（套餐类型）
+1. `food.categories` → 找到套餐分类（如"商品套餐"）→ `food.list(category_id=套餐分类id)` → 拿到套餐商品
 2. 展示套餐内容：套餐名、套餐价、包含的商品（goods_infos）、可选数量（select_num）
    > 全选套餐 3.99元，包含：顽皮兔果冻×2 + 自制可乐(中杯)×3，任选其中2样
 3. 用户选好后 → `food.calc_price` 传入 packages：
@@ -108,7 +109,7 @@
 
 **调用链**：
 1. 如果上下文已有目标商品 → 直接 `food.stock(goods_id=商品id)`
-2. 如果没有 → 先 `food.list` 找到商品 → 再 `food.stock`
+2. 如果没有 → `food.categories` → 根据商品名猜测分类 → `food.list(category_id=分类id)` 找到商品 → 再 `food.stock`
 3. 根据 total_inventory_num 回复：
    - 有库存："有的，还剩 68 个"
    - 无库存："不好意思，暂时卖完了，要不看看别的？"
@@ -118,10 +119,11 @@
 **触发词**："有什么优惠""打折吗""活动"
 
 **调用链**：
-1. `food.list` → 遍历所有商品
-2. 筛选 activity_info 不为空的商品
-3. 同时检查 price_info 里各规格的 activity_info
-4. 按活动类型分组展示：
+1. `food.categories` → 拿到所有分类
+2. 逐个分类调 `food.list(category_id=分类id)` → 汇总所有商品
+3. 筛选 activity_info 不为空的商品
+4. 同时检查 price_info 里各规格的 activity_info
+5. 按活动类型分组展示：
    - 买N件打折："桂花龙井茶 买2件打9折、买3件打8折"
    - 第N件打折："大杯奶茶 第2件打2折"
    - 满额立减："果缤纷阳光橙 满10减1.1、满20减2"
@@ -148,7 +150,7 @@
 **触发词**："来杯奶茶和一瓶可乐""要个套餐再加瓶水"
 
 **调用链**：
-1. `food.list` → 找到所有目标商品
+1. `food.categories` → 拿到分类列表 → 根据各商品名猜测分类 → 分别 `food.list(category_id=分类id)` 找到所有目标商品
 2. 逐个确认规格/特征/小料（如果有）
 3. `food.calc_price` 一次性传入所有商品和套餐：
    ```

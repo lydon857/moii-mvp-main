@@ -11,7 +11,7 @@
     "params": ["site_id", "category_id", "area_id", "level_id"],
     "required_context": ["site_id"],
     "idempotent": true,
-    "description": "获取商品列表，可按 category_id 过滤。返回字段中 sale_price (单位:分) 需除以100转换为元展示"
+    "description": "获取商品列表，必须传 category_id（不知道请先调 food.categories 获取）。返回字段中 sale_price (单位:分) 需除以100转换为元展示"
   },
   {
     "name": "food.stock",

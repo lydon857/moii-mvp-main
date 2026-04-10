@@ -1,6 +1,6 @@
 [
   {
-    "keywords": ["有什么吃", "有什么喝", "饿了", "渴了", "推荐吃", "推荐喝", "热销", "完整菜单", "全部菜单", "所有商品", "菜单"],
+    "keywords": ["有什么吃", "有什么喝", "饿了", "渴了", "推荐吃", "推荐喝", "热销", "完整菜单", "全部菜单", "所有商品", "菜单", "饮料", "饮品", "零食", "小吃"],
     "required_context": ["site_id"],
     "tool": "food.categories",
     "args": {"site_id": "$site_id"}
@@ -20,7 +20,7 @@
   {
     "keywords": ["有什么优惠", "打折", "活动", "促销"],
     "required_context": ["site_id"],
-    "tool": "food.list",
+    "tool": "food.categories",
     "args": {"site_id": "$site_id"}
   }
 ]
