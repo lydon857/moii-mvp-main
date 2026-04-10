@@ -37,6 +37,12 @@ if not DIFY_FAQ_KB_ID:
 DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
 DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
 
+# ── Redis（意图关键词缓存） ─────────────────────────────
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
+REDIS_INTENT_DB = int(os.getenv("REDIS_INTENT_DB", "2"))  # DB2 专用，不与 Dify(DB0)/Celery(DB1) 冲突
+
 # ── Mock APIs ───────────────────────────────────────────
 BILLING_API_URL = os.getenv("BILLING_API_URL", "http://mock-api-billing:8001")
 MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://mock-api-maintenance:8002")

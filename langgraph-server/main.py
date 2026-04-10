@@ -33,11 +33,16 @@ from request_id import install_tracing  # noqa: F811
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     preload_skills()
+    # 启动时从 Redis 加载意图关键词缓存
+    from intent_cache import load_from_redis as load_intent_cache
+    await load_intent_cache()
     yield
     from tracing import flush as flush_tracing
     await flush_tracing()
     await close_client()
     await close_db_pool()
+    from redis_client import close_redis
+    await close_redis()
 
 
 DEPLOY_ENV = os.getenv("DEPLOY_ENV", "DEVELOPMENT").upper()
