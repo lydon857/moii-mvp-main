@@ -416,6 +416,23 @@ JSON格式二选一:
             logger.warning(f"ReAct 超出最大轮次({max_iter})，用最后工具结果兜底")
             return {"answer": summary, "tool_calls": tool_calls_log, "success": True}
 
+    # 有成功的工具数据时，给 LLM 一次额外机会用已有数据生成回复
+    successful_tools = [tc for tc in tool_calls_log if tc.get("result", {}).get("success")]
+    if successful_tools:
+        logger.info(f"ReAct 超出最大轮次({max_iter})，尝试用 {len(successful_tools)} 个成功结果生成回复")
+        messages.append({
+            "role": "user",
+            "content": "部分工具调用失败，但已有一些成功的结果。请根据已有的数据直接回复用户，不要再调用工具。用 {\"action\": \"final_answer\", \"answer\": \"...\"} 格式回复。",
+        })
+        try:
+            resp = await llm.ainvoke(messages)
+            parsed = json.loads(resp.content)
+            if parsed.get("action") == "final_answer" and parsed.get("answer"):
+                logger.warning(f"ReAct 超出最大轮次({max_iter})，用额外一轮生成回复成功")
+                return {"answer": parsed["answer"], "tool_calls": tool_calls_log, "success": True}
+        except Exception:
+            pass
+
     logger.warning(f"ReAct 超出最大轮次({max_iter})，使用 config 兜底: {intent}")
     return {
         "answer": fallback_message,
