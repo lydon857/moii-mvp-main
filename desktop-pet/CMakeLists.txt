@@ -9,7 +9,8 @@ set(CMAKE_AUTORCC ON)
 find_package(Qt6 6.10.0 REQUIRED COMPONENTS
     Core Gui Widgets Network WebEngineWidgets WebChannel)
 
-qt_add_executable(DesktopPet WIN32 MACOSX_BUNDLE
+qt_add_executable(DesktopPet
+    WIN32 MACOSX_BUNDLE
     src/main.cpp
     src/petwidget.cpp
     src/petwidget.h
