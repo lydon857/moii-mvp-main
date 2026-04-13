@@ -35,10 +35,13 @@ async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
     for r in records:
         segment = r.get("segment", {})
         content = segment.get("content", "")
+        answer = segment.get("answer", "")
         score = r.get("score", 0)
         doc_name = segment.get("document", {}).get("name", "")
-        if content:
-            chunks.append({"content": content, "score": round(score, 3), "source": doc_name})
+        # Q&A 模式：content 是问题，answer 是答案，合并使用
+        full_content = f"{content}\n{answer}" if answer else content
+        if full_content:
+            chunks.append({"content": full_content, "score": round(score, 3), "source": doc_name})
 
     chunks.sort(key=lambda x: x["score"], reverse=True)
     return {"chunks": chunks, "total": len(chunks)}

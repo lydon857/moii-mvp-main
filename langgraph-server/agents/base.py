@@ -116,8 +116,17 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
             args["paper_id"] = context["paper_id"]
         if "client_id" in args and context.get("machine_id"):
             args["client_id"] = context["machine_id"]
-    if tool_name.startswith("food.") and context.get("site_id"):
-        args["site_id"] = context["site_id"]
+    if tool_name.startswith("food."):
+        if context.get("site_id"):
+            args["site_id"] = context["site_id"]
+        else:
+            logger.warning(f"food 工具 {tool_name} 缺少 site_id，客户端应在 inputs 中传入 site_id")
+        # calc_price/create_order: 清理 LLM 瞎猜的身份参数，只保留商品信息
+        if tool_name in ("food.calc_price", "food.create_order"):
+            for k in ("client_id", "area_id", "user_card_md5", "shift_id",
+                       "user_level", "level_id", "from_type", "order_type",
+                       "sale_address", "user_id", "user_name", "operator_name"):
+                args.pop(k, None)
 
 
 # ─────────────────────────────────────────────
@@ -126,8 +135,8 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
 
 # 用户消息 → 分类名映射
 _CATEGORY_KEYWORDS = {
-    "饮料": ["饮料", "喝的", "喝", "可乐", "茶", "水"],
-    "饮品": ["饮品", "奶茶", "咖啡"],
+    "饮料": ["饮料", "喝的", "喝", "可乐", "雪碧", "芬达", "茶", "水"],
+    "饮品": ["饮品", "奶茶", "咖啡", "果汁", "牛奶"],
     "零食": ["零食", "吃的", "吃", "小吃", "薯片", "辣条"],
     "面包": ["面包"],
     "商品套餐": ["套餐"],
@@ -291,7 +300,12 @@ async def _prefetch_context(
         if result["success"]:
             chunks = result["data"].get("chunks", [])
             if chunks:
-                content = "\n".join(f"- {c['content']}" for c in chunks[:3])
+                parts = []
+                for c in chunks[:3]:
+                    src = c.get("source", "")
+                    text = c["content"]
+                    parts.append(f"[来源: {src}]\n{text}" if src else text)
+                content = "\n\n".join(parts)
                 logger.info(f"RAG 预取命中: {rag_tool} ({len(chunks)} chunks)")
                 return {"tool": rag_tool, "content": content, "result": result}
 
@@ -316,13 +330,14 @@ async def _single_shot(
 
     compact_prompt = f"""{system_prompt}
 
-参考资料（必须使用，不要编造不同的数字或价格）:
+以下是本店知识库提供的权威资料，所有数据以此为准:
 {rag_content}
 
 规则:
-- 参考资料里有数字/价格的，必须原样使用，不能编造
-- 用"你"不用"您"，口语化，简洁
-- 不超过3句话"""
+- 回答只能基于上面的资料，其中的型号、数字、配置、价格等必须原样引用
+- 你的训练数据可能有不同的数值，忽略它们，只用上面资料里的
+- 如果资料中没有相关信息，就说"这个我不太确定，你可以问前台"
+- 用"你"不用"您"，口语化，简洁，不超过3句话"""
 
     ctx_str = ""
     if context:
@@ -457,6 +472,9 @@ JSON格式三选一:
     if context:
         ctx_items = {k: v for k, v in context.items() if v and not k.startswith("_")}
         ctx_str = "\n".join(f"- {k}: {v}" for k, v in ctx_items.items())
+        # 提醒 LLM：machine_id ≠ site_id
+        if context.get("machine_id") and not context.get("site_id"):
+            ctx_str += "\n- 注意: machine_id 是机器号，不是 site_id（门店ID）。site_id 需从上下文获取，不要用 machine_id 替代。"
         if ctx_str:
             messages.append({"role": "user", "content": f"[上下文信息]\n{ctx_str}"})
 

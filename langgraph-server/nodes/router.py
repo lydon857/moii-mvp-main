@@ -76,6 +76,7 @@ _SEED_KEYWORDS: list[tuple[str, list[str]]] = [
         "会员", "包间", "打印", "抽烟", "规则", "包夜", "通宵",
         "收费", "多少钱一小时", "价格", "学生", "身份证",
         "停车", "厕所", "洗手间", "锁屏", "存包",
+        "退款", "退钱", "怎么退", "退费", "能退吗",
     ]),
 ]
 
@@ -221,11 +222,22 @@ async def _router_impl(state: AgentState) -> dict:
         multi_connectors = [
             "再", "还有", "另外", "顺便", "然后", "同时",
             "对了", "还要", "还想", "以及", "并且",
-            "...的话", "如果", "够的话",
+            "的话", "如果", "够的话",
         ]
         has_connector = any(c in q for c in multi_connectors)
-        if has_connector and len(q) > 15:
-            pass  # 落入阶段2 LLM 分类
+        if has_connector:
+            # 检查是否包含属于不同意图的关键词
+            other_intents = {
+                i for i, kws in _SEED_KEYWORDS
+                if i != cached_intent and any(kw in q for kw in kws)
+            }
+            if other_intents:
+                # 确认有两个以上不同意图的关键词 → multi
+                return {"intent": "multi", "confidence": 0.85}
+            if len(q) > 15:
+                pass  # 单意图但较长，落入 LLM 确认
+            else:
+                return {"intent": cached_intent, "confidence": 0.95}
         else:
             return {
                 "intent": cached_intent,
