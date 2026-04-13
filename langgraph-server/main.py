@@ -41,8 +41,11 @@ async def lifespan(app: FastAPI):
     # 后台定时刷新商品缓存（每 5 分钟）
     import asyncio
     refresh_task = asyncio.create_task(_periodic_food_refresh())
+    # 后台定时生成用户画像（每 10 分钟）
+    profile_task = asyncio.create_task(_periodic_profile_generation())
     yield
     refresh_task.cancel()
+    profile_task.cancel()
     from tracing import flush as flush_tracing
     await flush_tracing()
     await close_client()
@@ -92,6 +95,26 @@ async def _periodic_food_refresh():
             await _warm_food_cache()
         except Exception:
             _log.warning("定时刷新失败，下次重试", exc_info=True)
+
+
+PROFILE_GEN_INTERVAL = int(os.getenv("PROFILE_GEN_INTERVAL_SEC", "600"))  # 默认 10 分钟
+
+
+async def _periodic_profile_generation():
+    """后台定时生成/更新用户画像"""
+    import asyncio
+    _log = logging.getLogger("profile_gen")
+    # 首次延迟 2 分钟，等服务完全就绪
+    await asyncio.sleep(120)
+    while True:
+        try:
+            from profile_generator import generate_profiles_batch
+            count = await generate_profiles_batch()
+            if count:
+                _log.info("定时画像生成: %d 个用户", count)
+        except Exception:
+            _log.warning("定时画像生成失败", exc_info=True)
+        await asyncio.sleep(PROFILE_GEN_INTERVAL)
 
 
 DEPLOY_ENV = os.getenv("DEPLOY_ENV", "DEVELOPMENT").upper()
@@ -251,7 +274,7 @@ async def agent_chat(req: AgentChatRequest, request: Request):
 @app.post("/v1/session/{session_id}/learn")
 async def session_learn(session_id: int, paper_id: str = ""):
     """
-    会话结束时触发画像学习。
+    会话结束时触发画像学习（旧接口，兼容保留）。
     从对话历史中提取用户偏好，增量更新 user_profiles。
     """
     if not paper_id:
@@ -261,6 +284,34 @@ async def session_learn(session_id: int, paper_id: str = ""):
         return result
     except Exception as e:
         logging.exception("session_learn failed")
+        return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
+
+
+class FlushRequest(BaseModel):
+    user_id: str = ""
+    paper_id: str = ""
+    session_id: int | None = None
+
+
+@app.post("/v1/session/{conversation_id}/flush")
+async def session_flush(conversation_id: str, req: FlushRequest):
+    """
+    触发记忆提炼：从会话消息中提取事实写入 memory_facts。
+    替代旧的 /learn 接口，使用新的 memory_writer。
+    """
+    user_id = req.user_id or req.paper_id
+    if not user_id:
+        return JSONResponse({"error": "user_id 或 paper_id 必填"}, status_code=400)
+    try:
+        from memory_writer import extract_and_save_facts
+        result = await extract_and_save_facts(
+            conversation_id, user_id,
+            trigger="manual_flush",
+            session_id=req.session_id,
+        )
+        return result
+    except Exception:
+        logging.exception("session_flush failed")
         return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
 
 

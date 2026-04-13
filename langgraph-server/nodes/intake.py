@@ -98,13 +98,28 @@ async def intake_node(state: AgentState) -> dict:
             updates["user_id"] = paper_id
             if init_data.get("user_name"):
                 updates["user_name"] = init_data["user_name"]
+            # 从 memory_facts 补充画像（user.init 可能没有新记忆数据）
+            mem_result = await execute_tool("memory.get", {"user_id": paper_id})
+            if mem_result["success"]:
+                mem_data = mem_result["data"]
+                mem_text = mem_data.get("profile") or ""
+                if not mem_text and mem_data.get("facts"):
+                    mem_text = _facts_to_summary(mem_data["facts"])
+                if mem_text:
+                    old = updates.get("user_memory", "")
+                    updates["user_memory"] = f"{old}；{mem_text}" if old else mem_text
     elif paper_id and not state.get("user_memory"):
-        # 有 paper_id 有 session_id 但没 user_memory → 加载画像
+        # 有 paper_id 有 session_id 但没 user_memory → 从 memory_facts/profiles 加载
         result = await execute_tool("memory.get", {"user_id": paper_id})
         if result["success"]:
-            summary = result["data"].get("summary", "")
-            if summary:
-                updates["user_memory"] = summary
+            data = result["data"]
+            # 优先用 LLM 生成的画像文本
+            profile_text = data.get("profile") or ""
+            if not profile_text and data.get("facts"):
+                # 画像还没生成，从 facts 临时拼接
+                profile_text = _facts_to_summary(data["facts"])
+            if profile_text:
+                updates["user_memory"] = profile_text
 
     # ── 标记身份状态，供 dispatcher 决策 ──
     final_card = updates.get("paper_id", state.get("paper_id", ""))
@@ -117,3 +132,30 @@ async def intake_node(state: AgentState) -> dict:
         updates["auth_level"] = "anonymous"         # 匿名：客户端未传 machine_id
 
     return updates
+
+
+def _facts_to_summary(facts: dict[str, list]) -> str:
+    """从 facts 结构临时拼接画像摘要（画像生成前的兜底）"""
+    parts = []
+    for cat, items in facts.items():
+        for item in items:
+            key, val = item.get("key", ""), item.get("value", "")
+            if not val:
+                continue
+            if isinstance(val, list):
+                val = "、".join(str(v) for v in val)
+            if key == "played_games":
+                parts.append(f"常玩: {val}")
+            elif key == "favorite_drinks":
+                parts.append(f"爱喝: {val}")
+            elif key == "favorite_snacks":
+                parts.append(f"爱吃: {val}")
+            elif key == "preferred_time":
+                parts.append(f"偏好时段: {val}")
+            elif key == "preferred_seat":
+                parts.append(f"常坐: {val}")
+            elif key == "last_order":
+                parts.append(f"上次点单: {val}")
+            elif key == "membership_tier":
+                parts.append(f"会员: {val}")
+    return "；".join(parts) if parts else ""

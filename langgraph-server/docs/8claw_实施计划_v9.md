@@ -495,6 +495,67 @@ async def upsert_fact(user_id, category, key, value, source, scope="syncable"):
 
 ---
 
+## 阶段五：语音交互 — STT / TTS（规划中）
+
+> **目标：** 支持语音输入输出，提升网吧场景交互体验（用户打游戏时不方便打字）
+> **原则：** langgraph-server 只处理文本，语音处理在端侧或独立服务完成
+
+### 架构决策：前端 STT + 前端 TTS
+
+```
+用户语音 → [端侧 STT] → 文本 → /v1/chat-messages → Agent 编排 → 文本 → [端侧 TTS] → 语音播报
+```
+
+**不在 langgraph-server 内集成语音模块**，理由：
+1. 职责单一 — langgraph-server 专注意图编排，不碰音频流
+2. 各端灵活 — QT 桌宠、网页、机器人各端可选最适合自己的方案
+3. 延迟可控 — 端侧 STT 可流式（边说边转），不等音频上传
+4. 成本低 — 浏览器 Web Speech API 免费，端侧 Whisper 无云端开销
+
+### STT 方案（语音转文字）
+
+| 端 | 推荐方案 | 备选 | 说明 |
+|----|---------|------|------|
+| QT 桌宠 | 系统语音识别 / Sherpa-ONNX | 讯飞 SDK | 本地离线，无网络延迟 |
+| 网页前端 | Web Speech API | 阿里云/讯飞 WebSocket | 浏览器原生，零成本 |
+| QQ 机器人 | 腾讯云 ASR / 讯飞 | — | QQ 语音消息需服务端转码 |
+| 硬件终端（迎宾屏/音箱） | 独立 STT 微服务 | — | 无端侧算力时走服务端 Whisper |
+
+### TTS 方案（文字转语音）
+
+| 端 | 推荐方案 | 备选 | 说明 |
+|----|---------|------|------|
+| QT 桌宠 | Edge-TTS / pyttsx3 | 讯飞离线 TTS | Edge-TTS 免费、音质好、支持多角色 |
+| 网页前端 | Web Speech Synthesis API | 阿里云 TTS | 浏览器原生 |
+| QQ 机器人 | 语音消息发送（silk 格式） | — | 需 TTS 生成后转格式 |
+
+### 服务端兜底：独立 STT/TTS 代理（按需部署）
+
+仅当端侧无法处理时（如硬件终端），部署独立微服务：
+
+```
+POST /v1/audio/transcribe  — 音频 → 文本（Whisper / 讯飞）
+POST /v1/audio/synthesize  — 文本 → 音频（Edge-TTS / VITS）
+```
+
+与 langgraph-server 完全解耦，可选部署。
+
+### 语音角色设定
+
+小八的语音人设：
+- 音色：年轻活泼，偏中性
+- 语速：偏快（网吧场景节奏快）
+- Edge-TTS 推荐 voice：`zh-CN-XiaoyiNeural`（女声活泼）或 `zh-CN-YunxiNeural`（男声年轻）
+- 可按商家偏好配置，存 care_rules 或 site 配置
+
+### 实施依赖
+
+1. QT 桌宠集成 STT/TTS（何建峰）
+2. 网页前端集成 Web Speech API（前端开发）
+3. [可选] 独立 STT/TTS 微服务（当有硬件终端需求时）
+
+---
+
 ## 风险和注意事项
 
 | 风险 | 影响 | 缓解措施 |

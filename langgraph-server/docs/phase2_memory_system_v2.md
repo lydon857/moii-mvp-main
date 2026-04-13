@@ -1001,6 +1001,90 @@ async def cleanup_old_messages():
 - [ ] docker-compose.yaml：移除 mock-api-memory
 - [ ] 端到端验证：多次 session 后 facts 正确累积 + 画像自动生成 + Redis 缓存生效
 - [ ] [后续优化] LLM 辅助提取实现
+- [ ] [后续优化] 商家客情规则引擎（见下方 §2.8）
+
+---
+
+## 2.8 商家客情规则引擎（规划中，待需求明确后实施）
+
+> **目标：** 商家可配置客情关怀规则，用户上机时 Agent 主动推送个性化服务信息。
+> **依赖：** 记忆系统 MVP（已完成）+ 商家后台管理界面（待开发）
+
+### 数据模型
+
+```sql
+CREATE TABLE care_rules (
+    id          SERIAL PRIMARY KEY,
+    site_id     VARCHAR(64) NOT NULL,          -- 适用门店
+    name        VARCHAR(128) NOT NULL,         -- 规则名称（如"VIP热毛巾"）
+    conditions  JSONB NOT NULL,                -- 触发条件（AND 逻辑）
+    action_type VARCHAR(32) NOT NULL,          -- greeting_addon / proactive_message / service_reminder
+    content     TEXT NOT NULL,                 -- 消息模板（支持 {user_name} 等变量）
+    priority    INT NOT NULL DEFAULT 0,        -- 优先级（高优先级先匹配）
+    active_hours VARCHAR(32),                  -- 生效时段（如 "18:00-06:00"，NULL=全天）
+    enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+```
+
+### conditions 示例
+
+```json
+// VIP 上机送热毛巾
+{"membership_tier": {"in": ["黄金会员", "钻石会员"]}}
+
+// 老顾客零食折扣
+{"visit_count": {"gte": 20}}
+
+// 通宵套餐推荐（仅晚间生效）
+{"preferred_time": {"eq": "overnight"}}
+
+// 新会员首充优惠
+{"visit_count": {"lte": 2}, "membership_tier": {"eq": "普通会员"}}
+
+// 生日关怀（需 user_profiles 增加 birthday 字段）
+{"is_birthday": true}
+```
+
+### 触发时机
+
+| 时机 | 入口 | 说明 |
+|------|------|------|
+| 首次上机 greeting | dispatcher → greeting 路径 | 匹配 care_rules，拼接到问候语后面 |
+| 主动消息推送 | session_manager → proactive_push | 上机 N 分钟后未对话，主动推送关怀 |
+| 时段触发 | 定时任务 | 如通宵用户凌晨 2 点推送"要不要来份夜宵？" |
+
+### 匹配逻辑（伪代码）
+
+```python
+async def match_care_rules(user_id: str, site_id: str) -> list[dict]:
+    """从 memory_facts 读用户属性，匹配 care_rules"""
+    facts = await get_user_facts(user_id)  # {key: value} 扁平化
+    rules = await get_active_rules(site_id)
+    matched = []
+    for rule in rules:
+        if _evaluate_conditions(rule["conditions"], facts):
+            matched.append(rule)
+    return sorted(matched, key=lambda r: -r["priority"])[:3]  # 最多 3 条
+```
+
+### 商家配置场景举例
+
+| 规则名 | 条件 | 动作 | 内容模板 |
+|--------|------|------|---------|
+| VIP热毛巾 | 黄金/钻石会员 | greeting_addon | "VIP专属：本次上机赠送热毛巾，需要跟我说~" |
+| 老顾客折扣 | visit_count ≥ 20 | greeting_addon | "老顾客福利：今天零食 8 折~" |
+| 通宵套餐 | preferred_time=overnight | proactive_message | "通宵套餐已备好：饮料+泡面+毛巾 只要 25 元~" |
+| 新会员首充 | visit_count ≤ 2 + 普通会员 | greeting_addon | "新会员首充满100送20，要了解一下吗？" |
+| 生日关怀 | 生日当天 | greeting_addon | "生日快乐！今天上机时长买一送一~" |
+| 夜宵提醒 | 上机超 4 小时 | service_reminder | "上了好几个小时了，要不要来份夜宵补充能量？" |
+
+### 实施依赖
+
+1. **商家后台**：提供 care_rules 的 CRUD 界面（陈雪松负责）
+2. **记忆系统**：membership_tier / visit_count 等 facts 已就位（已完成）
+3. **主动推送能力**：需要 session_manager 支持向活跃 session 推送消息（待开发）
 
 ---
 

@@ -18,6 +18,26 @@ from llm import get_llm
 from state import AgentState, get_last_user_message
 from skill_loader import run_skill_agent, list_skills, load_system_responses
 
+def _personalized_greeting(base: str, user_memory: str) -> str:
+    """根据记忆给 greeting 加一句个性化内容"""
+    hints = []
+    if "可乐" in user_memory:
+        hints.append("老样子来瓶可乐？")
+    elif "雪碧" in user_memory:
+        hints.append("来瓶雪碧？")
+    elif "红牛" in user_memory:
+        hints.append("来罐红牛？")
+    if "CS2" in user_memory:
+        hints.append("今天继续CS2？")
+    elif "LOL" in user_memory or "英雄联盟" in user_memory:
+        hints.append("今天来打LOL？")
+    if "overnight" in user_memory or "通宵" in user_memory:
+        hints.append("又来通宵啊~")
+    if hints:
+        return base + " " + random.choice(hints)
+    return base
+
+
 def _build_decompose_system() -> str:
     """动态构建多意图分解 prompt，可用意图列表从 list_skills() 生成。"""
     available = ", ".join(list_skills())
@@ -106,8 +126,12 @@ async def dispatcher_node(state: AgentState) -> dict:
         }}]
     elif intent == "greeting":
         user_name = state.get("user_name", "")
+        user_memory = state.get("user_memory", "")
         if user_name:
             answer = r.get("greeting_named", "{user_name}来了~有什么需要帮的？").format(user_name=user_name)
+            # 老用户个性化问候
+            if user_memory:
+                answer = _personalized_greeting(answer, user_memory)
         else:
             greetings = r.get("greeting", ["你好~有什么需要帮的？"])
             answer = random.choice(greetings)
