@@ -42,6 +42,7 @@ import hashlib
 import re
 
 _response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
+_inflight_locks: dict[str, asyncio.Event] = {}  # key → event (并发去重)
 RESPONSE_CACHE_TTL = 300  # 5 分钟
 
 # 不缓存的关键词（涉及下单、支付等状态变更操作）
@@ -69,6 +70,18 @@ def _get_response_cache(key: str) -> dict | None:
             return result
         del _response_cache[key]
     return None
+
+
+async def _wait_inflight(key: str, timeout: float = 60) -> dict | None:
+    """等待同 key 的在途请求完成，返回缓存结果或 None（超时）"""
+    event = _inflight_locks.get(key)
+    if not event:
+        return None
+    try:
+        await asyncio.wait_for(event.wait(), timeout=timeout)
+    except asyncio.TimeoutError:
+        return None
+    return _get_response_cache(key)
 
 
 def _set_response_cache(key: str, result: dict):
@@ -229,7 +242,6 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                         if categories and tool_name == "food.categories":
                             matched_cats = _match_categories(clean_msg, categories)
                             if matched_cats:
-                                import asyncio
                                 list_tasks = [
                                     execute_tool("food.list", {"site_id": ctx.get("site_id", ""), "category_id": cid})
                                     for cid in matched_cats
@@ -413,7 +425,7 @@ async def run_react_agent(
     max_iter = cfg.get("max_iterations", MAX_ITERATIONS_DEFAULT)
     fallback_message = cfg.get("fallback_message", "稍等一下，有点忙，你也可以去前台问~")
 
-    # ── 响应级缓存 ──
+    # ── 响应级缓存 + 并发去重 ──
     resp_cache_key = _response_cache_key(intent, user_message, context)
     if resp_cache_key:
         cached = _get_response_cache(resp_cache_key)
@@ -421,10 +433,31 @@ async def run_react_agent(
             logger.info(f"响应缓存命中: intent={intent}")
             set_path_type("response_cache")
             return cached
+        # 并发去重：如果有相同请求正在处理，等它完成后直接用缓存
+        if resp_cache_key in _inflight_locks:
+            logger.info(f"并发去重: 等待同 key 在途请求完成 intent={intent}")
+            dedup_result = await _wait_inflight(resp_cache_key)
+            if dedup_result:
+                set_path_type("response_cache")
+                return dedup_result
+        # 标记当前请求为在途
+        _inflight_locks[resp_cache_key] = asyncio.Event()
 
     def _cache_and_return(result: dict) -> dict:
         if resp_cache_key and result.get("success"):
-            _set_response_cache(resp_cache_key, result)
+            # billing 不在线结果不缓存（临时状态，缓存会导致恢复后仍返回旧结果）
+            tool_calls = result.get("tool_calls", [])
+            has_offline = any(
+                tc.get("tool", "").startswith("billing.") and
+                tc.get("result", {}).get("data", {}).get("online") is False
+                for tc in tool_calls
+            )
+            if not has_offline:
+                _set_response_cache(resp_cache_key, result)
+        # 通知等待的并发请求
+        if resp_cache_key and resp_cache_key in _inflight_locks:
+            _inflight_locks[resp_cache_key].set()
+            _inflight_locks.pop(resp_cache_key, None)
         return result
 
     # ── 快速路径 ──
@@ -436,16 +469,26 @@ async def run_react_agent(
         elif fast_result.get("_inject"):
             inject_list = [{"tool": fast_result["tool"], "args": fast_result["args"], "result": fast_result["result"]}]
         else:
-            return fast_result
+            return _cache_and_return(fast_result)
 
     # ── 预取路径 ──
     prefetch_data = await _prefetch_context(user_message, available_tools, context, intent)
 
-    # ── 单次推理模式 ──
+    # ── 本地参考答案直接返回（不经 LLM 改写，避免篡改数据）──
+    if prefetch_data and prefetch_data.get("tool") == "local_knowledge":
+        logger.info("本地参考答案直出")
+        set_path_type("instant_answer")
+        return _cache_and_return({
+            "answer": prefetch_data["content"],
+            "tool_calls": [{"tool": "local_knowledge", "args": {}, "result": prefetch_data["result"]}],
+            "success": True,
+        })
+
+    # ── 单次推理模式（RAG 内容需 LLM 生成回复）──
     if prefetch_data:
         single_result = await _single_shot(system_prompt, user_message, context, prefetch_data)
         if single_result:
-            return single_result
+            return _cache_and_return(single_result)
 
     # ── 正常 ReAct 路径 ──
     llm = await get_llm(temperature=0.2, json_mode=True)
@@ -598,7 +641,6 @@ JSON格式三选一:
                     valid_calls.append((tn, ta))
 
             if valid_calls:
-                import asyncio
                 results = await asyncio.gather(
                     *(execute_tool(tn, ta) for tn, ta in valid_calls)
                 )
@@ -650,6 +692,10 @@ JSON格式三选一:
             pass
 
     logger.warning(f"ReAct 超出最大轮次({max_iter})，使用 config 兜底: {intent}")
+    # 兜底也需要释放 inflight 锁（不缓存失败结果）
+    if resp_cache_key and resp_cache_key in _inflight_locks:
+        _inflight_locks[resp_cache_key].set()
+        _inflight_locks.pop(resp_cache_key, None)
     return {
         "answer": fallback_message,
         "tool_calls": tool_calls_log,

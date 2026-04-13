@@ -81,7 +81,12 @@ def guardrail_check(
 
     if hard_block:
         return None
-    return llm_output
+    return _strip_html(llm_output)
+
+
+def _strip_html(text: str) -> str:
+    """移除 HTML 标签残留（如 <strong>、</strong>、漏闭合的 strong> 等）"""
+    return re.sub(r'</?[a-zA-Z][^>]*>|(?<!\w)[a-zA-Z]+>', '', text)
 
 
 def sanitize_core_answer(core_answer: str) -> str:
@@ -93,4 +98,6 @@ def sanitize_core_answer(core_answer: str) -> str:
     # 去掉浮点格式
     result = re.sub(r'(\d+)\.0+元', r'\1元', core_answer)
     result = re.sub(r'(\d+)\.0+块', r'\1块', result)
+    # 清理 HTML 标签残留
+    result = _strip_html(result)
     return result

@@ -210,6 +210,15 @@ async def _router_impl(state: AgentState) -> dict:
     )
     has_correction = (_has_strong or _has_bushi_combo) and len(q) > 6
 
+    # ── 阶段0d: 交叉意图纠正（"通宵多少钱"应走 faq 不是 billing）──
+    _CROSS_INTENT_RULES = [
+        # (faq 关键词, billing 关键词) → 走 faq
+        (["通宵", "包夜", "包宿", "一小时"], ["多少钱", "价格", "收费"]),
+    ]
+    for faq_kws, billing_kws in _CROSS_INTENT_RULES:
+        if any(kw in q for kw in faq_kws) and any(kw in q for kw in billing_kws):
+            return {"intent": "faq", "confidence": 0.95}
+
     # ── 阶段1: 动态关键词缓存查找（纠正语气时跳过）──
     await _ensure_seed_loaded()
 

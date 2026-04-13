@@ -83,9 +83,12 @@ def _enhance_billing(tool_results: list, profile: dict, hour: int) -> tuple[dict
     for tc in tool_results:
         data = tc.get("result", {}).get("data", {})
         if tc.get("tool") == "billing.balance" and data:
+            online = data.get("online", True)
+            # 不在线 → 跳过增强，core_answer 已包含"不在线"提示
+            if not online:
+                break
             balance = data.get("total_balance") or data.get("fee_balance", 0)
             area = data.get("area_name", "电竞区")
-            online = data.get("online", True)
 
             # 区域时价映射
             area_prices = {"普通区": 5, "电竞区": 8, "VIP区": 12, "默认": 8}

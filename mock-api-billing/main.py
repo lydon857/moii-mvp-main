@@ -110,7 +110,8 @@ async def query_balance(req: BalanceRequest):
     raw = await call_fee_api("/queryBalance", {"paper_id": req.paper_id})
 
     if raw["code"] != 200 or not raw.get("data") or raw["data"].get("status") != "0":
-        # 不暴露上游原始错误信息给用户
+        logger = logging.getLogger("billing")
+        logger.warning(f"[balance] 8圈异常: paper_id={req.paper_id} code={raw.get('code')} msg={raw.get('msg')} data={raw.get('data')}")
         if raw["code"] == 400:
             return {"summary": "你当前不在线，上机后才能查余额", "paper_id": req.paper_id, "online": False}
         return {"summary": "系统开小差了，去前台问一下吧", "paper_id": req.paper_id, "online": False}

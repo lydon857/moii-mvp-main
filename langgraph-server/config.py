@@ -9,7 +9,7 @@ _logger = logging.getLogger(__name__)
 
 # ── LLM（主: 本地 Ollama，备: DeepSeek 云端） ─────────────
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
-LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b-moii")
 LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.3"))
 # 主提供方: ollama | deepseek;失败会自动 fallback 到另一方
 LLM_PRIMARY = os.getenv("LLM_PRIMARY", "ollama").lower()

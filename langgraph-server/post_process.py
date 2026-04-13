@@ -26,10 +26,11 @@ _RENDER_PROMPT = """你是小八，墨一(MOOI)网吧的搭子。用下面的信
 1. 先回答 core_answer（这是用户问的）
 2. facts 自然融入（比如"还能玩到明早6点"）
 3. suggestion_texts 里的文案照用，不要改变数字和金额
-4. strong 文案可以说得更明确，soft 轻轻带过
+4. 重点推荐的文案说得明确一些，普通建议轻轻带过
 5. 用"你"不用"您"，像朋友聊天
 6. 不超过3句话
-7. 不要说"根据系统""根据画像"这种话"""
+7. 不要说"根据系统""根据画像"这种话
+8. 纯文本回复，不要用任何HTML标签"""
 
 
 async def post_process_pipeline(
@@ -94,11 +95,20 @@ async def post_process_pipeline(
             return "\n".join(parts)
 
         # ── 6. 有 facts 或 non-money 建议 → LLM 润色 ──
+        # 只传与已审批建议相关的 profile 字段，避免 LLM 凭空推荐
+        approved_types = {s.type for s in approved}
+        safe_profile = {k: v for k, v in enhanced.profile.items() if v}
+        if "continue_game" not in approved_types and "overnight_game" not in approved_types:
+            safe_profile.pop("games", None)
+        if "pair_drink" not in approved_types and "suggest_favorite" not in approved_types:
+            safe_profile.pop("drinks", None)
+            safe_profile.pop("foods", None)
+
         llm_input = {
             "core_answer": core_answer,
             "facts": enhanced.facts,
             "suggestion_texts": non_money_texts,
-            "profile": {k: v for k, v in enhanced.profile.items() if v},
+            "profile": safe_profile,
         }
 
         try:
