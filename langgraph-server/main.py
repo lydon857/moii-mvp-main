@@ -36,13 +36,62 @@ async def lifespan(app: FastAPI):
     # 启动时从 Redis 加载意图关键词缓存
     from intent_cache import load_from_redis as load_intent_cache
     await load_intent_cache()
+    # 预热：预取商品分类和列表数据到工具缓存
+    await _warm_food_cache()
+    # 后台定时刷新商品缓存（每 5 分钟）
+    import asyncio
+    refresh_task = asyncio.create_task(_periodic_food_refresh())
     yield
+    refresh_task.cancel()
     from tracing import flush as flush_tracing
     await flush_tracing()
     await close_client()
     await close_db_pool()
     from redis_client import close_redis
     await close_redis()
+
+
+async def _warm_food_cache():
+    """启动预热：预取商品分类和各分类下的商品列表到工具缓存"""
+    import logging
+    _log = logging.getLogger("warm_cache")
+    try:
+        from tools.registry import execute_tool
+        # 1. 预取分类
+        cat_result = await execute_tool("food.categories", {"site_id": "5009992233"})
+        if not cat_result.get("success"):
+            _log.warning("预热: food.categories 失败，跳过商品预取")
+            return
+        categories = cat_result["data"].get("data", [])
+        _log.info("预热: 获取 %d 个分类", len(categories))
+        # 2. 并行预取每个分类的商品
+        import asyncio
+        tasks = []
+        for cat in categories:
+            cat_id = cat.get("id")
+            if cat_id:
+                tasks.append(execute_tool("food.list", {"site_id": "5009992233", "category_id": cat_id}))
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        ok = sum(1 for r in results if isinstance(r, dict) and r.get("success"))
+        _log.info("预热: 预取 %d/%d 个分类商品成功", ok, len(tasks))
+    except Exception:
+        _log.warning("预热失败，不影响服务启动", exc_info=True)
+
+
+FOOD_CACHE_REFRESH_INTERVAL = int(os.getenv("FOOD_CACHE_REFRESH_SEC", "300"))  # 默认 5 分钟
+
+
+async def _periodic_food_refresh():
+    """后台定时刷新商品分类和商品列表缓存"""
+    import asyncio
+    _log = logging.getLogger("warm_cache")
+    while True:
+        await asyncio.sleep(FOOD_CACHE_REFRESH_INTERVAL)
+        _log.info("定时刷新: 开始重新预取商品数据")
+        try:
+            await _warm_food_cache()
+        except Exception:
+            _log.warning("定时刷新失败，下次重试", exc_info=True)
 
 
 DEPLOY_ENV = os.getenv("DEPLOY_ENV", "DEVELOPMENT").upper()

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -19,7 +20,65 @@ from cost_tracker import set_path_type, set_intent, track_llm_call
 
 logger = logging.getLogger(__name__)
 
+# ── 流式输出上下文（通过 contextvars 传递 stream queue）──
+from contextvars import ContextVar
+_stream_queue_var: ContextVar[asyncio.Queue | None] = ContextVar("_stream_queue", default=None)
+
+
+def set_stream_queue(q: asyncio.Queue | None):
+    _stream_queue_var.set(q)
+
+
+def get_stream_queue() -> asyncio.Queue | None:
+    return _stream_queue_var.get()
+
 MAX_ITERATIONS_DEFAULT = 3
+
+# ─────────────────────────────────────────────
+# 响应级缓存（完整 agent 回复缓存）
+# ─────────────────────────────────────────────
+
+import hashlib
+import re
+
+_response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
+RESPONSE_CACHE_TTL = 300  # 5 分钟
+
+# 不缓存的关键词（涉及下单、支付等状态变更操作）
+_NO_CACHE_KEYWORDS = ["下单", "点单", "支付", "买", "购买", "取消", "退款", "报障", "充值"]
+
+
+def _response_cache_key(intent: str, query: str, context: dict | None) -> str | None:
+    """生成响应缓存 key。含状态变更关键词的查询不缓存，返回 None。"""
+    q = query.strip().lower()
+    if any(kw in q for kw in _NO_CACHE_KEYWORDS):
+        return None
+    # 归一化：去除标点空格
+    normalized = re.sub(r"[^\u4e00-\u9fff\w]", "", q)
+    ctx_key = ""
+    if context:
+        ctx_key = f"{context.get('site_id', '')}:{context.get('paper_id', '')}"
+    raw = f"{intent}:{normalized}:{ctx_key}"
+    return hashlib.md5(raw.encode()).hexdigest()
+
+
+def _get_response_cache(key: str) -> dict | None:
+    if key in _response_cache:
+        expire, result = _response_cache[key]
+        if time.monotonic() < expire:
+            return result
+        del _response_cache[key]
+    return None
+
+
+def _set_response_cache(key: str, result: dict):
+    # 限制缓存大小
+    if len(_response_cache) > 200:
+        now = time.monotonic()
+        expired = [k for k, (exp, _) in _response_cache.items() if now >= exp]
+        for k in expired:
+            del _response_cache[k]
+    _response_cache[key] = (time.monotonic() + RESPONSE_CACHE_TTL, result)
 
 
 # ─────────────────────────────────────────────
@@ -64,6 +123,35 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
 # ─────────────────────────────────────────────
 # 快速路径
 # ─────────────────────────────────────────────
+
+# 用户消息 → 分类名映射
+_CATEGORY_KEYWORDS = {
+    "饮料": ["饮料", "喝的", "喝", "可乐", "茶", "水"],
+    "饮品": ["饮品", "奶茶", "咖啡"],
+    "零食": ["零食", "吃的", "吃", "小吃", "薯片", "辣条"],
+    "面包": ["面包"],
+    "商品套餐": ["套餐"],
+}
+
+
+def _match_categories(msg: str, categories: list[dict]) -> list[int]:
+    """根据用户消息匹配分类 ID 列表"""
+    cat_name_to_id = {c["name"]: c["id"] for c in categories if c.get("name") and c.get("id")}
+    matched_ids = []
+
+    # 精确匹配
+    for cat_name, keywords in _CATEGORY_KEYWORDS.items():
+        if any(kw in msg for kw in keywords):
+            if cat_name in cat_name_to_id:
+                matched_ids.append(cat_name_to_id[cat_name])
+
+    # "菜单"/"所有商品"/"饿了"/"渴了" → 取所有实体商品分类（type=1 的）
+    broad_kw = ["菜单", "所有商品", "全部", "饿了", "渴了", "有什么吃", "有什么喝"]
+    if not matched_ids and any(kw in msg for kw in broad_kw):
+        # type=1 表示实体商品分类（非活动分类）
+        matched_ids = [c["id"] for c in categories if c.get("type") == 1]
+
+    return matched_ids
 
 async def _try_fast_path(user_message: str, context: dict | None, intent: str) -> dict | None:
     """
@@ -124,14 +212,28 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                         }
 
                     elif result_type == "inject":
-                        # 注入型：不直接返回，把工具结果注入 ReAct 上下文，省一轮 LLM
+                        # 注入型：预取 categories 后自动匹配分类并预取 food.list
                         logger.info(f"快速路径预注入: {tool_name}")
-                        return {
-                            "_inject": True,
-                            "tool": tool_name,
-                            "args": args,
-                            "result": result,
-                        }
+                        inject_items = [{"tool": tool_name, "args": args, "result": result}]
+                        # 尝试追加预取：根据用户消息匹配分类，预取 food.list
+                        categories = data.get("data", [])
+                        if categories and tool_name == "food.categories":
+                            matched_cats = _match_categories(clean_msg, categories)
+                            if matched_cats:
+                                import asyncio
+                                list_tasks = [
+                                    execute_tool("food.list", {"site_id": ctx.get("site_id", ""), "category_id": cid})
+                                    for cid in matched_cats
+                                ]
+                                list_results = await asyncio.gather(*list_tasks)
+                                for cid, lr in zip(matched_cats, list_results):
+                                    inject_items.append({
+                                        "tool": "food.list",
+                                        "args": {"site_id": ctx.get("site_id", ""), "category_id": cid},
+                                        "result": lr,
+                                    })
+                                logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
+                        return {"_inject_list": inject_items}
 
                     else:
                         # "summary"（默认）：adapter 已生成 summary 字段
@@ -271,6 +373,7 @@ async def run_react_agent(
     context: dict | None = None,
     intent: str = "",
     history: list[tuple[str, str]] | None = None,
+    stream_queue: "asyncio.Queue | None" = None,
 ) -> dict:
     """
     通用 ReAct Agent 执行器。
@@ -295,13 +398,28 @@ async def run_react_agent(
     max_iter = cfg.get("max_iterations", MAX_ITERATIONS_DEFAULT)
     fallback_message = cfg.get("fallback_message", "稍等一下，有点忙，你也可以去前台问~")
 
+    # ── 响应级缓存 ──
+    resp_cache_key = _response_cache_key(intent, user_message, context)
+    if resp_cache_key:
+        cached = _get_response_cache(resp_cache_key)
+        if cached:
+            logger.info(f"响应缓存命中: intent={intent}")
+            set_path_type("response_cache")
+            return cached
+
+    def _cache_and_return(result: dict) -> dict:
+        if resp_cache_key and result.get("success"):
+            _set_response_cache(resp_cache_key, result)
+        return result
+
     # ── 快速路径 ──
-    inject_data = None
+    inject_list = None
     fast_result = await _try_fast_path(user_message, context, intent)
     if fast_result:
-        if fast_result.get("_inject"):
-            # 注入型快速路径：不直接返回，数据注入 ReAct 上下文
-            inject_data = fast_result
+        if fast_result.get("_inject_list"):
+            inject_list = fast_result["_inject_list"]
+        elif fast_result.get("_inject"):
+            inject_list = [{"tool": fast_result["tool"], "args": fast_result["args"], "result": fast_result["result"]}]
         else:
             return fast_result
 
@@ -351,20 +469,21 @@ JSON格式三选一:
     tool_calls_log = []
 
     # 快速路径注入：把已执行的工具结果直接注入上下文，省一轮 LLM
-    if inject_data:
-        inj_tool = inject_data["tool"]
-        inj_args = inject_data["args"]
-        inj_result = inject_data["result"]
-        fake_call = json.dumps(
-            {"thought": f"已预取 {inj_tool} 结果", "action": "tool_call", "tool": inj_tool, "args": inj_args},
-            ensure_ascii=False,
-        )
-        messages.append({"role": "assistant", "content": fake_call})
-        result_str = json.dumps(inj_result, ensure_ascii=False, default=str)
-        if len(result_str) > 1500:
-            result_str = result_str[:1500] + "..."
-        messages.append({"role": "user", "content": f"[工具 {inj_tool} 返回]\n{result_str}"})
-        tool_calls_log.append({"tool": inj_tool, "args": inj_args, "result": inj_result})
+    if inject_list:
+        for inj in inject_list:
+            inj_tool = inj["tool"]
+            inj_args = inj["args"]
+            inj_result = inj["result"]
+            fake_call = json.dumps(
+                {"thought": f"已预取 {inj_tool} 结果", "action": "tool_call", "tool": inj_tool, "args": inj_args},
+                ensure_ascii=False,
+            )
+            messages.append({"role": "assistant", "content": fake_call})
+            result_str = json.dumps(inj_result, ensure_ascii=False, default=str)
+            if len(result_str) > 1500:
+                result_str = result_str[:1500] + "..."
+            messages.append({"role": "user", "content": f"[工具 {inj_tool} 返回]\n{result_str}"})
+            tool_calls_log.append({"tool": inj_tool, "args": inj_args, "result": inj_result})
 
     # 有预取 RAG 结果，注入后直接走 final_answer 轮
     if prefetch_data:
@@ -382,7 +501,12 @@ JSON格式三选一:
             "result": prefetch_data["result"],
         })
 
-    set_path_type("react" if not prefetch_data else "react_prefetch")
+    if inject_list:
+        set_path_type("react_inject")
+    elif prefetch_data:
+        set_path_type("react_prefetch")
+    else:
+        set_path_type("react")
     for i in range(max_iter):
         t0 = time.monotonic()
         resp = await llm.ainvoke(messages)
@@ -401,17 +525,23 @@ JSON格式三选一:
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError:
-            return {"answer": raw, "tool_calls": tool_calls_log, "success": True}
+            return _cache_and_return({"answer": raw, "tool_calls": tool_calls_log, "success": True})
 
         action = parsed.get("action", "final_answer")
         thought = parsed.get("thought", "")
 
         if action == "final_answer":
-            return {
-                "answer": parsed.get("answer", thought),
+            answer = parsed.get("answer", thought)
+            sq = stream_queue or get_stream_queue()
+            if sq and answer:
+                for char in answer:
+                    await sq.put(char)
+                await sq.put(None)  # sentinel
+            return _cache_and_return({
+                "answer": answer,
                 "tool_calls": tool_calls_log,
                 "success": True,
-            }
+            })
 
         elif action == "tool_call":
             tool_name = parsed.get("tool", "")
@@ -467,11 +597,11 @@ JSON格式三选一:
                     "content": "\n\n".join(combined_results),
                 })
         else:
-            return {
+            return _cache_and_return({
                 "answer": parsed.get("answer", thought or raw),
                 "tool_calls": tool_calls_log,
                 "success": True,
-            }
+            })
 
     # 超出最大轮次 → 降级兜底
     last_success = next(
@@ -482,7 +612,7 @@ JSON格式三选一:
         summary = last_success["result"].get("data", {}).get("summary", "")
         if summary:
             logger.warning(f"ReAct 超出最大轮次({max_iter})，用最后工具结果兜底")
-            return {"answer": summary, "tool_calls": tool_calls_log, "success": True}
+            return _cache_and_return({"answer": summary, "tool_calls": tool_calls_log, "success": True})
 
     # 有成功的工具数据时，给 LLM 一次额外机会用已有数据生成回复
     successful_tools = [tc for tc in tool_calls_log if tc.get("result", {}).get("success")]
@@ -497,7 +627,7 @@ JSON格式三选一:
             parsed = json.loads(resp.content)
             if parsed.get("action") == "final_answer" and parsed.get("answer"):
                 logger.warning(f"ReAct 超出最大轮次({max_iter})，用额外一轮生成回复成功")
-                return {"answer": parsed["answer"], "tool_calls": tool_calls_log, "success": True}
+                return _cache_and_return({"answer": parsed["answer"], "tool_calls": tool_calls_log, "success": True})
         except Exception:
             pass
 

@@ -255,6 +255,7 @@ async def run_skill_agent(
     user_message: str,
     context: dict,
     history=None,
+    stream_queue=None,
 ) -> dict:
     """
     通用子 Agent 执行器。
@@ -277,4 +278,5 @@ async def run_skill_agent(
         context=context,
         intent=effective_intent,
         history=history,
+        stream_queue=stream_queue,
     )

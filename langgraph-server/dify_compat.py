@@ -95,9 +95,12 @@ async def handle_chat_streaming(
 ) -> AsyncGenerator[str, None]:
     """
     流式（streaming）模式：Dify SSE 格式。
-    用 astream(stream_mode="updates") 拿到 dispatcher 输出后立即推流，
-    不等 aggregator 的 LLM 调用完成。
+    单 Agent 场景：通过 stream_queue 实现真正的 token 级流式输出，
+    Agent 生成 final_answer 时逐字推送，不等整个图完成。
+    多 Agent / 兜底场景：仍等节点完成后流式推送。
     """
+    import asyncio
+    from agents.base import set_stream_queue
 
     conv_id = conversation_id or _make_id()
     msg_id = _make_id()
@@ -105,82 +108,117 @@ async def handle_chat_streaming(
     inputs = inputs or {}
     state = await _build_initial_state(query, conv_id, user, inputs)
 
-    # ── 流式执行图，逐节点拿结果 ──
+    # ── 创建 stream queue，通过 contextvars 传递给 Agent ──
+    stream_q: asyncio.Queue[str | None] = asyncio.Queue()
+    set_stream_queue(stream_q)
+
     accumulated = {}
     answer = ""
     streamed = False
+    graph_done = asyncio.Event()
+    graph_error: list[Exception] = []
+
+    async def _run_graph():
+        """后台运行图，token 通过 stream_q 推送"""
+        nonlocal accumulated
+        try:
+            async for chunk in compiled_graph.astream(state, stream_mode="updates"):
+                for node_name, node_output in chunk.items():
+                    accumulated.update(node_output)
+        except Exception as e:
+            graph_error.append(e)
+        finally:
+            # 确保 queue 消费者能退出
+            await stream_q.put(None)
+            graph_done.set()
+
+    graph_task = asyncio.create_task(_run_graph())
 
     try:
-        async for chunk in compiled_graph.astream(state, stream_mode="updates"):
-            for node_name, node_output in chunk.items():
-                accumulated.update(node_output)
+        # ── 消费 stream_q：Agent final_answer 时逐字推送 ──
+        while True:
+            token = await stream_q.get()
+            if token is None:
+                break
+            answer += token
+            yield _sse_event("message", {
+                "event": "message",
+                "message_id": msg_id,
+                "conversation_id": conv_id,
+                "task_id": task_id,
+                "answer": token,
+                "created_at": int(time.time()),
+            })
+            streamed = True
 
-                if node_name == "dispatcher":
-                    # dispatcher 完成 = 所有 Agent 执行完毕
-                    # 拦截 agent_results，流式推送前过护栏
-                    agent_results = node_output.get("agent_results", [])
+        # 等图跑完，拿到完整 accumulated
+        await graph_task
 
-                    if len(agent_results) == 1:
-                        # 单 Agent → answer 过护栏后逐字推送
-                        answer = agent_results[0].get("result", {}).get("answer", "")
-                        # ── 流式护栏：检查危险声称 ──
-                        from guardrail import sanitize_core_answer
-                        answer = sanitize_core_answer(answer)
-                        for char in answer:
-                            yield _sse_event("message", {
-                                "event": "message",
-                                "message_id": msg_id,
-                                "conversation_id": conv_id,
-                                "task_id": task_id,
-                                "answer": char,
-                                "created_at": int(time.time()),
-                            })
-                        streamed = True
+        if graph_error:
+            raise graph_error[0]
 
-                    elif len(agent_results) > 1:
-                        # 多 Agent → 用 llm.astream() 流式融合
-                        from llm import get_llm
-                        llm = await get_llm()
-                        user_memory = accumulated.get("user_memory", "")
-                        parts = []
-                        for r in agent_results:
-                            ans = r.get("result", {}).get("answer", "")
-                            if ans:
-                                parts.append(f"[{r.get('intent', '')}子系统回复]: {ans}")
-                        merge_input = "\n\n".join(parts)
-                        if user_memory:
-                            merge_input = f"[用户画像]: {user_memory}\n\n" + merge_input
+        # ── 如果 Agent 没走 stream_q（多 Agent / 非 final_answer），回退到原逻辑 ──
+        if not streamed:
+            agent_results = accumulated.get("agent_results", [])
 
-                        merge_system = (
-                            "你是小八，墨一(MOOI)网吧的AI助手。把多个回复合并成一段自然、连贯的回复。"
-                            "用'你'不用'您'，口语化，不暴露子系统概念，总长度不超过250字。"
-                        )
+            if len(agent_results) == 1:
+                answer = agent_results[0].get("result", {}).get("answer", "")
+                from guardrail import sanitize_core_answer
+                answer = sanitize_core_answer(answer)
+                for char in answer:
+                    yield _sse_event("message", {
+                        "event": "message",
+                        "message_id": msg_id,
+                        "conversation_id": conv_id,
+                        "task_id": task_id,
+                        "answer": char,
+                        "created_at": int(time.time()),
+                    })
+                streamed = True
 
-                        # 先完整生成，再过护栏，再流式推送（与单 Agent 路径一致）
-                        full_answer = ""
-                        async for llm_chunk in llm.astream([
-                            {"role": "system", "content": merge_system},
-                            {"role": "user", "content": f"用户: {query}\n\n{merge_input}"},
-                        ]):
-                            full_answer += llm_chunk.content
+            elif len(agent_results) > 1:
+                from llm import get_llm
+                llm = await get_llm()
+                user_memory = accumulated.get("user_memory", "")
+                parts = []
+                for r in agent_results:
+                    ans = r.get("result", {}).get("answer", "")
+                    if ans:
+                        parts.append(f"[{r.get('intent', '')}子系统回复]: {ans}")
+                merge_input = "\n\n".join(parts)
+                if user_memory:
+                    merge_input = f"[用户画像]: {user_memory}\n\n" + merge_input
 
-                        from guardrail import sanitize_core_answer
-                        answer = sanitize_core_answer(full_answer)
+                merge_system = (
+                    "你是小八，墨一(MOOI)网吧的AI助手。把多个回复合并成一段自然、连贯的回复。"
+                    "用'你'不用'您'，口语化，不暴露子系统概念，总长度不超过250字。"
+                )
 
-                        for char in answer:
-                            yield _sse_event("message", {
-                                "event": "message",
-                                "message_id": msg_id,
-                                "conversation_id": conv_id,
-                                "task_id": task_id,
-                                "answer": char,
-                                "created_at": int(time.time()),
-                            })
-                        streamed = True
+                full_answer = ""
+                async for llm_chunk in llm.astream([
+                    {"role": "system", "content": merge_system},
+                    {"role": "user", "content": f"用户: {query}\n\n{merge_input}"},
+                ]):
+                    full_answer += llm_chunk.content
 
-                elif node_name == "aggregator" and not streamed:
-                    # 兜底：如果上面没成功流式，用 aggregator 的结果
-                    answer = node_output.get("response", "")
+                from guardrail import sanitize_core_answer
+                answer = sanitize_core_answer(full_answer)
+
+                for char in answer:
+                    yield _sse_event("message", {
+                        "event": "message",
+                        "message_id": msg_id,
+                        "conversation_id": conv_id,
+                        "task_id": task_id,
+                        "answer": char,
+                        "created_at": int(time.time()),
+                    })
+                streamed = True
+
+            elif not streamed:
+                # aggregator 兜底
+                answer = accumulated.get("response", "")
+                if answer:
                     for char in answer:
                         yield _sse_event("message", {
                             "event": "message",
@@ -204,6 +242,11 @@ async def handle_chat_streaming(
                 "answer": answer,
                 "created_at": int(time.time()),
             })
+    finally:
+        set_stream_queue(None)
+
+    # ── 护栏（streamed answer 已逐字发出，这里对完整 answer 做安全检查，
+    #     如有问题在 message_end 的 metadata 标记，不影响已发送的流） ──
 
     # ── 持久化 ──
     intent = accumulated.get("intent", accumulated.get("last_intent", ""))

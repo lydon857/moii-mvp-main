@@ -90,7 +90,7 @@ IDEMPOTENT_TOOLS = {
 _tool_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
 CACHE_TTL = 10  # 秒（默认）
 # 不常变的数据缓存更久
-_LONG_CACHE_TOOLS = {"food.categories", "user.info"}
+_LONG_CACHE_TOOLS = {"food.categories", "food.list", "user.info"}
 CACHE_TTL_LONG = 300  # 5 分钟
 
 
