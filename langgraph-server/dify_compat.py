@@ -29,6 +29,7 @@ def _current_rid_get() -> str:
 from db_pool import get_pool
 from session_store import load_session, save_session
 from cost_tracker import start_tracking, finish_tracking, set_intent, set_path_type, get_tracker
+from distill_logger import log_request as distill_log
 
 logger = logging.getLogger(__name__)
 
@@ -66,10 +67,16 @@ async def handle_chat_blocking(
             tracker.path_type = result["path_type"]
     cost_data = finish_tracking()
 
-    # ── 异步持久化（不阻塞响应返回） ──
+    # ── 异步持久化 + 蒸馏日志（不阻塞响应返回） ──
     import asyncio
     task = asyncio.create_task(_persist_after_response(conv_id, result, query, answer, intent, tools_used, inputs))
     task.add_done_callback(lambda t: t.exception() and logger.debug(f"persist task error: {t.exception()}"))
+    asyncio.create_task(distill_log(
+        conversation_id=conv_id, user_message=query, intent=intent,
+        response=answer, cost_data=cost_data,
+        user_id=result.get("user_id", ""), paper_id=result.get("paper_id", ""),
+        site_id=result.get("site_id", ""), tools_called=tools_used,
+    ))
 
     return {
         "event": "message",
@@ -264,6 +271,21 @@ async def handle_chat_streaming(
             await save_message(session_id, paper_id, "ai", answer, intent=intent)
         except Exception:
             logger.debug("save_message failed", exc_info=True)
+
+    # ── 蒸馏日志 ──
+    import asyncio as _asyncio
+    cost_data = finish_tracking()
+    tools_used = []
+    for r in accumulated.get("agent_results", []):
+        for tc in r.get("result", {}).get("tool_calls", []):
+            if tc.get("tool"):
+                tools_used.append(tc["tool"])
+    _asyncio.create_task(distill_log(
+        conversation_id=conv_id, user_message=query, intent=intent,
+        response=answer, cost_data=cost_data,
+        user_id=accumulated.get("user_id", ""), paper_id=paper_id,
+        site_id=accumulated.get("site_id", ""), tools_called=tools_used,
+    ))
 
     # ── message_end ──
     yield _sse_event("message_end", {
