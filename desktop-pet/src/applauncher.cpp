@@ -29,7 +29,7 @@ bool AppLauncher::launch(const QString &path, const QStringList &args)
         nullptr,
         L"open",
         wPath.c_str(),
-        wArgs.isEmpty() ? nullptr : wArgs.c_str(),
+        wArgs.empty() ? nullptr : wArgs.c_str(),
         nullptr,
         SW_SHOWNORMAL
     );
