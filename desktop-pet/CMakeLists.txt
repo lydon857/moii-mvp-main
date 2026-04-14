@@ -18,6 +18,8 @@ qt_add_executable(DesktopPet
     src/webchatwindow.h
     src/chathttpserver.cpp
     src/chathttpserver.h
+    src/applauncher.cpp
+    src/applauncher.h
     resources/resources.qrc
 )
 
@@ -29,6 +31,10 @@ target_link_libraries(DesktopPet PRIVATE
     Qt6::WebEngineWidgets
     Qt6::WebChannel
 )
+
+if(WIN32)
+    target_link_libraries(DesktopPet PRIVATE shell32)
+endif()
 
 # Vue dist 源目录
 set(DIST_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")

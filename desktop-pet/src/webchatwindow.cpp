@@ -11,6 +11,7 @@
 #include <QWebEnginePage>
 #include <QWebEngineSettings>
 #include <QDebug>
+#include "applauncher.h"
 
 // ── ChatBridge::sendData ──────────────────────────────────────────────────────
 // Vue 侧调用：bridge.sendData(JSON.stringify({ key: value, ... }))
@@ -18,6 +19,10 @@
 void ChatBridge::sendData(const QString &jsonStr)
 {
     qDebug() << "[ChatBridge] sendData:" << jsonStr;
+
+    // TODO: 测试用，收到任意消息就打开飞书，验证 AppLauncher 正常工作后删除
+    bool ok = AppLauncher::launchByName("飞书");
+    qDebug() << "[ChatBridge] launchByName(飞书) result:" << ok;
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
