@@ -35,6 +35,15 @@ PetWidget::PetWidget(QWidget *parent)
     QRect sg = QApplication::primaryScreen()->availableGeometry();
     move(sg.right() - width() - 24, sg.bottom() - height() - 24);
 
+    // 提前初始化聊天窗口，启动时即开始加载 Vue 页面，避免首次点击延迟
+    m_chat = new WebChatWindow(this);
+    connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
+        m_chatVisible = false;
+    });
+    connect(m_chat, &WebChatWindow::actionTriggered, this, [](const QString &action) {
+        if (action == QStringLiteral("quit")) QApplication::quit();
+    });
+
 #ifdef Q_OS_WIN
     // 定时重置 HWND_TOPMOST，并在窗口被隐藏时重新显示
     // SWP_NOACTIVATE 确保不抢夺输入焦点
@@ -140,16 +149,6 @@ void PetWidget::toggleChat()
         m_chat->hideWithAnimation();
         m_chatVisible = false;
         return;
-    }
-
-    if (!m_chat) {
-        m_chat = new WebChatWindow(this);
-        connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
-            m_chatVisible = false;
-        });
-        connect(m_chat, &WebChatWindow::actionTriggered, this, [](const QString &action) {
-            if (action == QStringLiteral("quit")) QApplication::quit();
-        });
     }
 
     m_chat->showAt(pos());
