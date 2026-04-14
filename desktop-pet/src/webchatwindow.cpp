@@ -53,6 +53,11 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     m_channel->registerObject(QStringLiteral("bridge"), m_bridge);
     m_view->page()->setWebChannel(m_channel);
 
+    // 监听 JS console.log，方便调试
+    connect(m_view->page(), &QWebEnginePage::loadFinished, this, [](bool ok) {
+        qDebug() << "[WebChatWindow] page loadFinished, ok=" << ok;
+    });
+
     // 关闭 / 自定义操作
     connect(m_bridge, &ChatBridge::actionFromJS, this, [this](const QString &action) {
         if (action == QStringLiteral("close")) { hideWithAnimation(); return; }
