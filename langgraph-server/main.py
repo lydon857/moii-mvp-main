@@ -16,10 +16,10 @@ import request_id  # noqa: E402,F401
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from config import SERVER_HOST, SERVER_PORT
+from config import AUDIO_MAX_UPLOAD_BYTES, SERVER_HOST, SERVER_PORT, STT_PROVIDER
 from dify_compat import handle_chat_blocking, handle_chat_streaming
 from conversation_store import learn_from_session, get_conversation_history
 from db_pool import close_pool as close_db_pool
@@ -324,6 +324,112 @@ async def session_history(session_id: int, request: Request):
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
     messages = await get_conversation_history(session_id)
     return {"session_id": session_id, "messages": messages, "count": len(messages)}
+
+
+# ── 语音代理（W3 2026-04-14） ────────────────────────────
+
+class SynthesizeRequest(BaseModel):
+    text: str
+    voice: str = ""   # 空 → 用 EDGE_TTS_VOICE 默认
+    rate: str = ""    # 空 → 用 EDGE_TTS_RATE 默认
+
+
+@app.post("/v1/audio/synthesize")
+async def audio_synthesize(req: SynthesizeRequest):
+    """文本 → 音频（TTS 代理）。
+
+    默认 provider=edge（Edge-TTS 免费匿名），可通过 TTS_PROVIDER 切换。
+    高频短句（≤ TTS_CACHE_MAX_TEXT）命中 Redis 缓存。
+    返回二进制音频流，Content-Type 由 provider 决定（edge-tts 固定为 audio/mpeg）。
+    """
+    text = (req.text or "").strip()
+    if not text:
+        return JSONResponse({"error": "text 不能为空"}, status_code=400)
+
+    from tools.audio import get_tts, tts_cache_get, tts_cache_set
+    tts = await get_tts()
+
+    cached = await tts_cache_get(text, provider=tts.name, voice=req.voice, rate=req.rate)
+    if cached is not None:
+        return Response(
+            content=cached.audio,
+            media_type=cached.content_type,
+            headers={"X-TTS-Provider": tts.name, "X-TTS-Cache": "hit", "Cache-Control": "no-store"},
+        )
+
+    try:
+        result = await tts.synthesize(text, voice=req.voice, rate=req.rate)
+    except (ValueError, RuntimeError) as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except TimeoutError as e:
+        return JSONResponse({"error": str(e)}, status_code=504)
+    except Exception:
+        logging.exception("audio_synthesize failed")
+        return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
+
+    await tts_cache_set(text, result, provider=tts.name, voice=req.voice, rate=req.rate)
+    return Response(
+        content=result.audio,
+        media_type=result.content_type,
+        headers={"X-TTS-Provider": tts.name, "X-TTS-Cache": "miss", "Cache-Control": "no-store"},
+    )
+
+
+@app.post("/v1/audio/transcribe")
+async def audio_transcribe(request: Request):
+    """音频 → 文本（STT 代理）。
+
+    客户端 POST 原始音频字节，Content-Type 必填（audio/wav / audio/pcm 等）。
+    W3 暂无凭证，STT provider 未实现 → 返回 501，待 aliyun/tencent 配好后上线。
+    契约已定：客户端 POST body=audio bytes，response JSON = {"text": "..."}。
+    """
+    content_type = request.headers.get("Content-Type", "application/octet-stream")
+    content_length = int(request.headers.get("Content-Length", "0") or 0)
+    if content_length > AUDIO_MAX_UPLOAD_BYTES:
+        return JSONResponse(
+            {"error": f"音频超过上限 {AUDIO_MAX_UPLOAD_BYTES} 字节"},
+            status_code=413,
+        )
+
+    try:
+        from tools.audio import get_stt
+        stt = await get_stt()
+    except ValueError as e:
+        # 未知 provider 名：配置错误
+        return JSONResponse({"error": str(e)}, status_code=500)
+    except Exception:
+        logging.exception("STT provider 初始化失败")
+        return JSONResponse(
+            {
+                "error": "STT provider 未就绪",
+                "hint": f"当前 STT_PROVIDER={STT_PROVIDER!r}，请先配置凭证",
+            },
+            status_code=501,
+        )
+
+    audio = await request.body()
+    if not audio:
+        return JSONResponse({"error": "请求体为空"}, status_code=400)
+    if len(audio) > AUDIO_MAX_UPLOAD_BYTES:
+        return JSONResponse(
+            {"error": f"音频超过上限 {AUDIO_MAX_UPLOAD_BYTES} 字节"},
+            status_code=413,
+        )
+
+    try:
+        text = await stt.transcribe(audio, content_type=content_type)
+    except NotImplementedError as e:
+        return JSONResponse(
+            {"error": str(e) or "STT provider 未实现", "provider": stt.name},
+            status_code=501,
+        )
+    except TimeoutError as e:
+        return JSONResponse({"error": str(e)}, status_code=504)
+    except Exception:
+        logging.exception("audio_transcribe failed")
+        return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
+
+    return {"text": text, "provider": stt.name}
 
 
 @app.get("/health")

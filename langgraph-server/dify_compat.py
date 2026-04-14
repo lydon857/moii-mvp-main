@@ -373,6 +373,9 @@ async def _build_initial_state(
             logger.warning("加载会话状态失败", exc_info=True)
 
     # 合并优先级：当前轮 inputs > 持久化 prior > 空值
+    modality = (inputs.get("input_modality") or "text").lower()
+    if modality not in ("text", "voice"):
+        modality = "text"
     return {
         "messages": [HumanMessage(content=query)],
         "paper_id": inputs.get("paper_id") or prior.get("paper_id", ""),
@@ -382,6 +385,7 @@ async def _build_initial_state(
         "session_id": prior.get("session_id"),
         "user_memory": prior.get("user_memory", ""),
         "last_intent": prior.get("last_intent", ""),
+        "input_modality": modality,
     }
 
 

@@ -49,6 +49,8 @@
 | [optimization-analysis.md](architecture/optimization-analysis.md) | **LangGraph 性能深度分析** | 性能调优 | ⭐⭐ |
 | [framework-comparison.md](architecture/framework-comparison.md) | **Python 编排框架对比** — LangChain vs LangGraph | 框架选型 | ⭐ |
 | [framework-comparison-go.md](architecture/framework-comparison-go.md) | **Go 编排框架对比** —选型参考 | 框架选型 | ⭐ |
+| [voice_proxy_design.md](architecture/voice_proxy_design.md) | **语音代理设计** — STT/TTS provider 插拔 + Redis 缓存 + 限流 | 服务端架构 | ⭐⭐⭐ |
+| [phase2_memory_system_v2.md](architecture/phase2_memory_system_v2.md) | **Phase2 记忆系统 v2** — 三表 + 画像 + 事实采集 | 服务端架构 | ⭐⭐ |
 
 **适合人群:** 架构师、技术领导、后端开发
 
@@ -73,6 +75,8 @@
 | [billing-api-requirements.md](api-design/billing-api-requirements.md) | **计费系统 API 需求** — 4 个接口规范 | 8圈 | ⭐⭐⭐ |
 | [external-requirements.md](api-design/external-requirements.md) | **外部信息需求清单** — P0/P1/P2 | 外部对接 | ⭐⭐⭐ |
 | [knowledge-base-requirements.md](knowledge-base/knowledge-base-requirements.md) | **知识库 & 用户数据需求** — 2.0 规范 | 内部标准 | ⭐⭐⭐ |
+| [voice_client_integration.md](api-design/voice_client_integration.md) | **PC 客户端语音接入指南** — 三场景(按钮/唤醒词/桌宠)完整契约 | 客户端 | ⭐⭐⭐ |
+| [desktop_pet_voice.md](api-design/desktop_pet_voice.md) | **桌宠对话页语音接入** — 麦克风按钮极简版 | 何建峰 #42 | ⭐⭐⭐ |
 
 **适合人群:** 后端开发、系统设计师、API 设计者
 
@@ -134,6 +138,7 @@
 |------|------|------|--------|
 | [mvp-task-plan.md](project-management/mvp-task-plan.md) | **W1-W3 任务清单** — MVP 交付计划 | W1-W3 | ⭐⭐⭐ |
 | [w0-checkpoint-report.md](project-management/w0-checkpoint-report.md) | **W0 检查点汇报** — 完成情况统计 | W0 | ⭐⭐⭐ |
+| [8claw_实施计划_v9.md](project-management/8claw_实施计划_v9.md) | **v9 实施计划** — 阶段五含语音代理决策 | W3+ | ⭐⭐⭐ |
 
 **适合人群:** 项目经理、技术负责人、团队协同者
 
