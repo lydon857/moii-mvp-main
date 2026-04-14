@@ -32,10 +32,9 @@ protected:
 private:
     void toggleChat();
 
-    // 动画
-    QPixmap m_frames[6];
-    int     m_frameIdx = 0;
-    QTimer  m_frameTimer;
+    // 动画帧索引（0-5，用于眨眼动画）
+    int    m_frameIdx = 0;
+    QTimer m_frameTimer;
 
     // 聊天窗口
     WebChatWindow *m_chat       = nullptr;
