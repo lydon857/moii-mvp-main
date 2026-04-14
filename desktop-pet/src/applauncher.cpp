@@ -5,7 +5,6 @@
 #include <QUrl>
 #include <QMap>
 #include <QFileInfo>
-#include <QProcessEnvironment>
 #include <QDebug>
 
 #ifdef Q_OS_WIN
@@ -128,35 +127,77 @@ bool AppLauncher::launchByName(const QString &name)
         return launch(fullPath);
     }
 
-    // 3. 常见安装目录搜索
-    const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    const QString localAppData  = env.value("LOCALAPPDATA");   // C:\Users\xxx\AppData\Local
-    const QString appData       = env.value("APPDATA");        // C:\Users\xxx\AppData\Roaming
-    const QString programFiles  = env.value("PROGRAMFILES");   // C:\Program Files
-    const QString programFiles86= env.value("PROGRAMFILES(X86)"); // C:\Program Files (x86)
+    // 3. 扫描卸载注册表（覆盖任意盘符，最全面）
+    // 所有正规软件安装时都会在 Uninstall 下写 InstallLocation
+    auto scanUninstall = [&](HKEY root, const QString &uninstallPath) -> QString {
+        HKEY hUninstall = nullptr;
+        if (RegOpenKeyExW(root, uninstallPath.toStdWString().c_str(),
+                          0, KEY_READ, &hUninstall) != ERROR_SUCCESS)
+            return {};
 
-    // exe 去掉后缀作为子目录名，如 Feishu.exe → Feishu
-    const QString stem = exeName.left(exeName.lastIndexOf('.'));
+        DWORD subKeyCount = 0;
+        RegQueryInfoKeyW(hUninstall, nullptr, nullptr, nullptr,
+                         &subKeyCount, nullptr, nullptr,
+                         nullptr, nullptr, nullptr, nullptr, nullptr);
 
-    const QStringList candidates = {
-        // 用户级目录（飞书、钉钉等常见位置）
-        localAppData  + "\\" + stem + "\\" + exeName,
-        localAppData  + "\\" + stem + "\\" + stem + "\\" + exeName,
-        appData       + "\\" + stem + "\\" + exeName,
-        // 系统级目录
-        programFiles  + "\\" + stem + "\\" + exeName,
-        programFiles86+ "\\" + stem + "\\" + exeName,
-        // 腾讯系特殊路径
-        programFiles  + "\\Tencent\\" + stem + "\\" + exeName,
-        programFiles86+ "\\Tencent\\" + stem + "\\" + exeName,
-        programFiles  + "\\Tencent\\" + stem + "\\Bin\\" + exeName,
+        for (DWORD i = 0; i < subKeyCount; ++i) {
+            wchar_t subKeyName[256] = {};
+            DWORD nameLen = 256;
+            if (RegEnumKeyExW(hUninstall, i, subKeyName, &nameLen,
+                              nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS)
+                continue;
+
+            HKEY hApp = nullptr;
+            if (RegOpenKeyExW(hUninstall, subKeyName, 0, KEY_READ, &hApp) != ERROR_SUCCESS)
+                continue;
+
+            // 读取 InstallLocation
+            wchar_t locationBuf[MAX_PATH] = {};
+            DWORD locationSize = sizeof(locationBuf);
+            LONG ret = RegQueryValueExW(hApp, L"InstallLocation", nullptr, nullptr,
+                                        reinterpret_cast<LPBYTE>(locationBuf), &locationSize);
+            RegCloseKey(hApp);
+
+            if (ret != ERROR_SUCCESS) continue;
+
+            QString location = QString::fromWCharArray(locationBuf).trimmed();
+            if (location.isEmpty()) continue;
+            if (!location.endsWith('\\')) location += '\\';
+
+            // 直接拼 exeName
+            QString candidate = location + exeName;
+            if (QFileInfo::exists(candidate))
+                return candidate;
+
+            // 部分应用有一层同名子目录，如 ..\Feishu\Feishu\Feishu.exe
+            const QString stem2 = exeName.left(exeName.lastIndexOf('.'));
+            candidate = location + stem2 + '\\' + exeName;
+            if (QFileInfo::exists(candidate))
+                return candidate;
+
+            // 腾讯系有 Bin 子目录
+            candidate = location + "Bin\\" + exeName;
+            if (QFileInfo::exists(candidate))
+                return candidate;
+        }
+        RegCloseKey(hUninstall);
+        return {};
     };
 
-    for (const QString &path : candidates) {
-        if (QFileInfo::exists(path)) {
-            qDebug() << "[AppLauncher] found via directory scan:" << path;
-            return launch(path);
-        }
+    const QString uninstallKey     = R"(SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall)";
+    const QString uninstallKey32   = R"(SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall)";
+
+    // HKLM 系统安装（64 位 + 32 位兼容层）
+    fullPath = scanUninstall(HKEY_LOCAL_MACHINE, uninstallKey);
+    if (fullPath.isEmpty())
+        fullPath = scanUninstall(HKEY_LOCAL_MACHINE, uninstallKey32);
+    // HKCU 用户安装（飞书、钉钉等常见）
+    if (fullPath.isEmpty())
+        fullPath = scanUninstall(HKEY_CURRENT_USER, uninstallKey);
+
+    if (!fullPath.isEmpty()) {
+        qDebug() << "[AppLauncher] found via Uninstall registry:" << fullPath;
+        return launch(fullPath);
     }
 
     // 4. 兜底：直接用 exe 名（在 PATH 中时有效）
