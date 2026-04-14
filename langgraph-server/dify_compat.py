@@ -29,6 +29,7 @@ def _current_rid_get() -> str:
 from db_pool import get_pool
 from session_store import load_session, save_session
 from cost_tracker import start_tracking, finish_tracking, set_intent, set_path_type, get_tracker
+from tracing import request_span, set_request_output
 
 logger = logging.getLogger(__name__)
 
@@ -49,13 +50,23 @@ async def handle_chat_blocking(
     conv_id = conversation_id or _make_id()
     start_tracking(conv_id)
     state = await _build_initial_state(query, conv_id, user, inputs)
-    result = await compiled_graph.ainvoke(state)
-    answer = result.get("response", "抱歉，我没理解你的意思，能再说一次吗？")
-    intent = result.get("intent", "")
-    tools_used = []
-    for tr in result.get("tool_results", []):
-        if tr.get("tool"):
-            tools_used.append(tr["tool"])
+    _uid_for_trace = str(inputs.get("user_id") or user or inputs.get("paper_id") or "")
+    with request_span(
+        "chat_request",
+        session_id=conv_id,
+        user_id=_uid_for_trace,
+        input={"query": query, "inputs": inputs},
+        mode="blocking",
+        site_id=str(inputs.get("site_id") or ""),
+    ) as _req_span:
+        result = await compiled_graph.ainvoke(state)
+        answer = result.get("response", "抱歉，我没理解你的意思，能再说一次吗？")
+        intent = result.get("intent", "")
+        tools_used = []
+        for tr in result.get("tool_results", []):
+            if tr.get("tool"):
+                tools_used.append(tr["tool"])
+        set_request_output(_req_span, {"answer": answer, "intent": intent, "tools_used": tools_used})
 
     # ── 成本追踪（langgraph 节点 copy_context 导致子上下文 set 不回传，这里从 result 回填） ──
     tracker = get_tracker()
@@ -104,6 +115,18 @@ async def handle_chat_streaming(
     task_id = _make_id()
     inputs = inputs or {}
     state = await _build_initial_state(query, conv_id, user, inputs)
+
+    # ── Langfuse 根 trace（async generator 不能用 with,用 __enter__/__exit__ 手动管理）──
+    _uid_for_trace = str(inputs.get("user_id") or user or inputs.get("paper_id") or "")
+    _req_span_cm = request_span(
+        "chat_request",
+        session_id=conv_id,
+        user_id=_uid_for_trace,
+        input={"query": query, "inputs": inputs},
+        mode="streaming",
+        site_id=str(inputs.get("site_id") or ""),
+    )
+    _req_span = _req_span_cm.__enter__()
 
     # ── 流式执行图，逐节点拿结果 ──
     accumulated = {}
@@ -222,6 +245,13 @@ async def handle_chat_streaming(
         except Exception:
             logger.debug("save_message failed", exc_info=True)
 
+    # ── 给根 span 补 output（在关闭前） ──
+    tools_used = []
+    for tr in accumulated.get("tool_results", []):
+        if tr.get("tool"):
+            tools_used.append(tr["tool"])
+    set_request_output(_req_span, {"answer": answer, "intent": intent, "tools_used": tools_used})
+
     # ── message_end ──
     yield _sse_event("message_end", {
         "event": "message_end",
@@ -234,6 +264,12 @@ async def handle_chat_streaming(
             "trace_id": _current_rid_get(),
         },
     })
+
+    # ── 关闭根 span ──
+    try:
+        _req_span_cm.__exit__(None, None, None)
+    except Exception:
+        logger.debug("request_span exit failed", exc_info=True)
 
 
 def _split_into_chunks(text: str, max_chunk: int = 20) -> list[str]:

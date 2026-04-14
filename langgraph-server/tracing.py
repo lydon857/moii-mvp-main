@@ -15,8 +15,9 @@ from __future__ import annotations
 
 import logging
 import os
+from contextlib import contextmanager
 from functools import wraps
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 logger = logging.getLogger("tracing")
 
@@ -82,6 +83,68 @@ def observe(name: str | None = None, as_type: str | None = None) -> Callable:
             logger.warning("observe 装饰失败 %s: %s", fn.__name__, e)
             return fn
     return decorator
+
+
+@contextmanager
+def request_span(
+    name: str,
+    session_id: str = "",
+    user_id: str = "",
+    input: Any = None,
+    **metadata: Any,
+) -> Iterator[Any]:
+    """
+    请求级根 span:把整个 chat 请求包成一条 trace,并打上 session_id/user_id。
+    - 所有子节点(被 @observe 装饰)和 LangChain callback 都会挂到这条 trace 下
+    - session_id 用于 Langfuse UI 的 Sessions tab 聚合同一 conversation 的多条 trace
+    - input 会同时写到根 span 和 trace 层
+    - 退出前可对 yield 的 span 对象调用 .update(output=...) / .update_trace(output=...) 补 output
+    - 未启用 Langfuse 时 yield None (no-op)
+    """
+    if not _enabled or not _langfuse:
+        yield None
+        return
+    try:
+        # langfuse 3.x: start_as_current_span 返回上下文管理器
+        span_kwargs: dict[str, Any] = {"name": name}
+        if input is not None:
+            span_kwargs["input"] = input
+        with _langfuse.start_as_current_span(**span_kwargs) as span:
+            try:
+                # 只在 trace 层设置 session/user/metadata;input 已经通过
+                # start_as_current_span 设置到 root observation,trace.input 会自动继承。
+                # 若同时在 update_trace 传 input,Langfuse 3.x 会对 dict 做二次 json.dumps
+                # 导致 UI 显示为字符串化的 JSON。
+                update_kwargs: dict[str, Any] = {}
+                if session_id:
+                    update_kwargs["session_id"] = session_id
+                if user_id:
+                    update_kwargs["user_id"] = user_id
+                if metadata:
+                    update_kwargs["metadata"] = metadata
+                if update_kwargs and hasattr(span, "update_trace"):
+                    span.update_trace(**update_kwargs)
+            except Exception as e:
+                logger.debug("request_span update_trace failed: %s", e)
+            yield span
+    except Exception as e:
+        logger.warning("request_span 创建失败,降级 no-op: %s", e)
+        yield None
+
+
+def set_request_output(span: Any, output: Any, **extra: Any) -> None:
+    """
+    给 request_span 的根 observation 补 output。trace.output 会自动从根 span 继承,
+    不要额外调 update_trace(output=...),否则 Langfuse 3.x 会对 dict 做二次 json.dumps。
+    span 为 None 时 no-op。
+    """
+    if span is None:
+        return
+    try:
+        if hasattr(span, "update"):
+            span.update(output=output, **extra)
+    except Exception as e:
+        logger.debug("set_request_output failed: %s", e)
 
 
 async def flush() -> None:

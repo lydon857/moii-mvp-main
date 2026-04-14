@@ -50,6 +50,10 @@ dify/
 # Deployment bundles
 *.zip
 moii-deploy/
+release/
+
+# Local MCP config (local scope, per-machine)
+.mcp.json
 
 # Node.js
 node_modules/
