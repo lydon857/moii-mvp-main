@@ -8,7 +8,7 @@
     - 不包含任何 UI 细节，UI 全部在子组件内
 -->
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import ChatHeader   from './components/ChatHeader.vue'
 import ChatMessages from './components/ChatMessages.vue'
 import ChatInput    from './components/ChatInput.vue'
@@ -38,14 +38,31 @@ function formatTime(date) {
 
 // ── Qt Bridge ────────────────────────────────────────
 
+/** Qt ChatBridge 对象，初始化后赋值 */
+const qtBridge = ref(null)
+
+/** 初始化 QWebChannel，拿到 bridge 对象 */
+onMounted(() => {
+  console.log('[Qt Bridge] onMounted, QWebChannel:', typeof QWebChannel, 'qt:', typeof qt)
+  if (typeof QWebChannel !== 'undefined' && typeof qt !== 'undefined') {
+    new QWebChannel(qt.webChannelTransport, (channel) => {
+      qtBridge.value = channel.objects.bridge
+      console.log('[Qt Bridge] 初始化成功, bridge:', channel.objects)
+    })
+  } else {
+    console.log('[Qt Bridge] 非 Qt 环境，跳过初始化')
+  }
+})
+
 /**
- * 通过 JS 与 Qt 交互，将文本数据发送给 Qt 侧
- * Qt 需通过 QWebChannel 或 runJavaScript 注入 window.qtBridge 对象
- * 如果桥接对象不存在，静默跳过（开发环境不影响正常使用）
+ * 将数据发送给 Qt 侧
+ * 非 Qt 环境（浏览器开发）时仅打印日志，不报错
  */
 function sendDataToQt(content) {
-  if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
-    window.qtBridge.sendData(content)
+  if (qtBridge.value && typeof qtBridge.value.sendData === 'function') {
+    qtBridge.value.sendData(content)
+  } else {
+    console.log('[Qt Bridge] sendData:', content)
   }
 }
 
