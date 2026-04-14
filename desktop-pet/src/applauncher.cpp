@@ -127,8 +127,21 @@ bool AppLauncher::launchByName(const QString &name)
         return launch(fullPath);
     }
 
-    // 3. 扫描卸载注册表（覆盖任意盘符，最全面）
-    // 所有正规软件安装时都会在 Uninstall 下写 InstallLocation
+    // ── 辅助：读取注册表字符串值 ─────────────────────────────
+    auto readRegStr = [](HKEY hKey, const wchar_t *valueName) -> QString {
+        wchar_t buf[1024] = {};
+        DWORD size = sizeof(buf);
+        if (RegQueryValueExW(hKey, valueName, nullptr, nullptr,
+                             reinterpret_cast<LPBYTE>(buf), &size) != ERROR_SUCCESS)
+            return {};
+        return QString::fromWCharArray(buf).trimmed();
+    };
+
+    // 3. 扫描卸载注册表（覆盖任意盘符）
+    // 每个子键依次尝试三种定位方式：
+    //   a) InstallLocation + exeName        （标准方式）
+    //   b) DisplayIcon 直接给出 exe 路径     （飞书、部分应用用这个）
+    //   c) UninstallString 反推安装目录      （兜底）
     auto scanUninstall = [&](HKEY root, const QString &uninstallPath) -> QString {
         HKEY hUninstall = nullptr;
         if (RegOpenKeyExW(root, uninstallPath.toStdWString().c_str(),
@@ -140,9 +153,11 @@ bool AppLauncher::launchByName(const QString &name)
                          &subKeyCount, nullptr, nullptr,
                          nullptr, nullptr, nullptr, nullptr, nullptr);
 
+        const QString stem = exeName.left(exeName.lastIndexOf('.'));
+
         for (DWORD i = 0; i < subKeyCount; ++i) {
-            wchar_t subKeyName[256] = {};
-            DWORD nameLen = 256;
+            wchar_t subKeyName[512] = {};
+            DWORD nameLen = 512;
             if (RegEnumKeyExW(hUninstall, i, subKeyName, &nameLen,
                               nullptr, nullptr, nullptr, nullptr) != ERROR_SUCCESS)
                 continue;
@@ -151,34 +166,61 @@ bool AppLauncher::launchByName(const QString &name)
             if (RegOpenKeyExW(hUninstall, subKeyName, 0, KEY_READ, &hApp) != ERROR_SUCCESS)
                 continue;
 
-            // 读取 InstallLocation
-            wchar_t locationBuf[MAX_PATH] = {};
-            DWORD locationSize = sizeof(locationBuf);
-            LONG ret = RegQueryValueExW(hApp, L"InstallLocation", nullptr, nullptr,
-                                        reinterpret_cast<LPBYTE>(locationBuf), &locationSize);
+            // a) InstallLocation
+            QString location = readRegStr(hApp, L"InstallLocation").remove('"');
+            if (!location.isEmpty()) {
+                if (!location.endsWith('\\')) location += '\\';
+                for (const QString &candidate : {
+                         location + exeName,
+                         location + stem + '\\' + exeName,
+                         location + "Bin\\" + exeName,
+                     }) {
+                    if (QFileInfo::exists(candidate)) {
+                        RegCloseKey(hApp);
+                        RegCloseKey(hUninstall);
+                        return candidate;
+                    }
+                }
+            }
+
+            // b) DisplayIcon — 值形如 "C:\path\to\app.exe,0"
+            QString icon = readRegStr(hApp, L"DisplayIcon").remove('"');
+            if (!icon.isEmpty()) {
+                // 去掉末尾 ",数字"
+                const int commaIdx = icon.lastIndexOf(',');
+                if (commaIdx > 0) icon = icon.left(commaIdx).trimmed();
+                // 必须是目标 exe 才算（防止误匹配卸载程序）
+                if (icon.endsWith(exeName, Qt::CaseInsensitive) && QFileInfo::exists(icon)) {
+                    RegCloseKey(hApp);
+                    RegCloseKey(hUninstall);
+                    return icon;
+                }
+                // DisplayIcon 指向同目录下的其他 exe，在同目录找 exeName
+                const QString dir = QFileInfo(icon).absolutePath();
+                const QString candidate = dir + '\\' + exeName;
+                if (QFileInfo::exists(candidate)) {
+                    RegCloseKey(hApp);
+                    RegCloseKey(hUninstall);
+                    return candidate;
+                }
+            }
+
+            // c) UninstallString — 反推安装目录
+            QString uninstStr = readRegStr(hApp, L"UninstallString").remove('"');
             RegCloseKey(hApp);
-
-            if (ret != ERROR_SUCCESS) continue;
-
-            QString location = QString::fromWCharArray(locationBuf).trimmed();
-            if (location.isEmpty()) continue;
-            if (!location.endsWith('\\')) location += '\\';
-
-            // 直接拼 exeName
-            QString candidate = location + exeName;
-            if (QFileInfo::exists(candidate))
-                return candidate;
-
-            // 部分应用有一层同名子目录，如 ..\Feishu\Feishu\Feishu.exe
-            const QString stem2 = exeName.left(exeName.lastIndexOf('.'));
-            candidate = location + stem2 + '\\' + exeName;
-            if (QFileInfo::exists(candidate))
-                return candidate;
-
-            // 腾讯系有 Bin 子目录
-            candidate = location + "Bin\\" + exeName;
-            if (QFileInfo::exists(candidate))
-                return candidate;
+            if (!uninstStr.isEmpty()) {
+                // 取第一个 token（去掉参数）
+                const QString uninstExe = uninstStr.split(' ', Qt::SkipEmptyParts).first();
+                const QString dir = QFileInfo(uninstExe).absolutePath();
+                for (const QString &candidate : {
+                         dir + '\\' + exeName,
+                         dir + "\\..\\"+exeName,
+                     }) {
+                    const QString clean = QFileInfo(candidate).absoluteFilePath();
+                    if (QFileInfo::exists(clean))
+                        return clean;
+                }
+            }
         }
         RegCloseKey(hUninstall);
         return {};
