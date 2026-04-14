@@ -5,6 +5,7 @@
 #include <QUrl>
 #include <QMap>
 #include <QFileInfo>
+#include <QProcessEnvironment>
 #include <QDebug>
 
 #ifdef Q_OS_WIN
@@ -96,33 +97,70 @@ bool AppLauncher::launchByName(const QString &name)
     const QString exeName = kAppMap.value(key);
 
 #ifdef Q_OS_WIN
-    // ── 从注册表 App Paths 查找安装路径 ──────────────────────
-    // 注册表路径：HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\<exe>
-    const QString regPath = R"(SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\)" + exeName;
-
-    HKEY hKey = nullptr;
-    LONG ret = RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-                             regPath.toStdWString().c_str(),
-                             0, KEY_READ, &hKey);
-    if (ret == ERROR_SUCCESS) {
+    // ── 辅助：从注册表 App Paths 查 exe 完整路径 ─────────────
+    auto queryAppPaths = [](HKEY root, const QString &exeName) -> QString {
+        const QString regPath =
+            R"(SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\)" + exeName;
+        HKEY hKey = nullptr;
+        if (RegOpenKeyExW(root, regPath.toStdWString().c_str(),
+                          0, KEY_READ, &hKey) != ERROR_SUCCESS)
+            return {};
         wchar_t buf[MAX_PATH] = {};
         DWORD size = sizeof(buf);
-        DWORD type = REG_SZ;
-        ret = RegQueryValueExW(hKey, nullptr, nullptr, &type,
-                               reinterpret_cast<LPBYTE>(buf), &size);
+        LONG ret = RegQueryValueExW(hKey, nullptr, nullptr, nullptr,
+                                    reinterpret_cast<LPBYTE>(buf), &size);
         RegCloseKey(hKey);
+        if (ret != ERROR_SUCCESS) return {};
+        return QString::fromWCharArray(buf).remove('"').trimmed();
+    };
 
-        if (ret == ERROR_SUCCESS) {
-            const QString fullPath = QString::fromWCharArray(buf).remove('"');
-            if (QFileInfo::exists(fullPath)) {
-                qDebug() << "[AppLauncher] launching via registry:" << fullPath;
-                return launch(fullPath);
-            }
+    // 1. HKLM App Paths（系统级安装，如微信）
+    QString fullPath = queryAppPaths(HKEY_LOCAL_MACHINE, exeName);
+    if (!fullPath.isEmpty() && QFileInfo::exists(fullPath)) {
+        qDebug() << "[AppLauncher] found via HKLM App Paths:" << fullPath;
+        return launch(fullPath);
+    }
+
+    // 2. HKCU App Paths（用户级安装，部分应用只写这里）
+    fullPath = queryAppPaths(HKEY_CURRENT_USER, exeName);
+    if (!fullPath.isEmpty() && QFileInfo::exists(fullPath)) {
+        qDebug() << "[AppLauncher] found via HKCU App Paths:" << fullPath;
+        return launch(fullPath);
+    }
+
+    // 3. 常见安装目录搜索
+    const QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    const QString localAppData  = env.value("LOCALAPPDATA");   // C:\Users\xxx\AppData\Local
+    const QString appData       = env.value("APPDATA");        // C:\Users\xxx\AppData\Roaming
+    const QString programFiles  = env.value("PROGRAMFILES");   // C:\Program Files
+    const QString programFiles86= env.value("PROGRAMFILES(X86)"); // C:\Program Files (x86)
+
+    // exe 去掉后缀作为子目录名，如 Feishu.exe → Feishu
+    const QString stem = exeName.left(exeName.lastIndexOf('.'));
+
+    const QStringList candidates = {
+        // 用户级目录（飞书、钉钉等常见位置）
+        localAppData  + "\\" + stem + "\\" + exeName,
+        localAppData  + "\\" + stem + "\\" + stem + "\\" + exeName,
+        appData       + "\\" + stem + "\\" + exeName,
+        // 系统级目录
+        programFiles  + "\\" + stem + "\\" + exeName,
+        programFiles86+ "\\" + stem + "\\" + exeName,
+        // 腾讯系特殊路径
+        programFiles  + "\\Tencent\\" + stem + "\\" + exeName,
+        programFiles86+ "\\Tencent\\" + stem + "\\" + exeName,
+        programFiles  + "\\Tencent\\" + stem + "\\Bin\\" + exeName,
+    };
+
+    for (const QString &path : candidates) {
+        if (QFileInfo::exists(path)) {
+            qDebug() << "[AppLauncher] found via directory scan:" << path;
+            return launch(path);
         }
     }
 
-    // ── 注册表未找到，直接用 exe 名称（需在 PATH 中）────────
-    qDebug() << "[AppLauncher] registry not found, trying by exe name:" << exeName;
+    // 4. 兜底：直接用 exe 名（在 PATH 中时有效）
+    qDebug() << "[AppLauncher] all lookups failed, trying exe name directly:" << exeName;
     return launch(exeName);
 #else
     return launch(exeName);
