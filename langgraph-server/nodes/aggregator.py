@@ -91,7 +91,6 @@ async def aggregator_node(state: AgentState) -> dict:
 
     # ── 产品 AI 后处理（增强器→决策→模板→LLM润色→护栏）──
     paper_id = state.get("paper_id", "")
-    user_id = state.get("user_id", "") or paper_id
     session_id = state.get("session_id")
 
     # 收集所有 agent 的 tool_calls
@@ -107,7 +106,7 @@ async def aggregator_node(state: AgentState) -> dict:
             tool_calls=all_tool_calls,
             user_memory=user_memory,
             session_id=str(session_id) if session_id else "",
-            user_id=user_id,
+            paper_id=paper_id,
             user_message=last_msg,
         )
         answer = enhanced_answer
@@ -116,12 +115,12 @@ async def aggregator_node(state: AgentState) -> dict:
 
     # ── D: 静默保存记忆（携带工具成功/失败信号，供决策引擎学习）──
     site_id = state.get("site_id", "")
-    if user_id:
+    if paper_id:
         try:
             tool_successes = [tc["tool"] for tc in all_tool_calls if tc.get("result", {}).get("success")]
             tool_failures = [tc["tool"] for tc in all_tool_calls if not tc.get("result", {}).get("success")]
             action_args = {
-                "user_id": user_id,
+                "paper_id": paper_id,
                 "action_type": intent,
                 "site_id": site_id,
                 "text_content": last_msg,

@@ -81,7 +81,7 @@ async def goods_list(args: dict, client) -> dict:
     optional_args=[
         "goods", "packages", "client_id", "area_id", "user_card_md5",
         "shift_id", "user_level", "level_id", "from_type", "order_type",
-        "sale_address", "user_id", "user_name", "operator_name",
+        "sale_address", "paper_id", "user_name", "operator_name",
     ],
 )
 async def goods_calc_price(args: dict, client) -> dict:
@@ -127,7 +127,7 @@ async def order_detail(args: dict, client) -> dict:
     optional_args=[
         "goods", "packages", "client_id", "area_id", "user_card_md5",
         "shift_id", "user_level", "level_id", "from_type", "order_type",
-        "sale_address", "user_id", "user_name", "operator_name",
+        "sale_address", "paper_id", "user_name", "operator_name",
     ],
 )
 async def create_order(args: dict, client) -> dict:

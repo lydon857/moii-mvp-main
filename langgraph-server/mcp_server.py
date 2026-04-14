@@ -75,11 +75,6 @@ async def mcp_list_tools():
                             "description": "机器号（如有）",
                             "default": "",
                         },
-                        "user_id": {
-                            "type": "string",
-                            "description": "跨店用户ID",
-                            "default": "",
-                        },
                         "site_id": {
                             "type": "string",
                             "description": "门店ID",
@@ -152,7 +147,6 @@ async def _handle_multi_agent_run(args: dict) -> MCPToolCallResponse:
         "messages": [HumanMessage(content=query)],
         "paper_id": args.get("paper_id", ""),
         "machine_id": args.get("machine_id", ""),
-        "user_id": args.get("user_id", ""),
         "site_id": args.get("site_id", ""),
         "user_memory": args.get("user_memory", ""),
     }

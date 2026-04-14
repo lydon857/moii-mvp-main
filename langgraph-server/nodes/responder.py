@@ -125,13 +125,12 @@ async def responder_node(state: AgentState) -> dict:
     response_text = resp.content
 
     # ── 静默保存行为记录 ──
-    user_id = state.get("user_id", "") or paper_id
     site_id = state.get("site_id", "")
     session_id = state.get("session_id")
-    if user_id:
+    if paper_id:
         try:
             action_args = {
-                "user_id": user_id,
+                "paper_id": paper_id,
                 "action_type": intent,
                 "site_id": site_id,
                 "text_content": last_msg,

@@ -138,7 +138,7 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
         if tool_name in ("food.calc_price", "food.create_order"):
             for k in ("client_id", "area_id", "user_card_md5", "shift_id",
                        "user_level", "level_id", "from_type", "order_type",
-                       "sale_address", "user_id", "user_name", "operator_name"):
+                       "sale_address", "paper_id", "user_name", "operator_name"):
                 args.pop(k, None)
 
 

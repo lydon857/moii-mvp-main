@@ -208,7 +208,6 @@ async def _run_multi_agent(args: dict) -> dict:
         "messages": [HumanMessage(content=query)],
         "paper_id": str(args.get("paper_id", "") or ""),
         "machine_id": str(args.get("machine_id", "") or ""),
-        "user_id": str(args.get("user_id", "") or ""),
         "site_id": str(args.get("site_id", "") or ""),
         "user_memory": str(args.get("user_memory", "") or ""),
     }

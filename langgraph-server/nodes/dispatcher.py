@@ -81,7 +81,6 @@ async def dispatcher_node(state: AgentState) -> dict:
     context = {
         "paper_id": state.get("paper_id", ""),
         "machine_id": state.get("machine_id", ""),
-        "user_id": state.get("user_id", ""),
         "site_id": state.get("site_id", ""),
         "user_memory": state.get("user_memory", ""),
     }

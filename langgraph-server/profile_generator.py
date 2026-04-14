@@ -29,19 +29,19 @@ async def generate_profiles_batch() -> int:
         # 3. 画像超过 PROFILE_STALE_DAYS 天未更新
         cutoff = datetime.now(tz=timezone.utc) - timedelta(days=PROFILE_STALE_DAYS)
         rows = await conn.fetch("""
-            WITH user_facts AS (
-                SELECT user_id, COUNT(*) AS cnt
+            WITH paper_facts AS (
+                SELECT paper_id, COUNT(*) AS cnt
                 FROM memory_facts
                 WHERE expired_at IS NULL OR expired_at > NOW()
-                GROUP BY user_id
+                GROUP BY paper_id
             )
-            SELECT uf.user_id, uf.cnt AS fact_count,
+            SELECT pf.paper_id, pf.cnt AS fact_count,
                    mp.fact_count AS profile_fact_count,
                    mp.generated_at
-            FROM user_facts uf
-            LEFT JOIN memory_profiles mp ON uf.user_id = mp.user_id
-            WHERE mp.user_id IS NULL                                     -- 没画像
-               OR (uf.cnt - COALESCE(mp.fact_count, 0)) >= $1           -- facts 变化多
+            FROM paper_facts pf
+            LEFT JOIN memory_profiles mp ON pf.paper_id = mp.paper_id
+            WHERE mp.paper_id IS NULL                                   -- 没画像
+               OR (pf.cnt - COALESCE(mp.fact_count, 0)) >= $1           -- facts 变化多
                OR mp.generated_at < $2                                   -- 画像过期
             LIMIT 50
         """, FACT_CHANGE_THRESHOLD, cutoff)
@@ -49,26 +49,26 @@ async def generate_profiles_batch() -> int:
     count = 0
     for row in rows:
         try:
-            await _generate_one(row["user_id"])
+            await _generate_one(row["paper_id"])
             count += 1
         except Exception:
-            logger.warning("generate_profile 失败: user=%s", row["user_id"], exc_info=True)
+            logger.warning("generate_profile 失败: paper_id=%s", row["paper_id"], exc_info=True)
 
     if count:
         logger.info("画像生成完成: %d 个用户", count)
     return count
 
 
-async def _generate_one(user_id: str) -> None:
-    """为一个用户生成画像"""
+async def _generate_one(paper_id: str) -> None:
+    """为一个 paper_id 生成画像"""
     pool = await get_pool()
     async with pool.acquire() as conn:
         facts = await conn.fetch("""
             SELECT category, key, value, value_type, confidence
             FROM memory_facts
-            WHERE user_id = $1 AND (expired_at IS NULL OR expired_at > NOW())
+            WHERE paper_id = $1 AND (expired_at IS NULL OR expired_at > NOW())
             ORDER BY confidence DESC, updated_at DESC
-        """, user_id)
+        """, paper_id)
 
     if not facts:
         return
@@ -111,16 +111,16 @@ async def _generate_one(user_id: str) -> None:
     pool = await get_pool()
     async with pool.acquire() as conn:
         await conn.execute("""
-            INSERT INTO memory_profiles (user_id, local_profile, fact_count, generated_at)
+            INSERT INTO memory_profiles (paper_id, local_profile, fact_count, generated_at)
             VALUES ($1, $2, $3, NOW())
-            ON CONFLICT (user_id) DO UPDATE SET
+            ON CONFLICT (paper_id) DO UPDATE SET
                 local_profile = $2,
                 fact_count = $3,
                 generated_at = NOW(),
                 sync_version = memory_profiles.sync_version + 1
-        """, user_id, profile_text, len(facts))
+        """, paper_id, profile_text, len(facts))
 
-    logger.info("画像生成: user=%s len=%d facts=%d", user_id, len(profile_text), len(facts))
+    logger.info("画像生成: paper_id=%s len=%d facts=%d", paper_id, len(profile_text), len(facts))
 
 
 def _fallback_profile(facts) -> str:

@@ -2,7 +2,7 @@
 intake 节点 — 上下文补全 + 用户身份解析 + 画像加载
 
 身份信任链(严格)：
-  - machine_id / paper_id / site_id / user_id / store_id 只从 state 读取
+  - machine_id / paper_id / site_id / user_sessions.store_id 只从 state/DB 桥接读取
   - state 的身份字段只由 dify_compat._build_initial_state 从请求 inputs 和
     session_store 的 prior 注入(服务端可控路径)
   - 用户消息文本(包括历史 [上下文: ...] 注入)一律不可信,永不从中提取身份
@@ -70,11 +70,10 @@ async def intake_node(state: AgentState) -> dict:
             init_data = init_result["data"]
             updates["user_memory"] = init_data.get("summary", "")
             updates["session_id"] = init_data.get("session_id")
-            updates["user_id"] = paper_id
             if init_data.get("user_name"):
                 updates["user_name"] = init_data["user_name"]
             # 从 memory_facts 补充画像（user.init 可能没有新记忆数据）
-            mem_result = await execute_tool("memory.get", {"user_id": paper_id})
+            mem_result = await execute_tool("memory.get", {"paper_id": paper_id})
             if mem_result["success"]:
                 mem_data = mem_result["data"]
                 mem_text = mem_data.get("profile") or ""
@@ -85,7 +84,7 @@ async def intake_node(state: AgentState) -> dict:
                     updates["user_memory"] = f"{old}；{mem_text}" if old else mem_text
     elif paper_id and not state.get("user_memory"):
         # 有 paper_id 有 session_id 但没 user_memory → 从 memory_facts/profiles 加载
-        result = await execute_tool("memory.get", {"user_id": paper_id})
+        result = await execute_tool("memory.get", {"paper_id": paper_id})
         if result["success"]:
             data = result["data"]
             # 优先用 LLM 生成的画像文本

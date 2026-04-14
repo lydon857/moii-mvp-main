@@ -39,7 +39,7 @@ async def post_process_pipeline(
     tool_calls: list[dict],
     user_memory: str,
     session_id: str = "",
-    user_id: str = "",
+    paper_id: str = "",
     user_message: str = "",
 ) -> str:
     """
@@ -60,7 +60,7 @@ async def post_process_pipeline(
         ctx = DecisionContext(
             intent=intent,
             session_id=session_id,
-            user_id=user_id,
+            paper_id=paper_id,
             user_message=user_message,
             balance=enhanced.facts.get("balance"),
             hour=enhanced.facts.get("hour", __import__("datetime").datetime.now().hour),

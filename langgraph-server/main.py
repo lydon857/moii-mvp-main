@@ -288,9 +288,9 @@ async def session_learn(session_id: int, paper_id: str = ""):
 
 
 class FlushRequest(BaseModel):
-    user_id: str = ""
     paper_id: str = ""
     session_id: int | None = None
+    site_id: str = ""  # 可选；不传则从 user_sessions.store_id 查
 
 
 @app.post("/v1/session/{conversation_id}/flush")
@@ -299,15 +299,15 @@ async def session_flush(conversation_id: str, req: FlushRequest):
     触发记忆提炼：从会话消息中提取事实写入 memory_facts。
     替代旧的 /learn 接口，使用新的 memory_writer。
     """
-    user_id = req.user_id or req.paper_id
-    if not user_id:
-        return JSONResponse({"error": "user_id 或 paper_id 必填"}, status_code=400)
+    if not req.paper_id:
+        return JSONResponse({"error": "paper_id 必填"}, status_code=400)
     try:
         from memory_writer import extract_and_save_facts
         result = await extract_and_save_facts(
-            conversation_id, user_id,
+            conversation_id, req.paper_id,
             trigger="manual_flush",
             session_id=req.session_id,
+            site_id=req.site_id,
         )
         return result
     except Exception:

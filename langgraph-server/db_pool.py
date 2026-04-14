@@ -65,7 +65,7 @@ async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
     await conn.execute("""
         CREATE TABLE IF NOT EXISTS memory_facts (
             id             BIGSERIAL PRIMARY KEY,
-            user_id        VARCHAR(64)  NOT NULL,
+            paper_id       VARCHAR(64)  NOT NULL,
             category       VARCHAR(32)  NOT NULL,
             key            VARCHAR(128) NOT NULL,
             value          TEXT         NOT NULL,
@@ -80,12 +80,12 @@ async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
             created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
             updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
             expired_at     TIMESTAMPTZ,
-            UNIQUE(user_id, category, key)
+            UNIQUE(paper_id, category, key)
         )
     """)
     await conn.execute("""
         CREATE TABLE IF NOT EXISTS memory_profiles (
-            user_id        VARCHAR(64) PRIMARY KEY,
+            paper_id       VARCHAR(64) PRIMARY KEY,
             local_profile  TEXT,
             global_profile TEXT,
             generated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -96,7 +96,7 @@ async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
     await conn.execute("""
         CREATE TABLE IF NOT EXISTS memory_fact_log (
             id              BIGSERIAL PRIMARY KEY,
-            user_id         VARCHAR(64) NOT NULL,
+            paper_id        VARCHAR(64) NOT NULL,
             action          VARCHAR(16) NOT NULL,
             category        VARCHAR(32),
             key             VARCHAR(128),
@@ -109,10 +109,10 @@ async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
     """)
     # 索引（IF NOT EXISTS 需要 PG 9.5+）
     for stmt in [
-        "CREATE INDEX IF NOT EXISTS idx_facts_user ON memory_facts(user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_facts_paper ON memory_facts(paper_id)",
         "CREATE INDEX IF NOT EXISTS idx_facts_sync ON memory_facts(sync_status) WHERE sync_status = 'pending'",
         "CREATE INDEX IF NOT EXISTS idx_facts_expire ON memory_facts(expired_at) WHERE expired_at IS NOT NULL",
-        "CREATE INDEX IF NOT EXISTS idx_fact_log_user ON memory_fact_log(user_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_fact_log_paper ON memory_fact_log(paper_id, created_at DESC)",
     ]:
         await conn.execute(stmt)
 

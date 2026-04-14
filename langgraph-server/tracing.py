@@ -89,12 +89,12 @@ def observe(name: str | None = None, as_type: str | None = None) -> Callable:
 def request_span(
     name: str,
     session_id: str = "",
-    user_id: str = "",
+    paper_id: str = "",
     input: Any = None,
     **metadata: Any,
 ) -> Iterator[Any]:
     """
-    请求级根 span:把整个 chat 请求包成一条 trace,并打上 session_id/user_id。
+    请求级根 span:把整个 chat 请求包成一条 trace,并打上 session_id/paper_id。
     - 所有子节点(被 @observe 装饰)和 LangChain callback 都会挂到这条 trace 下
     - session_id 用于 Langfuse UI 的 Sessions tab 聚合同一 conversation 的多条 trace
     - input 会同时写到根 span 和 trace 层
@@ -118,8 +118,8 @@ def request_span(
                 update_kwargs: dict[str, Any] = {}
                 if session_id:
                     update_kwargs["session_id"] = session_id
-                if user_id:
-                    update_kwargs["user_id"] = user_id
+                if paper_id:
+                    update_kwargs["paper_id"] = paper_id
                 if metadata:
                     update_kwargs["metadata"] = metadata
                 if update_kwargs and hasattr(span, "update_trace"):

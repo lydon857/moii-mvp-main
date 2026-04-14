@@ -43,7 +43,7 @@ class AgentState(TypedDict, total=False):
     LangGraph 全局状态，所有节点共享读写。
 
     对比 v7 Dify conversation_variables:
-    - paper_id / machine_id / user_id / store_id → 直接对应
+    - paper_id / machine_id / site_id → 直接对应
     - last_intent → 直接对应
     - user_memory → 直接对应
     - 新增: intent, confidence, plan, tool_results（v7 无法做到）
@@ -55,7 +55,6 @@ class AgentState(TypedDict, total=False):
     # ── 用户上下文（跨轮次保持） ──
     paper_id: str             # 8圈会员ID
     machine_id: str           # 客户机ID（如 PC017）
-    user_id: str
     user_name: str            # 用户姓名（来自 queryClientUser）
     site_id: str              # 门店/场所ID
     session_id: int           # 画像服务的会话ID（用于行为记录+会话结束学习）

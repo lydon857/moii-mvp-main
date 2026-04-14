@@ -51,11 +51,11 @@ async def handle_chat_blocking(
     conv_id = conversation_id or _make_id()
     start_tracking(conv_id)
     state = await _build_initial_state(query, conv_id, user, inputs)
-    _uid_for_trace = str(inputs.get("user_id") or user or inputs.get("paper_id") or "")
+    paper_id_for_trace = str(inputs.get("paper_id") or user or "")
     with request_span(
         "chat_request",
         session_id=conv_id,
-        user_id=_uid_for_trace,
+        paper_id=paper_id_for_trace,
         input={"query": query, "inputs": inputs},
         mode="blocking",
         site_id=str(inputs.get("site_id") or ""),
@@ -85,7 +85,7 @@ async def handle_chat_blocking(
     asyncio.create_task(distill_log(
         conversation_id=conv_id, user_message=query, intent=intent,
         response=answer, cost_data=cost_data,
-        user_id=result.get("user_id", ""), paper_id=result.get("paper_id", ""),
+        paper_id=result.get("paper_id", ""),
         site_id=result.get("site_id", ""), tools_called=tools_used,
     ))
 
@@ -127,11 +127,11 @@ async def handle_chat_streaming(
     state = await _build_initial_state(query, conv_id, user, inputs)
 
     # ── Langfuse 根 trace（async generator 不能用 with,用 __enter__/__exit__ 手动管理）──
-    _uid_for_trace = str(inputs.get("user_id") or user or inputs.get("paper_id") or "")
+    paper_id_for_trace = str(inputs.get("paper_id") or user or "")
     _req_span_cm = request_span(
         "chat_request",
         session_id=conv_id,
-        user_id=_uid_for_trace,
+        paper_id=paper_id_for_trace,
         input={"query": query, "inputs": inputs},
         mode="streaming",
         site_id=str(inputs.get("site_id") or ""),
@@ -314,7 +314,7 @@ async def handle_chat_streaming(
     _asyncio.create_task(distill_log(
         conversation_id=conv_id, user_message=query, intent=intent,
         response=answer, cost_data=cost_data,
-        user_id=accumulated.get("user_id", ""), paper_id=paper_id,
+        paper_id=paper_id,
         site_id=accumulated.get("site_id", ""), tools_called=tools_used,
     ))
 
@@ -377,7 +377,6 @@ async def _build_initial_state(
         "messages": [HumanMessage(content=query)],
         "paper_id": inputs.get("paper_id") or prior.get("paper_id", ""),
         "machine_id": inputs.get("machine_id") or prior.get("machine_id", ""),
-        "user_id": inputs.get("user_id") or prior.get("user_id", user or ""),
         "user_name": prior.get("user_name", ""),
         "site_id": inputs.get("site_id") or prior.get("site_id", ""),
         "session_id": prior.get("session_id"),

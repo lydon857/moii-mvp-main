@@ -29,7 +29,6 @@ async def _ensure_table():
             CREATE TABLE IF NOT EXISTS distill_log (
                 id              BIGSERIAL PRIMARY KEY,
                 conversation_id VARCHAR(64),
-                user_id         VARCHAR(64),
                 paper_id        VARCHAR(64),
                 site_id         VARCHAR(64),
                 user_message    TEXT NOT NULL,
@@ -66,7 +65,6 @@ async def log_request(
     intent: str,
     response: str,
     cost_data: dict | None = None,
-    user_id: str = "",
     paper_id: str = "",
     site_id: str = "",
     intent_confidence: float | None = None,
@@ -83,14 +81,14 @@ async def log_request(
         async with pool.acquire() as conn:
             await conn.execute("""
                 INSERT INTO distill_log
-                    (conversation_id, user_id, paper_id, site_id,
+                    (conversation_id, paper_id, site_id,
                      user_message, intent, intent_confidence, path_type,
                      tools_called, response, latency_ms,
                      llm_calls, llm_tokens, model, provider, used_deepseek,
                      suggestions_gen, suggestions_ok, guardrail_hits, cost_data)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
             """,
-                conversation_id, user_id, paper_id, site_id,
+                conversation_id, paper_id, site_id,
                 user_message,
                 intent,
                 intent_confidence,

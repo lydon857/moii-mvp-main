@@ -17,7 +17,6 @@ CREATE TABLE IF NOT EXISTS langgraph_sessions (
     conversation_id TEXT PRIMARY KEY,
     paper_id        TEXT DEFAULT '',
     machine_id      TEXT DEFAULT '',
-    user_id         TEXT DEFAULT '',
     user_name       TEXT DEFAULT '',
     site_id         TEXT DEFAULT '',
     session_id      INTEGER,
@@ -38,7 +37,7 @@ END $$;
 
 # 需要持久化的字段
 PERSIST_FIELDS = [
-    "paper_id", "machine_id", "user_id", "user_name",
+    "paper_id", "machine_id", "user_name",
     "site_id", "session_id", "user_memory", "last_intent",
 ]
 
@@ -66,7 +65,7 @@ async def load_session(conversation_id: str) -> dict | None:
     pool = await get_pool()
     async with pool.acquire() as conn:
         row = await conn.fetchrow("""
-            SELECT paper_id, machine_id, user_id, user_name,
+            SELECT paper_id, machine_id, user_name,
                    site_id, session_id, user_memory, last_intent
             FROM langgraph_sessions
             WHERE conversation_id = $1
@@ -94,13 +93,12 @@ async def save_session(conversation_id: str, state: dict):
 
     async with pool.acquire() as conn:
         await conn.execute("""
-            INSERT INTO langgraph_sessions (conversation_id, paper_id, machine_id, user_id,
+            INSERT INTO langgraph_sessions (conversation_id, paper_id, machine_id,
                 user_name, site_id, session_id, user_memory, last_intent)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             ON CONFLICT (conversation_id) DO UPDATE SET
                 paper_id = COALESCE(NULLIF(EXCLUDED.paper_id, ''), langgraph_sessions.paper_id),
                 machine_id = COALESCE(NULLIF(EXCLUDED.machine_id, ''), langgraph_sessions.machine_id),
-                user_id = COALESCE(NULLIF(EXCLUDED.user_id, ''), langgraph_sessions.user_id),
                 user_name = COALESCE(NULLIF(EXCLUDED.user_name, ''), langgraph_sessions.user_name),
                 site_id = COALESCE(NULLIF(EXCLUDED.site_id, ''), langgraph_sessions.site_id),
                 session_id = COALESCE(EXCLUDED.session_id, langgraph_sessions.session_id),
@@ -111,7 +109,6 @@ async def save_session(conversation_id: str, state: dict):
             conversation_id,
             fields.get("paper_id", ""),
             fields.get("machine_id", ""),
-            fields.get("user_id", ""),
             fields.get("user_name", ""),
             fields.get("site_id", ""),
             fields.get("session_id"),

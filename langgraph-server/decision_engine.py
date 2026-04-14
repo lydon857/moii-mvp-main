@@ -79,7 +79,7 @@ class Suggestion:
 class DecisionContext:
     intent: str = ""
     session_id: str = ""
-    user_id: str = ""
+    paper_id: str = ""
     user_message: str = ""
     balance: float | None = None
     hour: int = 0
@@ -89,18 +89,18 @@ class DecisionContext:
 
 # ── 冷却 ──────────────────────────────────────────────
 
-def _cooldown_key(suggestion_type: str, user_id: str, session_id: str) -> str:
-    return f"cd:{user_id}:{session_id}:{suggestion_type}"
+def _cooldown_key(suggestion_type: str, paper_id: str, session_id: str) -> str:
+    return f"cd:{paper_id}:{session_id}:{suggestion_type}"
 
 
-def is_cooled_down(suggestion_type: str, user_id: str, session_id: str) -> bool:
-    key = _cooldown_key(suggestion_type, user_id, session_id)
+def is_cooled_down(suggestion_type: str, paper_id: str, session_id: str) -> bool:
+    key = _cooldown_key(suggestion_type, paper_id, session_id)
     return key in _cooldown_cache
 
 
-def mark_cooled_down(suggestion_type: str, user_id: str, session_id: str):
+def mark_cooled_down(suggestion_type: str, paper_id: str, session_id: str):
     ttl = COOLDOWN_SECONDS.get(suggestion_type, 300)
-    key = _cooldown_key(suggestion_type, user_id, session_id)
+    key = _cooldown_key(suggestion_type, paper_id, session_id)
     _cooldown_cache[key] = time.monotonic()
 
 
@@ -253,7 +253,7 @@ def decide(suggestions: list[Suggestion], ctx: DecisionContext) -> list[Suggesti
         filtered = [s for s in filtered if s.type not in ("continue_game", "pair_drink", "suggest_favorite")]
 
     # 5. 冷却过滤
-    filtered = [s for s in filtered if not is_cooled_down(s.type, ctx.user_id, ctx.session_id)]
+    filtered = [s for s in filtered if not is_cooled_down(s.type, ctx.paper_id, ctx.session_id)]
 
     # 6. 评分排序
     for s in filtered:
@@ -288,7 +288,7 @@ def decide(suggestions: list[Suggestion], ctx: DecisionContext) -> list[Suggesti
 
     # 10. 标记冷却 + 计数
     for s in approved:
-        mark_cooled_down(s.type, ctx.user_id, ctx.session_id)
+        mark_cooled_down(s.type, ctx.paper_id, ctx.session_id)
         increment_session_count(ctx.session_id)
 
     return approved

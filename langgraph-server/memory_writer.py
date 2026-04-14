@@ -20,7 +20,8 @@ from memory_keys import MemoryKey, KEY_META, ARRAY_KEYS
 
 logger = logging.getLogger(__name__)
 
-SITE_ID = ""  # 从 config 取，暂空
+# site_id 由会话绑定（user_sessions.store_id），不再用模块级常量。
+# 多店部署下模块级写死会导致所有 fact 串店，P0-B 修复。
 
 # ── Step 1: tool_calls → fact 映射 ──────────────────────
 
@@ -198,7 +199,10 @@ def _dedup_facts(facts: list[dict]) -> list[dict]:
                     combined = list(dict.fromkeys(old_arr + new_arr))  # 保序去重
                     existing["value"] = json.dumps(combined, ensure_ascii=False)
                 except (json.JSONDecodeError, TypeError):
-                    pass
+                    logger.warning(
+                        "dedup array merge 解析失败，保留旧值: key=%s old=%r new=%r",
+                        f.get("key"), existing.get("value"), f.get("value"),
+                    )
     return list(merged.values())
 
 
@@ -212,8 +216,14 @@ def _compute_expired_at(key: str) -> datetime | None:
     return None
 
 
-async def _upsert_fact(conn, user_id: str, fact: dict, conversation_id: str) -> None:
-    """写入单条 fact + 记录变更日志"""
+async def _upsert_fact(
+    conn,
+    paper_id: str,
+    fact: dict,
+    conversation_id: str,
+    site_id: str = "",
+) -> None:
+    """写入单条 fact + 记录变更日志。site_id 由会话绑定，用于多店隔离。"""
     category = fact["category"]
     key = fact["key"]
     value = fact["value"]
@@ -224,8 +234,8 @@ async def _upsert_fact(conn, user_id: str, fact: dict, conversation_id: str) -> 
 
     # 读旧值（用于日志和 array merge）
     old_row = await conn.fetchrow(
-        "SELECT value, value_type, confidence FROM memory_facts WHERE user_id=$1 AND category=$2 AND key=$3",
-        user_id, category, key,
+        "SELECT value, value_type, confidence FROM memory_facts WHERE paper_id=$1 AND category=$2 AND key=$3",
+        paper_id, category, key,
     )
     old_value = old_row["value"] if old_row else None
 
@@ -237,7 +247,10 @@ async def _upsert_fact(conn, user_id: str, fact: dict, conversation_id: str) -> 
             combined = list(dict.fromkeys(old_arr + new_arr))[:20]
             value = json.dumps(combined, ensure_ascii=False)
         except (json.JSONDecodeError, TypeError):
-            pass
+            logger.warning(
+                "upsert array merge 解析失败，用新值覆盖: paper_id=%s key=%s old=%r new=%r",
+                paper_id, key, old_row["value"], value,
+            )
 
     # confidence
     if source == "explicit":
@@ -251,10 +264,10 @@ async def _upsert_fact(conn, user_id: str, fact: dict, conversation_id: str) -> 
 
     await conn.execute(f"""
         INSERT INTO memory_facts
-            (user_id, category, key, value, value_type, confidence, source, source_count,
+            (paper_id, category, key, value, value_type, confidence, source, source_count,
              scope, origin_site_id, sync_status, expired_at)
         VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, 'pending', $10)
-        ON CONFLICT (user_id, category, key) DO UPDATE SET
+        ON CONFLICT (paper_id, category, key) DO UPDATE SET
             value = $4,
             value_type = $5,
             confidence = $6,
@@ -265,31 +278,33 @@ async def _upsert_fact(conn, user_id: str, fact: dict, conversation_id: str) -> 
             sync_version = memory_facts.sync_version + 1,
             expired_at = $10,
             updated_at = NOW()
-    """, user_id, category, key, value, value_type, confidence, source,
-         scope, SITE_ID or None, expired_at)
+    """, paper_id, category, key, value, value_type, confidence, source,
+         scope, site_id or None, expired_at)
 
     # 记录变更日志
     action = "create" if not old_row else ("merge" if value_type == "array" else "update")
     await conn.execute("""
-        INSERT INTO memory_fact_log (user_id, action, category, key, old_value, new_value, trigger, conversation_id)
+        INSERT INTO memory_fact_log (paper_id, action, category, key, old_value, new_value, trigger, conversation_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    """, user_id, action, category, key, old_value, value, "session_end", conversation_id)
+    """, paper_id, action, category, key, old_value, value, "session_end", conversation_id)
 
 
 # ── 主入口 ──────────────────────────────────────────
 
 async def extract_and_save_facts(
     conversation_id: str,
-    user_id: str,
+    paper_id: str,
     trigger: str = "session_end",
     session_id: int | None = None,
+    site_id: str = "",
 ) -> dict:
     """
     从一次会话中提取事实并写入 memory_facts。
     支持通过 session_id 或 conversation_id 定位会话。
+    site_id 优先用调用方传入值，否则从 user_sessions.store_id 查（多店隔离）。
     返回 {"facts_count": int, "facts": [...]}
     """
-    if not user_id:
+    if not paper_id:
         return {"facts_count": 0, "facts": []}
 
     pool = await get_pool()
@@ -298,13 +313,13 @@ async def extract_and_save_facts(
     # user_profiles 仅在 user.init（经 queryClientUser 后）才会创建
     async with pool.acquire() as conn:
         verified = await conn.fetchval(
-            "SELECT 1 FROM user_profiles WHERE paper_id = $1", user_id
+            "SELECT 1 FROM user_profiles WHERE paper_id = $1", paper_id
         )
     if not verified:
-        logger.debug("extract_and_save_facts: user_id=%s 未通过身份认证，跳过写入", user_id)
+        logger.debug("extract_and_save_facts: paper_id=%s 未通过身份认证，跳过写入", paper_id)
         return {"facts_count": 0, "facts": [], "skipped": "unverified_user"}
 
-    # 取本次会话的消息（优先用 session_id，其次用 paper_id 最新 session）
+    # 取本次会话的消息 + 会话所属门店（优先 session_id，其次 paper_id 最新 session）
     async with pool.acquire() as conn:
         if session_id:
             rows = await conn.fetch("""
@@ -313,6 +328,9 @@ async def extract_and_save_facts(
                 WHERE session_id = $1
                 ORDER BY created_at
             """, session_id)
+            session_store_id = await conn.fetchval(
+                "SELECT store_id FROM user_sessions WHERE id = $1", session_id
+            )
         else:
             rows = await conn.fetch("""
                 SELECT role, content, intent, tools_called, metadata
@@ -321,7 +339,14 @@ async def extract_and_save_facts(
                     SELECT id FROM user_sessions WHERE paper_id = $1 ORDER BY created_at DESC LIMIT 1
                 )
                 ORDER BY created_at
-            """, user_id)
+            """, paper_id)
+            session_store_id = await conn.fetchval("""
+                SELECT store_id FROM user_sessions
+                WHERE paper_id = $1 ORDER BY created_at DESC LIMIT 1
+            """, paper_id)
+
+    # site_id 优先级：调用方显式传入 > 会话绑定的 store_id > 空
+    effective_site_id = site_id or (session_store_id or "")
 
     if not rows:
         logger.debug("extract_and_save_facts: 会话 %s 无消息", conversation_id)
@@ -354,9 +379,12 @@ async def extract_and_save_facts(
         async with conn.transaction():
             for fact in all_facts:
                 try:
-                    await _upsert_fact(conn, user_id, fact, conversation_id)
+                    await _upsert_fact(conn, paper_id, fact, conversation_id, effective_site_id)
                 except Exception:
-                    logger.warning("upsert_fact 失败: user=%s key=%s", user_id, fact.get("key"), exc_info=True)
+                    logger.warning("upsert_fact 失败: paper_id=%s key=%s", paper_id, fact.get("key"), exc_info=True)
 
-    logger.info("extract_and_save_facts: user=%s conv=%s facts=%d", user_id, conversation_id, len(all_facts))
-    return {"facts_count": len(all_facts), "facts": all_facts}
+    logger.info(
+        "extract_and_save_facts: paper_id=%s conv=%s site_id=%s facts=%d",
+        paper_id, conversation_id, effective_site_id or "-", len(all_facts),
+    )
+    return {"facts_count": len(all_facts), "facts": all_facts, "site_id": effective_site_id}

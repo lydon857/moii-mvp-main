@@ -17,7 +17,7 @@ async def user_init(args: dict, client) -> dict:
     for k in ("user_name", "store_name", "machine_id", "account_level", "area_name", "sex"):
         if k in args:
             body[k] = args[k]
-    # site_id → store_id for DB backward compat
+    # 下游 mock-api-memory /api/user/init 契约仍用 store_id，桥接保留
     if "site_id" in args:
         body["store_id"] = args["site_id"]
     resp = await client.post(f"{MEMORY_API_URL}/api/user/init", json=body)

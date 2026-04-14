@@ -12,22 +12,22 @@ logger = logging.getLogger(__name__)
 @register_tool(
     "memory.get",
     description="获取用户画像和偏好事实",
-    required_args=["user_id"],
+    required_args=["paper_id"],
     optional_args=["category"],
 )
 async def memory_get(args: dict, client) -> dict:
     """从 memory_facts + memory_profiles 直接读取，不依赖 mock-api"""
-    paper_id = args.get("user_id") or args.get("paper_id", "")
+    paper_id = args.get("paper_id", "")
     category = args.get("category")
 
     if not paper_id:
-        return {"error": "user_id 不能为空"}
+        return {"error": "paper_id 不能为空"}
 
     pool = await get_pool()
     async with pool.acquire() as conn:
         # 画像
         profile_row = await conn.fetchrow(
-            "SELECT local_profile, global_profile, generated_at FROM memory_profiles WHERE user_id = $1",
+            "SELECT local_profile, global_profile, generated_at FROM memory_profiles WHERE paper_id = $1",
             paper_id,
         )
 
@@ -36,7 +36,7 @@ async def memory_get(args: dict, client) -> dict:
             fact_rows = await conn.fetch(
                 """SELECT category, key, value, value_type, confidence, source, updated_at
                    FROM memory_facts
-                   WHERE user_id = $1 AND category = $2
+                   WHERE paper_id = $1 AND category = $2
                      AND (expired_at IS NULL OR expired_at > NOW())
                    ORDER BY category, updated_at DESC""",
                 paper_id, category,
@@ -45,7 +45,7 @@ async def memory_get(args: dict, client) -> dict:
             fact_rows = await conn.fetch(
                 """SELECT category, key, value, value_type, confidence, source, updated_at
                    FROM memory_facts
-                   WHERE user_id = $1
+                   WHERE paper_id = $1
                      AND (expired_at IS NULL OR expired_at > NOW())
                    ORDER BY category, updated_at DESC""",
                 paper_id,
@@ -69,7 +69,7 @@ async def memory_get(args: dict, client) -> dict:
         })
 
     return {
-        "user_id": paper_id,
+        "paper_id": paper_id,
         "profile": profile_row["local_profile"] if profile_row else None,
         "facts": facts_by_category,
         "facts_count": len(fact_rows),
