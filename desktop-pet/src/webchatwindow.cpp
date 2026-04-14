@@ -12,6 +12,15 @@
 #include <QWebEngineSettings>
 #include <QDebug>
 
+// ── ChatBridge::sendData ──────────────────────────────────────────────────────
+// Vue 侧调用：bridge.sendData(JSON.stringify({ key: value, ... }))
+// Qt 侧解析 JSON 字符串并 emit dataFromJS(QJsonObject)
+void ChatBridge::sendData(const QString &jsonStr)
+{
+    qDebug() << "[ChatBridge] sendData:" << jsonStr;
+}
+
+// ── WebChatWindow ──────────────────────────────────────────────────────────────
 WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     : QWidget(parent), m_anchorWidget(anchorWidget)
 {

@@ -33,6 +33,7 @@ public slots:
     // Vue 调用
     void sendMessage(const QString &text)     { emit messageFromJS(text); }
     void triggerAction(const QString &action) { emit actionFromJS(action); }
+    void sendData(const QString &jsonStr);      // Vue 传入 JSON 字符串
 };
 
 // ============================================================

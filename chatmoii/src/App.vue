@@ -36,16 +36,33 @@ function formatTime(date) {
   return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
 }
 
+// ── Qt Bridge ────────────────────────────────────────
+
+/**
+ * 通过 JS 与 Qt 交互，将文本数据发送给 Qt 侧
+ * Qt 需通过 QWebChannel 或 runJavaScript 注入 window.qtBridge 对象
+ * 如果桥接对象不存在，静默跳过（开发环境不影响正常使用）
+ */
+function sendDataToQt(content) {
+  if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
+    window.qtBridge.sendData(content)
+  }
+}
+
 // ── 消息处理 ─────────────────────────────────────────
 
 /**
  * 处理用户发送文字消息
  * 1. 追加用户气泡
- * 2. 创建 AI 占位气泡
- * 3. 调用流式 API，逐字追加到 AI 气泡
+ * 2. 通过 Qt Bridge 将文本发送给 Qt 侧
+ * 3. 创建 AI 占位气泡
+ * 4. 调用流式 API，逐字追加到 AI 气泡
  */
 async function handleSend(content) {
   const time = formatTime(new Date())
+
+  // 通知 Qt 侧
+  sendDataToQt(content)
 
   // 追加用户消息
   messages.value.push({ id: Date.now(), type: 'user', content, time })
