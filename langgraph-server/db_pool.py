@@ -60,8 +60,35 @@ async def _ensure_database() -> None:
         logger.warning("ensure_database: 扩展/建表确认失败: %s", e)
 
 
+async def _migrate_user_id_to_paper_id(conn: asyncpg.Connection) -> None:
+    """把老部署的 user_id 列名迁到 paper_id（幂等）
+
+    2026-04-14 命名规范统一：user_id → paper_id / store_id → site_id。
+    CREATE TABLE IF NOT EXISTS 对已存在的表是 no-op，不会自动 ALTER COLUMN，
+    所以升级已有部署时需要显式 RENAME。此函数只在 user_id 列还在、
+    paper_id 列不存在时执行，重复调用安全。
+    """
+    for table in ("memory_facts", "memory_profiles", "memory_fact_log"):
+        row = await conn.fetchrow(
+            """
+            SELECT
+              bool_or(column_name = 'user_id')  AS has_user_id,
+              bool_or(column_name = 'paper_id') AS has_paper_id
+            FROM information_schema.columns
+            WHERE table_name = $1
+            """,
+            table,
+        )
+        if row and row["has_user_id"] and not row["has_paper_id"]:
+            await conn.execute(
+                f'ALTER TABLE {table} RENAME COLUMN user_id TO paper_id'
+            )
+            logger.warning("migrate: %s.user_id → paper_id", table)
+
+
 async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
     """记忆系统三张表自动建表（幂等）"""
+    await _migrate_user_id_to_paper_id(conn)
     await conn.execute("""
         CREATE TABLE IF NOT EXISTS memory_facts (
             id             BIGSERIAL PRIMARY KEY,
