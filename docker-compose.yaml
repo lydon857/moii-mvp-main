@@ -1763,6 +1763,9 @@ services:
       LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      # OpenTelemetry 资源标签 — 让 Langfuse 里能按 service 过滤区分 dify / langgraph
+      OTEL_SERVICE_NAME: langgraph-server
+      OTEL_RESOURCE_ATTRIBUTES: service.name=langgraph-server,service.version=1.0,deployment.environment=${DEPLOY_ENV:-production}
     depends_on:
       - db_postgres
       - redis
@@ -1841,6 +1844,8 @@ services:
       - default
 
   # ── Langfuse self-host(全链路追踪)──────────────────────
+  # 启动顺序: db/clickhouse/redis/minio (基础设施) → minio-init (建 bucket)
+  #         → worker (ingestion) → langfuse (web UI)
   langfuse-db:
     image: postgres:15
     restart: always
@@ -1850,10 +1855,13 @@ services:
       POSTGRES_DB: langfuse
     volumes:
       - ./volumes/langfuse-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse"]
+      interval: 5s
+      retries: 20
     networks:
       - default
 
-  # ── Langfuse v3 基础设施 ────────────────────────────────
   langfuse-clickhouse:
     image: clickhouse/clickhouse-server:24.3
     restart: always
@@ -1862,12 +1870,16 @@ services:
       CLICKHOUSE_USER: clickhouse
       CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?required}
     volumes:
-      - ./volumes/langfuse-clickhouse/data:/var/lib/clickhouse
-      - ./volumes/langfuse-clickhouse/logs:/var/log/clickhouse-server
+      - langfuse-clickhouse-data:/var/lib/clickhouse
+      - langfuse-clickhouse-logs:/var/log/clickhouse-server
     ulimits:
       nofile:
         soft: 262144
         hard: 262144
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 5s
+      retries: 20
     networks:
       - default
 
@@ -1878,6 +1890,12 @@ services:
       --requirepass ${LANGFUSE_REDIS_PASSWORD:?required}
     volumes:
       - ./volumes/langfuse-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep -q PONG"]
+      interval: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${LANGFUSE_REDIS_PASSWORD:?required}
     networks:
       - default
 
@@ -1890,6 +1908,30 @@ services:
       MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_ROOT_PASSWORD:?required}
     volumes:
       - ./volumes/langfuse-minio:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      retries: 20
+    networks:
+      - default
+
+  # 一次性容器: MinIO 就绪后自动建 langfuse bucket (idempotent), 建完即退出
+  langfuse-minio-init:
+    image: minio/mc:latest
+    depends_on:
+      langfuse-minio:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mc alias set local http://langfuse-minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing local/langfuse &&
+        echo 'langfuse bucket ready'
+    environment:
+      MINIO_ROOT_USER: ${LANGFUSE_MINIO_ROOT_USER:?required}
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_ROOT_PASSWORD:?required}
+    restart: "no"
     networks:
       - default
 
@@ -1897,10 +1939,14 @@ services:
     image: langfuse/langfuse-worker:3
     restart: always
     depends_on:
-      - langfuse-db
-      - langfuse-clickhouse
-      - langfuse-redis
-      - langfuse-minio
+      langfuse-db:
+        condition: service_healthy
+      langfuse-clickhouse:
+        condition: service_healthy
+      langfuse-redis:
+        condition: service_healthy
+      langfuse-minio-init:
+        condition: service_completed_successfully
     environment: &langfuse-env
       DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:-langfuse}@langfuse-db:5432/langfuse
       SALT: ${LANGFUSE_SALT:-please-change-me-langfuse-salt}
@@ -1938,7 +1984,10 @@ services:
     image: langfuse/langfuse:3
     restart: always
     depends_on:
-      - langfuse-worker
+      langfuse-worker:
+        condition: service_started
+      langfuse-minio-init:
+        condition: service_completed_successfully
     ports:
       - "3010:3000"
     environment:
@@ -1962,3 +2011,5 @@ networks:
 volumes:
   oradata:
   dify_es01_data:
+  langfuse-clickhouse-data:
+  langfuse-clickhouse-logs:
