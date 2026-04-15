@@ -239,22 +239,27 @@ class AgentChatRequest(BaseModel):
     query: str
     conversation_id: str = ""
 
-@app.post("/v1/agent/chat")
+# 迁移截止日：W4 评估流量后决定是否删除
+AGENT_CHAT_SUNSET = "Fri, 16 May 2026 00:00:00 GMT"
+
+
+@app.post("/v1/agent/chat", deprecated=True)
 async def agent_chat(req: AgentChatRequest, request: Request):
     """
-    Dify Agent 通过 Function Calling 调用此接口。
-    接收用户消息（含上下文），执行完整 LangGraph 编排，返回回复。
+    [DEPRECATED] 请改用 POST /v1/chat-messages 配合 response_mode="blocking"。
 
-    全链路追踪:rid 优先级
-      1. body.conversation_id(Dify 工具参数注入)
-      2. header X-Request-ID(下游手动指定)
-      3. middleware 自动生成
+    Dify Agent Function Calling 兼容接口。保留到 Sunset 日期。
     """
+    from api_metrics import inc_deprecated_hit
+    inc_deprecated_hit("agent_chat")
+    logging.warning(
+        "DEPRECATED endpoint /v1/agent/chat hit — 请迁移到 /v1/chat-messages (blocking)"
+    )
+
     from request_id import _current_rid
     rid_from_body = (req.conversation_id or "").strip()
     if rid_from_body:
         _current_rid.set(rid_from_body)
-    # 回退顺序:body → middleware 已设置的 rid(header 或自动生成)
     effective_rid = rid_from_body or _current_rid.get() or ""
 
     result = await handle_chat_blocking(
@@ -263,26 +268,50 @@ async def agent_chat(req: AgentChatRequest, request: Request):
         user="dify-agent",
         inputs={},
     )
-    return {
-        "answer": result.get("answer", "抱歉，我没理解你的意思"),
-        "trace_id": effective_rid,
-    }
+    return JSONResponse(
+        content={
+            "answer": result.get("answer", "抱歉，我没理解你的意思"),
+            "trace_id": effective_rid,
+        },
+        headers={
+            "Deprecation": "true",
+            "Sunset": AGENT_CHAT_SUNSET,
+            "Link": '</v1/chat-messages>; rel="successor-version"',
+        },
+    )
 
 
-# ── 健康检查 ─────────────────────────────────────────────
+# ── 会话 / 记忆接口 ───────────────────────────────────────
 
-@app.post("/v1/session/{session_id}/learn")
+SESSION_LEARN_SUNSET = "Fri, 16 May 2026 00:00:00 GMT"
+
+
+@app.post("/v1/session/{session_id}/learn", deprecated=True)
 async def session_learn(session_id: int, paper_id: str = ""):
     """
-    会话结束时触发画像学习（旧接口，兼容保留）。
-    从对话历史中提取用户偏好，增量更新 user_profiles。
+    [DEPRECATED] 请改用 POST /v1/session/{conversation_id}/flush。
+
+    旧版画像学习入口，语义已被 memory_writer 的事实提炼替代。
     """
+    from api_metrics import inc_deprecated_hit
+    inc_deprecated_hit("session_learn")
+    logging.warning(
+        "DEPRECATED endpoint /v1/session/{id}/learn hit — 请迁移到 /v1/session/{conv}/flush"
+    )
+
     if not paper_id:
         return JSONResponse({"error": "paper_id 必填"}, status_code=400)
     try:
         result = await learn_from_session(session_id, paper_id)
-        return result
-    except Exception as e:
+        return JSONResponse(
+            content=result,
+            headers={
+                "Deprecation": "true",
+                "Sunset": SESSION_LEARN_SUNSET,
+                "Link": '</v1/session/{conversation_id}/flush>; rel="successor-version"',
+            },
+        )
+    except Exception:
         logging.exception("session_learn failed")
         return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
 
@@ -293,25 +322,61 @@ class FlushRequest(BaseModel):
     site_id: str = ""  # 可选；不传则从 user_sessions.store_id 查
 
 
-@app.post("/v1/session/{conversation_id}/flush")
-async def session_flush(conversation_id: str, req: FlushRequest):
-    """
-    触发记忆提炼：从会话消息中提取事实写入 memory_facts。
-    替代旧的 /learn 接口，使用新的 memory_writer。
-    """
+async def _do_flush(conversation_id: str, req: FlushRequest) -> dict:
     if not req.paper_id:
-        return JSONResponse({"error": "paper_id 必填"}, status_code=400)
+        raise ValueError("paper_id 必填")
+    from memory_writer import extract_and_save_facts
+    return await extract_and_save_facts(
+        conversation_id, req.paper_id,
+        trigger="manual_flush",
+        session_id=req.session_id,
+        site_id=req.site_id,
+    )
+
+
+@app.post("/v1/conversation/{conversation_id}/flush")
+async def conversation_flush(conversation_id: str, req: FlushRequest):
+    """触发记忆提炼：从会话消息中提取事实写入 memory_facts。
+
+    规范路径：conversation_id 为字符串（Dify 兼容），与内部 int session_id 区分。
+    """
     try:
-        from memory_writer import extract_and_save_facts
-        result = await extract_and_save_facts(
-            conversation_id, req.paper_id,
-            trigger="manual_flush",
-            session_id=req.session_id,
-            site_id=req.site_id,
-        )
-        return result
+        return await _do_flush(conversation_id, req)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
     except Exception:
-        logging.exception("session_flush failed")
+        logging.exception("conversation_flush failed")
+        return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
+
+
+FLUSH_ALIAS_SUNSET = "Fri, 16 May 2026 00:00:00 GMT"
+
+
+@app.post("/v1/session/{conversation_id}/flush", deprecated=True)
+async def session_flush_alias(conversation_id: str, req: FlushRequest):
+    """[DEPRECATED] 路径命名与 /history 的 int session_id 语义冲突。
+
+    请迁移到 POST /v1/conversation/{conversation_id}/flush。
+    """
+    from api_metrics import inc_deprecated_hit
+    inc_deprecated_hit("session_flush_alias")
+    logging.warning(
+        "DEPRECATED endpoint /v1/session/{conv}/flush hit — 请迁移到 /v1/conversation/{conv}/flush"
+    )
+    try:
+        result = await _do_flush(conversation_id, req)
+        return JSONResponse(
+            content=result,
+            headers={
+                "Deprecation": "true",
+                "Sunset": FLUSH_ALIAS_SUNSET,
+                "Link": '</v1/conversation/{conversation_id}/flush>; rel="successor-version"',
+            },
+        )
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except Exception:
+        logging.exception("session_flush_alias failed")
         return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
 
 
