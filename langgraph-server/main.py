@@ -576,6 +576,87 @@ async def admin_ignore_unresolved(uq_id: int):
     return dict(row)
 
 
+# ── Issue #50 批量操作 ─────────────────────────────────────
+
+class BulkResolveRequest(BaseModel):
+    ids: list[int] = Field(default_factory=list)
+    resolved_answer: str = ""
+    resolved_by: str = ""
+
+
+class BulkIgnoreRequest(BaseModel):
+    ids: list[int] = Field(default_factory=list)
+
+
+def _validate_bulk_ids(ids: list[int]) -> JSONResponse | None:
+    if not ids:
+        return JSONResponse({"error": "ids 不能为空"}, status_code=400)
+    if len(ids) > 200:
+        return JSONResponse({"error": "单次最多 200 条"}, status_code=400)
+    return None
+
+
+@app.post("/admin/unresolved/bulk_resolve")
+async def admin_bulk_resolve(req: BulkResolveRequest):
+    """批量标记 resolved。
+
+    所有 ids 共用同一个 resolved_answer / resolved_by，
+    若需每条独立答案请多次调单条接口。
+    """
+    err = _validate_bulk_ids(req.ids)
+    if err is not None:
+        return err
+    from db_pool import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            UPDATE unresolved_questions
+               SET status = 'resolved',
+                   resolved_answer = NULLIF($2, ''),
+                   resolved_by     = NULLIF($3, ''),
+                   resolved_at     = NOW(),
+                   updated_at      = NOW()
+             WHERE id = ANY($1::bigint[])
+         RETURNING id
+            """,
+            req.ids, req.resolved_answer, req.resolved_by,
+        )
+    updated_ids = [r["id"] for r in rows]
+    return {
+        "updated": len(updated_ids),
+        "updated_ids": updated_ids,
+        "not_found_ids": [i for i in req.ids if i not in updated_ids],
+    }
+
+
+@app.post("/admin/unresolved/bulk_ignore")
+async def admin_bulk_ignore(req: BulkIgnoreRequest):
+    """批量标记 ignored。"""
+    err = _validate_bulk_ids(req.ids)
+    if err is not None:
+        return err
+    from db_pool import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            """
+            UPDATE unresolved_questions
+               SET status = 'ignored',
+                   updated_at = NOW()
+             WHERE id = ANY($1::bigint[])
+         RETURNING id
+            """,
+            req.ids,
+        )
+    updated_ids = [r["id"] for r in rows]
+    return {
+        "updated": len(updated_ids),
+        "updated_ids": updated_ids,
+        "not_found_ids": [i for i in req.ids if i not in updated_ids],
+    }
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "version": "v8-langgraph"}
