@@ -2,12 +2,10 @@
  * useRecorder.js — 跨平台录音组合式函数
  *
  * 平台策略：
- *   Qt WebEngine  → 浏览器 MediaRecorder 录音，JS 侧转 MP3
+ *   Qt WebEngine  → 浏览器 MediaRecorder 录音，输出 WebM/Opus
  *   iOS           → 调用原生桥 webkit.messageHandlers，原生录音后回传文件
  *   Android       → 调用注入的 window.Android Java 桥，原生录音后回传文件
  */
-
-import lamejs from 'lamejs'
 
 // ── 平台检测 ──────────────────────────────────────────────
 const ua = navigator.userAgent
@@ -18,46 +16,6 @@ export const platform = (() => {
   if (/Android/i.test(ua))                              return 'android'
   return 'web'  // 普通浏览器，走和 Qt 相同的 MediaRecorder 路径
 })()
-
-// ── WebM → MP3 转码（Qt / web 使用）─────────────────────
-async function convertToMp3(webmBlob) {
-  const arrayBuffer = await webmBlob.arrayBuffer()
-  const audioCtx = new AudioContext()
-  const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer)
-  audioCtx.close()
-
-  const numChannels = Math.min(audioBuffer.numberOfChannels, 2)
-  const sampleRate = audioBuffer.sampleRate
-  const mp3Encoder = new lamejs.Mp3Encoder(numChannels, sampleRate, 128)
-  const mp3Data = []
-
-  const toInt16 = (floatArr) => {
-    const int16 = new Int16Array(floatArr.length)
-    for (let i = 0; i < floatArr.length; i++) {
-      const s = Math.max(-1, Math.min(1, floatArr[i]))
-      int16[i] = s < 0 ? s * 0x8000 : s * 0x7fff
-    }
-    return int16
-  }
-
-  const left = toInt16(audioBuffer.getChannelData(0))
-  const right = numChannels > 1 ? toInt16(audioBuffer.getChannelData(1)) : left
-  const blockSize = 1152
-
-  for (let i = 0; i < left.length; i += blockSize) {
-    const lChunk = left.subarray(i, i + blockSize)
-    const rChunk = right.subarray(i, i + blockSize)
-    const encoded = numChannels > 1
-      ? mp3Encoder.encodeBuffer(lChunk, rChunk)
-      : mp3Encoder.encodeBuffer(lChunk)
-    if (encoded.length > 0) mp3Data.push(encoded)
-  }
-
-  const flushed = mp3Encoder.flush()
-  if (flushed.length > 0) mp3Data.push(flushed)
-
-  return new Blob(mp3Data, { type: 'audio/mp3' })
-}
 
 // ── Qt / Web：MediaRecorder 录音 ─────────────────────────
 function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
@@ -79,17 +37,11 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
       mediaRecorder.ondataavailable = (e) => {
         if (e.data.size > 0) audioChunks.push(e.data)
       }
-      mediaRecorder.onstop = async () => {
+      mediaRecorder.onstop = () => {
         stream.getTracks().forEach(t => t.stop())
         clearInterval(timer)
-        const webmBlob = new Blob(audioChunks, { type: mimeType })
-        let finalBlob = webmBlob
-        try {
-          finalBlob = await convertToMp3(webmBlob)
-        } catch (e) {
-          console.warn('MP3 转码失败，回退 WebM:', e)
-        }
-        onStop(seconds || 1, finalBlob)
+        const blob = new Blob(audioChunks, { type: mimeType })
+        onStop(seconds || 1, blob)
       }
 
       mediaRecorder.start()

@@ -10,9 +10,15 @@ export default defineConfig({
     vue(),
     vueDevTools(),
   ],
-  // server: {
-  //   port: 3022,
-  // },
+  server: {
+    // port: 3022,
+    proxy: {
+      '/v1':    { target: 'http://192.168.3.119:8100', changeOrigin: true },
+      '/admin': { target: 'http://192.168.3.119:8100', changeOrigin: true },
+      '/mcp':   { target: 'http://192.168.3.119:8100', changeOrigin: true },
+      '/sse':   { target: 'http://192.168.3.119:8100', changeOrigin: true },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

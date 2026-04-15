@@ -14,7 +14,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['clear'])
+const emit = defineEmits(['clear', 'open-config'])
 </script>
 
 <template>
@@ -28,8 +28,12 @@ const emit = defineEmits(['clear'])
         <span class="header-sep">·</span>
         <span class="agent-status">自主守护中</span>
       </div>
-      <!-- 点击触发 clear 事件，由父组件清空 messages -->
-      <button class="close-btn" @click="emit('clear')">×</button>
+      <div class="header-actions">
+        <!-- 服务配置入口 -->
+        <button class="icon-btn" title="服务配置" @click="emit('open-config')">⚙</button>
+        <!-- 点击触发 clear 事件，由父组件清空 messages -->
+        <button class="close-btn" @click="emit('clear')">×</button>
+      </div>
     </div>
 
     <!-- 统计栏：token 数、延迟、查询次数、上下文长度 -->
@@ -97,6 +101,31 @@ const emit = defineEmits(['clear'])
 .agent-status {
   font-size: 12px;
   color: #555;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: none;
+  font-size: 15px;
+  color: #bbb;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover {
+  background: #f5f5f5;
+  color: #6c63ff;
 }
 
 .close-btn {

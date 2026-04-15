@@ -9,11 +9,13 @@
 -->
 <script setup>
 import { ref, onMounted } from 'vue'
-import ChatHeader   from './components/ChatHeader.vue'
-import ChatMessages from './components/ChatMessages.vue'
-import ChatInput    from './components/ChatInput.vue'
-import { streamChat } from './api/chat.js'
-import { uploadAudio } from './api/upload.js'
+import ChatHeader        from './components/ChatHeader.vue'
+import ChatMessages      from './components/ChatMessages.vue'
+import ChatInput         from './components/ChatInput.vue'
+import ServerConfigPanel from './components/ServerConfigPanel.vue'
+import { streamChat, transcribeAudio } from './api/langgraph.js'
+
+const showConfig = ref(false)
 
 // ── 共享状态 ──────────────────────────────────────────
 
@@ -94,8 +96,11 @@ async function handleSend(content) {
   const startTime = Date.now()
 
   await streamChat({
-    query: content,
+    query:          content,
     conversationId: conversationId.value,
+    siteId:         '5009992233',
+    paperId:        'card_5009992233_001',
+    inputModality:  'text',
 
     // 每收到一段文字：追加到 AI 气泡，保存 conversationId
     onChunk(answer, cid) {
@@ -160,13 +165,20 @@ async function handleVoiceEnd(duration, blob) {
 
   chatMessages.value?.scrollToBottom()
 
-  // 上传音频到后台
+  // 语音转文字 → 发送 AI 对话
   try {
-    const result = await uploadAudio(blob, duration)
-    console.log('上传成功:', result)
-    // TODO: 根据 result 做后续处理，比如展示识别文字
+    const { text } = await transcribeAudio(blob)
+    if (text) await handleSend(text)
   } catch (err) {
-    console.error('上传失败:', err)
+    console.error('[语音转写] 失败:', err)
+    messages.value.push({
+      id: Date.now(),
+      type: 'system',
+      icon: '⚠',
+      iconColor: '#f44336',
+      content: `语音识别失败: ${err.message}`,
+      time: formatTime(new Date()),
+    })
   }
 }
 </script>
@@ -175,10 +187,11 @@ async function handleVoiceEnd(duration, blob) {
   <div class="app-bg">
     <div class="chat-window">
 
-      <!-- 顶部状态栏；clear 事件清空消息列表 -->
+      <!-- 顶部状态栏 -->
       <ChatHeader
         :stats="stats"
         @clear="messages = []"
+        @open-config="showConfig = true"
       />
 
       <!-- 消息列表；ref 用于调用 scrollToBottom -->
@@ -195,6 +208,10 @@ async function handleVoiceEnd(duration, blob) {
       />
 
     </div>
+
+    <!-- 服务端口配置面板 -->
+    <ServerConfigPanel :show="showConfig" @close="showConfig = false" />
+
   </div>
 </template>
 

@@ -7,19 +7,15 @@
  *   getHistory()        拉取会话历史（支持分页）
  *   transcribeAudio()   语音 → 文字（PR #59 合入后可用）
  *
- * 环境变量（.env.local）：
- *   VITE_LANGGRAPH_BASE_URL   服务地址，默认 http://localhost:8100
- *   VITE_LANGGRAPH_API_TOKEN  /v1/* 路径的 Bearer Token
+ * 服务地址 / Token 统一由 src/config/endpoints.js 管理，
+ * 修改地址请调用 setConfig() 或直接编辑 .env.local。
  */
 
 import axios from 'axios'
-
-// ── 配置 ──────────────────────────────────────────────────────────
-const BASE_URL = import.meta.env.VITE_LANGGRAPH_BASE_URL || 'http://localhost:8100'
-const TOKEN    = import.meta.env.VITE_LANGGRAPH_API_TOKEN || ''
+import { config } from '@/config/endpoints'
 
 function authHeader() {
-  return { Authorization: `Bearer ${TOKEN}` }
+  return { Authorization: `Bearer ${config.token}` }
 }
 
 // ── 1. streamChat — 流式对话 ──────────────────────────────────────
@@ -50,17 +46,17 @@ export async function streamChat({
 
   try {
     await axios.post(
-      `${BASE_URL}/v1/chat-messages`,
+      `${config.baseUrl}/v1/chat-messages`,
       {
         query,
         conversation_id: conversationId,
         user: paperId || 'anonymous',
         response_mode: 'streaming',
         inputs: {
-          paper_id:        paperId,
-          site_id:         siteId,
-          machine_id:      machineId,
-          input_modality:  inputModality,
+          paper_id:       paperId,
+          site_id:        siteId,
+          machine_id:     machineId,
+          input_modality: inputModality,
         },
       },
       {
@@ -108,7 +104,7 @@ export async function streamChat({
  */
 export async function flushConversation(conversationId, paperId, siteId = '') {
   const { data } = await axios.post(
-    `${BASE_URL}/v1/conversation/${conversationId}/flush`,
+    `${config.baseUrl}/v1/conversation/${conversationId}/flush`,
     { paper_id: paperId, site_id: siteId },
     { headers: authHeader() }
   )
@@ -124,7 +120,7 @@ export async function flushConversation(conversationId, paperId, siteId = '') {
  */
 export async function getHistory(sessionId, limit = 50, offset = 0) {
   const { data } = await axios.get(
-    `${BASE_URL}/v1/session/${sessionId}/history`,
+    `${config.baseUrl}/v1/session/${sessionId}/history`,
     {
       params:  { limit, offset },
       headers: authHeader(),
@@ -133,7 +129,27 @@ export async function getHistory(sessionId, limit = 50, offset = 0) {
   return data
 }
 
-// ── 4. transcribeAudio — 语音转文字 ──────────────────────────────
+// ── 4. synthesizeAudio — 文字转语音 ──────────────────────────────
+/**
+ * POST /v1/audio/synthesize
+ * 将文字合成为语音，返回 MP3 Blob，可直接用 URL.createObjectURL 播放。
+ *
+ * @param {string} text  要朗读的文字
+ * @returns {Promise<Blob>}  audio/mpeg Blob
+ */
+export async function synthesizeAudio(text) {
+  const { data } = await axios.post(
+    `${config.baseUrl}/v1/audio/synthesize`,
+    { text },
+    {
+      headers:      { ...authHeader(), 'Content-Type': 'application/json' },
+      responseType: 'blob',
+    }
+  )
+  return data
+}
+
+// ── 5. transcribeAudio — 语音转文字 ──────────────────────────────
 /**
  * ⚠️  状态：PR #59（feature/voice-proxy），待合入后生效。
  *         调用前先确认后端已部署该端点，否则返回 404。
@@ -142,14 +158,11 @@ export async function getHistory(sessionId, limit = 50, offset = 0) {
  * @param {string} [filename] 文件名，默认 recording.mp3
  * @returns {Promise<{text: string}>}
  */
-export async function transcribeAudio(audioBlob, filename = 'recording.mp3') {
-  const form = new FormData()
-  form.append('file', audioBlob, filename)
-
+export async function transcribeAudio(audioBlob) {
   const { data } = await axios.post(
-    `${BASE_URL}/v1/audio/transcribe`,
-    form,
-    { headers: { ...authHeader(), 'Content-Type': 'multipart/form-data' } }
+    `${config.baseUrl}/v1/audio/transcribe`,
+    audioBlob,
+    { headers: { ...authHeader(), 'Content-Type': 'audio/webm' } }
   )
   return data
 }
