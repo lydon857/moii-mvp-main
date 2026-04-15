@@ -180,6 +180,32 @@ def _select_token(path: str) -> str:
 
 install_tracing(app)
 
+# ── Prometheus 指标（/metrics）────────────────────────────
+try:
+    from prometheus_client import Counter as _PromCounter
+    from prometheus_fastapi_instrumentator import Instrumentator
+
+    _missing_site_id_counter = _PromCounter(
+        "langgraph_missing_site_id_total",
+        "chat / mcp 入口 site_id 缺失次数",
+        ["endpoint"],
+    )
+    _deprecated_hit_counter = _PromCounter(
+        "langgraph_deprecated_endpoint_hits_total",
+        "deprecated 接口命中次数",
+        ["endpoint"],
+    )
+    from api_metrics import register_prometheus as _register_prom
+    _register_prom(_missing_site_id_counter, _deprecated_hit_counter)
+
+    # 默认采集：HTTP 请求数、时长、inprogress 等
+    Instrumentator(
+        excluded_handlers=["/metrics", "/health"],
+    ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+    logging.info("Prometheus /metrics 已启用")
+except Exception as _prom_err:
+    logging.warning("Prometheus 未启用（依赖缺失或初始化失败）: %s", _prom_err)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -557,15 +583,33 @@ async def health():
 
 # ── 调试接口：查看图结构 ─────────────────────────────────
 
+@app.get("/admin/graph")
+async def admin_graph_info():
+    """查看图结构（生产/开发通用，走 ADMIN_API_TOKEN 校验）。"""
+    from graph import compiled_graph
+    return {
+        "nodes": list(compiled_graph.get_graph().nodes.keys()),
+        "description": "intake → router → dispatcher(多Agent并行) → aggregator",
+    }
+
+
+# 兼容旧路径 /v1/graph —— 仅开发模式暴露
 if not _is_production:
-    @app.get("/v1/graph")
+    @app.get("/v1/graph", deprecated=True)
     async def graph_info():
-        """调试接口：查看图结构（仅开发模式）"""
+        from api_metrics import inc_deprecated_hit
+        inc_deprecated_hit("v1_graph")
         from graph import compiled_graph
-        return {
-            "nodes": list(compiled_graph.get_graph().nodes.keys()),
-            "description": "intake → router → dispatcher(多Agent并行) → aggregator",
-        }
+        return JSONResponse(
+            content={
+                "nodes": list(compiled_graph.get_graph().nodes.keys()),
+                "description": "intake → router → dispatcher(多Agent并行) → aggregator",
+            },
+            headers={
+                "Deprecation": "true",
+                "Link": '</admin/graph>; rel="successor-version"',
+            },
+        )
 
 
 # ── 入口 ─────────────────────────────────────────────────
