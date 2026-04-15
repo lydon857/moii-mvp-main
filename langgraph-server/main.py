@@ -147,6 +147,8 @@ if not API_AUTH_TOKEN:
 import time as _time
 from collections import defaultdict as _defaultdict
 
+from api_routing import classify_bucket as _classify_bucket_raw, select_token as _select_token_raw
+
 _rate_counters: dict[tuple[str, str], list[float]] = _defaultdict(list)
 RATE_LIMIT_WINDOW = 60  # 秒
 # 各桶独立配额（每 IP 每分钟）
@@ -157,25 +159,23 @@ RATE_LIMIT_DEFAULT = int(os.getenv("RATE_LIMIT_MAX", "30"))
 
 
 def _classify_bucket(path: str) -> tuple[str, int]:
-    """按路径前缀返回 (桶名, 配额)。"""
-    if path.startswith("/admin"):
-        return "admin", RATE_LIMIT_ADMIN
-    if path.startswith("/mcp") or path in ("/sse", "/messages"):
-        return "mcp", RATE_LIMIT_MCP
-    if path.startswith("/v1/chat-messages") or path.startswith("/v1/agent/chat") or path.startswith("/v1/conversation") or path.startswith("/v1/session"):
-        return "chat", RATE_LIMIT_CHAT
-    return "default", RATE_LIMIT_DEFAULT
+    return _classify_bucket_raw(
+        path,
+        chat=RATE_LIMIT_CHAT,
+        admin=RATE_LIMIT_ADMIN,
+        mcp=RATE_LIMIT_MCP,
+        default=RATE_LIMIT_DEFAULT,
+    )
 
 
 def _select_token(path: str) -> str:
-    """按路径前缀选正确的 bearer token。未分离时三者指向同一 token。"""
-    if path.startswith("/admin"):
-        return ADMIN_API_TOKEN
-    if path.startswith("/mcp") or path in ("/sse", "/messages"):
-        return MCP_ROBOT_TOKEN
-    if path == "/metrics":
-        return METRICS_TOKEN
-    return API_AUTH_TOKEN
+    return _select_token_raw(
+        path,
+        default_token=API_AUTH_TOKEN,
+        admin_token=ADMIN_API_TOKEN,
+        mcp_token=MCP_ROBOT_TOKEN,
+        metrics_token=METRICS_TOKEN,
+    )
 
 
 install_tracing(app)
