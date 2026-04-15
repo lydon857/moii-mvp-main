@@ -5,7 +5,10 @@
 site_id 由调用方（消息入口）传入。
 """
 
+import httpx
+
 from config import MENU_API_URL
+from tools.http_helper import request_upstream
 from tools.registry import register_tool, BusinessError, UpstreamError
 
 
@@ -15,18 +18,12 @@ def _require(args: dict, *keys: str) -> None:
         raise BusinessError(f"缺少必填参数: {missing}", tool_name="food")
 
 
-async def _get(client, path: str, params: dict) -> dict:
-    resp = await client.get(f"{MENU_API_URL}{path}", params=params)
-    if resp.status_code >= 500:
-        raise UpstreamError(f"{path} HTTP {resp.status_code}", tool_name=path)
-    return resp.json()
+async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
+    return await request_upstream(client, "GET", MENU_API_URL, path, params=params)
 
 
-async def _post(client, path: str, body: dict) -> dict:
-    resp = await client.post(f"{MENU_API_URL}{path}", json=body)
-    if resp.status_code >= 500:
-        raise UpstreamError(f"{path} HTTP {resp.status_code}", tool_name=path)
-    return resp.json()
+async def _post(client: httpx.AsyncClient, path: str, body: dict) -> dict:
+    return await request_upstream(client, "POST", MENU_API_URL, path, json=body)
 
 
 # ── 1. 获取分类 ────────────────────────────────────────
@@ -129,6 +126,7 @@ async def order_detail(args: dict, client) -> dict:
         "shift_id", "user_level", "level_id", "from_type", "order_type",
         "sale_address", "paper_id", "user_name", "operator_name",
     ],
+    retries=0,  # 副作用 POST：下单不幂等，5xx 后不能盲目重放
 )
 async def create_order(args: dict, client) -> dict:
     _require(args, "site_id")

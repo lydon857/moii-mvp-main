@@ -52,9 +52,20 @@ class ToolError(Exception):
 
 
 class UpstreamError(ToolError):
-    """上游 API 错误（8圈/Ollama），可重试"""
-    def __init__(self, message: str, tool_name: str = ""):
+    """上游 API 错误（5xx / 429 / 超时 / 连接失败），可重试。
+
+    status_code / retry_after：由 HTTP helper 注入，registry 层据此决定 backoff。
+    """
+    def __init__(
+        self,
+        message: str,
+        tool_name: str = "",
+        status_code: int | None = None,
+        retry_after: float | None = None,
+    ):
         super().__init__(message, tool_name=tool_name, retryable=True)
+        self.status_code = status_code
+        self.retry_after = retry_after
 
 
 class BusinessError(ToolError):
@@ -73,8 +84,13 @@ class ToolDef:
     required_args: list[str]
     optional_args: list[str] = field(default_factory=list)
     handler: Callable[..., Awaitable[dict]] = None  # async (args, client) -> dict
-    retries: int = 1  # 失败重试次数
+    retries: int = 1  # 失败重试次数（副作用 POST 必须显式置 0）
     domain: str = ""  # billing / fault / food / game / rag / memory / user
+
+
+# ── 重试 backoff 参数 ─────────────────────────────────────
+RETRY_BACKOFF_BASE = 0.3   # 秒
+RETRY_BACKOFF_MAX = 3.0    # Retry-After 上限（防恶意 header 卡死 agent）
 
 
 # ── 注册表 ───────────────────────────────────────────────
@@ -203,7 +219,9 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
 
     # ── 带重试执行 ──
     client = await get_client()
-    last_error = None
+    last_error: Exception | None = None
+
+    import asyncio as _asyncio
 
     for attempt in range(tool.retries + 1):
         start = time.monotonic()
@@ -218,33 +236,82 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
                 _set_cache(cache_hit_key, ret, _get_ttl(tool_name))
             return ret
 
-        except UpstreamError as e:
-            last_error = e
-            elapsed = time.monotonic() - start
-            if attempt < tool.retries:
-                logger.warning(f"工具 {tool_name} 上游错误 (attempt {attempt+1}): {e}")
-                continue
-            logger.error(f"工具 {tool_name} 上游错误，重试耗尽 ({elapsed:.1f}s): {e}")
-
         except BusinessError as e:
-            # 业务错误不重试
+            # 4xx / 参数校验类：不重试，直接返回
             elapsed = time.monotonic() - start
             logger.info(f"工具 {tool_name} 业务限制 ({elapsed:.1f}s): {e}")
             return {"success": False, "error": str(e)}
 
-        except httpx.HTTPStatusError as e:
+        except UpstreamError as e:
             last_error = e
             elapsed = time.monotonic() - start
-            logger.error(f"工具 {tool_name} HTTP {e.response.status_code} ({elapsed:.1f}s)")
             if attempt < tool.retries:
+                backoff = _compute_backoff(attempt, getattr(e, "retry_after", None))
+                logger.warning(
+                    f"工具 {tool_name} 上游错误 (attempt {attempt+1}/{tool.retries+1}): "
+                    f"{e} — {backoff:.2f}s 后重试"
+                )
+                await _asyncio.sleep(backoff)
                 continue
+            logger.error(f"工具 {tool_name} 上游错误，重试耗尽 ({elapsed:.1f}s): {e}")
 
-        except httpx.TimeoutException:
-            return {"success": False, "error": f"工具 {tool_name} 超时"}
+        except httpx.TimeoutException as e:
+            # 兜底：handler 没经过 http_helper 时仍然触发这里
+            last_error = e
+            if attempt < tool.retries:
+                backoff = _compute_backoff(attempt, None)
+                logger.warning(
+                    f"工具 {tool_name} 超时 (attempt {attempt+1}/{tool.retries+1}) — "
+                    f"{backoff:.2f}s 后重试"
+                )
+                await _asyncio.sleep(backoff)
+                continue
+            logger.error(f"工具 {tool_name} 超时，重试耗尽")
+
+        except httpx.HTTPStatusError as e:
+            # handler 直接 raise_for_status 的兜底路径：按 5xx/429 重试，4xx 放弃
+            last_error = e
+            status = e.response.status_code
+            elapsed = time.monotonic() - start
+            is_retryable = status >= 500 or status == 429
+            if is_retryable and attempt < tool.retries:
+                ra = _parse_response_retry_after(e.response)
+                backoff = _compute_backoff(attempt, ra)
+                logger.warning(
+                    f"工具 {tool_name} HTTP {status} (attempt {attempt+1}/{tool.retries+1}) — "
+                    f"{backoff:.2f}s 后重试"
+                )
+                await _asyncio.sleep(backoff)
+                continue
+            logger.error(f"工具 {tool_name} HTTP {status} ({elapsed:.1f}s)")
+            if not is_retryable:
+                # 4xx：不重试、直接返回业务错误
+                return {"success": False, "error": f"上游 HTTP {status}"}
 
         except Exception as e:
             elapsed = time.monotonic() - start
             logger.error(f"工具 {tool_name} 异常 ({elapsed:.1f}s): {type(e).__name__}: {e}")
             return {"success": False, "error": "工具执行异常，请稍后重试"}
 
-    return {"success": False, "error": f"重试耗尽: {last_error}"}
+    return {"success": False, "error": f"上游不可用: {last_error}"}
+
+
+def _compute_backoff(attempt: int, retry_after: float | None) -> float:
+    """指数 backoff：0.3s → 0.6s → 1.2s...；如上游给了 Retry-After 且更大则用它（上限保护）。"""
+    exp = RETRY_BACKOFF_BASE * (2 ** attempt)
+    if retry_after is not None:
+        return min(max(exp, retry_after), RETRY_BACKOFF_MAX)
+    return min(exp, RETRY_BACKOFF_MAX)
+
+
+def _parse_response_retry_after(resp) -> float | None:
+    try:
+        value = resp.headers.get("Retry-After")
+    except Exception:
+        return None
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return None

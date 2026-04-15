@@ -3,6 +3,7 @@
 import re
 
 from config import MAINTENANCE_API_URL
+from tools.http_helper import request_upstream
 from tools.registry import register_tool, BusinessError
 
 
@@ -20,34 +21,32 @@ def _validate_machine_id(mid: str) -> str:
 )
 async def machine_status(args: dict, client) -> dict:
     mid = _validate_machine_id(args['machine_id'])
-    resp = await client.get(f"{MAINTENANCE_API_URL}/api/machine/{mid}")
-    resp.raise_for_status()
-    return resp.json()
+    return await request_upstream(client, "GET", MAINTENANCE_API_URL, f"/api/machine/{mid}")
 
 
 @register_tool(
     "fault.report",
     description="报告机器故障，返回工单号",
     required_args=["machine_id", "reason"],
+    retries=0,  # 副作用 POST：避免 5xx 后 commit 重复开单
 )
 async def fault_report(args: dict, client) -> dict:
     mid = _validate_machine_id(args['machine_id'])
-    reason = args["reason"][:200]  # 限制报障描述长度
-    resp = await client.post(
-        f"{MAINTENANCE_API_URL}/api/machine/{mid}/report",
-        json={"reason": reason},
+    reason = args["reason"][:200]
+    return await request_upstream(
+        client, "POST", MAINTENANCE_API_URL,
+        f"/api/machine/{mid}/report", json={"reason": reason},
     )
-    resp.raise_for_status()
-    return resp.json()
 
 
 @register_tool(
     "fault.restart",
     description="远程重启机器",
     required_args=["machine_id"],
+    retries=0,  # 副作用 POST：重启不幂等
 )
 async def machine_restart(args: dict, client) -> dict:
     mid = _validate_machine_id(args['machine_id'])
-    resp = await client.post(f"{MAINTENANCE_API_URL}/api/machine/{mid}/restart")
-    resp.raise_for_status()
-    return resp.json()
+    return await request_upstream(
+        client, "POST", MAINTENANCE_API_URL, f"/api/machine/{mid}/restart",
+    )

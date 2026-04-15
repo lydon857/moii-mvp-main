@@ -5,6 +5,7 @@ from config import (
     DIFY_GAME_KB_ID, DIFY_FAQ_KB_ID,
     DIFY_RAG_TOP_K, DIFY_RAG_SCORE_THRESHOLD,
 )
+from tools.http_helper import request_upstream
 from tools.registry import register_tool, UpstreamError
 
 
@@ -13,8 +14,9 @@ async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
     if not dataset_id or not DIFY_DATASET_API_KEY:
         raise UpstreamError("Dify KB 未配置 (dataset_id 或 api_key 为空)", tool_name="rag")
 
-    resp = await client.post(
-        f"{DIFY_API_BASE}/datasets/{dataset_id}/retrieve",
+    data = await request_upstream(
+        client, "POST", DIFY_API_BASE,
+        f"/datasets/{dataset_id}/retrieve",
         headers={"Authorization": f"Bearer {DIFY_DATASET_API_KEY}"},
         json={
             "query": query[:250],
@@ -27,8 +29,6 @@ async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
             },
         },
     )
-    resp.raise_for_status()
-    data = resp.json()
     records = data.get("records", [])
 
     chunks = []

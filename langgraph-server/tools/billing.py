@@ -3,26 +3,21 @@
 import logging
 import re
 
-from config import BILLING_API_URL
-from tools.registry import register_tool, UpstreamError, BusinessError
+from config import BILLING_API_URL, USER_API_URL
+from tools.http_helper import request_upstream
+from tools.registry import register_tool, BusinessError
 
 logger = logging.getLogger("tools.billing")
 
 
-async def _post(client, url: str, body: dict) -> dict:
-    logger.info("[billing] POST %s body=%s", url, body)
-    resp = await client.post(url, json=body)
-    logger.info("[billing] ← %s status=%s body=%s", url, resp.status_code, resp.text[:500])
-    resp.raise_for_status()
-    return resp.json()
+async def _post(client, base_url: str, path: str, body: dict) -> dict:
+    logger.info("[billing] POST %s%s body=%s", base_url, path, body)
+    return await request_upstream(client, "POST", base_url, path, json=body)
 
 
-async def _get(client, url: str) -> dict:
-    logger.info("[billing] GET %s", url)
-    resp = await client.get(url)
-    logger.info("[billing] ← %s status=%s body=%s", url, resp.status_code, resp.text[:500])
-    resp.raise_for_status()
-    return resp.json()
+async def _get(client, base_url: str, path: str) -> dict:
+    logger.info("[billing] GET %s%s", base_url, path)
+    return await request_upstream(client, "GET", base_url, path)
 
 
 def _validate_paper_id(pid: str) -> str:
@@ -47,7 +42,7 @@ def _validate_client_id(cid: str) -> str:
 )
 async def balance_query(args: dict, client) -> dict:
     pid = _validate_paper_id(args["paper_id"])
-    return await _post(client, f"{BILLING_API_URL}/api/balance", {"paper_id": pid})
+    return await _post(client, BILLING_API_URL, "/api/balance", {"paper_id": pid})
 
 
 @register_tool(
@@ -62,7 +57,7 @@ async def consume_query(args: dict, client) -> dict:
     body = {"paper_id": pid}
     if "limit" in args:
         body["limit"] = min(int(args["limit"]), 50)
-    return await _post(client, f"{BILLING_API_URL}/api/consume", body)
+    return await _post(client, BILLING_API_URL, "/api/consume", body)
 
 
 @register_tool(
@@ -73,7 +68,7 @@ async def consume_query(args: dict, client) -> dict:
 )
 async def package_query(args: dict, client) -> dict:
     pid = _validate_paper_id(args["paper_id"])
-    return await _post(client, f"{BILLING_API_URL}/api/package", {"paper_id": pid})
+    return await _post(client, BILLING_API_URL, "/api/package", {"paper_id": pid})
 
 
 @register_tool(
@@ -83,6 +78,5 @@ async def package_query(args: dict, client) -> dict:
     retries=1,
 )
 async def session_query(args: dict, client) -> dict:
-    from config import USER_API_URL
     client_id = _validate_client_id(args.get("client_id") or args.get("machine_id", ""))
-    return await _get(client, f"{USER_API_URL}/api/client-user/{client_id}")
+    return await _get(client, USER_API_URL, f"/api/client-user/{client_id}")
