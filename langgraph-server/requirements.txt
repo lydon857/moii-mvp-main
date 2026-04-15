@@ -14,5 +14,3 @@ pyyaml>=6.0
 langfuse>=3.0.0,<4.0.0
 langchain>=1.0.0
 redis[hiredis]>=5.0.0
-prometheus-client>=0.20.0
-prometheus-fastapi-instrumentator>=7.0.0

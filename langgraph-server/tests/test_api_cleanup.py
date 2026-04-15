@@ -27,13 +27,10 @@ def test_mcp_tools_schema_shared():
         assert k in props, f"missing {k} in multi_agent_run schema"
 
 
-# ── #2 api_metrics fallback ───────────────────────────────
+# ── #2 api_metrics 内存计数器 ─────────────────────────────
 
-def test_api_metrics_fallback_counter():
+def test_api_metrics_counter():
     import api_metrics
-    # 未注册 prometheus 时走内存 fallback
-    api_metrics._prom_missing_site_id = None
-    api_metrics._prom_deprecated_hit = None
     api_metrics._fallback_counts.clear()
     api_metrics.inc_missing_site_id("chat_messages")
     api_metrics.inc_missing_site_id("chat_messages")
@@ -62,22 +59,21 @@ def test_classify_bucket():
 
 def test_select_token_with_independent_tokens():
     from api_routing import select_token
-    kw = dict(default_token="d", admin_token="a", mcp_token="m", metrics_token="x")
+    kw = dict(default_token="d", admin_token="a", mcp_token="m")
     assert select_token("/admin/unresolved", **kw) == "a"
     assert select_token("/admin/graph", **kw) == "a"
+    assert select_token("/admin/metrics", **kw) == "a"
     assert select_token("/mcp/tools", **kw) == "m"
     assert select_token("/sse", **kw) == "m"
     assert select_token("/messages", **kw) == "m"
     assert select_token("/v1/chat-messages", **kw) == "d"
     assert select_token("/v1/conversation/abc/flush", **kw) == "d"
-    assert select_token("/metrics", **kw) == "x"
 
 
 def test_select_token_fallback_all_same():
     """未配置独立 token 时，main.py 会把 admin/mcp 设为同一个 default。"""
     from api_routing import select_token
-    kw = dict(default_token="main", admin_token="main", mcp_token="main", metrics_token="")
+    kw = dict(default_token="main", admin_token="main", mcp_token="main")
     assert select_token("/admin/x", **kw) == "main"
     assert select_token("/mcp/tools", **kw) == "main"
     assert select_token("/v1/chat-messages", **kw) == "main"
-    assert select_token("/metrics", **kw) == ""

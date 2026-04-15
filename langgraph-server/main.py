@@ -135,7 +135,6 @@ API_AUTH_TOKEN = os.getenv("LANGGRAPH_API_TOKEN", "")
 # Token 分离：未显式设置时 fallback 到主 token，保持向后兼容
 ADMIN_API_TOKEN = os.getenv("ADMIN_API_TOKEN", "") or API_AUTH_TOKEN
 MCP_ROBOT_TOKEN = os.getenv("MCP_ROBOT_TOKEN", "") or API_AUTH_TOKEN
-METRICS_TOKEN = os.getenv("METRICS_TOKEN", "")  # 空 = 免认证（仅内网 scrape）
 
 if not API_AUTH_TOKEN:
     if _is_production:
@@ -174,37 +173,10 @@ def _select_token(path: str) -> str:
         default_token=API_AUTH_TOKEN,
         admin_token=ADMIN_API_TOKEN,
         mcp_token=MCP_ROBOT_TOKEN,
-        metrics_token=METRICS_TOKEN,
     )
 
 
 install_tracing(app)
-
-# ── Prometheus 指标（/metrics）────────────────────────────
-try:
-    from prometheus_client import Counter as _PromCounter
-    from prometheus_fastapi_instrumentator import Instrumentator
-
-    _missing_site_id_counter = _PromCounter(
-        "langgraph_missing_site_id_total",
-        "chat / mcp 入口 site_id 缺失次数",
-        ["endpoint"],
-    )
-    _deprecated_hit_counter = _PromCounter(
-        "langgraph_deprecated_endpoint_hits_total",
-        "deprecated 接口命中次数",
-        ["endpoint"],
-    )
-    from api_metrics import register_prometheus as _register_prom
-    _register_prom(_missing_site_id_counter, _deprecated_hit_counter)
-
-    # 默认采集：HTTP 请求数、时长、inprogress 等
-    Instrumentator(
-        excluded_handlers=["/metrics", "/health"],
-    ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
-    logging.info("Prometheus /metrics 已启用")
-except Exception as _prom_err:
-    logging.warning("Prometheus 未启用（依赖缺失或初始化失败）: %s", _prom_err)
 
 app.add_middleware(
     CORSMiddleware,
@@ -219,12 +191,10 @@ app.add_middleware(
 async def auth_and_rate_limit_middleware(request: Request, call_next):
     """Bearer Token 认证（分 admin/mcp/default）+ 速率限制（按路径桶）。"""
     path = request.url.path
-    # 免认证：health 永远；dev 下 docs；metrics 无 token 时免认证
+    # 免认证：health 永远；dev 下 docs
     skip_auth_paths = {"/health"}
     if not _is_production:
         skip_auth_paths.update({"/docs", "/openapi.json"})
-    if path == "/metrics" and not METRICS_TOKEN:
-        skip_auth_paths.add("/metrics")
     if path in skip_auth_paths:
         return await call_next(request)
 
@@ -660,6 +630,17 @@ async def admin_bulk_ignore(req: BulkIgnoreRequest):
 @app.get("/health")
 async def health():
     return {"status": "ok", "version": "v8-langgraph"}
+
+
+@app.get("/admin/metrics")
+async def admin_metrics():
+    """返回内存计数器快照（走 ADMIN_API_TOKEN 校验）。
+
+    仅包含业务埋点：site_id 缺失次数、deprecated 接口命中次数。
+    进程重启后清零，用于轻量观察，非持久指标系统。
+    """
+    from api_metrics import snapshot
+    return {"counters": snapshot()}
 
 
 # ── 调试接口：查看图结构 ─────────────────────────────────

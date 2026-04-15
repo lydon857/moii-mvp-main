@@ -31,13 +31,10 @@ def select_token(
     default_token: str,
     admin_token: str,
     mcp_token: str,
-    metrics_token: str,
 ) -> str:
     """按路径前缀选 bearer token。"""
     if path.startswith("/admin"):
         return admin_token
     if path.startswith("/mcp") or path in ("/sse", "/messages"):
         return mcp_token
-    if path == "/metrics":
-        return metrics_token
     return default_token

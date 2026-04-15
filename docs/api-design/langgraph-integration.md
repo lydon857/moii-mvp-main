@@ -10,13 +10,13 @@
 ## 变更摘要（v0.1 → v0.2）
 
 1. **MCP 工具 schema 统一**：SSE 与 REST 两套路由共用同一份 `MCP_TOOLS`；`multi_agent_run` 完整声明 `paper_id` / `machine_id` / `site_id` / `user_memory`（原 SSE 只声明 `query`，Dify 原生 MCP 客户端会吞字段）。
-2. **site_id 缺失埋点**：`/v1/chat-messages`、MCP `multi_agent_run` 在 `site_id` 为空时只打 `warning` + Prometheus 计数（`langgraph_missing_site_id_total`），W4 起可按指标决定是否升级为 400。
+2. **site_id 缺失埋点**：`/v1/chat-messages`、MCP `multi_agent_run` 在 `site_id` 为空时只打 `warning` + 内存计数（`missing_site_id:*`，通过 `/admin/metrics` 读取），W4 起可按指标决定是否升级为 400。
 3. **`/v1/agent/chat` 标记 deprecated**：响应带 `Deprecation: true` / `Sunset: Sat, 16 May 2026 00:00:00 GMT` / `Link: </v1/chat-messages>; rel="successor-version"`。新接入方改用 `POST /v1/chat-messages`，旧调用方（`test_100_cases.py`、Dify openapi-tool）保持兼容到 5/16。
 4. **Flush 路径规范化**：新规范路径 `POST /v1/conversation/{conversation_id}/flush`；旧路径 `POST /v1/session/{conversation_id}/flush` 保留为 deprecated 别名（同样带 `Sunset` header）。
 5. **`/v1/session/{id}/learn` 标记 deprecated**：v7 旧 adapter 兼容用，未来用 3.1 的 flush 替代。
-6. **Token 按路径前缀分离**：`ADMIN_API_TOKEN` / `MCP_ROBOT_TOKEN` / `METRICS_TOKEN` 三个可独立配置；未配置时全部回落到 `LANGGRAPH_API_TOKEN`（旧部署零变更）。
+6. **Token 按路径前缀分离**：`ADMIN_API_TOKEN` / `MCP_ROBOT_TOKEN` 两个可独立配置；未配置时全部回落到 `LANGGRAPH_API_TOKEN`（旧部署零变更）。
 7. **Rate limit 分桶**：`chat` / `admin` / `mcp` / `default` 四桶独立配额，可通过 `RATE_LIMIT_CHAT` / `RATE_LIMIT_ADMIN` / `RATE_LIMIT_MCP` / `RATE_LIMIT_MAX` 调。
-8. **Prometheus 指标端点**：`GET /metrics`（走 `METRICS_TOKEN`，未设则免认证）。
+8. **运维指标端点**：`GET /admin/metrics`（走 `ADMIN_API_TOKEN`），返回内存 counter 快照 —— 业务埋点（`missing_site_id:*` / `deprecated_hit:*`），进程重启清零。
 9. **`/admin/unresolved` 批量操作**：`POST /admin/unresolved/bulk_resolve` / `bulk_ignore`，一次最多 200 条。
 10. **`/v1/session/{id}/history` 支持分页**：新增 `limit` / `offset`。
 11. **`/admin/graph`**：生产可用的图结构端点（走 admin token）；旧 `/v1/graph` 仍保留但仅 dev 且 deprecated。
@@ -38,12 +38,11 @@ Authorization: Bearer <TOKEN>
 
 | 路径前缀 | 使用的环境变量 | 用途 |
 |---|---|---|
-| `/admin/*` | `ADMIN_API_TOKEN` | 管理端后台 |
+| `/admin/*`（含 `/admin/metrics`） | `ADMIN_API_TOKEN` | 管理端后台 / 运维观察 |
 | `/mcp/*`, `/sse`, `/messages` | `MCP_ROBOT_TOKEN` | 机器人 / 桌宠 / 第三方 MCP 客户端 |
-| `/metrics` | `METRICS_TOKEN`（可空） | Prometheus scrape |
 | 其余（`/v1/*`） | `LANGGRAPH_API_TOKEN` | 前端 / Dify / 常规业务 |
 
-**回落规则**：`ADMIN_API_TOKEN` / `MCP_ROBOT_TOKEN` 任一未设置时，回落到 `LANGGRAPH_API_TOKEN`；`METRICS_TOKEN` 未设置则 `/metrics` 免认证。生产环境 `LANGGRAPH_API_TOKEN` 必须显式配置，否则拒启。
+**回落规则**：`ADMIN_API_TOKEN` / `MCP_ROBOT_TOKEN` 任一未设置时，回落到 `LANGGRAPH_API_TOKEN`。生产环境 `LANGGRAPH_API_TOKEN` 必须显式配置，否则拒启。
 
 ### 1.2 速率限制
 
@@ -387,7 +386,7 @@ SQL 层用 `WHERE id = ANY($1::bigint[])` 单语句 UPDATE，一次性返回命�
 | 接口 | 用途 | 认证 |
 |---|---|---|
 | `GET /health` | 健康检查 | ❌ 免认证 |
-| `GET /metrics` | Prometheus 指标（`langgraph_missing_site_id_total` / `langgraph_deprecated_hit_total` / 默认 HTTP 指标） | `METRICS_TOKEN`（未设则免认证） |
+| `GET /admin/metrics` | 内存计数器快照（见 6.1） | `ADMIN_API_TOKEN` |
 | `GET /admin/graph` | 图结构（节点列表），生产可用 | `ADMIN_API_TOKEN` |
 | `GET /v1/graph` | 图结构（已弃用） | ❌，**仅开发环境**，生产 404 |
 | `GET /docs` | Swagger UI | ❌，**仅开发环境** |
@@ -395,15 +394,20 @@ SQL 层用 `WHERE id = ANY($1::bigint[])` 单语句 UPDATE，一次性返回命�
 
 生产环境（`DEPLOY_ENV=PRODUCTION`）会硬关掉 `/docs`、`/openapi.json`、`/v1/graph`。`/admin/graph` 生产可用，取代旧的 `/v1/graph`。
 
-### 6.1 关键 Prometheus 指标
+### 6.1 `/admin/metrics` 返回结构
 
-| 指标 | 类型 | 标签 | 含义 |
-|---|---|---|---|
-| `langgraph_missing_site_id_total` | counter | `endpoint` | 某入口收到的请求中 `site_id` 为空的次数；`endpoint` 取值：`chat_messages` / `mcp_multi_agent_run` |
-| `langgraph_deprecated_hit_total` | counter | `endpoint` | 调用到 deprecated 端点的次数；用于评估何时硬下线 |
-| `http_request_duration_seconds_*` | histogram | 默认 | 由 `prometheus-fastapi-instrumentator` 自动暴露 |
+```json
+{
+  "counters": {
+    "missing_site_id:chat_messages": 12,
+    "missing_site_id:mcp_multi_agent": 3,
+    "deprecated_hit:agent_chat": 5,
+    "deprecated_hit:v1_graph": 1
+  }
+}
+```
 
-未安装 `prometheus-client` 时服务端走内存 fallback，可通过内部 `api_metrics.snapshot()` 读取。
+key 命名：`<metric>:<endpoint>`。进程重启后清零。**仅用于轻量观察**，不是持久指标系统；如需长期观测请外挂日志/APM。
 
 ---
 
