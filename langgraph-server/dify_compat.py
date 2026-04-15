@@ -385,6 +385,7 @@ async def _build_initial_state(
     # 合并优先级：当前轮 inputs > 持久化 prior > 空值
     return {
         "messages": [HumanMessage(content=query)],
+        "conversation_id": conversation_id,
         "paper_id": inputs.get("paper_id") or prior.get("paper_id", ""),
         "machine_id": inputs.get("machine_id") or prior.get("machine_id", ""),
         "user_name": prior.get("user_name", ""),

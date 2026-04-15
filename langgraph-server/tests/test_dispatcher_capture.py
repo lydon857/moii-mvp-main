@@ -25,12 +25,12 @@ from unresolved_store import should_capture
     ("faq", {"answer": "   "},       "empty_answer"),
     ("faq", {},                      "empty_answer"),
     ("faq", None,                    "empty_answer"),
-    # tool 全失败
+    # tool 全失败（success 嵌在 result.success，与 agents/base.py 实际结构一致）
     ("food", {
         "answer": "出了点问题",
         "tool_calls": [
-            {"tool": "food.list", "success": False},
-            {"tool": "food.stock", "success": False},
+            {"tool": "food.list",  "args": {}, "result": {"success": False}},
+            {"tool": "food.stock", "args": {}, "result": {"success": False}},
         ],
     }, "tools_all_failed"),
     # 关键词兜底（无 tool_calls 或 tool 成功但关键词命中）
@@ -40,7 +40,7 @@ from unresolved_store import should_capture
     # 正常回答：不落
     ("food", {
         "answer": "可乐5元一瓶",
-        "tool_calls": [{"tool": "food.list", "success": True}],
+        "tool_calls": [{"tool": "food.list", "args": {}, "result": {"success": True}}],
     }, None),
     ("billing", {"answer": "充100送20"}, None),
     ("greeting", {"answer": "你好"}, None),
@@ -48,8 +48,8 @@ from unresolved_store import should_capture
     ("food", {
         "answer": "雪碧5元",
         "tool_calls": [
-            {"tool": "food.list", "success": True},
-            {"tool": "food.stock", "success": False},
+            {"tool": "food.list",  "args": {}, "result": {"success": True}},
+            {"tool": "food.stock", "args": {}, "result": {"success": False}},
         ],
     }, None),
     # tool_calls 空列表 + 答案正常：不落（tool_calls 判空被跳过）

@@ -42,7 +42,9 @@ def should_capture(intent: str, result: dict | None) -> str | None:
     if not answer:
         return "empty_answer"
     tool_calls = result.get("tool_calls") or []
-    if tool_calls and all(not tc.get("success", True) for tc in tool_calls):
+    if tool_calls and all(
+        not (tc.get("result") or {}).get("success", True) for tc in tool_calls
+    ):
         return "tools_all_failed"
     if any(kw in answer for kw in _DONT_KNOW_KW):
         return "dont_know_phrase"

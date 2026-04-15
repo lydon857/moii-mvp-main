@@ -12,7 +12,54 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from unresolved_store import save_unresolved_question  # noqa: E402
+from unresolved_store import save_unresolved_question, should_capture  # noqa: E402
+
+
+# ── should_capture：纯函数单测 ─────────────────────────────
+
+def test_should_capture_out_of_scope():
+    assert should_capture("out_of_scope", {"answer": "whatever"}) == "out_of_scope"
+
+
+def test_should_capture_empty_answer():
+    assert should_capture("faq", {"answer": ""}) == "empty_answer"
+    assert should_capture("faq", None) == "empty_answer"
+
+
+def test_should_capture_tools_all_failed_nested_success():
+    """tool_calls[i].result.success == False 才算失败，顶层 success 不管用。"""
+    result = {
+        "answer": "工具都炸了",
+        "tool_calls": [
+            {"tool": "food.list", "args": {}, "result": {"success": False}},
+            {"tool": "food.detail", "args": {}, "result": {"success": False}},
+        ],
+    }
+    assert should_capture("food", result) == "tools_all_failed"
+
+
+def test_should_capture_tools_partial_success():
+    result = {
+        "answer": "一半成功",
+        "tool_calls": [
+            {"tool": "a", "args": {}, "result": {"success": True}},
+            {"tool": "b", "args": {}, "result": {"success": False}},
+        ],
+    }
+    # 部分成功不应触发 tools_all_failed
+    assert should_capture("food", result) != "tools_all_failed"
+
+
+def test_should_capture_dont_know_phrase():
+    assert should_capture("faq", {"answer": "抱歉我不太清楚"}) == "dont_know_phrase"
+
+
+def test_should_capture_normal_returns_none():
+    result = {
+        "answer": "你余额38元",
+        "tool_calls": [{"tool": "billing.balance", "args": {}, "result": {"success": True, "data": {}}}],
+    }
+    assert should_capture("billing", result) is None
 
 
 def _fake_pool(new_id: int = 123):

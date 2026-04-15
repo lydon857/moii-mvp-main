@@ -52,6 +52,9 @@ class AgentState(TypedDict, total=False):
     # ── 消息历史（LangGraph 自动管理追加） ──
     messages: Annotated[list[BaseMessage], add_messages]
 
+    # ── 会话标识（落 unresolved_questions 等后置钩子读） ──
+    conversation_id: str
+
     # ── 用户上下文（跨轮次保持） ──
     paper_id: str             # 8圈会员ID
     machine_id: str           # 客户机ID（如 PC017）

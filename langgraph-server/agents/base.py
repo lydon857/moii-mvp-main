@@ -597,7 +597,9 @@ JSON格式三选一:
             if sq and answer:
                 for char in answer:
                     await sq.put(char)
-                await sq.put(None)  # sentinel
+                # 不推 None sentinel：多 Agent 共享同一队列时，任一 agent 结束
+                # 都会让 handle_chat_streaming 提前退出并丢失后续 agent 输出。
+                # 队列关闭由 _run_graph() 的 finally 统一处理。
             return _cache_and_return({
                 "answer": answer,
                 "tool_calls": tool_calls_log,
