@@ -28,6 +28,7 @@ from langchain_core.messages import HumanMessage
 from nodes.intake import intake_node
 from nodes.router import router_node
 from session_store import save_session
+from mcp_tools_schema import MCP_TOOLS
 
 logger = logging.getLogger(__name__)
 
@@ -45,33 +46,7 @@ CAPABILITIES = {
     "tools": {"listChanged": False},
 }
 
-TOOLS = [
-    {
-        "name": "multi_agent_run",
-        "description": (
-            "全能 Agent 编排。传入用户消息（query 已含上下文如 paper_id 等），"
-            "自动识别意图、分派专业 Agent、融合结果返回。"
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "用户消息（已含上下文信息）"},
-            },
-            "required": ["query"],
-        },
-    },
-    {
-        "name": "smart_route",
-        "description": "智能意图分析。返回意图分类、置信度、是否多意图。",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "用户消息"},
-            },
-            "required": ["query"],
-        },
-    },
-]
+TOOLS = MCP_TOOLS
 
 
 # ═══════════════════════════════════════════════════════════
@@ -204,11 +179,17 @@ async def _run_multi_agent(args: dict) -> dict:
     if not query.strip():
         return {"content": [{"type": "text", "text": "请提供用户消息"}], "isError": True}
 
+    site_id = str(args.get("site_id", "") or "")
+    if not site_id:
+        from api_metrics import inc_missing_site_id
+        inc_missing_site_id("mcp_sse_multi_agent")
+        logger.warning("mcp_sse multi_agent_run: site_id missing paper_id=%s", args.get("paper_id", ""))
+
     state = {
         "messages": [HumanMessage(content=query)],
         "paper_id": str(args.get("paper_id", "") or ""),
         "machine_id": str(args.get("machine_id", "") or ""),
-        "site_id": str(args.get("site_id", "") or ""),
+        "site_id": site_id,
         "user_memory": str(args.get("user_memory", "") or ""),
     }
 

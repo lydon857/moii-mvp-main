@@ -21,6 +21,8 @@ from pydantic import BaseModel, Field
 from graph import compiled_graph
 from langchain_core.messages import HumanMessage
 
+from mcp_tools_schema import MCP_TOOLS
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/mcp", tags=["MCP"])
@@ -49,65 +51,7 @@ class MCPToolCallResponse(BaseModel):
 @router.post("/tools/list")
 async def mcp_list_tools():
     """返回 LangGraph 暴露给 Dify 的 MCP 工具列表"""
-    return {
-        "tools": [
-            {
-                "name": "multi_agent_run",
-                "description": (
-                    "多 Agent 协同处理。当用户消息包含多个意图时调用此工具。"
-                    "例如：'查余额再推荐个游戏'、'PC003蓝屏了顺便来杯可乐'。"
-                    "自动拆分意图、并行分派 5 个专业 Agent（计费/故障/餐饮/游戏/FAQ）、融合结果。"
-                ),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "query": {
-                            "type": "string",
-                            "description": "用户的完整消息",
-                        },
-                        "paper_id": {
-                            "type": "string",
-                            "description": "会员卡号（如有）",
-                            "default": "",
-                        },
-                        "machine_id": {
-                            "type": "string",
-                            "description": "机器号（如有）",
-                            "default": "",
-                        },
-                        "site_id": {
-                            "type": "string",
-                            "description": "门店ID",
-                            "default": "",
-                        },
-                        "user_memory": {
-                            "type": "string",
-                            "description": "用户画像摘要（从记忆服务获取）",
-                            "default": "",
-                        },
-                    },
-                    "required": ["query"],
-                },
-            },
-            {
-                "name": "smart_route",
-                "description": (
-                    "智能意图分析。分析用户消息，返回意图分类、置信度、是否为多意图。"
-                    "可用于替代或增强 Dify 的 question-classifier。"
-                ),
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "query": {
-                            "type": "string",
-                            "description": "用户消息",
-                        },
-                    },
-                    "required": ["query"],
-                },
-            },
-        ]
-    }
+    return {"tools": MCP_TOOLS}
 
 
 # ── MCP: 工具调用 ─────────────────────────────────────────
@@ -142,12 +86,18 @@ async def _handle_multi_agent_run(args: dict) -> MCPToolCallResponse:
             isError=True,
         )
 
+    site_id = args.get("site_id", "")
+    if not site_id:
+        from api_metrics import inc_missing_site_id
+        inc_missing_site_id("mcp_rest_multi_agent")
+        logger.warning("mcp_rest multi_agent_run: site_id missing paper_id=%s", args.get("paper_id", ""))
+
     # 构建初始状态
     state = {
         "messages": [HumanMessage(content=query)],
         "paper_id": args.get("paper_id", ""),
         "machine_id": args.get("machine_id", ""),
-        "site_id": args.get("site_id", ""),
+        "site_id": site_id,
         "user_memory": args.get("user_memory", ""),
     }
 

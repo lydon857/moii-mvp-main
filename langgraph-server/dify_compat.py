@@ -372,13 +372,23 @@ async def _build_initial_state(
         except Exception:
             logger.warning("加载会话状态失败", exc_info=True)
 
+    site_id = inputs.get("site_id") or prior.get("site_id", "")
+    if not site_id:
+        # 多店隔离硬约束：缺失时告警 + 埋点，方便后续收紧到 400
+        from api_metrics import inc_missing_site_id
+        inc_missing_site_id("chat_messages")
+        logger.warning(
+            "chat_messages: site_id missing conv=%s paper_id=%s",
+            conversation_id, inputs.get("paper_id", ""),
+        )
+
     # 合并优先级：当前轮 inputs > 持久化 prior > 空值
     return {
         "messages": [HumanMessage(content=query)],
         "paper_id": inputs.get("paper_id") or prior.get("paper_id", ""),
         "machine_id": inputs.get("machine_id") or prior.get("machine_id", ""),
         "user_name": prior.get("user_name", ""),
-        "site_id": inputs.get("site_id") or prior.get("site_id", ""),
+        "site_id": site_id,
         "session_id": prior.get("session_id"),
         "user_memory": prior.get("user_memory", ""),
         "last_intent": prior.get("last_intent", ""),
