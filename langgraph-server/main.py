@@ -132,6 +132,10 @@ app = FastAPI(
 
 ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localhost").split(",")
 API_AUTH_TOKEN = os.getenv("LANGGRAPH_API_TOKEN", "")
+# Token 分离：未显式设置时 fallback 到主 token，保持向后兼容
+ADMIN_API_TOKEN = os.getenv("ADMIN_API_TOKEN", "") or API_AUTH_TOKEN
+MCP_ROBOT_TOKEN = os.getenv("MCP_ROBOT_TOKEN", "") or API_AUTH_TOKEN
+METRICS_TOKEN = os.getenv("METRICS_TOKEN", "")  # 空 = 免认证（仅内网 scrape）
 
 if not API_AUTH_TOKEN:
     if _is_production:
@@ -139,13 +143,40 @@ if not API_AUTH_TOKEN:
     else:
         logging.warning("⚠️  LANGGRAPH_API_TOKEN 未设置 — 所有接口无认证保护！仅限开发环境")
 
-# ── 简易速率限制（内存计数器，单实例场景够用）──────────────
+# ── 速率限制：按路径前缀分桶（chat / admin / mcp / default）────
 import time as _time
 from collections import defaultdict as _defaultdict
 
-_rate_counters: dict[str, list[float]] = _defaultdict(list)
-RATE_LIMIT_WINDOW = 60   # 秒
-RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_MAX", "30"))  # 每 IP 每分钟最大请求数
+_rate_counters: dict[tuple[str, str], list[float]] = _defaultdict(list)
+RATE_LIMIT_WINDOW = 60  # 秒
+# 各桶独立配额（每 IP 每分钟）
+RATE_LIMIT_CHAT = int(os.getenv("RATE_LIMIT_CHAT", "30"))
+RATE_LIMIT_ADMIN = int(os.getenv("RATE_LIMIT_ADMIN", "120"))
+RATE_LIMIT_MCP = int(os.getenv("RATE_LIMIT_MCP", "60"))
+RATE_LIMIT_DEFAULT = int(os.getenv("RATE_LIMIT_MAX", "30"))
+
+
+def _classify_bucket(path: str) -> tuple[str, int]:
+    """按路径前缀返回 (桶名, 配额)。"""
+    if path.startswith("/admin"):
+        return "admin", RATE_LIMIT_ADMIN
+    if path.startswith("/mcp") or path in ("/sse", "/messages"):
+        return "mcp", RATE_LIMIT_MCP
+    if path.startswith("/v1/chat-messages") or path.startswith("/v1/agent/chat") or path.startswith("/v1/conversation") or path.startswith("/v1/session"):
+        return "chat", RATE_LIMIT_CHAT
+    return "default", RATE_LIMIT_DEFAULT
+
+
+def _select_token(path: str) -> str:
+    """按路径前缀选正确的 bearer token。未分离时三者指向同一 token。"""
+    if path.startswith("/admin"):
+        return ADMIN_API_TOKEN
+    if path.startswith("/mcp") or path in ("/sse", "/messages"):
+        return MCP_ROBOT_TOKEN
+    if path == "/metrics":
+        return METRICS_TOKEN
+    return API_AUTH_TOKEN
+
 
 install_tracing(app)
 
@@ -160,33 +191,41 @@ app.add_middleware(
 
 @app.middleware("http")
 async def auth_and_rate_limit_middleware(request: Request, call_next):
-    """Bearer Token 认证 + 速率限制，health 端点免认证"""
-    # health 免认证；开发模式下 docs 免认证
+    """Bearer Token 认证（分 admin/mcp/default）+ 速率限制（按路径桶）。"""
+    path = request.url.path
+    # 免认证：health 永远；dev 下 docs；metrics 无 token 时免认证
     skip_auth_paths = {"/health"}
     if not _is_production:
         skip_auth_paths.update({"/docs", "/openapi.json"})
-    if request.url.path in skip_auth_paths:
+    if path == "/metrics" and not METRICS_TOKEN:
+        skip_auth_paths.add("/metrics")
+    if path in skip_auth_paths:
         return await call_next(request)
+
     # ── 认证 ──
-    if API_AUTH_TOKEN:
+    expected_token = _select_token(path)
+    if expected_token:
         auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer ") or auth[7:] != API_AUTH_TOKEN:
+        if not auth.startswith("Bearer ") or auth[7:] != expected_token:
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
+
     # ── 速率限制 ──
-    # 优先读 nginx 代理头，单机部署场景
     client_ip = (
         request.headers.get("X-Real-IP")
         or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
         or (request.client.host if request.client else "unknown")
     )
+    bucket, limit = _classify_bucket(path)
+    key = (client_ip, bucket)
     now = _time.monotonic()
-    reqs = _rate_counters[client_ip]
-    # 清理过期记录
     cutoff = now - RATE_LIMIT_WINDOW
-    _rate_counters[client_ip] = [t for t in reqs if t > cutoff]
-    if len(_rate_counters[client_ip]) >= RATE_LIMIT_MAX:
-        return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
-    _rate_counters[client_ip].append(now)
+    _rate_counters[key] = [t for t in _rate_counters[key] if t > cutoff]
+    if len(_rate_counters[key]) >= limit:
+        return JSONResponse(
+            {"error": "请求太频繁，请稍后再试", "bucket": bucket},
+            status_code=429,
+        )
+    _rate_counters[key].append(now)
     return await call_next(request)
 
 
@@ -381,14 +420,27 @@ async def session_flush_alias(conversation_id: str, req: FlushRequest):
 
 
 @app.get("/v1/session/{session_id}/history")
-async def session_history(session_id: int, request: Request):
-    """获取会话对话历史（需认证）"""
-    if API_AUTH_TOKEN:
-        auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer ") or auth[7:] != API_AUTH_TOKEN:
-            return JSONResponse({"error": "Unauthorized"}, status_code=401)
-    messages = await get_conversation_history(session_id)
-    return {"session_id": session_id, "messages": messages, "count": len(messages)}
+async def session_history(
+    session_id: int,
+    limit: int = 100,
+    offset: int = 0,
+):
+    """获取会话对话历史（需认证，中间件已拦截）。
+
+    参数：
+      limit:  1~500，默认 100
+      offset: 分页偏移
+    """
+    limit = max(1, min(int(limit), 500))
+    offset = max(0, int(offset))
+    messages = await get_conversation_history(session_id, limit=limit, offset=offset)
+    return {
+        "session_id": session_id,
+        "messages": messages,
+        "count": len(messages),
+        "limit": limit,
+        "offset": offset,
+    }
 
 
 # ── Issue #50 管理端：未解决问题列表 + 处理 ────────────────

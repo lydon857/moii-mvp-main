@@ -42,8 +42,12 @@ async def save_message(
     return msg_id
 
 
-async def get_conversation_history(session_id: int, limit: int = 50) -> list[dict]:
-    """获取一个会话的历史消息"""
+async def get_conversation_history(
+    session_id: int,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict]:
+    """获取一个会话的历史消息（按时间正序，支持分页）。"""
     p = await get_pool()
     async with p.acquire() as conn:
         rows = await conn.fetch("""
@@ -51,8 +55,8 @@ async def get_conversation_history(session_id: int, limit: int = 50) -> list[dic
             FROM conversation_messages
             WHERE session_id = $1
             ORDER BY created_at ASC
-            LIMIT $2
-        """, session_id, limit)
+            LIMIT $2 OFFSET $3
+        """, session_id, limit, offset)
 
     return [
         {
