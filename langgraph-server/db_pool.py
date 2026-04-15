@@ -54,6 +54,7 @@ async def _ensure_database() -> None:
         try:
             await db_conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
             await _ensure_memory_tables(db_conn)
+            await _ensure_unresolved_table(db_conn)
         finally:
             await db_conn.close()
     except Exception as e:
@@ -140,6 +141,52 @@ async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_facts_sync ON memory_facts(sync_status) WHERE sync_status = 'pending'",
         "CREATE INDEX IF NOT EXISTS idx_facts_expire ON memory_facts(expired_at) WHERE expired_at IS NOT NULL",
         "CREATE INDEX IF NOT EXISTS idx_fact_log_paper ON memory_fact_log(paper_id, created_at DESC)",
+    ]:
+        await conn.execute(stmt)
+
+    # memory_profiles 加平台同步预留列（Issue #50 / W4+ 实现）
+    await conn.execute("""
+        ALTER TABLE memory_profiles
+            ADD COLUMN IF NOT EXISTS synced_to_platform BOOL        NOT NULL DEFAULT false,
+            ADD COLUMN IF NOT EXISTS synced_at          TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS sync_error         TEXT
+    """)
+
+
+async def _ensure_unresolved_table(conn: asyncpg.Connection) -> None:
+    """Issue #50 — unresolved_questions 建表（幂等）。
+
+    Agent 答不上来的问题自动落库；含平台同步预留字段（W4+ 实现）。
+    """
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS unresolved_questions (
+            id                 BIGSERIAL PRIMARY KEY,
+            paper_id           VARCHAR(64),
+            site_id            VARCHAR(64)  NOT NULL,
+            conversation_id    VARCHAR(64),
+            question           TEXT         NOT NULL,
+            intent             VARCHAR(32),
+            agent_name         VARCHAR(32),
+            trigger_reason     VARCHAR(32)  NOT NULL,
+            agent_response     TEXT,
+            tool_calls         JSONB,
+            status             VARCHAR(16)  NOT NULL DEFAULT 'pending',
+            resolved_by        VARCHAR(64),
+            resolved_answer    TEXT,
+            resolved_at        TIMESTAMPTZ,
+            synced_to_platform BOOL         NOT NULL DEFAULT false,
+            synced_at          TIMESTAMPTZ,
+            sync_error         TEXT,
+            created_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            updated_at         TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        )
+    """)
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_unresolved_site_status "
+        "ON unresolved_questions(site_id, status, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_unresolved_sync "
+        "ON unresolved_questions(synced_to_platform, created_at) "
+        "WHERE synced_to_platform = false",
     ]:
         await conn.execute(stmt)
 

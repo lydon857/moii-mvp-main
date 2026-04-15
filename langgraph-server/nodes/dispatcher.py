@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 
 from langchain_core.messages import HumanMessage, AIMessage
 
@@ -17,6 +18,47 @@ import random
 from llm import get_llm
 from state import AgentState, get_last_user_message
 from skill_loader import run_skill_agent, list_skills, load_system_responses
+
+logger = logging.getLogger(__name__)
+
+
+async def _capture_unresolved(state: AgentState, agent_results: list) -> None:
+    """Issue #50 末端兜底采集；任何异常只打日志不传导到主流程。"""
+    try:
+        from unresolved_store import save_unresolved_question, should_capture
+    except Exception as e:
+        logger.warning("unresolved_store import failed: %s", e)
+        return
+
+    site_id = state.get("site_id") or ""
+    if not site_id:
+        # 多店隔离硬约束：没 site_id 干脆不写
+        return
+
+    question = get_last_user_message(state)
+    if not question:
+        return
+
+    for r in agent_results or []:
+        intent = r.get("intent", "")
+        result = r.get("result") or {}
+        reason = should_capture(intent, result)
+        if not reason:
+            continue
+        try:
+            await save_unresolved_question(
+                site_id=site_id,
+                paper_id=state.get("paper_id") or None,
+                conversation_id=state.get("conversation_id"),
+                question=question,
+                intent=intent,
+                agent_name=intent,
+                trigger_reason=reason,
+                agent_response=result.get("answer"),
+                tool_calls=result.get("tool_calls"),
+            )
+        except Exception as e:
+            logger.warning("capture_unresolved write failed: %s", e)
 
 def _personalized_greeting(base: str, user_memory: str) -> str:
     """根据记忆给 greeting 加一句个性化内容"""
@@ -169,6 +211,10 @@ async def dispatcher_node(state: AgentState) -> dict:
         # ── 单意图：直接分派，传入多轮历史 ──
         result = await run_skill_agent(intent, last_msg, context, history=history)
         agent_results = [{"intent": intent, "result": result}]
+
+    # Issue #50：末端采集答不上来的问题。内部已 try/except 兜底，
+    # 不用 create_task 避免 task 被 GC 或连接池在任务跑完前关闭。
+    await _capture_unresolved(state, agent_results)
 
     return {"agent_results": agent_results}
 

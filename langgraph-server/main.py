@@ -326,6 +326,113 @@ async def session_history(session_id: int, request: Request):
     return {"session_id": session_id, "messages": messages, "count": len(messages)}
 
 
+# ── Issue #50 管理端：未解决问题列表 + 处理 ────────────────
+
+class ResolveRequest(BaseModel):
+    resolved_answer: str = ""
+    resolved_by: str = ""
+
+
+@app.get("/admin/unresolved")
+async def admin_list_unresolved(
+    site_id: str = "",
+    status: str = "pending",
+    limit: int = 50,
+    offset: int = 0,
+):
+    """列出 unresolved_questions（需认证，中间件已拦截）。
+
+    参数：
+      site_id: 必填，多店隔离硬约束
+      status:  pending | resolved | ignored（默认 pending）
+      limit:   最多返回条数（1~200）
+      offset:  分页偏移
+    """
+    if not site_id:
+        return JSONResponse({"error": "site_id 必填"}, status_code=400)
+    if status not in ("pending", "resolved", "ignored", "all"):
+        return JSONResponse({"error": "status 无效"}, status_code=400)
+    limit = max(1, min(int(limit), 200))
+    offset = max(0, int(offset))
+
+    from db_pool import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        where_status = "" if status == "all" else "AND status = $2"
+        params: list = [site_id]
+        if status != "all":
+            params.append(status)
+        params.extend([limit, offset])
+        rows = await conn.fetch(
+            f"""
+            SELECT id, paper_id, site_id, conversation_id, question,
+                   intent, agent_name, trigger_reason, agent_response,
+                   status, resolved_by, resolved_answer, resolved_at,
+                   synced_to_platform, synced_at,
+                   created_at, updated_at
+              FROM unresolved_questions
+             WHERE site_id = $1
+               {where_status}
+          ORDER BY created_at DESC
+             LIMIT ${len(params) - 1} OFFSET ${len(params)}
+            """,
+            *params,
+        )
+        count_params = [site_id] + ([status] if status != "all" else [])
+        total = await conn.fetchval(
+            f"SELECT COUNT(*) FROM unresolved_questions WHERE site_id = $1 {where_status}",
+            *count_params,
+        )
+
+    items = [dict(r) for r in rows]
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+@app.post("/admin/unresolved/{uq_id}/resolve")
+async def admin_resolve_unresolved(uq_id: int, req: ResolveRequest):
+    """标记 resolved，可选回填 resolved_answer 供后续灌 FAQ。"""
+    from db_pool import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE unresolved_questions
+               SET status = 'resolved',
+                   resolved_answer = NULLIF($2, ''),
+                   resolved_by     = NULLIF($3, ''),
+                   resolved_at     = NOW(),
+                   updated_at      = NOW()
+             WHERE id = $1
+         RETURNING id, status, resolved_at
+            """,
+            uq_id, req.resolved_answer, req.resolved_by,
+        )
+    if not row:
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return dict(row)
+
+
+@app.post("/admin/unresolved/{uq_id}/ignore")
+async def admin_ignore_unresolved(uq_id: int):
+    """标记 ignored — 不灌 FAQ，不再出现在 pending 列表。"""
+    from db_pool import get_pool
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            UPDATE unresolved_questions
+               SET status = 'ignored',
+                   updated_at = NOW()
+             WHERE id = $1
+         RETURNING id, status
+            """,
+            uq_id,
+        )
+    if not row:
+        return JSONResponse({"error": "not found"}, status_code=404)
+    return dict(row)
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok", "version": "v8-langgraph"}

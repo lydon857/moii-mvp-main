@@ -65,6 +65,17 @@ DB_NAME = os.getenv("DB_NAME", "dify")
 SERVER_HOST = os.getenv("SERVER_HOST", "0.0.0.0")
 SERVER_PORT = int(os.getenv("SERVER_PORT", "8100"))
 
+# ── 平台同步（Issue #50 预留，默认关闭；W4+ 平台侧真实开发） ──────
+PLATFORM_SYNC_ENABLED = os.getenv("PLATFORM_SYNC_ENABLED", "false").lower() == "true"
+PLATFORM_SYNC_URL = os.getenv("PLATFORM_SYNC_URL", "")
+PLATFORM_SIGN_KEY = os.getenv("PLATFORM_SIGN_KEY", "")
+PLATFORM_SYNC_INTERVAL_SEC = int(os.getenv("PLATFORM_SYNC_INTERVAL_SEC", "300"))
+PLATFORM_SYNC_BATCH_SIZE = int(os.getenv("PLATFORM_SYNC_BATCH_SIZE", "100"))
+if PLATFORM_SYNC_ENABLED and (not PLATFORM_SYNC_URL or not PLATFORM_SIGN_KEY):
+    _logger.warning(
+        "PLATFORM_SYNC_ENABLED=true 但 PLATFORM_SYNC_URL/PLATFORM_SIGN_KEY 未配置，同步将跳过"
+    )
+
 # ── 业务常量 ────────────────────────────────────────────
 PERSONA_NAME = "小八"
 MAX_PLAN_STEPS = 5
