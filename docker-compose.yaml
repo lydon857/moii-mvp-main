@@ -1776,6 +1776,9 @@ services:
       WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
       WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
       WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-zh}
+      # HuggingFace Hub 国内镜像（hf-mirror.com）— faster-whisper 拉模型走这条
+      # 默认填上，让容器在被墙的网络环境也能首次拉模型
+      HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
       # 阿里云 NLS — STT + TTS 生产 provider（凭证由运维签发并定期刷新 token）
       ALIYUN_NLS_APPKEY: ${ALIYUN_NLS_APPKEY:-}
       ALIYUN_NLS_TOKEN: ${ALIYUN_NLS_TOKEN:-}
