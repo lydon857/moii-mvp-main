@@ -3,8 +3,9 @@ FROM python:3.12-slim
 WORKDIR /app
 
 # 系统依赖：libgomp1 for ctranslate2, ffmpeg for faster-whisper 音频解码
+# gosu: entrypoint 里降权到 appuser，同时保证能 chown 已挂载的 docker volume
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libgomp1 ffmpeg ca-certificates \
+      libgomp1 ffmpeg ca-certificates gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # 安装依赖
@@ -21,8 +22,12 @@ RUN mkdir -p /app/.cache/huggingface && chown -R appuser:appuser /app
 ENV HF_HOME=/app/.cache/huggingface \
     XDG_CACHE_HOME=/app/.cache
 
-USER appuser
+# entrypoint 负责 chown 挂载卷后 gosu 降权到 appuser
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
+# 保持 root 启动，交由 entrypoint 降权；不再硬编码 USER appuser
 EXPOSE 8100
 
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8100"]
