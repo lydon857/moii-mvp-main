@@ -112,6 +112,9 @@ rm -rf "$STAGING/日志文档" "$STAGING/方案文档" "$STAGING/已交付文档
 find "$STAGING" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 find "$STAGING" -name "*.pyc" -delete 2>/dev/null || true
 find "$STAGING" -name ".DS_Store" -delete 2>/dev/null || true
+# .env.example 虽然 tracked，但按 "zip 只留 .env.production" 规则剔除
+# 本地 .env 不进 zip（本来就 gitignore）
+rm -f "$STAGING/.env.example" "$STAGING/.env"
 
 # ── 复制 .env.production（原样保留，不改名、不生成 .env.example）──
 echo "[2/4] 复制 .env.production（原样保留，不改名）..."
