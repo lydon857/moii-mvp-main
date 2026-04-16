@@ -46,9 +46,14 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     // 麦克风权限自动授权（Qt 6.8+ 新 API）
     connect(m_view->page(), &QWebEnginePage::permissionRequested,
             this, [](QWebEnginePermission permission) {
+        qDebug() << "[Permission] type=" << (int)permission.permissionType()
+                 << "origin=" << permission.origin().toString();
         if (permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioCapture ||
             permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioVideoCapture) {
+            qDebug() << "[Permission] granting audio capture";
             permission.grant();
+        } else {
+            qDebug() << "[Permission] not audio, ignoring";
         }
     });
 
