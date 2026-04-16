@@ -54,31 +54,55 @@ async def lifespan(app: FastAPI):
     await close_redis()
 
 
-async def _warm_food_cache():
-    """启动预热：预取商品分类和各分类下的商品列表到工具缓存"""
-    import logging
-    _log = logging.getLogger("warm_cache")
+def _warm_cache_site_ids() -> list[str]:
+    """预热需要覆盖的门店列表：优先 env WARM_CACHE_SITE_IDS（逗号分隔），
+    兜底单店 5009992233（历史默认）。返回去重后的非空列表。"""
+    raw = os.getenv("WARM_CACHE_SITE_IDS", "").strip()
+    if raw:
+        ids = [s.strip() for s in raw.split(",") if s.strip()]
+    else:
+        ids = ["5009992233"]  # 兼容多店配置未下发的环境
+    seen = set()
+    out = []
+    for s in ids:
+        if s not in seen:
+            seen.add(s)
+            out.append(s)
+    return out
+
+
+async def _warm_food_cache_for_site(site_id: str, _log) -> None:
+    """为单个门店预取分类 + 各分类商品。出错只记日志，不抛。"""
+    import asyncio
+    from tools.registry import execute_tool
     try:
-        from tools.registry import execute_tool
-        # 1. 预取分类
-        cat_result = await execute_tool("food.categories", {"site_id": "5009992233"})
+        cat_result = await execute_tool("food.categories", {"site_id": site_id})
         if not cat_result.get("success"):
-            _log.warning("预热: food.categories 失败，跳过商品预取")
+            _log.warning("预热[%s]: food.categories 失败，跳过", site_id)
             return
         categories = cat_result["data"].get("data", [])
-        _log.info("预热: 获取 %d 个分类", len(categories))
-        # 2. 并行预取每个分类的商品
-        import asyncio
+        _log.info("预热[%s]: 获取 %d 个分类", site_id, len(categories))
         tasks = []
         for cat in categories:
             cat_id = cat.get("id")
             if cat_id:
-                tasks.append(execute_tool("food.list", {"site_id": "5009992233", "category_id": cat_id}))
+                tasks.append(execute_tool("food.list", {"site_id": site_id, "category_id": cat_id}))
         results = await asyncio.gather(*tasks, return_exceptions=True)
         ok = sum(1 for r in results if isinstance(r, dict) and r.get("success"))
-        _log.info("预热: 预取 %d/%d 个分类商品成功", ok, len(tasks))
+        _log.info("预热[%s]: 预取 %d/%d 个分类商品成功", site_id, ok, len(tasks))
     except Exception:
-        _log.warning("预热失败，不影响服务启动", exc_info=True)
+        _log.warning("预热[%s] 失败，不影响服务启动", site_id, exc_info=True)
+
+
+async def _warm_food_cache():
+    """启动预热：预取商品分类和各分类下的商品列表到工具缓存。
+    多店场景通过 env WARM_CACHE_SITE_IDS 传入逗号分隔的 site_id 列表。"""
+    import logging
+    _log = logging.getLogger("warm_cache")
+    site_ids = _warm_cache_site_ids()
+    _log.info("预热: 开始，覆盖 %d 个门店 %s", len(site_ids), site_ids)
+    for site_id in site_ids:
+        await _warm_food_cache_for_site(site_id, _log)
 
 
 FOOD_CACHE_REFRESH_INTERVAL = int(os.getenv("FOOD_CACHE_REFRESH_SEC", "300"))  # 默认 5 分钟
@@ -190,6 +214,12 @@ app.add_middleware(
 @app.middleware("http")
 async def auth_and_rate_limit_middleware(request: Request, call_next):
     """Bearer Token 认证（分 admin/mcp/default）+ 速率限制（按路径桶）。"""
+    # CORS preflight 直接放行：浏览器故意不带 Authorization 发 OPTIONS，
+    # 若被 auth 401，后续 CORSMiddleware 根本没机会写 Allow-Origin 头，
+    # 浏览器就永远 CORS blocked。rate limit 也不该统计 preflight。
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
     path = request.url.path
     # 免认证：health 永远；dev 下 docs
     skip_auth_paths = {"/health"}

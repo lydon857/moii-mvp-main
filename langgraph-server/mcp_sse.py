@@ -202,8 +202,12 @@ async def _run_multi_agent(args: dict) -> dict:
         return {"content": [{"type": "text", "text": str(answer)}]}
 
     # ── 持久化会话状态 ──
+    # Why: 单独 hash(query) 会让不同用户的相同问题（"你好"/"余额"）共用 conversation_id
+    # → save_session 被相互覆盖、串会话。必须把 paper_id 混进 hash。
     try:
-        await save_session(hashlib.sha256(query.encode()).hexdigest()[:24], result)  # MCP 路径用 query hash 做 conversation_id
+        paper_id_for_hash = str(args.get("paper_id", "") or "")
+        conv_key_raw = f"{paper_id_for_hash}:{query}"
+        await save_session(hashlib.sha256(conv_key_raw.encode()).hexdigest()[:24], result)  # MCP 路径用 paper_id+query hash 做 conversation_id
     except Exception:
         pass
 

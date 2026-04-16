@@ -319,17 +319,35 @@ async def extract_and_save_facts(
         logger.debug("extract_and_save_facts: paper_id=%s 未通过身份认证，跳过写入", paper_id)
         return {"facts_count": 0, "facts": [], "skipped": "unverified_user"}
 
-    # 取本次会话的消息 + 会话所属门店（优先 session_id，其次 paper_id 最新 session）
+    # 取本次会话的消息 + 会话所属门店
+    # 定位优先级：session_id（调用方显式传入）> conversation_id 反查 > paper_id 最新 session（兜底）
+    # Why: 之前 session_id=None 时直接用 paper_id 最新 session，当用户并发多个会话时
+    # 会把 A 会话的事实写到 B 会话里；必须先靠 conversation_id（user_sessions.conversation_id，
+    # 有索引 idx_sessions_conv）精确定位。
     async with pool.acquire() as conn:
-        if session_id:
+        resolved_session_id = session_id
+        if not resolved_session_id and conversation_id:
+            resolved_session_id = await conn.fetchval("""
+                SELECT id FROM user_sessions
+                WHERE paper_id = $1 AND conversation_id = $2
+                ORDER BY created_at DESC LIMIT 1
+            """, paper_id, conversation_id)
+            if not resolved_session_id:
+                logger.warning(
+                    "extract_and_save_facts: conversation_id=%s 未匹配到 user_sessions，"
+                    "退回 paper_id=%s 最新 session（可能导致跨会话写错）",
+                    conversation_id, paper_id,
+                )
+
+        if resolved_session_id:
             rows = await conn.fetch("""
                 SELECT role, content, intent, tools_called, metadata
                 FROM conversation_messages
                 WHERE session_id = $1
                 ORDER BY created_at
-            """, session_id)
+            """, resolved_session_id)
             session_store_id = await conn.fetchval(
-                "SELECT store_id FROM user_sessions WHERE id = $1", session_id
+                "SELECT store_id FROM user_sessions WHERE id = $1", resolved_session_id
             )
         else:
             rows = await conn.fetch("""

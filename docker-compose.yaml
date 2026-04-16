@@ -1760,6 +1760,8 @@ services:
       LANGGRAPH_API_TOKEN: ${LANGGRAPH_API_TOKEN:?LANGGRAPH_API_TOKEN is required}
       DEPLOY_ENV: ${DEPLOY_ENV:-PRODUCTION}
       SERVER_PORT: 8100
+      # CORS — 桌宠/admin/dify 允许来源；.env 未配时兜底只放 admin 本地端口
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://localhost}
       LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse:3000}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}

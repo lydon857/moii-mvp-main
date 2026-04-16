@@ -9,7 +9,7 @@ import httpx
 
 from config import MENU_API_URL
 from tools.http_helper import request_upstream
-from tools.registry import register_tool, BusinessError, UpstreamError
+from tools.registry import register_tool, BusinessError, UpstreamError, invalidate_tool_cache
 
 
 def _require(args: dict, *keys: str) -> None:
@@ -130,4 +130,7 @@ async def order_detail(args: dict, client) -> dict:
 )
 async def create_order(args: dict, client) -> dict:
     _require(args, "site_id")
-    return await _post(client, "/api/order/create", args)
+    result = await _post(client, "/api/order/create", args)
+    # 下单成功后清掉订单查询类缓存（TTL 10s，旧缓存会让用户刚下完单查列表/详情看到过期数据）
+    invalidate_tool_cache("food.order_list", "food.order_detail")
+    return result

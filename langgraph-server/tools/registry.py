@@ -104,6 +104,11 @@ IDEMPOTENT_TOOLS = {
     "food.order_list", "food.order_detail", "food.calc_price",
 }
 _tool_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
+# 反向索引：tool_name → set of cache keys，便于按工具名定向失效
+# Why: cache key 是 md5(tool_name:args)，无法反查；写操作（如 create_order）之后
+# 需要清掉相关幂等工具（order_list/order_detail）的旧缓存，否则用户刚下完单查列表
+# 仍是旧数据。
+_cache_tool_index: dict[str, set[str]] = {}
 CACHE_TTL = 10  # 秒（默认）
 # 不常变的数据缓存更久
 _LONG_CACHE_TOOLS = {"food.categories", "food.list", "user.info"}
@@ -124,7 +129,7 @@ def _get_cached(key: str) -> dict | None:
     return None
 
 
-def _set_cache(key: str, result: dict, ttl: float = CACHE_TTL):
+def _set_cache(key: str, result: dict, ttl: float = CACHE_TTL, tool_name: str = ""):
     # 限制缓存大小
     if len(_tool_cache) > 500:
         # 清理过期条目
@@ -132,7 +137,27 @@ def _set_cache(key: str, result: dict, ttl: float = CACHE_TTL):
         expired = [k for k, (exp, _) in _tool_cache.items() if now >= exp]
         for k in expired:
             del _tool_cache[k]
+            # 同步从反向索引删
+            for keys in _cache_tool_index.values():
+                keys.discard(k)
     _tool_cache[key] = (time.monotonic() + ttl, result)
+    if tool_name:
+        _cache_tool_index.setdefault(tool_name, set()).add(key)
+
+
+def invalidate_tool_cache(*tool_names: str) -> int:
+    """清掉指定幂等工具的所有缓存条目（不限 args），返回清理数。
+
+    调用方：写操作成功后（例如 food.create_order 成功 → 清掉
+    food.order_list / food.order_detail 的缓存）。
+    """
+    removed = 0
+    for name in tool_names:
+        keys = _cache_tool_index.pop(name, set())
+        for k in keys:
+            if _tool_cache.pop(k, None) is not None:
+                removed += 1
+    return removed
 
 
 def _get_ttl(tool_name: str) -> float:
@@ -233,7 +258,7 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
             track_tool_call(tool_name=tool_name, duration_ms=elapsed_ms, success=True, cached=False)
             ret = {"success": True, "data": result}
             if cache_hit_key:
-                _set_cache(cache_hit_key, ret, _get_ttl(tool_name))
+                _set_cache(cache_hit_key, ret, _get_ttl(tool_name), tool_name=tool_name)
             return ret
 
         except BusinessError as e:
