@@ -63,9 +63,17 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     m_channel->registerObject(QStringLiteral("bridge"), m_bridge);
     m_view->page()->setWebChannel(m_channel);
 
-    // 监听 JS console.log，方便调试
+    // 捕获 JS console 输出
     connect(m_view->page(), &QWebEnginePage::loadFinished, this, [](bool ok) {
         qDebug() << "[WebChatWindow] page loadFinished, ok=" << ok;
+    });
+    connect(m_view->page(), &QWebEnginePage::javaScriptConsoleMessage,
+            this, [](QWebEnginePage::JavaScriptConsoleMessageLevel level,
+                     const QString &message, int lineNumber, const QString &sourceID) {
+        Q_UNUSED(lineNumber); Q_UNUSED(sourceID);
+        const char *tag = (level == QWebEnginePage::ErrorMessageLevel)   ? "[JS][E]" :
+                          (level == QWebEnginePage::WarningMessageLevel) ? "[JS][W]" : "[JS][I]";
+        qDebug() << tag << message;
     });
 
     // 关闭 / 自定义操作

@@ -52,6 +52,7 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
         if (seconds >= maxSeconds) stop()
       }, 1000)
     } catch (err) {
+      console.error('[useRecorder] getUserMedia error:', err.name, err.message)
       const msg = err.name === 'NotAllowedError' ? '麦克风权限被拒绝' : `录音失败: ${err.message}`
       onError?.(msg)
     }
