@@ -1,0 +1,161 @@
+#!/bin/bash
+# ── 墨一(MOOI) 发布打包脚本 ──
+# 用法:
+#   bash scripts/release.sh              # 自动版本号 v0.3.1
+#   bash scripts/release.sh v0.4.0       # 指定版本号
+#   bash scripts/release.sh --current    # 只显示当前版本号
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$PROJECT_ROOT"
+
+VERSION_FILE="$PROJECT_ROOT/VERSION"
+RELEASE_DIR="$PROJECT_ROOT/release"
+
+# ── 读取/管理版本号 ──
+current_version() {
+    if [ -f "$VERSION_FILE" ]; then
+        cat "$VERSION_FILE" | tr -d '[:space:]'
+    else
+        echo "v0.1.0"
+    fi
+}
+
+bump_patch() {
+    local ver="$1"
+    local prefix=""
+    [[ "$ver" == v* ]] && prefix="v" && ver="${ver:1}"
+    IFS='.' read -r major minor patch <<< "$ver"
+    patch=$((patch + 1))
+    echo "${prefix}${major}.${minor}.${patch}"
+}
+
+if [ "${1:-}" = "--current" ]; then
+    echo "$(current_version)"
+    exit 0
+fi
+
+# ── 参数解析：--force 与版本号可任意顺序 ──
+FORCE=0
+ARG_VERSION=""
+for a in "$@"; do
+    case "$a" in
+        --force) FORCE=1 ;;
+        --current) ;;  # 已在上面处理
+        *) [ -z "$ARG_VERSION" ] && ARG_VERSION="$a" ;;
+    esac
+done
+
+# 确定版本号
+if [ -n "$ARG_VERSION" ]; then
+    VERSION="$ARG_VERSION"
+else
+    PREV=$(current_version)
+    VERSION=$(bump_patch "$PREV")
+    echo "上一版本: $PREV → 自动递增: $VERSION"
+fi
+
+ZIPNAME="moii-deploy-${VERSION}.zip"
+# 用 mktemp -d 拿到独占临时目录，避免同名 $$ 冲突
+STAGING="$(mktemp -d -t moii-release-XXXXXX)"
+# 任何退出路径（正常/失败/Ctrl-C）都清理 staging
+trap 'rm -rf "$STAGING"' EXIT INT TERM
+
+echo ""
+echo "========================================"
+echo " 墨一(MOOI) 发布打包"
+echo " 版本: $VERSION"
+echo " 分支: $(git branch --show-current)"
+echo " 提交: $(git rev-parse --short HEAD)"
+echo "========================================"
+echo ""
+
+# ── 检查 .env.production 存在 ──
+if [ ! -f "$PROJECT_ROOT/.env.production" ]; then
+    echo "❌ .env.production 不存在"
+    exit 1
+fi
+
+# ── 检查工作区干净（git archive HEAD 会丢弃未提交改动） ──
+DIRTY=0
+if ! git diff-index --quiet HEAD -- 2>/dev/null; then
+    DIRTY=1
+fi
+# 排除 VERSION（脚本运行后才写入）和 release 产物
+UNTRACKED=$(git ls-files --others --exclude-standard | grep -v -E '^(VERSION|release/)' || true)
+if [ -n "$UNTRACKED" ]; then
+    DIRTY=1
+fi
+
+if [ "$DIRTY" = "1" ]; then
+    if [ "$FORCE" != "1" ]; then
+        echo "❌ 工作区有未提交改动，git archive HEAD 会丢弃它们"
+        echo "   → 先 git commit，或加 --force 确认打 HEAD 版本"
+        echo ""
+        git status --short | grep -v -E '^\?\? (VERSION|release/)'
+        exit 1
+    fi
+    echo "⚠️  工作区有未提交改动，--force 跳过（打包版本 = HEAD，未提交改动不会进入 zip）"
+fi
+
+# ── 导出代码 ──
+echo "[1/4] 导出代码..."
+mkdir -p "$STAGING"
+git archive --format=tar HEAD | tar -C "$STAGING" -xf -
+
+# 清理非发布文件
+rm -rf "$STAGING/日志文档" "$STAGING/方案文档" "$STAGING/已交付文档" \
+       "$STAGING/工作计划" "$STAGING/MOII_方案_V2.0.md" \
+       "$STAGING/.claude" "$STAGING/volumes"
+find "$STAGING" -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
+find "$STAGING" -name "*.pyc" -delete 2>/dev/null || true
+find "$STAGING" -name ".DS_Store" -delete 2>/dev/null || true
+
+# ── 复制 .env.production（原样保留，不改名、不生成 .env.example）──
+echo "[2/4] 复制 .env.production（原样保留，不改名）..."
+cp "$PROJECT_ROOT/.env.production" "$STAGING/.env.production"
+
+# ── 写入版本信息 ──
+echo "[3/4] 写入版本信息..."
+echo "$VERSION" > "$STAGING/VERSION"
+cat > "$STAGING/RELEASE_INFO" <<RELEASE
+版本: $VERSION
+分支: $(git branch --show-current)
+提交: $(git rev-parse --short HEAD)
+时间: $(date '+%Y-%m-%d %H:%M:%S')
+打包人: $(git config user.name)
+RELEASE
+
+# ── 打 zip ──
+echo "[4/4] 打包 zip..."
+mkdir -p "$RELEASE_DIR"
+ZIPPATH="$RELEASE_DIR/$ZIPNAME"
+# 先删掉同名旧 zip；否则 zip -qr 会把新文件"并入"旧归档，残留上一次的过期条目
+rm -f "$ZIPPATH"
+(cd "$STAGING" && zip -qr "$ZIPPATH" . \
+    -x "*.pyc" "*__pycache__*" "*.DS_Store")
+
+# staging 由 trap 统一清理，这里不重复 rm -rf
+
+# 更新 VERSION 文件
+echo "$VERSION" > "$VERSION_FILE"
+
+SIZE=$(du -h "$ZIPPATH" | cut -f1)
+
+echo ""
+echo "========================================"
+echo " ✅ 打包完成"
+echo " 文件: release/$ZIPNAME"
+echo " 大小: $SIZE"
+echo " 版本: $VERSION (已写入 VERSION 文件)"
+echo "========================================"
+echo ""
+echo " 部署步骤:"
+echo "   1. 解压到服务器"
+echo "   2. 检查 .env.production 中的密钥配置"
+echo "   3. 运行 .\\scripts\\deploy-windows.bat（Windows）"
+echo "      或 bash scripts/init-deploy-env.sh（Linux）"
+echo "   4. docker compose --env-file .env.production up -d"
+echo ""
