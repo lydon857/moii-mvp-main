@@ -80,10 +80,11 @@ fi
 
 # ── 检查工作区干净（git archive HEAD 会丢弃未提交改动） ──
 DIRTY=0
-if ! git diff-index --quiet HEAD -- 2>/dev/null; then
+# 排除 VERSION（本脚本副作用修改）和 release/（产物目录）
+TRACKED_DIRTY=$(git diff --name-only HEAD -- 2>/dev/null | grep -v -E '^(VERSION|release/)' || true)
+if [ -n "$TRACKED_DIRTY" ]; then
     DIRTY=1
 fi
-# 排除 VERSION（脚本运行后才写入）和 release 产物
 UNTRACKED=$(git ls-files --others --exclude-standard | grep -v -E '^(VERSION|release/)' || true)
 if [ -n "$UNTRACKED" ]; then
     DIRTY=1
