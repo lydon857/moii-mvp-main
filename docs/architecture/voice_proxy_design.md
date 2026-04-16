@@ -319,7 +319,7 @@ sequenceDiagram
 
 ```python
 # 切换 provider：只改环境变量
-STT_PROVIDER=tencent     # aliyun | tencent
+STT_PROVIDER=tencent     # aliyun | tencent | whisper | whisper_openai
 TTS_PROVIDER=aliyun      # edge  | aliyun
 
 # 加新 provider：3 步
@@ -327,6 +327,43 @@ TTS_PROVIDER=aliyun      # edge  | aliyun
 # 2. tools/audio.py::_build_stt/_build_tts 加一个分支
 # 3. config.py 读对应环境变量
 ```
+
+---
+
+### 3.3 STT Provider 选型策略（2026-04-16 补 — Whisper 是否可替代 Aliyun）
+
+**结论：不建议"只用 Whisper"；按场景分层混用最稳。** Aliyun 留作主力（方言鲁棒 + 流式原生），Whisper 补 dev/离线/成本敏感场景。
+
+#### 三形态对比
+
+| 形态 | 成本 | 10s 音频延迟 | 中文质量 | 方言鲁棒性 | 流式支持 | 离线 |
+|------|-----|-----|------|------|------|------|
+| **Aliyun NLS**（主力） | 免费额度 + 按次 | <1s | 好 | **强**（国内大量方言训练） | ✅ 原生 | ❌ |
+| **OpenAI Whisper API**（大模型云） | $0.006/分钟 | 1-2s | large-v3 可接受 | 中 | ❌ 原生非流式 | ❌ |
+| **faster-whisper self-host**（`stt_whisper.py` 已在仓） | 0（占 CPU/GPU） | CPU base 3-8s<br/>GPU large <1s | base 一般 / large 好 | 中 | ❌ 原生非流式 | ✅ |
+
+#### 场景推荐映射
+
+| 场景 | 推荐 provider | 原因 |
+|------|---|------|
+| **W4 桌宠点按麦**（HTTP 单轮 3-10s） | Aliyun 主 / Whisper 备 | 方言场景 Aliyun 胜；Whisper 可按店灰度 |
+| **dev / 无凭证本地联调** | `whisper`（faster-whisper base CPU） | 已接入，无需外部 Key，启动即用 |
+| **网吧无网兜底** | `whisper`（base/int8 预装） | 离线唯一可行选项 |
+| **W5+ LiveKit 实时流式** | **不用 Whisper** | 必须流式 ASR；走 LiveKit 官方 plugin（Deepgram / AssemblyAI / Aliyun 流式 SDK） |
+| **成本敏感试点店** | OpenAI Whisper API | 按分钟计费，小流量比 Aliyun 便宜 |
+
+#### 硬约束
+
+1. **不删 `providers/stt_aliyun.py`** —— 永远保留方言兜底能力
+2. **Whisper 只用在能忍受 1-3s 延迟的场景** —— 实时交互走 Aliyun 或专业流式
+3. **OpenAI Whisper API 不直连** —— 即使用也走服务端代理（不向桌宠暴露 Key）
+4. **按店 / 按机位切换**：`site.config.stt_provider` 覆盖全局 `STT_PROVIDER`（W5+ 支持多租户配额时配套实现）
+
+#### 落地动作（W4 不做，W5+ 补）
+
+- [ ] `providers/stt_whisper_openai.py` — OpenAI Whisper API 实现（现只有本地 faster-whisper）
+- [ ] `site.config.stt_provider` 字段贯通到 `get_stt(site_id=...)`
+- [ ] 真实音频对比：方言用户 Aliyun vs Whisper large-v3 识别率（需≥ 200 条样本）
 
 ---
 
