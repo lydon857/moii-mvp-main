@@ -130,16 +130,29 @@ def _wrap_pcm_as_wav(pcm: bytes, rate: int, channels: int, bits: int) -> bytes:
     return header + pcm
 
 
+# Whisper 训练数据繁体偏多，纯 language=zh 默认输出繁体；
+# 用 initial_prompt 给一段简体短语，引导后续 token 跟随简体（业界常用 trick）。
+# 仅当用户没自定义 WHISPER_INITIAL_PROMPT 时启用。
+_DEFAULT_ZH_PROMPT = "以下是普通话的句子。我想点餐，余额查询，机器编号。"
+
+
 def _transcribe_sync(path: str, language: str) -> str:
     # 用已加载的全局模型；在 to_thread 里调用
     assert _model is not None
-    segments, _info = _model.transcribe(
-        path,
-        language=language or None,
-        vad_filter=True,
-        vad_parameters={"min_silence_duration_ms": 400},
-        beam_size=1,   # 速度优先，网吧场景准确率已够
-    )
+    initial_prompt = os.getenv("WHISPER_INITIAL_PROMPT", "").strip()
+    if not initial_prompt and (language or "").startswith("zh"):
+        initial_prompt = _DEFAULT_ZH_PROMPT
+
+    kwargs = {
+        "language": language or None,
+        "vad_filter": True,
+        "vad_parameters": {"min_silence_duration_ms": 400},
+        "beam_size": 1,   # 速度优先，网吧场景准确率已够
+    }
+    if initial_prompt:
+        kwargs["initial_prompt"] = initial_prompt
+
+    segments, _info = _model.transcribe(path, **kwargs)
     return "".join(seg.text for seg in segments).strip()
 
 
