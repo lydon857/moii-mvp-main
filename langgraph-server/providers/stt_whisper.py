@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import struct
 import tempfile
 from pathlib import Path
 
@@ -76,6 +77,59 @@ def _ext_from_ct(content_type: str) -> str:
     return ".wav"
 
 
+def _parse_pcm_params(content_type: str) -> tuple[int, int, int] | None:
+    """识别 raw PCM 并解析采样率/声道数/位深。
+
+    支持 `audio/pcm`、`audio/l16`、`audio/x-raw` 等；默认 16kHz / 单声道 / 16bit
+    （voice_client_integration.md 约定的 QT 桌宠客户端格式）。可通过 content-type
+    参数覆盖：`audio/pcm; rate=8000; channels=1; bits=16`。
+
+    返回 None 表示不是 raw PCM，走原 `_ext_from_ct` 路径让 ffmpeg 解容器格式。
+    """
+    ct = (content_type or "").lower()
+    main = ct.split(";", 1)[0].strip()
+    # 已有容器格式（wav/mp3/ogg/...）不走 PCM 分支
+    if main not in {"audio/pcm", "audio/l16", "audio/x-raw", "audio/x-pcm"}:
+        return None
+    rate, channels, bits = 16000, 1, 16
+    for p in ct.split(";")[1:]:
+        key, _, val = p.strip().partition("=")
+        val = val.strip().strip('"')
+        try:
+            if key == "rate":
+                rate = int(val)
+            elif key == "channels":
+                channels = int(val)
+            elif key in {"bits", "bitsize", "bit"}:
+                bits = int(val)
+        except ValueError:
+            continue
+    return rate, channels, bits
+
+
+def _wrap_pcm_as_wav(pcm: bytes, rate: int, channels: int, bits: int) -> bytes:
+    """给 raw PCM 前置 RIFF/WAVE 头，让 ffmpeg 能正确解出 samples。"""
+    byte_rate = rate * channels * bits // 8
+    block_align = channels * bits // 8
+    data_len = len(pcm)
+    header = b"".join([
+        b"RIFF",
+        struct.pack("<I", 36 + data_len),
+        b"WAVE",
+        b"fmt ",
+        struct.pack("<I", 16),        # PCM fmt chunk size
+        struct.pack("<H", 1),         # audio format = PCM
+        struct.pack("<H", channels),
+        struct.pack("<I", rate),
+        struct.pack("<I", byte_rate),
+        struct.pack("<H", block_align),
+        struct.pack("<H", bits),
+        b"data",
+        struct.pack("<I", data_len),
+    ])
+    return header + pcm
+
+
 def _transcribe_sync(path: str, language: str) -> str:
     # 用已加载的全局模型；在 to_thread 里调用
     assert _model is not None
@@ -100,8 +154,20 @@ class WhisperSTT(STTProvider):
         language: str = "",
     ) -> str:
         await _get_model()  # 确保加载
-        ext = _ext_from_ct(content_type)
         lang = language or WHISPER_LANGUAGE
+
+        # raw PCM 要前置 WAV 头再落盘；否则 ffmpeg 把 headerless PCM 当坏 WAV 解
+        pcm_params = _parse_pcm_params(content_type)
+        if pcm_params is not None:
+            rate, channels, bits = pcm_params
+            audio = _wrap_pcm_as_wav(audio, rate, channels, bits)
+            ext = ".wav"
+            logger.debug(
+                "raw PCM 包 WAV 头：rate=%d channels=%d bits=%d bytes=%d",
+                rate, channels, bits, len(audio),
+            )
+        else:
+            ext = _ext_from_ct(content_type)
 
         # faster-whisper 接受文件路径最稳（内部走 ffmpeg/ctranslate2）
         fd, tmp_path = tempfile.mkstemp(suffix=ext, prefix="stt_whisper_")
