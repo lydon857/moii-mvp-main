@@ -17,6 +17,7 @@ import asyncio
 import json
 import time
 import sys
+import uuid
 
 import aiohttp
 
@@ -108,16 +109,19 @@ async def run_single(
     token: str,
     case: dict,
     idx: int,
+    run_tag: str,
 ) -> dict:
     """执行单条测试用例"""
     url = f"{host}/v1/chat-messages"
     headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+    # conversation_id 必须每次跑都唯一，否则服务端会累积 history / memory
+    # 导致跨次结果受前次残留影响，丢失单轮回归的独立性。
     body = {
         "query": case["query"],
         "inputs": DEFAULT_INPUTS,
         "response_mode": "blocking",
-        "conversation_id": f"golden-test-{idx}",
-        "user": "golden-test",
+        "conversation_id": f"golden-{run_tag}-{idx}",
+        "user": f"golden-{run_tag}",
     }
 
     start = time.monotonic()
@@ -132,12 +136,15 @@ async def run_single(
     intent = data.get("metadata", {}).get("intent", "")
     errors = []
 
-    # 检查意图
+    # 检查意图：所有 case 都要校验，否则路由错分到 faq 也能靠关键词蒙混通过
     expected_intent = case["intent"]
-    # out_of_scope 可能被路由到不同名称
-    if expected_intent == "out_of_scope" and intent not in ("out_of_scope", "complaint", "greeting"):
-        if intent in ("billing", "game", "food", "fault", "faq"):
+    # out_of_scope 允许被路由到 complaint / greeting（语义相近）
+    _OOS_EQUIVALENT = {"out_of_scope", "complaint", "greeting"}
+    if expected_intent == "out_of_scope":
+        if intent not in _OOS_EQUIVALENT:
             errors.append(f"意图错误: 期望={expected_intent} 实际={intent}")
+    elif intent and intent != expected_intent:
+        errors.append(f"意图错误: 期望={expected_intent} 实际={intent}")
 
     # 检查必须包含
     must_contain = case.get("must_contain", [])
@@ -170,17 +177,21 @@ async def run_single(
 
 async def run_all(host: str, token: str, parallel: int = 1):
     """执行所有测试用例"""
+    # 每次跑生成唯一 run_tag，保证 conversation_id / user 不跨次复用
+    run_tag = uuid.uuid4().hex[:8]
+
     print(f"\n{'='*70}")
     print(f"  黄金测试集 — {len(GOLDEN_CASES)} 条用例")
     print(f"  Host: {host}")
     print(f"  并行度: {parallel}")
+    print(f"  Run tag: {run_tag}")
     print(f"{'='*70}\n")
 
     sem = asyncio.Semaphore(parallel)
 
     async def _run_with_sem(session, case, idx):
         async with sem:
-            return await run_single(session, host, token, case, idx)
+            return await run_single(session, host, token, case, idx, run_tag)
 
     async with aiohttp.ClientSession() as session:
         tasks = [_run_with_sem(session, case, i) for i, case in enumerate(GOLDEN_CASES)]

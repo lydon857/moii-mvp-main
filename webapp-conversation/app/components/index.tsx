@@ -67,8 +67,9 @@ const Main: FC<IMainProps> = () => {
     const handleBeforeUnload = () => {
       const params = new URLSearchParams(window.location.search)
       const machineId = params.get('machine_id') || ''
-      if (machineId && LEARN_API_URL) {
-        // 用 sendBeacon 确保页面关闭时请求能发出
+      if (machineId) {
+        // LEARN_API_URL 为空时走同源 /api/learn/*（由 nginx 反代到 mock-api-memory）
+        // 本地开发若直连 memory 服务，设 NEXT_PUBLIC_LEARN_API_URL=http://localhost:8004
         navigator.sendBeacon(
           `${LEARN_API_URL}/api/learn/by-machine/${machineId}`,
         )

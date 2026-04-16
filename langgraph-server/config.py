@@ -76,6 +76,42 @@ if PLATFORM_SYNC_ENABLED and (not PLATFORM_SYNC_URL or not PLATFORM_SIGN_KEY):
         "PLATFORM_SYNC_ENABLED=true 但 PLATFORM_SYNC_URL/PLATFORM_SIGN_KEY 未配置，同步将跳过"
     )
 
+# ── 语音代理（W3 2026-04-14：云端优先） ──────────────────
+# STT/TTS provider 选择；实现见 providers/*.py
+STT_PROVIDER = os.getenv("STT_PROVIDER", "aliyun").lower()   # aliyun | tencent | whisper(dev)
+TTS_PROVIDER = os.getenv("TTS_PROVIDER", "edge").lower()     # edge | aliyun
+
+# 阿里云 ASR/TTS（NLS）
+ALIYUN_NLS_APPKEY = os.getenv("ALIYUN_NLS_APPKEY", "")
+ALIYUN_NLS_TOKEN = os.getenv("ALIYUN_NLS_TOKEN", "")          # 预签发 token，由运维定期刷新
+ALIYUN_NLS_REGION = os.getenv("ALIYUN_NLS_REGION", "shanghai")
+
+# 腾讯云 ASR（备选）
+TENCENT_ASR_APPID = os.getenv("TENCENT_ASR_APPID", "")
+TENCENT_ASR_SECRET_ID = os.getenv("TENCENT_ASR_SECRET_ID", "")
+TENCENT_ASR_SECRET_KEY = os.getenv("TENCENT_ASR_SECRET_KEY", "")
+
+# 本地 Whisper（faster-whisper）— dev 环境验证完整闭环用，生产走云端
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "base")              # tiny/base/small/medium
+WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")             # cpu / cuda
+WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
+WHISPER_LANGUAGE = os.getenv("WHISPER_LANGUAGE", "zh")
+
+# Edge-TTS 人设（zh-CN-XiaoyiNeural 女声活泼 / zh-CN-YunxiNeural 男声年轻）
+EDGE_TTS_VOICE = os.getenv("EDGE_TTS_VOICE", "zh-CN-XiaoyiNeural")
+EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+0%")
+
+# TTS 文本缓存（Redis），高频短句复用
+TTS_CACHE_TTL = int(os.getenv("TTS_CACHE_TTL", str(7 * 24 * 3600)))   # 默认 7 天
+TTS_CACHE_MAX_TEXT = int(os.getenv("TTS_CACHE_MAX_TEXT", "120"))       # 超过 N 字不缓存（长文本命中率低）
+
+# 音频体积上限（防止被当存储后端滥用）
+AUDIO_MAX_UPLOAD_BYTES = int(os.getenv("AUDIO_MAX_UPLOAD_BYTES", str(4 * 1024 * 1024)))  # 4MB
+AUDIO_REQUEST_TIMEOUT = float(os.getenv("AUDIO_REQUEST_TIMEOUT", "15"))
+
+# 语音回复压缩（input_modality=voice 时启用）
+VOICE_REPLY_MAX_CHARS = int(os.getenv("VOICE_REPLY_MAX_CHARS", "80"))
+
 # ── 业务常量 ────────────────────────────────────────────
 PERSONA_NAME = "小八"
 MAX_PLAN_STEPS = 5

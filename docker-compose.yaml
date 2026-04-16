@@ -1766,6 +1766,13 @@ services:
       # OpenTelemetry 资源标签 — 让 Langfuse 里能按 service 过滤区分 dify / langgraph
       OTEL_SERVICE_NAME: langgraph-server
       OTEL_RESOURCE_ATTRIBUTES: service.name=langgraph-server,service.version=1.0,deployment.environment=${DEPLOY_ENV:-production}
+      # 语音代理 — STT/TTS provider 切换（whisper 仅 dev 验证用）
+      STT_PROVIDER: ${STT_PROVIDER:-aliyun}
+      TTS_PROVIDER: ${TTS_PROVIDER:-edge}
+      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-zh}
     depends_on:
       - db_postgres
       - redis
@@ -1776,6 +1783,9 @@ services:
       - mock-api-user
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      # whisper / HF 模型缓存持久化，避免每次 rebuild 重下 ~145MB
+      - langgraph_model_cache:/app/.cache
     networks:
       - default
 
@@ -2013,3 +2023,4 @@ volumes:
   dify_es01_data:
   langfuse-clickhouse-data:
   langfuse-clickhouse-logs:
+  langgraph_model_cache:

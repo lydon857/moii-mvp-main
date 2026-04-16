@@ -12,12 +12,34 @@ import logging
 
 from langchain_core.messages import AIMessage
 
+from config import VOICE_REPLY_MAX_CHARS
 from llm import get_llm
 from state import AgentState, get_last_user_message
 from tools import execute_tool
 from post_process import post_process_pipeline
 
 logger = logging.getLogger("aggregator")
+
+
+def _compress_for_voice(text: str, limit: int = VOICE_REPLY_MAX_CHARS) -> str:
+    """语音回复压缩：取第一句 + 总长度截断 ≤ limit。
+
+    TTS 一次性合成长文本延迟高、读起来啰嗦；语音回复保留核心一句即可。
+    文本模态仍保留完整回复用于展示。
+    """
+    if not text:
+        return text
+    # 去掉 markdown 括号注释、多余换行
+    compact = text.replace("\n\n", "\n").replace("\n", " ").strip()
+    # 第一句优先（以 。！？; 为断点）
+    for sep in ("。", "！", "？", ";", ".", "!", "?"):
+        idx = compact.find(sep)
+        if 0 < idx <= limit:
+            return compact[: idx + 1]
+    # 没合适断点 → 硬截断 + 省略号
+    if len(compact) <= limit:
+        return compact
+    return compact[: limit - 1].rstrip("，,、 ") + "…"
 
 
 _MERGE_SYSTEM = """你是小八，墨一(MOOI)网吧的AI助手。现在你需要把多个回复合并成一段自然、连贯的回复。
@@ -112,6 +134,10 @@ async def aggregator_node(state: AgentState) -> dict:
         answer = enhanced_answer
     except Exception as e:
         logger.warning(f"post_process_pipeline 异常，用原始回复: {e}")
+
+    # ── 语音模态压缩 ──
+    if state.get("input_modality") == "voice":
+        answer = _compress_for_voice(answer)
 
     # ── D: 静默保存记忆（携带工具成功/失败信号，供决策引擎学习）──
     site_id = state.get("site_id", "")
