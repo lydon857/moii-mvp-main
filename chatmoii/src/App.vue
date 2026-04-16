@@ -12,10 +12,7 @@ import { ref, onMounted } from 'vue'
 import ChatHeader        from './components/ChatHeader.vue'
 import ChatMessages      from './components/ChatMessages.vue'
 import ChatInput         from './components/ChatInput.vue'
-import ServerConfigPanel from './components/ServerConfigPanel.vue'
 import { streamChat, transcribeAudio } from './api/langgraph.js'
-
-const showConfig = ref(false)
 
 // ── 共享状态 ──────────────────────────────────────────
 
@@ -191,7 +188,6 @@ async function handleVoiceEnd(duration, blob) {
       <ChatHeader
         :stats="stats"
         @clear="messages = []"
-        @open-config="showConfig = true"
       />
 
       <!-- 消息列表；ref 用于调用 scrollToBottom -->
@@ -208,9 +204,6 @@ async function handleVoiceEnd(duration, blob) {
       />
 
     </div>
-
-    <!-- 服务端口配置面板 -->
-    <ServerConfigPanel :show="showConfig" @close="showConfig = false" />
 
   </div>
 </template>

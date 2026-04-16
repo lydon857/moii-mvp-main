@@ -11,12 +11,8 @@ export default defineConfig({
     vueDevTools(),
   ],
   server: {
-    // port: 3022,
     proxy: {
-      '/v1':    { target: 'http://192.168.3.119:8100', changeOrigin: true },
-      '/admin': { target: 'http://192.168.3.119:8100', changeOrigin: true },
-      '/mcp':   { target: 'http://192.168.3.119:8100', changeOrigin: true },
-      '/sse':   { target: 'http://192.168.3.119:8100', changeOrigin: true },
+      '/v1': { target: 'http://192.168.1.29:8100', changeOrigin: true }
     },
   },
   resolve: {
