@@ -9,6 +9,7 @@
 #include <QUrl>
 #include <QEasingCurve>
 #include <QWebEnginePage>
+#include <QWebEnginePermission>
 #include <QWebEngineSettings>
 #include <QDebug>
 #include "applauncher.h"
@@ -42,13 +43,12 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     m_view->settings()->setAttribute(
         QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
 
-    // 麦克风权限自动授权
-    connect(m_view->page(), &QWebEnginePage::featurePermissionRequested,
-            this, [this](const QUrl &url, QWebEnginePage::Feature feature) {
-        if (feature == QWebEnginePage::MediaAudioCapture ||
-            feature == QWebEnginePage::MediaAudioVideoCapture) {
-            m_view->page()->setFeaturePermission(
-                url, feature, QWebEnginePage::PermissionGrantedByUser);
+    // 麦克风权限自动授权（Qt 6.8+ 新 API）
+    connect(m_view->page(), &QWebEnginePage::permissionRequested,
+            this, [](QWebEnginePermission permission) {
+        if (permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioCapture ||
+            permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioVideoCapture) {
+            permission.grant();
         }
     });
 
