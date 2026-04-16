@@ -39,7 +39,15 @@ MAX_ITERATIONS_DEFAULT = 3
 # ─────────────────────────────────────────────
 
 import hashlib
+import random
 import re
+
+
+def _pick_answer(ans: Any) -> str:
+    """instant_answers 的 answer 可为 str（固定）或 list[str]（随机挑一条避免死板）"""
+    if isinstance(ans, list):
+        return random.choice(ans) if ans else ""
+    return ans or ""
 
 _response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
 _inflight_locks: dict[str, asyncio.Event] = {}  # key → event (并发去重)
@@ -48,9 +56,14 @@ RESPONSE_CACHE_TTL = 300  # 5 分钟
 # 不缓存的关键词（涉及下单、支付等状态变更操作）
 _NO_CACHE_KEYWORDS = ["下单", "点单", "支付", "买", "购买", "取消", "退款", "报障", "充值"]
 
+# 不缓存的意图（创意类回复，同一问题期望有变化，避免死板）
+_NO_CACHE_INTENTS = {"game", "greeting", "out_of_scope", "negative_feedback", "clarify"}
+
 
 def _response_cache_key(intent: str, query: str, context: dict | None) -> str | None:
-    """生成响应缓存 key。含状态变更关键词的查询不缓存，返回 None。"""
+    """生成响应缓存 key。创意类意图/含状态变更关键词的查询不缓存，返回 None。"""
+    if intent in _NO_CACHE_INTENTS:
+        return None
     q = query.strip().lower()
     if any(kw in q for kw in _NO_CACHE_KEYWORDS):
         return None
@@ -292,11 +305,11 @@ async def _prefetch_context(
     if ia:
         exact = ia.get("exact", {})
         if msg in exact:
-            ref = exact[msg]
+            ref = _pick_answer(exact[msg])
         else:
             for entry in ia.get("fuzzy", []):
                 if any(kw in msg for kw in entry.get("keywords", [])):
-                    ref = entry.get("answer")
+                    ref = _pick_answer(entry.get("answer"))
                     break
 
     if ref:
@@ -333,6 +346,7 @@ async def _single_shot(
     user_message: str,
     context: dict | None,
     prefetch_data: dict,
+    intent: str = "",
 ) -> dict | None:
     """
     RAG 预取有数据时，1 次 LLM 调用直接生成回复（跳过 ReAct）。
@@ -361,7 +375,9 @@ async def _single_shot(
     messages.append({"role": "user", "content": user_message})
 
     try:
-        llm = await get_llm(temperature=0.3, json_mode=False)
+        # 创意类意图提升 temperature 增加回复多样性
+        temp = 0.7 if intent in _NO_CACHE_INTENTS else 0.3
+        llm = await get_llm(temperature=temp, json_mode=False)
         t0 = time.monotonic()
         resp = await llm.ainvoke(messages)
         elapsed_ms = int((time.monotonic() - t0) * 1000)
@@ -486,12 +502,14 @@ async def run_react_agent(
 
     # ── 单次推理模式（RAG 内容需 LLM 生成回复）──
     if prefetch_data:
-        single_result = await _single_shot(system_prompt, user_message, context, prefetch_data)
+        single_result = await _single_shot(system_prompt, user_message, context, prefetch_data, intent)
         if single_result:
             return _cache_and_return(single_result)
 
     # ── 正常 ReAct 路径 ──
-    llm = await get_llm(temperature=0.2, json_mode=True)
+    # 创意类意图略微提升 temperature（但 json_mode 下不能太高，避免 JSON 格式坏）
+    react_temp = 0.5 if intent in _NO_CACHE_INTENTS else 0.2
+    llm = await get_llm(temperature=react_temp, json_mode=True)
 
     tools_desc = "\n".join(
         f"- {t['name']}({', '.join(t.get('params', []))}): {t['description']}"

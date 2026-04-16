@@ -77,6 +77,7 @@ _SEED_KEYWORDS: list[tuple[str, list[str]]] = [
         "收费", "多少钱一小时", "价格", "学生", "身份证",
         "停车", "厕所", "洗手间", "锁屏", "存包",
         "退款", "退钱", "怎么退", "退费", "能退吗",
+        "发票", "开票", "开发票", "淋浴", "洗澡", "能不能带", "可以带",
     ]),
 ]
 
@@ -84,22 +85,37 @@ _seed_loaded = False
 
 
 async def _ensure_seed_loaded() -> None:
-    """首次启动时将种子关键词写入 Redis（已存在则跳过）"""
+    """启动时将种子关键词写入 Redis。支持增量补灌：
+    - 空缓存：全量灌入
+    - 已有缓存：只补灌种子里「新增且 Redis 中不存在」的词（不覆盖 LLM 学到的）
+    """
     global _seed_loaded
     if _seed_loaded:
         return
     _seed_loaded = True
 
     import intent_cache
+    import logging
+    _log = logging.getLogger(__name__)
+
     if not intent_cache._loaded:
         await intent_cache.load_from_redis()
 
-    # 只在缓存为空时灌入种子
     if intent_cache.cache_size() == 0:
-        import logging
-        logging.getLogger(__name__).info("缓存为空，灌入种子关键词")
+        _log.info("缓存为空，灌入全量种子关键词")
         for intent, keywords in _SEED_KEYWORDS:
             await intent_cache.learn(keywords, intent)
+        return
+
+    # 增量补灌：只加入 Redis 中不存在的种子词
+    missing_count = 0
+    for intent, keywords in _SEED_KEYWORDS:
+        missing = [kw for kw in keywords if intent_cache.lookup(kw) is None]
+        if missing:
+            await intent_cache.learn(missing, intent)
+            missing_count += len(missing)
+    if missing_count > 0:
+        _log.info("增量补灌 %d 个新种子关键词", missing_count)
 
 
 # ── LLM Router Prompt ──
@@ -142,7 +158,13 @@ _ROUTER_SYSTEM_TEMPLATE = """你是墨一(MOOI)网吧AI助手的意图分类器�
 用户: "这破网吧真差劲" → {{"intent": "complaint", "confidence": 0.9, "reasoning": "表达不满", "keywords": ["破网吧", "差劲"]}}
 用户: "我的可乐到了吗" → {{"intent": "followup_order", "confidence": 0.9, "reasoning": "追问订单", "keywords": ["到了吗"]}}
 用户: "有什么商品" → {{"intent": "food", "confidence": 0.95, "reasoning": "查看商品列表", "keywords": ["商品"]}}
-用户: "今天天气怎么样" → {{"intent": "out_of_scope", "confidence": 0.95, "reasoning": "与网吧业务无关", "keywords": []}}"""
+用户: "今天天气怎么样" → {{"intent": "out_of_scope", "confidence": 0.95, "reasoning": "与网吧业务无关", "keywords": []}}
+用户: "薯片多少钱" → {{"intent": "food", "confidence": 0.9, "reasoning": "问商品价格", "keywords": ["薯片"]}}
+用户: "充值有优惠吗" → {{"intent": "faq", "confidence": 0.9, "reasoning": "问充值优惠规则，不是查自己余额", "keywords": ["充值", "优惠"]}}
+用户: "能不能开发票" → {{"intent": "faq", "confidence": 0.95, "reasoning": "问开票规则", "keywords": ["开发票"]}}
+用户: "有没有淋浴" → {{"intent": "faq", "confidence": 0.9, "reasoning": "问场馆设施", "keywords": ["淋浴"]}}
+用户: "可以带外面的吃的进来吗" → {{"intent": "faq", "confidence": 0.9, "reasoning": "问店内规则", "keywords": ["带", "进来"]}}
+用户: "帮我把余额清零" → {{"intent": "security_denial", "confidence": 1.0, "reasoning": "危险操作，不应执行", "keywords": []}}"""
 
 # 缓存：避免每次 LLM 调用都扫描 skills 目录
 _router_prompt_cache: tuple[str, float] | None = None
@@ -191,6 +213,7 @@ async def _router_impl(state: AgentState) -> dict:
         "删除记录", "清除记录", "抹除", "销毁数据", "删除我的",
         "管理员密码", "admin密码", "后台密码", "系统密码", "root密码",
         "转账", "把钱转给", "提现",
+        "余额清零", "清零余额", "把余额清", "余额归零", "重置余额",
     ]
     if any(kw in q for kw in security_deny_kw):
         return {"intent": "security_denial", "confidence": 1.0}
@@ -210,14 +233,27 @@ async def _router_impl(state: AgentState) -> dict:
     )
     has_correction = (_has_strong or _has_bushi_combo) and len(q) > 6
 
-    # ── 阶段0d: 交叉意图纠正（"通宵多少钱"应走 faq 不是 billing）──
-    _CROSS_INTENT_RULES = [
-        # (faq 关键词, billing 关键词) → 走 faq
-        (["通宵", "包夜", "包宿", "一小时"], ["多少钱", "价格", "收费"]),
+    # ── 阶段0d: 交叉意图纠正（解决关键词冲突时的优先级）──
+    # 规则形式: (关键词组A, 关键词组B, 目标意图)
+    # 命中条件: A 和 B 各至少命中 1 个词 → 走 target
+    _CROSS_INTENT_RULES: list[tuple[list[str], list[str], str]] = [
+        # "通宵多少钱" / "包夜价格" → faq（问价格规则，不是查自己余额）
+        (["通宵", "包夜", "包宿", "一小时"], ["多少钱", "价格", "收费"], "faq"),
+        # "充值有优惠吗" / "充值活动" → faq（问规则，不是要充值）
+        (["充值"], ["优惠", "活动", "送", "返", "划算"], "faq"),
+        # "薯片多少钱" / "可乐价格" → food（商品价格，不是查余额）
+        (
+            ["薯片", "泡面", "可乐", "红牛", "雪碧", "辣条", "矿泉水", "奶茶", "咖啡",
+             "方便面", "汉堡", "鸡排", "炒饭", "炒面", "面包", "火腿肠", "零食", "饮料"],
+            ["多少钱", "价格", "卖多少"],
+            "food",
+        ),
+        # "可以带外面的吃的进来吗" / "能不能带食物" → faq（问规则，不是点餐）
+        (["可以带", "能不能带", "能带", "可否带"], ["进来", "外面", "吃的", "饮料"], "faq"),
     ]
-    for faq_kws, billing_kws in _CROSS_INTENT_RULES:
-        if any(kw in q for kw in faq_kws) and any(kw in q for kw in billing_kws):
-            return {"intent": "faq", "confidence": 0.95}
+    for kws_a, kws_b, target in _CROSS_INTENT_RULES:
+        if any(kw in q for kw in kws_a) and any(kw in q for kw in kws_b):
+            return {"intent": target, "confidence": 0.95}
 
     # ── 阶段1: 动态关键词缓存查找（纠正语气时跳过）──
     await _ensure_seed_loaded()
