@@ -1,5 +1,7 @@
 # PC 客户端语音接入指南
 
+> **⚠️ 2026-04-16 更新**：QQ 机器人语音消息入口（§内出现的 QQ/微信 场景引用）**整体暂缓**（见 memory `project_qq_bot_deferred.md`）。HTTP 语音路径主场景收敛为：桌宠点按麦单轮 / 批量 TTS 预生成 / 运维探针 / 自动化测试。
+>
 > **受众**：桌宠（QT/Electron）、后台常驻助手、对话 WebApp 等 PC 客户端开发者
 > **服务端**：langgraph-server v8，暴露 `/v1/chat-messages` + `/v1/audio/synthesize` + `/v1/audio/transcribe`
 > **状态**：W3 已可用（Edge-TTS 已通 / 本地 Whisper dev 环境 / 阿里云 ASR 待凭证）
@@ -360,6 +362,6 @@ def wake_loop():
 
 - **服务端**：邓晖（本文档作者）
 - **机器人/QT 客户端**：何建峰（issue #42）
-- **LiveKit 实时语音**：飞宇（issue #41）
+- **LiveKit 实时语音**：陈洪印（issue #41）
 
 有问题先看 `docs/architecture/voice_proxy_design.md`（服务端内部设计），再找人。

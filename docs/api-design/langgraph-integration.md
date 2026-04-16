@@ -1,6 +1,8 @@
 # LangGraph Server 接入文档
 
-> **场景**：桌宠 / 机器人 / QQ Adapter / Dify / 管理端后台 等所有对 `langgraph-server` 的接入方。
+> **⚠️ 2026-04-16 更新**：QQ Adapter 相关接入**整体暂缓**（见 memory `project_qq_bot_deferred.md`）。当前活跃接入方 = 桌宠 + 机器人 + Dify + 管理后台；QQ 相关样例/字段仅作参考，不作为当前接入对象。
+>
+> **场景**：桌宠 / 机器人 / Dify / 管理端后台 等所有对 `langgraph-server` 的接入方（QQ Adapter 暂缓）。
 > **服务地址**：`http://<host>:8100`（默认端口 8100，Docker Compose service name: `langgraph-server`）
 > **版本**：v0.2.0（对应分支 `feature/api-cleanup`，2026-04-16；本轮清理 12 项接口规范）
 > **前置**：本服务是墨一（MOII）场所侧主 AI 入口，承担意图路由、多 Agent 编排、记忆、工具调用。

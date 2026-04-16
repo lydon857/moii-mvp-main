@@ -1,5 +1,7 @@
 # 8Claw v9 实施计划
 
+> **⚠️ 2026-04-16 更新**：QQ 机器人相关能力（聊天 / 降级 guidance / 语音消息 / 升级外发通知）**全部暂缓**（见 memory `project_qq_bot_deferred.md`）。HTTP 语音路径主场景改为桌宠点按麦 / 批量 TTS 预生成 / 运维探针；升级通知改 DB-only（`escalate_events` 表 + 管理后台展示）。文中 QQ 相关段落仅作历史参考。
+>
 > 基于 langgraph-server v8.1 现状，覆盖四个阶段的完整演进路线
 > 团队规模：2-3 人，前后端可并行
 > 最后更新：2026-04-03（记忆系统三轮 review 修正后修订）
