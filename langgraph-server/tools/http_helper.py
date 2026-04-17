@@ -64,7 +64,7 @@ async def request_upstream(
         )
     if status >= 400:
         snippet = (resp.text or "")[:200]
-        raise BusinessError(f"{path} HTTP {status}: {snippet}", tool_name=path)
+        raise BusinessError(f"{path} HTTP {status}: {snippet}", tool_name=path, status_code=status)
 
     try:
         return resp.json()

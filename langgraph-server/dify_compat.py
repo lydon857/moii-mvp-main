@@ -34,6 +34,9 @@ from tracing import request_span, set_request_output
 
 logger = logging.getLogger(__name__)
 
+# 持有后台任务的强引用，防止 GC 回收导致静默丢失
+_background_tasks: set = set()
+
 
 def _make_id() -> str:
     return uuid.uuid4().hex[:24]
@@ -81,13 +84,16 @@ async def handle_chat_blocking(
     # ── 异步持久化 + 蒸馏日志（不阻塞响应返回） ──
     import asyncio
     task = asyncio.create_task(_persist_after_response(conv_id, result, query, answer, intent, tools_used, inputs))
-    task.add_done_callback(lambda t: t.exception() and logger.debug(f"persist task error: {t.exception()}"))
-    asyncio.create_task(distill_log(
+    task.add_done_callback(lambda t: _background_tasks.discard(t) or (t.exception() and logger.debug(f"persist task error: {t.exception()}")))
+    _background_tasks.add(task)
+    t2 = asyncio.create_task(distill_log(
         conversation_id=conv_id, user_message=query, intent=intent,
         response=answer, cost_data=cost_data,
         paper_id=result.get("paper_id", ""),
         site_id=result.get("site_id", ""), tools_called=tools_used,
     ))
+    t2.add_done_callback(_background_tasks.discard)
+    _background_tasks.add(t2)
 
     return {
         "event": "message",
@@ -317,7 +323,9 @@ async def handle_chat_streaming(
                 )
             except Exception:
                 logger.debug("auto extract_and_save_facts failed", exc_info=True)
-        _asyncio_mem.create_task(_flush_memory())
+        _mem_task = _asyncio_mem.create_task(_flush_memory())
+        _mem_task.add_done_callback(_background_tasks.discard)
+        _background_tasks.add(_mem_task)
 
     # ── 给根 span 补 output（在关闭前） ──
     set_request_output(_req_span, {"answer": answer, "intent": intent, "tools_used": tools_used})
@@ -325,12 +333,14 @@ async def handle_chat_streaming(
     # ── 蒸馏日志 ──
     import asyncio as _asyncio
     cost_data = finish_tracking()
-    _asyncio.create_task(distill_log(
+    _distill_task = _asyncio.create_task(distill_log(
         conversation_id=conv_id, user_message=query, intent=intent,
         response=answer, cost_data=cost_data,
         paper_id=paper_id,
         site_id=accumulated.get("site_id", ""), tools_called=tools_used,
     ))
+    _distill_task.add_done_callback(_background_tasks.discard)
+    _background_tasks.add(_distill_task)
 
     # ── message_end ──
     yield _sse_event("message_end", {

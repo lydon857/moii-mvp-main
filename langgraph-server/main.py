@@ -255,7 +255,7 @@ async def auth_and_rate_limit_middleware(request: Request, call_next):
     global _rate_last_gc
     if now - _rate_last_gc > _RATE_GC_INTERVAL:
         _rate_last_gc = now
-        stale = [k for k, v in _rate_counters.items() if not v]
+        stale = [k for k, v in _rate_counters.items() if not v and k != key]
         for k in stale:
             del _rate_counters[k]
     if len(_rate_counters[key]) >= limit:

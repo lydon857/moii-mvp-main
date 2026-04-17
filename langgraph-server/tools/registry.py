@@ -70,8 +70,9 @@ class UpstreamError(ToolError):
 
 class BusinessError(ToolError):
     """业务限制（用户不在线），不重试，需向用户解释"""
-    def __init__(self, message: str, tool_name: str = ""):
+    def __init__(self, message: str, tool_name: str = "", status_code: int | None = None):
         super().__init__(message, tool_name=tool_name, retryable=False)
+        self.status_code = status_code
 
 
 # ── 工具定义 ─────────────────────────────────────────────

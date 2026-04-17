@@ -212,7 +212,7 @@ async def auth_request(
         result = await request_upstream(client, method, base_url, path, **kwargs)
     except BusinessError as e:
         # 401 → token 可能过期，刷新重试一次
-        if "401" in str(e):
+        if getattr(e, "status_code", None) == 401:
             logger.info("上游 401，刷新 token 重试")
             invalidate_token()
             token = await get_token(client)
