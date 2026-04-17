@@ -27,18 +27,18 @@ void ChatBridge::sendData(const QString &jsonStr)
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
-WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
+WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, QWidget *parent)
     : QWidget(parent), m_anchorWidget(anchorWidget)
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-    setFixedSize(480, 720);
+    setFixedSize(240, 480);
     setWindowOpacity(0.0);
 
     // ---- WebEngineView ----
     m_view = new QWebEngineView(this);
     m_view->setPage(new ChatWebPage(m_view));
-    m_view->setGeometry(0, 0, 480, 720);
+    m_view->setGeometry(0, 0, 240, 480);
 
     // 允许页面访问远端接口
     m_view->settings()->setAttribute(
@@ -77,13 +77,13 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     });
 
     // ---- 查找 dist/ 并启动 HTTP 服务器 ----
-    QStringList candidates = {
-        QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/dist"),
-        QCoreApplication::applicationDirPath() + QStringLiteral("/dist"),
+    QStringList candidates;
+    if (!distHint.isEmpty()) candidates << distHint;
+    candidates << QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/dist")
+               << QCoreApplication::applicationDirPath() + QStringLiteral("/dist");
 #ifdef DIST_SOURCE_DIR
-        QStringLiteral(DIST_SOURCE_DIR),
+    candidates << QStringLiteral(DIST_SOURCE_DIR);
 #endif
-    };
     QString distDir;
     for (const QString &c : candidates) {
         if (QDir(c).exists(QStringLiteral("index.html"))) { distDir = c; break; }
@@ -107,15 +107,9 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     });
 }
 
-void WebChatWindow::showAt(const QPoint &anchorPos)
+void WebChatWindow::showAt(const QPoint &pos)
 {
-    QRect sg = QApplication::primaryScreen()->availableGeometry();
-    int x = anchorPos.x() - width() - 12;
-    int y = anchorPos.y() + m_anchorWidget->height() - height();
-    x = qBound(sg.left(), x, sg.right()  - width());
-    y = qBound(sg.top(),  y, sg.bottom() - height());
-    move(x, y);
-
+    move(pos);
     setWindowOpacity(0.0);
     show();
     raise();

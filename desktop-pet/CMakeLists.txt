@@ -42,9 +42,13 @@ set(DIST_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
 # 日志目录（项目根目录下的 log/）
 set(LOG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/log")
 
+# 文字输入 Web dist 目录（chatmoii 构建产物）
+set(TEXT_DIST_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../chatmoii/dist")
+
 target_compile_definitions(DesktopPet PRIVATE
     DIST_SOURCE_DIR="${DIST_SOURCE_DIR}"
     LOG_DIR="${LOG_DIR}"
+    TEXT_DIST_SOURCE_DIR="${TEXT_DIST_SOURCE_DIR}"
 )
 
 if(APPLE)

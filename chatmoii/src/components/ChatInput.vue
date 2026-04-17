@@ -19,7 +19,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['send', 'voice-start', 'voice-end'])
+const emit = defineEmits(['send', 'voice-start', 'voice-end', 'show-text-input'])
 
 // ── 文字输入状态 ──────────────────────────────────────
 const inputText   = ref('')
@@ -168,8 +168,8 @@ function toggleRecord() {
       <!-- 录音错误提示 -->
       <span v-if="recordError" class="record-error">{{ recordError }}</span>
 
-      <!-- 切回键盘按钮（右侧绝对定位） -->
-      <button class="keyboard-btn" @click="switchToText">
+      <!-- 切回键盘按钮：通知 Qt 弹出文字输入窗口 -->
+      <button class="keyboard-btn" @click="emit('show-text-input')">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
           <path d="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm10 0H7v-2h10v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2zm-3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/>
         </svg>

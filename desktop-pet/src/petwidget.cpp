@@ -19,7 +19,7 @@ PetWidget::PetWidget(QWidget *parent)
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-    setFixedSize(120, 120);
+    setFixedSize(240, 240);
     setCursor(Qt::PointingHandCursor);
 
     for (int i = 0; i < 6; ++i)
@@ -40,17 +40,42 @@ PetWidget::PetWidget(QWidget *parent)
     m_menu = new QMenu(this);
     m_menu->addAction(QStringLiteral("退出"), qApp, &QApplication::quit);
 
-    // 停靠右下角
+    // 初始位置：logo 在 web 窗口上方 20px，右侧对齐
+    // web: 240×480，右下角留 24px margin
     QRect sg = QApplication::primaryScreen()->availableGeometry();
-    move(sg.right() - width() - 24, sg.bottom() - height() - 24);
+    const int margin = 24;
+    const int webW = 240, webH = 480;
+    int webX = sg.right()  - webW - margin;
+    int webY = sg.bottom() - webH - margin;
+    move(webX, webY - height() - 20);
 
-    // 提前初始化聊天窗口，启动时即开始加载 Vue 页面，避免首次点击延迟
+    // ── 语音窗口（主窗口，logo 下方，默认展示）──────────────
     m_chat = new WebChatWindow(this);
     connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
         m_chatVisible = false;
     });
-    connect(m_chat, &WebChatWindow::actionTriggered, this, [](const QString &action) {
-        if (action == QStringLiteral("quit")) QApplication::quit();
+    connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
+        if (action == QStringLiteral("quit"))      { QApplication::quit(); return; }
+        if (action == QStringLiteral("show-text")) { toggleTextChat(); return; }
+    });
+
+    // 启动时直接展示语音窗口
+    {
+        QRect sg2 = QApplication::primaryScreen()->availableGeometry();
+        int webX2 = sg2.right()  - m_chat->width()  - 24;
+        int webY2 = sg2.bottom() - m_chat->height() - 24;
+        m_chat->showAt(QPoint(webX2, webY2));
+        m_chatVisible = true;
+    }
+
+    // ── 文字输入窗口（键盘按钮弹出）──────────────────────────
+#ifdef TEXT_DIST_SOURCE_DIR
+    m_textChat = new WebChatWindow(this, QStringLiteral(TEXT_DIST_SOURCE_DIR));
+#else
+    m_textChat = new WebChatWindow(this);
+#endif
+    connect(m_textChat, &WebChatWindow::dialogClosed, this, [this]() {
+        m_textChatVisible = false;
     });
 
 #ifdef Q_OS_WIN
@@ -147,6 +172,25 @@ void PetWidget::contextMenuEvent(QContextMenuEvent *event)
     m_menu->exec(event->globalPos());
 }
 
+void PetWidget::toggleTextChat()
+{
+    if (!m_textChat) return;
+    if (m_textChatVisible) {
+        m_textChat->hideWithAnimation();
+        m_textChatVisible = false;
+        return;
+    }
+    // 文字窗口弹出在语音窗口左侧，顶部对齐
+    QRect sg = QApplication::primaryScreen()->availableGeometry();
+    int voiceX = sg.right() - m_chat->width() - 24;
+    int voiceY = sg.bottom() - m_chat->height() - 24;
+    int textX  = voiceX - m_textChat->width() - 12;
+    int textY  = voiceY;
+    textX = qBound(sg.left(), textX, sg.right() - m_textChat->width());
+    m_textChat->showAt(QPoint(textX, textY));
+    m_textChatVisible = true;
+}
+
 void PetWidget::toggleChat()
 {
     if (m_chatVisible && m_chat) {
@@ -155,6 +199,11 @@ void PetWidget::toggleChat()
         return;
     }
 
-    m_chat->showAt(pos());
+    // web 窗口固定在右下角，与 logo 左对齐
+    QRect sg = QApplication::primaryScreen()->availableGeometry();
+    const int margin = 24;
+    int webX = sg.right()  - m_chat->width()  - margin;
+    int webY = sg.bottom() - m_chat->height() - margin;
+    m_chat->showAt(QPoint(webX, webY));
     m_chatVisible = true;
 }

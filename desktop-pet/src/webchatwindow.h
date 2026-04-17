@@ -68,7 +68,9 @@ class WebChatWindow : public QWidget
     Q_PROPERTY(qreal popupProgress READ popupProgress WRITE setPopupProgress)
 
 public:
-    explicit WebChatWindow(QWidget *anchorWidget, QWidget *parent = nullptr);
+    explicit WebChatWindow(QWidget *anchorWidget,
+                           const QString &distHint = QString(),
+                           QWidget *parent = nullptr);
 
     void showAt(const QPoint &anchorPos);
     void hideWithAnimation();
