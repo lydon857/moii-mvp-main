@@ -94,9 +94,10 @@ void PetWidget::paintEvent(QPaintEvent *)
     p.drawEllipse(QPointF(cx, cy), circleR, circleR);
 
     // ── Logo 眨眼帧（透明背景，白圆透过 OO 洞显示）────────
+    // logo 占白圆直径的 70%，四周有明显留白
     const QPixmap &frame = m_frames[m_frameIdx];
     if (!frame.isNull()) {
-        const int logoSize = circleR * 2 - 8;
+        const int logoSize = circleR * 2 * 70 / 100;
         QPixmap scaled = frame.scaled(logoSize, logoSize,
                                       Qt::KeepAspectRatio, Qt::SmoothTransformation);
         p.drawPixmap(cx - scaled.width() / 2, cy - scaled.height() / 2, scaled);

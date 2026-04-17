@@ -39,8 +39,12 @@ endif()
 # Vue dist 源目录
 set(DIST_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
 
+# 日志目录（项目根目录下的 log/）
+set(LOG_DIR "${CMAKE_CURRENT_SOURCE_DIR}/log")
+
 target_compile_definitions(DesktopPet PRIVATE
     DIST_SOURCE_DIR="${DIST_SOURCE_DIR}"
+    LOG_DIR="${LOG_DIR}"
 )
 
 if(APPLE)

@@ -1,5 +1,4 @@
 #include <QApplication>
-#include <QStandardPaths>
 #include <QDir>
 #include <QDateTime>
 #include <QFile>
@@ -39,12 +38,22 @@ int main(int argc, char *argv[])
     app.setOrganizationName("8claw");
     app.setQuitOnLastWindowClosed(false);
 
-    // 日志文件写到桌面，方便查看
-    QString logDir = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-    g_logFile = new QFile(logDir + "/DesktopPet.log");
-    if (g_logFile->open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
-        qInstallMessageHandler(messageHandler);
-        qDebug() << "=== DesktopPet started ===" << QDateTime::currentDateTime().toString();
+    // 日志写到项目目录下的 log/ 文件夹（由 CMake 注入 LOG_DIR 宏）
+    // 用户不需要日志时直接删除 log/ 文件夹即可，不存在则不写日志
+#ifdef LOG_DIR
+    QString logDir = QStringLiteral(LOG_DIR);
+#else
+    QString logDir = QCoreApplication::applicationDirPath() + "/log";
+#endif
+    QDir dir(logDir);
+    if (dir.exists() || dir.mkpath(".")) {
+        QString logPath = logDir + "/DesktopPet_"
+            + QDateTime::currentDateTime().toString("yyyyMMdd") + ".log";
+        g_logFile = new QFile(logPath);
+        if (g_logFile->open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
+            qInstallMessageHandler(messageHandler);
+            qDebug() << "=== DesktopPet started ===" << QDateTime::currentDateTime().toString();
+        }
     }
 
     PetWidget pet;
