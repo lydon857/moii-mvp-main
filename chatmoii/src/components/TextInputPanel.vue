@@ -117,13 +117,17 @@ function close() {
 </template>
 
 <style scoped>
-/* 整体居中，背景透明交给 Qt */
+/* 整体撑满 Qt 窗口高度 */
 .wrapper {
   width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-/* 主卡片 */
+/* 主卡片撑满高度 */
 .panel {
+  flex: 1;
   background: rgba(13, 11, 30, 0.96);
   border-radius: 16px;
   overflow: hidden;

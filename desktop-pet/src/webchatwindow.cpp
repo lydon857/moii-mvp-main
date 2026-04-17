@@ -203,16 +203,12 @@ void WebChatWindow::setPopupProgress(qreal p)
 void WebChatWindow::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
+
+    // 背景：fillRect 最轻量，圆角由 setMask 保证
+    painter.fillRect(rect(), QColor(0x0F, 0x0E, 0x14));
+
+    // 紫色边框（仅此处需要抗锯齿）
     painter.setRenderHint(QPainter::Antialiasing);
-
-    // 背景（WebEngineView 内缩 2px，这里填充边框区域背景）
-    QPainterPath path;
-    path.addRoundedRect(rect(), 15, 15);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(13, 11, 30, 245));
-    painter.drawPath(path);
-
-    // 紫色边框 1.5px
     QPainterPath borderPath;
     borderPath.addRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), 15, 15);
     painter.setPen(QPen(QColor(108, 99, 255, 140), 1.5));

@@ -11,12 +11,13 @@
 }
 
 html, body {
+  height: 100%;
   font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
-  background: #0F0E14;
+  background: transparent;
   overflow: hidden;
 }
 
 #app {
-  /* 高度随路由页面内容决定，不强制撑满 */
+  height: 100%;
 }
 </style>
