@@ -8,6 +8,7 @@
 #include <QScreen>
 #include <QApplication>
 #include <QtMath>
+#include <QShortcut>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -92,6 +93,16 @@ PetWidget::PetWidget(QWidget *parent)
     });
     topmostTimer->start(1000);
 #endif
+
+    // ESC 全局快捷键：关闭所有已展示的 web 窗口
+    auto *escShortcut = new QShortcut(Qt::Key_Escape, this);
+    escShortcut->setContext(Qt::ApplicationShortcut);
+    connect(escShortcut, &QShortcut::activated, this, [this]() {
+        if (m_textChatVisible && m_textChat) {
+            m_textChat->hideWithAnimation();
+            m_textChatVisible = false;
+        }
+    });
 }
 
 void PetWidget::paintEvent(QPaintEvent *)

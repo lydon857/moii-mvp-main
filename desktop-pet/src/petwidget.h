@@ -5,6 +5,7 @@
 #include <QPixmap>
 #include <QTimer>
 #include <QMenu>
+#include <QShortcut>
 
 class WebChatWindow;
 
