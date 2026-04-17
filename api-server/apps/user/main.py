@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name
 import httpx
 from fastapi import FastAPI
 
-from request_id import install_tracing, httpx_inject_rid
+from core.request_id import install_tracing, httpx_inject_rid
 
 # ── 配置 ──────────────────────────────────────────────
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")

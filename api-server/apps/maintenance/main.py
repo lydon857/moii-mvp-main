@@ -10,7 +10,7 @@ import asyncpg
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from request_id import install_tracing
+from core.request_id import install_tracing
 
 # ── Database config ──────────────────────────────────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")

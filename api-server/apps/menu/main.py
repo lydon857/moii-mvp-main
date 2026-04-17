@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from typing import Any
 
-from request_id import install_tracing
+from core.request_id import install_tracing
 
 logging.basicConfig(
     level=logging.INFO,

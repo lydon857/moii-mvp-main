@@ -43,15 +43,15 @@ REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
 REDIS_INTENT_DB = int(os.getenv("REDIS_INTENT_DB", "2"))  # DB2 专用，不与 Dify(DB0)/Celery(DB1) 冲突
 
-# ── Mock APIs ───────────────────────────────────────────
-BILLING_API_URL = os.getenv("BILLING_API_URL", "http://mock-api-billing:8001")
-MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://mock-api-maintenance:8002")
-MENU_API_URL = os.getenv("MENU_API_URL", "http://mock-api-menu:8003")
+# ── API Server ──────────────────────────────────────────
+BILLING_API_URL = os.getenv("BILLING_API_URL", "http://api-server-billing:8001")
+MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://api-server-maintenance:8002")
+MENU_API_URL = os.getenv("MENU_API_URL", "http://api-server-menu:8003")
 UPSTREAM_AUTH_USERNAME = os.getenv("UPSTREAM_AUTH_USERNAME", "")  # = site_id
 UPSTREAM_AUTH_PASSWORD = os.getenv("UPSTREAM_AUTH_PASSWORD", "")  # 明文，运行时加密
 UPSTREAM_AUTH_ENABLED = bool(UPSTREAM_AUTH_USERNAME and UPSTREAM_AUTH_PASSWORD)
-MEMORY_API_URL = os.getenv("MEMORY_API_URL", "http://mock-api-memory:8004")
-USER_API_URL = os.getenv("USER_API_URL", "http://mock-api-user:8005")
+MEMORY_API_URL = os.getenv("MEMORY_API_URL", "http://api-server-memory:8004")
+USER_API_URL = os.getenv("USER_API_URL", "http://api-server-user:8005")
 
 # ── PostgreSQL (状态持久化) ──────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")

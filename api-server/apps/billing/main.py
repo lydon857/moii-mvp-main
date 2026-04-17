@@ -19,7 +19,7 @@ import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from request_id import install_tracing, httpx_inject_rid
+from core.request_id import install_tracing, httpx_inject_rid
 
 # ── 配置 ──────────────────────────────────────────────
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")

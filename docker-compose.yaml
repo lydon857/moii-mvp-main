@@ -1631,17 +1631,21 @@ services:
   # 8圈 Mock API — 按业务系统拆分为 3 个独立服务
   # =================================================================
 
-  # 共用 moii 数据库环境(所有 mock-api + langgraph 都连 db_postgres 的 moii 库)
-  # 使用 x-moii-db-env 锚点
-  mock-api-billing:
+  # ── API Server（统一镜像，每个 app 一个独立容器）──
+  # 原 mock-api-* 整合为 api-server/，core/ 共享 + apps/ 各自独立
+
+  api-server-billing:
     build:
-      context: ./mock-api-billing
+      context: ./api-server
       dockerfile: Dockerfile
-    container_name: moii-mock-api-billing
+    image: moii/api-server:latest
+    container_name: moii-api-billing
     restart: always
     ports:
       - "8001:8001"
     environment:
+      APP: billing
+      SERVER_PORT: 8001
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
@@ -1653,15 +1657,15 @@ services:
     networks:
       - default
 
-  mock-api-maintenance:
-    build:
-      context: ./mock-api-maintenance
-      dockerfile: Dockerfile
-    container_name: moii-mock-api-maintenance
+  api-server-maintenance:
+    image: moii/api-server:latest
+    container_name: moii-api-maintenance
     restart: always
     ports:
       - "8002:8002"
     environment:
+      APP: maintenance
+      SERVER_PORT: 8002
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
@@ -1672,15 +1676,15 @@ services:
     networks:
       - default
 
-  mock-api-menu:
-    build:
-      context: ./mock-api-menu
-      dockerfile: Dockerfile
-    container_name: moii-mock-api-menu
+  api-server-menu:
+    image: moii/api-server:latest
+    container_name: moii-api-menu
     restart: always
     ports:
       - "8003:8003"
     environment:
+      APP: menu
+      SERVER_PORT: 8003
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
@@ -1691,15 +1695,15 @@ services:
     networks:
       - default
 
-  mock-api-memory:
-    build:
-      context: ./mock-api-memory
-      dockerfile: Dockerfile
-    container_name: moii-mock-api-memory
+  api-server-memory:
+    image: moii/api-server:latest
+    container_name: moii-api-memory
     restart: always
     ports:
       - "8004:8004"
     environment:
+      APP: memory
+      SERVER_PORT: 8004
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
@@ -1710,15 +1714,15 @@ services:
     networks:
       - default
 
-  mock-api-user:
-    build:
-      context: ./mock-api-user
-      dockerfile: Dockerfile
-    container_name: moii-mock-api-user
+  api-server-user:
+    image: moii/api-server:latest
+    container_name: moii-api-user
     restart: always
     ports:
       - "8015:8005"
     environment:
+      APP: user
+      SERVER_PORT: 8005
       FEE_API_HOST: ${FEE_API_HOST:?FEE_API_HOST is required}
     networks:
       - default
@@ -1744,13 +1748,13 @@ services:
       DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
       DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-}
       DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
-      BILLING_API_URL: http://mock-api-billing:8001
-      MAINTENANCE_API_URL: http://mock-api-maintenance:8002
+      BILLING_API_URL: http://api-server-billing:8001
+      MAINTENANCE_API_URL: http://api-server-maintenance:8002
       MENU_API_URL: ${MENU_API_URL:-http://120.27.130.123:8010}
       UPSTREAM_AUTH_USERNAME: ${UPSTREAM_AUTH_USERNAME:-}
       UPSTREAM_AUTH_PASSWORD: ${UPSTREAM_AUTH_PASSWORD:-}
-      MEMORY_API_URL: http://mock-api-memory:8004
-      USER_API_URL: http://mock-api-user:8005
+      MEMORY_API_URL: http://api-server-memory:8004
+      USER_API_URL: http://api-server-user:8005
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
@@ -1800,11 +1804,11 @@ services:
     depends_on:
       - db_postgres
       - redis
-      - mock-api-billing
-      - mock-api-maintenance
-      - mock-api-menu
-      - mock-api-memory
-      - mock-api-user
+      - api-server-billing
+      - api-server-maintenance
+      - api-server-menu
+      - api-server-memory
+      - api-server-user
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -1823,14 +1827,14 @@ services:
       - "8005:8005"
     environment:
       OLLAMA_BASE_URL: http://host.docker.internal:11434
-      BILLING_API: http://mock-api-billing:8001
-      MAINTENANCE_API: http://mock-api-maintenance:8002
-      MENU_API: http://mock-api-menu:8003
-      MEMORY_API: http://mock-api-memory:8004
+      BILLING_API: http://api-server-billing:8001
+      MAINTENANCE_API: http://api-server-maintenance:8002
+      MENU_API: http://api-server-menu:8003
+      MEMORY_API: http://api-server-memory:8004
     depends_on:
-      - mock-api-billing
-      - mock-api-maintenance
-      - mock-api-menu
+      - api-server-billing
+      - api-server-maintenance
+      - api-server-menu
     networks:
       - default
 
@@ -1845,17 +1849,17 @@ services:
     ports:
       - "8007:8007"
     environment:
-      BILLING_API: http://mock-api-billing:8001
-      MAINTENANCE_API: http://mock-api-maintenance:8002
-      MENU_API: http://mock-api-menu:8003
-      MEMORY_API: http://mock-api-memory:8004
+      BILLING_API: http://api-server-billing:8001
+      MAINTENANCE_API: http://api-server-maintenance:8002
+      MENU_API: http://api-server-menu:8003
+      MEMORY_API: http://api-server-memory:8004
       SHOPKEEPER_API: http://agent-shopkeeper:8005
       DIFY_API_URL: http://api:5001/v1
       DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
     depends_on:
-      - mock-api-billing
-      - mock-api-maintenance
-      - mock-api-menu
+      - api-server-billing
+      - api-server-maintenance
+      - api-server-menu
       - agent-shopkeeper
     networks:
       - default

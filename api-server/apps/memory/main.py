@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
-from request_id import install_tracing
+from core.request_id import install_tracing
 
 # ── 配置 ──────────────────────────────────────────────
 DB_HOST = os.getenv("DB_HOST", "db_postgres")
