@@ -186,13 +186,10 @@ void PetWidget::toggleTextChat()
         m_textChatVisible = false;
         return;
     }
-    // 文字窗口弹出在语音窗口左侧，顶部对齐
+    // 文字窗口居中展示
     QRect sg = QApplication::primaryScreen()->availableGeometry();
-    int voiceX = sg.right() - m_chat->width() - 24;
-    int voiceY = sg.bottom() - m_chat->height() - 24;
-    int textX  = voiceX - m_textChat->width() - 12;
-    int textY  = voiceY;
-    textX = qBound(sg.left(), textX, sg.right() - m_textChat->width());
+    int textX = sg.left() + (sg.width()  - m_textChat->width())  / 2;
+    int textY = sg.top()  + (sg.height() - m_textChat->height()) / 2;
     m_textChat->showAt(QPoint(textX, textY));
     m_textChatVisible = true;
 }
