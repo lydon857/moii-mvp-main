@@ -20,6 +20,9 @@ PetWidget::PetWidget(QWidget *parent)
     setFixedSize(120, 120);
     setCursor(Qt::PointingHandCursor);
 
+    for (int i = 0; i < 6; ++i)
+        m_frames[i] = QPixmap(QStringLiteral(":/sprites/blink_%1.png").arg(i, 3, 10, QChar('0')));
+
     // 动画定时器：150ms 一帧
     connect(&m_frameTimer, &QTimer::timeout, this, [this]() {
         m_frameIdx = (m_frameIdx + 1) % 6;
@@ -59,51 +62,19 @@ PetWidget::PetWidget(QWidget *parent)
 
 void PetWidget::paintEvent(QPaintEvent *)
 {
+    const QPixmap &frame = m_frames[m_frameIdx];
+    if (frame.isNull()) return;
+
     QPainter p(this);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
 
-    // ── 背景：深蓝灰圆角矩形 ──
-    const QColor bgColor(75, 91, 107);
-    const int pad = 8;
-    const int bodyW = width()  - 2 * pad;
-    const int bodyH = height() - 2 * pad;
-    p.setBrush(bgColor);
-    p.drawRoundedRect(pad, pad, bodyW, bodyH, 20, 20);
-
-    // ── 眨眼动画参数 ──
-    // 帧 0-3：眼睛完全睁开
-    // 帧 4  ：眼睛半闭（过渡）
-    // 帧 5  ：眼睛闭合（一条横线）
-    const int eyeW   = 20;
-    const int eyeMaxH = 44;
-    const int eyeR   = eyeW / 2;   // 胶囊短边半径
-    const int centerX = width() / 2;
-    const int centerY = height() / 2 - 2;
-    const int eyeGap  = 14;        // 两眼间距
-    const int leftX   = centerX - eyeGap / 2 - eyeW;
-    const int rightX  = centerX + eyeGap / 2;
-
-    p.setBrush(Qt::white);
-
-    if (m_frameIdx <= 3) {
-        // 完全睁眼：两个胶囊形（与 MOII logo 的 OO 一致）
-        const int eyeY = centerY - eyeMaxH / 2;
-        p.drawRoundedRect(leftX,  eyeY, eyeW, eyeMaxH, eyeR, eyeR);
-        p.drawRoundedRect(rightX, eyeY, eyeW, eyeMaxH, eyeR, eyeR);
-    } else if (m_frameIdx == 4) {
-        // 半闭：高度缩短到 1/3，保持垂直居中
-        const int eyeH = eyeMaxH / 3;
-        const int eyeY = centerY - eyeH / 2;
-        p.drawRoundedRect(leftX,  eyeY, eyeW, eyeH, eyeR, eyeR);
-        p.drawRoundedRect(rightX, eyeY, eyeW, eyeH, eyeR, eyeR);
-    } else {
-        // 完全闭眼：两条短横线（dash）
-        const int dashH = 5;
-        const int dashY = centerY - dashH / 2;
-        p.drawRoundedRect(leftX,  dashY, eyeW, dashH, 2, 2);
-        p.drawRoundedRect(rightX, dashY, eyeW, dashH, 2, 2);
-    }
+    // 等比缩放居中绘制，留 4px 边距
+    const int pad = 4;
+    QRect target = rect().adjusted(pad, pad, -pad, -pad);
+    QPixmap scaled = frame.scaled(target.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    int x = target.left() + (target.width()  - scaled.width())  / 2;
+    int y = target.top()  + (target.height() - scaled.height()) / 2;
+    p.drawPixmap(x, y, scaled);
 }
 
 void PetWidget::mousePressEvent(QMouseEvent *event)

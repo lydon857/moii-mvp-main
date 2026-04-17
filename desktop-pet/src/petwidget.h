@@ -32,6 +32,8 @@ protected:
 private:
     void toggleChat();
 
+    QPixmap m_frames[6];
+
     // 动画帧索引（0-5，用于眨眼动画）
     int    m_frameIdx = 0;
     QTimer m_frameTimer;

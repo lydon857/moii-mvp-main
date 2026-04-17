@@ -25,6 +25,9 @@ const stats = ref({ tokens: 0, latency: 0, queries: 0, ctx: '0K' })
 /** 当前会话 ID，空字符串表示新会话；由 API 返回后自动保存 */
 const conversationId = ref('')
 
+/** 流式请求进行中，禁止新的输入 */
+const isStreaming = ref(false)
+
 // ── 工具函数 ─────────────────────────────────────────
 
 /** 消息列表滚动容器的引用，通过 expose 调用子组件方法 */
@@ -75,6 +78,7 @@ function sendDataToQt(content) {
  * 4. 调用流式 API，逐字追加到 AI 气泡
  */
 async function handleSend(content) {
+  if (isStreaming.value) return
   const time = formatTime(new Date())
 
   // 通知 Qt 侧
@@ -91,6 +95,7 @@ async function handleSend(content) {
   chatMessages.value?.scrollToBottom()
 
   const startTime = Date.now()
+  isStreaming.value = true
 
   await streamChat({
     query:          content,
@@ -109,6 +114,7 @@ async function handleSend(content) {
 
     // 消息结束：更新 token 统计
     onEnd(usage) {
+      isStreaming.value = false
       stats.value.latency = Date.now() - startTime
       if (usage?.total_tokens) {
         stats.value.tokens += usage.total_tokens
@@ -118,6 +124,7 @@ async function handleSend(content) {
 
     // 请求失败：将错误信息写入 AI 气泡
     onError(err) {
+      isStreaming.value = false
       const msg = messages.value.find(m => m.id === aiId)
       if (msg) msg.content = `请求失败: ${err.message}`
     },
@@ -198,6 +205,7 @@ async function handleVoiceEnd(duration, blob) {
 
       <!-- 底部输入区；监听三类事件 -->
       <ChatInput
+        :disabled="isStreaming"
         @send="handleSend"
         @voice-start="handleVoiceStart"
         @voice-end="handleVoiceEnd"

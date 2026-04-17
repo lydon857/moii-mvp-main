@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-// const BASE_URL = 'http://localhost:8100'
+// const BASE_URL = 'http://127.0.0.1:8100'
 const BASE_URL = 'http://192.168.1.29:8100'
 const TOKEN    = 'moii-token-2026'
 
