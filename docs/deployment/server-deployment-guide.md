@@ -37,9 +37,15 @@ MOII MVP 在生产环境中需要运行以下服务。根据实际负载测算�
 
 | 服务 | 角色 | 内存估算 | CPU 估算 | 说明 |
 |------|------|---------|---------|------|
-| mock-api-billing | 8圈计费对接 | 128MB | 0.2 核 | FastAPI，后期替换为真实 API Adapter |
-| mock-api-maintenance | 无盘系统对接 | 128MB | 0.2 核 | 同上 |
-| mock-api-menu | 菜单商品对接 | 128MB | 0.2 核 | 同上 |
+| api-server-billing | 8圈计费 Adapter | 128MB | 0.2 核 | FastAPI（单镜像 APP=billing），已代理 FEE_API_HOST |
+| api-server-maintenance | 无盘系统 | 128MB | 0.2 核 | FastAPI（APP=maintenance），PostgreSQL |
+| api-server-menu | 菜单/收银 | 128MB | 0.2 核 | FastAPI（APP=menu），PostgreSQL |
+| api-server-memory | 用户记忆 | 128MB | 0.2 核 | FastAPI（APP=memory），PostgreSQL / moii DB |
+| api-server-user | 用户信息 Adapter | 128MB | 0.2 核 | FastAPI（APP=user），代理 8圈 FEE_API_HOST |
+| langgraph-moii | 墨一桌宠 Agent | 384MB–512MB | 0.5 核 | LangGraph（APP=moii），`:8100` |
+| langgraph-bot8p | 8P 店长 Agent | 384MB–512MB | 0.5 核 | LangGraph（APP=bot8p），`:8200`，与 moii 共用镜像 |
+
+> 注：`api-server/` 和 `langgraph-server/` 都是 monorepo 单镜像 + `APP` 环境变量多实例；共用 `core/` 或 `engine/` 模块，整体占用由实例数叠加。
 
 **LobeChat 客户端层（计划中）：**
 
@@ -215,19 +221,37 @@ services:
           cpus: '0.5'
           memory: 512M
 
-  # 轻量服务共用较低限制
-  mock-api-billing:
+  # api-server 各 app（共用镜像，APP 区分实例）
+  api-server-billing:
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 256M }
-  mock-api-maintenance:
+  api-server-maintenance:
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 256M }
-  mock-api-menu:
+  api-server-menu:
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 256M }
+  api-server-memory:
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 256M }
+  api-server-user:
+    deploy:
+      resources:
+        limits: { cpus: '0.5', memory: 256M }
+
+  # langgraph 各 app（共用镜像 moii/langgraph-server:latest）
+  langgraph-moii:
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 768M }
+  langgraph-bot8p:
+    deploy:
+      resources:
+        limits: { cpus: '1.0', memory: 768M }
 ```
 
 ### 3.2 PostgreSQL 调优（基于 32GB 内存服务器）
@@ -370,7 +394,7 @@ networks:
 
 | 网络 | 接入的服务 | 说明 |
 |------|-----------|------|
-| default | api, worker, web, nginx, db_postgres, redis, weaviate, mock-api-*, lobechat, dify2openai | 所有服务互通 |
+| default | api, worker, web, nginx, db_postgres, redis, weaviate, api-server-*, langgraph-moii, langgraph-bot8p, lobechat, dify2openai | 所有服务互通 |
 | ssrf_proxy_network | api, worker, sandbox, ssrf_proxy, plugin_daemon | 安全隔离，sandbox 不能直接访问外网 |
 
 ### 4.4 DNS 与服务发现
@@ -388,39 +412,40 @@ networks:
 
 ### 5.1 对接模式：Adapter 隔离层
 
-当前 Mock API 的设计已经为真实系统对接做好了准备。对接策略是：保持 Dify 侧的 OpenAPI Schema 不变，仅替换 Mock API 服务内部的实现。
+当前 `api-server/` 已经为真实系统对接做好了准备。对接策略是：保持 Dify / LangGraph 侧的 OpenAPI Schema 不变，只改 `api-server/apps/<app>/main.py` 内部实现（`billing`/`user` 已是 Adapter 形态，通过 `core.http.call_upstream` 访问 `FEE_API_HOST`）。
 
 ```
-                   Dify Chatflow v4
-                        │
-          ┌─────────────┼─────────────┐
-          │             │             │
-    ┌─────▼─────┐ ┌─────▼─────┐ ┌─────▼─────┐
-    │ 计费 Agent │ │ 运维 Agent │ │ 点单 Agent │
-    └─────┬─────┘ └─────┬─────┘ └─────┬─────┘
-          │             │             │
-    ┌─────▼─────┐ ┌─────▼─────┐ ┌─────▼─────┐
-    │ Adapter   │ │ Adapter   │ │ Adapter   │
-    │ :8001     │ │ :8002     │ │ :8003     │
-    │ (FastAPI) │ │ (FastAPI) │ │ (FastAPI) │
-    └─────┬─────┘ └─────┬─────┘ └─────┬─────┘
-          │             │             │
-     ┌────▼────┐  ┌─────▼─────┐  ┌───▼────┐
-     │ 8圈系统  │  │ 无盘系统   │  │ 收银系统│
-     │ (真实API)│  │ (真实API)  │  │(真实API)│
-     └─────────┘  └───────────┘  └────────┘
+                   Dify Chatflow / LangGraph Agent
+                               │
+       ┌───────────┬───────────┼───────────┬───────────┐
+       │           │           │           │           │
+ ┌─────▼─────┐┌────▼────┐┌─────▼─────┐┌────▼────┐┌─────▼─────┐
+ │ 计费 Agent ││运维 Agent││ 点单 Agent││记忆 Agent││用户信息     │
+ └─────┬─────┘└────┬────┘└─────┬─────┘└────┬────┘└─────┬─────┘
+       │           │           │           │           │
+ ┌─────▼─────┐┌────▼────┐┌─────▼─────┐┌────▼────┐┌─────▼─────┐
+ │api-server-││api-svr- ││api-server-││api-svr- ││api-server-│
+ │  billing  ││maintenan││   menu    ││  memory ││   user    │
+ │  :8001    ││  :8002  ││   :8003   ││  :8004  ││:8015→8005 │
+ └─────┬─────┘└────┬────┘└─────┬─────┘└────┬────┘└─────┬─────┘
+       │           │           │           │           │
+  ┌────▼────┐ ┌────▼────┐ ┌────▼────┐ ┌────▼────┐ ┌────▼────┐
+  │ 8圈计费  │ │ 无盘系统 │ │ 收银系统 │ │ Postgres │ │ 8圈用户  │
+  │(真实API) │ │(自建DB)  │ │(真实API) │ │(moii DB) │ │(真实API) │
+  └─────────┘ └──────────┘ └──────────┘ └──────────┘ └──────────┘
 ```
 
-**为什么拆分为 3 个独立服务？** 因为真实环境中 3 个系统的网络地址、鉴权方式、API 风格完全不同。独立部署便于：
-- 独立配置每个系统的连接参数
-- 某个系统不可用时不影响其他 Skill
+**为什么拆分为 5 个 app？** 因为真实环境中各系统的网络地址、鉴权方式、存储后端完全不同。通过 monorepo 单镜像 + `APP` 环境变量多实例，便于：
+- 独立配置每个系统的连接参数（FEE_API_HOST / DB / 超时 / 重试）
+- 某个 app 不可用时不影响其他 Skill
+- 共用 `core/` 模块（app_factory/db/http/health/log），避免重复代码
 - 可以逐个替换 Mock → 真实，不需要一次性切换
 
 ### 5.2 8圈计费系统对接
 
 | 项目 | 当前状态 | 生产需求 |
 |------|---------|---------|
-| API 地址 | http://mock-api-billing:8001 | 8圈真实地址（待陈洪印提供） |
+| API 地址 | http://api-server-billing:8001（容器内） | 上游 `FEE_API_HOST`（待陈洪印提供真实地址） |
 | 鉴权方式 | 无 | 待确认（API Key / Token / IP 白名单） |
 | 数据格式 | 自定义 JSON + summary | 需适配 8 圈返回格式 |
 | 网络连通 | Docker 内部 | 需确认 8圈服务器 IP 和端口 |
@@ -428,24 +453,21 @@ networks:
 **Adapter 改造策略：**
 
 ```python
-# mock-api-billing/main.py 改造示例
-# 保持 OpenAPI Schema 不变，内部调用真实 8 圈 API
+# api-server/apps/billing/main.py 改造示例
+# 保持 OpenAPI Schema 不变，通过 core.http.call_upstream 调用真实 8 圈 API
 
-import httpx
+import os
+from core.http import call_upstream
 
-REAL_BILLING_BASE = os.getenv("REAL_BILLING_API_URL", "http://192.168.1.2:xxxx")
-REAL_BILLING_TOKEN = os.getenv("REAL_BILLING_API_TOKEN", "")
+FEE_API_HOST = os.getenv("FEE_API_HOST", "")
 
 @app.get("/api/balance/{card_id}")
 async def balance_query(card_id: str):
-    # 调用真实 8 圈 API
-    async with httpx.AsyncClient() as client:
-        resp = await client.get(
-            f"{REAL_BILLING_BASE}/member/balance",
-            params={"card": card_id},
-            headers={"Authorization": f"Bearer {REAL_BILLING_TOKEN}"}
-        )
-    raw = resp.json()
+    raw = await call_upstream(
+        FEE_API_HOST, "/queryBalance",
+        {"card_id": card_id},
+        retries=2, error_code=502,
+    )
 
     # 转换为 Dify 期望的格式（含 summary）
     return {
@@ -617,9 +639,13 @@ uptime-kuma:
 | Dify API | HTTP GET /api/health | 30s | 连续 3 次失败 |
 | LobeChat | HTTP GET / | 30s | 连续 3 次失败 |
 | Ollama | HTTP GET /api/tags | 60s | 连续 2 次失败 |
-| Mock API 计费 | HTTP GET /docs | 60s | 连续 3 次失败 |
-| Mock API 运维 | HTTP GET /docs | 60s | 连续 3 次失败 |
-| Mock API 菜单 | HTTP GET /docs | 60s | 连续 3 次失败 |
+| api-server-billing | HTTP GET /health | 60s | 连续 3 次失败 |
+| api-server-maintenance | HTTP GET /health | 60s | 连续 3 次失败 |
+| api-server-menu | HTTP GET /health | 60s | 连续 3 次失败 |
+| api-server-memory | HTTP GET /health | 60s | 连续 3 次失败 |
+| api-server-user | HTTP GET /health | 60s | 连续 3 次失败 |
+| langgraph-moii | HTTP GET /health | 60s | 连续 3 次失败 |
+| langgraph-bot8p | HTTP GET /health | 60s | 连续 3 次失败 |
 | PostgreSQL | TCP 5432 | 30s | 连续 2 次失败 |
 | Redis | TCP 6379 | 30s | 连续 2 次失败 |
 
@@ -653,7 +679,7 @@ uptime-kuma:
 | 对话响应慢 | GPU 未启用 | `nvidia-smi` 检查 GPU 利用率 |
 | 内存不足 | Docker + Ollama 超出限制 | `free -h`，考虑减少 worker 数量 |
 | Dify 500 错误 | 数据库连接问题 | `docker logs api`，检查 PostgreSQL 状态 |
-| Mock API 调用失败 | 网络不通 | `docker exec api curl mock-api-billing:8001/docs` |
+| api-server 调用失败 | 网络不通 | `docker exec api curl api-server-billing:8001/health` |
 | 知识库搜索不准 | Weaviate 问题 | `docker logs weaviate`，检查内存 |
 
 ---

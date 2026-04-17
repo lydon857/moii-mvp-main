@@ -10,11 +10,11 @@
 
 | # | 问题 | v9 原方案 | v2 修订 |
 |---|------|----------|---------|
-| 1 | Session 概念混乱 | 未定义用哪个 session | 统一用 conversation_id，废弃 mock-api-memory 的 session_id |
+| 1 | Session 概念混乱 | 未定义用哪个 session | 统一用 conversation_id；不再把 api-server-memory 的 session_id 作为 LangGraph 内部主键（外部 REST 仍保留） |
 | 2 | key 命名与常量矛盾 | `played_{game_name}` 动态 key + 常量枚举 | 固定 key + JSON array value（`played_games: ["CS2","APEX"]`）|
 | 3 | 单值 UNIQUE 约束 | 每 key 只存一个值 | value 统一支持 JSON，UPSERT 时 merge 而非覆盖 |
 | 4 | confidence 只涨不跌 | +0.1/次，无衰减 | 读取时加时间衰减因子，DB 值不改 |
-| 5 | intake 链路依赖 mock-api | 只提到改 memory.get | 同时重构 intake，直接调本地 memory 模块 |
+| 5 | intake 链路依赖远端 API | 只提到改 memory.get | 同时重构 intake，直接调本地 memory 模块 |
 | 6 | 画像触发条件不精确 | "变更超过 5 条" | 用 fact_count 差值精确判断 |
 | 7 | conversation_messages 无清理 | 未提及 | 提炼完成后保留 30 天，超期归档 |
 | 8 | memory.save_action 冗余 | 保留 | 砍掉，conversation_messages 已包含所有信息 |
@@ -658,7 +658,7 @@ async def extract_and_save_facts(
 
 ### 读取链路改造
 
-**v9 原方案：** intake → user.init（调 mock-api-memory）→ 拿 session_id + user_memory
+**v9 原方案：** intake → user.init（调 api-server-memory）→ 拿 session_id + user_memory
 **v2 修订：** intake → memory_cache.get_user_memory()（直查本地 DB/Redis）
 
 ```python
@@ -935,8 +935,8 @@ async def cleanup_old_messages():
 | user_profiles 表 | 不再使用，被 memory_facts + memory_profiles 替代 |
 | tools/memory.py (memory.get) | 内部实现改为调 memory_cache.get_user_memory()，接口签名不变 |
 | tools/memory.py (memory.save_action) | **删除**，conversation_messages 已包含所有需要的信息 |
-| tools/user.py (user.init) | 去掉对 mock-api-memory 的依赖，session 创建逻辑移到 session_manager |
-| mock-api-memory 服务 | **整个废弃**，从 docker-compose 中移除 |
+| tools/user.py (user.init) | 去掉对 api-server-memory 的远端调用，session 创建逻辑移到 session_manager |
+| api-server-memory 服务 | **保留**（`api-server/apps/memory`，:8004，PostgreSQL/moii DB），但 LangGraph intake 不再通过 HTTP 读取，而是直接查本地 DB+Redis；服务对外仍提供 REST，供 Dify / 前端使用 |
 | profile_learn_log 表 | 被 memory_fact_log 替代 |
 
 ---
@@ -977,10 +977,10 @@ async def cleanup_old_messages():
 | `nodes/intake.py` | 记忆加载改为调 memory_cache + session touch |
 | `nodes/aggregator.py` | 删除 memory.save_action 调用 |
 | `tools/memory.py` | memory.get 内部改为查本地 DB，删除 memory.save_action |
-| `tools/user.py` | user.init 去掉 mock-api-memory 依赖 |
+| `tools/user.py` | user.init 去掉 api-server-memory 依赖 |
 | `config.py` | 新增 REDIS_URL、SESSION_TIMEOUT_MINUTES |
 | `main.py` | 启动时注册 session_manager 后台任务 + 画像生成定时任务 |
-| `docker-compose.yaml` | 移除 mock-api-memory 服务，langgraph-server 加 Redis 连接 |
+| `docker-compose.yaml` | api-server-memory 保留（REST 外部仍用），langgraph-server 加 Redis 连接 + 本地 DB 读取 |
 
 ---
 
@@ -995,10 +995,10 @@ async def cleanup_old_messages():
 - [ ] intake.py 改造：直调 memory_cache，不走 tool
 - [ ] aggregator.py 改造：移除 memory.save_action 调用
 - [ ] tools/memory.py 改造：memory.get 查本地 DB，删除 save_action
-- [ ] tools/user.py 改造：去掉 mock-api-memory 依赖
+- [ ] tools/user.py 改造：去掉 api-server-memory 远端调用（服务本身仍保留）
 - [ ] config.py 补充：REDIS_URL、SESSION_TIMEOUT_MINUTES
 - [ ] main.py 补充：启动后台任务
-- [ ] docker-compose.yaml：移除 mock-api-memory
+- [ ] docker-compose.yaml：保留 api-server-memory（REST 对外），LangGraph 端改为本地 DB+Redis 直读
 - [ ] 端到端验证：多次 session 后 facts 正确累积 + 画像自动生成 + Redis 缓存生效
 - [ ] [后续优化] LLM 辅助提取实现
 - [ ] [后续优化] 商家客情规则引擎（见下方 §2.8）

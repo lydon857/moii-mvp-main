@@ -145,7 +145,7 @@ _CANNED_INTENTS = frozenset({
 | 3 | intake_node L1 miss → 先查 session_store → 有则恢复 session_id | `nodes/intake.py` |
 | 4 | security_denial 移出 `_CANNED_INTENTS` | `nodes/aggregator.py` |
 | 5 | P1-A 上线前加 multi 意图 logging，采够数据再决定 | `nodes/router.py` |
-| 6 | `pending_sync` 字段预埋，主体不建 | `mock-api-memory/main.py` |
+| 6 | `pending_sync` 字段预埋，主体不建 | `api-server/apps/memory/main.py` |
 | 7 | Desktop-pet localStorage key 含 card_id，换用户时 removeItem | `desktop-pet/src/chat/main.ts` |
 
 ---

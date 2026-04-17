@@ -300,9 +300,9 @@ Adapter 职责：
 
 ### 6.1 Mock API 源码
 
-**文件：** `mock-api-billing/main.py`
-**OpenAPI：** `mock-api-billing/openapi.json`
-**服务地址：** `http://mock-api-billing:8001`（Docker 内网）
+**文件：** `api-server/apps/billing/main.py`
+**OpenAPI：** `api-server/apps/billing/openapi.json`
+**服务地址：** `http://api-server-billing:8001`（Docker 内网）
 
 ### 6.2 相关文档
 

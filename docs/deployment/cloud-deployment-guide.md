@@ -345,7 +345,7 @@ remotePort = 18003
 **Adapter 配置更新：**
 
 ```python
-# mock-api-billing/main.py
+# api-server/apps/billing/main.py
 # 不再连接内网 IP，改为连接 frp 穿透端口
 CAFE_CONFIGS = {
     "cafe-a": {"billing_url": "http://localhost:18001", "token": "..."},

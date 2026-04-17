@@ -22,11 +22,11 @@ graph TB
     end
 
     subgraph Mock API 服务
-        USER_SVC[mock-api-user :8005<br/>用户信息 Adapter]
-        BILLING_SVC[mock-api-billing :8001<br/>计费 Adapter]
-        MENU_SVC[mock-api-menu :8003<br/>餐饮服务]
-        MAINT_SVC[mock-api-maintenance :8002<br/>运维服务]
-        MEMORY_SVC[mock-api-memory :8004<br/>画像服务]
+        USER_SVC[api-server-user :8005<br/>用户信息 Adapter]
+        BILLING_SVC[api-server-billing :8001<br/>计费 Adapter]
+        MENU_SVC[api-server-menu :8003<br/>餐饮服务]
+        MAINT_SVC[api-server-maintenance :8002<br/>运维服务]
+        MEMORY_SVC[api-server-memory :8004<br/>画像服务]
     end
 
     subgraph 外部系统
@@ -67,9 +67,9 @@ sequenceDiagram
     actor U as 用户(PC017)
     participant W as webapp
     participant L as LangGraph Server
-    participant UA as mock-api-user
+    participant UA as api-server-user
     participant FEE as 8圈系统(4544)
-    participant MEM as mock-api-memory
+    participant MEM as api-server-memory
     participant DB as pclaw DB
 
     Note over U,DB: ======== 阶段1: 会话初始化 ========
@@ -140,14 +140,14 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     subgraph 身份解析
-        A[client_id<br/>PC017] -->|mock-api-user| B[8圈 queryClientUser]
+        A[client_id<br/>PC017] -->|api-server-user| B[8圈 queryClientUser]
         B --> C{用户在线?}
         C -->|是| D[paper_id + 姓名 + 等级 + 区域]
         C -->|否| E[提示: 该机器无在线用户]
     end
 
     subgraph 画像加载
-        D -->|mock-api-memory<br/>user.init| F[pclaw.users<br/>创建/更新]
+        D -->|api-server-memory<br/>user.init| F[pclaw.users<br/>创建/更新]
         F --> G[pclaw.user_profiles<br/>加载画像]
         G --> H[pclaw.user_sessions<br/>创建会话]
         H --> I[user_memory + session_id]
@@ -185,7 +185,7 @@ flowchart LR
 在同一个 PostgreSQL 实例上新建 `pclaw` 数据库，不动 Dify 的 `dify` 库。
 
 ```sql
--- 由 mock-api-memory 服务启动时执行
+-- 由 api-server-memory 服务启动时执行
 CREATE DATABASE pclaw;
 ```
 
@@ -531,11 +531,11 @@ flowchart TD
 graph TB
     subgraph Docker Compose v8
         LG[langgraph-server<br/>:8100]
-        B[mock-api-billing<br/>:8001]
-        MT[mock-api-maintenance<br/>:8002]
-        MN[mock-api-menu<br/>:8003]
-        MM[mock-api-memory<br/>:8004]
-        MU[mock-api-user<br/>:8005]
+        B[api-server-billing<br/>:8001]
+        MT[api-server-maintenance<br/>:8002]
+        MN[api-server-menu<br/>:8003]
+        MM[api-server-memory<br/>:8004]
+        MU[api-server-user<br/>:8005]
         PG[(PostgreSQL<br/>pclaw DB)]
     end
 
@@ -571,18 +571,18 @@ graph TB
 
 | 接口 | 路径 | 用途 | 适配服务 | 状态 |
 |------|------|------|----------|------|
-| queryClientUser | POST /queryClientUser | 根据客户机ID查用户信息 | mock-api-user :8005 | **已对接** |
-| queryBalance | POST /queryBalance | 查询余额（分→元） | mock-api-billing :8001 | **已对接** |
-| queryConsumeLog | POST /queryConsumeLog | 查询消费流水 | mock-api-billing :8001 | **已对接** |
-| queryPackageList | POST /queryPackageList | 查询套餐列表 | mock-api-billing :8001 | **已对接** |
+| queryClientUser | POST /queryClientUser | 根据客户机ID查用户信息 | api-server-user :8005 | **已对接** |
+| queryBalance | POST /queryBalance | 查询余额（分→元） | api-server-billing :8001 | **已对接** |
+| queryConsumeLog | POST /queryConsumeLog | 查询消费流水 | api-server-billing :8001 | **已对接** |
+| queryPackageList | POST /queryPackageList | 查询套餐列表 | api-server-billing :8001 | **已对接** |
 
 ---
 
 ## 十、迁移步骤
 
 1. **新建 pclaw 数据库**（不影响 Dify）
-2. **mock-api-memory 改连 pclaw 库**（改 DB_NAME 环境变量）
+2. **api-server-memory 改连 pclaw 库**（改 DB_NAME 环境变量）
 3. **迁移现有 pclaw_* 表**到新库（如果有数据需要保留）
 4. **前端 webapp-conversation 加 store_id / machine_id 传参**
-5. **部署 mock-api-user 服务**（docker-compose.v8.yml 已包含）
+5. **部署 api-server-user 服务**（docker-compose.v8.yml 已包含）
 6. **验证全链路**：PC上机 → 身份解析 → 画像加载 → 对话 → 画像学习

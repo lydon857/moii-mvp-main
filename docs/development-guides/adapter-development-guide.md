@@ -1,20 +1,38 @@
-# MOII — Mock → Adapter 对接指南
+# MOII — api-server Adapter 对接指南
 
-> 当真实 API 文档到手后，按本指南将 Mock API 替换为真实 API Adapter。
+> 当真实 API 文档到手后，按本指南将 app 内的 Mock 实现替换为真实 API Adapter。
 >
-> **核心原则：OpenAPI Schema 不变，Dify 配置不变，只改 main.py 内部实现。**
+> **核心原则：OpenAPI Schema 不变，Dify 配置不变，只改 `api-server/apps/<app>/main.py` 内部实现。**
 
 ---
 
 ## 一、架构回顾
 
+当前 `api-server/` 采用 monorepo 多 app 模式（一镜像多实例）：
+
 ```
-Dify Agent → OpenAPI Schema → Mock API (当前)
-Dify Agent → OpenAPI Schema → Adapter API (目标)
-                                 └── 字段映射 → 真实 API
+api-server/
+├── core/                       # 共享模块（所有 app 复用）
+│   ├── app_factory.py          # create_app：FastAPI + logging + tracing + CORS
+│   ├── db.py                   # ensure_database + create_pool（asyncpg）
+│   ├── http.py                 # 单例 httpx.AsyncClient + call_upstream
+│   ├── health.py               # add_health_endpoint：统一 /health
+│   └── log.py                  # setup_logging（带 rid 字段）
+├── apps/
+│   ├── billing/main.py         # 计费 Adapter → 代理 FEE_API_HOST
+│   ├── maintenance/main.py     # 无盘 Mock → PostgreSQL
+│   ├── menu/main.py            # 菜单 Mock → PostgreSQL
+│   ├── memory/main.py          # 用户记忆 → PostgreSQL (moii DB)
+│   └── user/main.py            # 用户信息 Adapter → 代理 FEE_API_HOST
+├── Dockerfile                  # CMD: uvicorn apps.${APP}.main:app
+└── requirements.txt
+
+Dify Agent / LangGraph → OpenAPI Schema → api-server/apps/<app>
+                                             ├── Mock 模式：自建数据
+                                             └── Adapter 模式：call_upstream → 真实 API
 ```
 
-Adapter 对外接口和 Mock 完全一致，Dify 无感知切换。
+Adapter 对外接口与 Mock 完全一致，Dify / LangGraph Agent 无感知切换。`billing` 和 `user` 已经是 Adapter 形态（通过 `core.http.call_upstream` 调用 `FEE_API_HOST`）。
 
 ---
 
@@ -36,83 +54,78 @@ Adapter 对外接口和 Mock 完全一致，Dify 无感知切换。
 | `balance` | `accountBalance` | 余额 |
 | `username` | `memberName` | 用户名 |
 
-### Step 3: 修改 main.py
+### Step 3: 修改 apps/<app>/main.py
 
-以 `mock-api-billing/main.py` 为例：
+推荐直接复用 `core.http.call_upstream`（单例 AsyncClient + 重试 + 统一错误码），参考 `billing/main.py` 和 `user/main.py` 的范式：
 
 ```python
-# ====== 修改前（Mock 模式） ======
-@app.get("/api/balance/{card_id}")
-def get_balance(card_id: str):
+# api-server/apps/billing/main.py（节选 Adapter 模式）
+import os
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+
+from core.app_factory import create_app
+from core.health import add_health_endpoint
+from core.http import call_upstream, close_client
+
+FEE_API_HOST = os.getenv("FEE_API_HOST", "")
+
+
+async def call_fee_api(path: str, body: dict) -> dict:
+    # retries/error_code 可按 app 差异化（billing=2/502，user=3/502）
+    return await call_upstream(FEE_API_HOST, path, body, retries=2, error_code=502)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await close_client()
+
+
+app = create_app(title="计费 Adapter", lifespan=lifespan)
+add_health_endpoint(
+    app, service="billing-adapter",
+    upstream_url=FEE_API_HOST, upstream_path="/queryBalance",
+)
+
+
+@app.get("/api/balance/{card_id}", operation_id="query_balance")
+async def get_balance(card_id: str):
+    raw = await call_fee_api("/queryBalance", {"card_id": card_id})
+    if raw["code"] != 200 or not raw.get("data"):
+        return {"summary": f"卡号 {card_id} 查询失败", "card_id": card_id}
+
+    d = raw["data"]
+    balance = d.get("accountBalance", 0)
+    username = d.get("memberName", "未知")
     return {
-        "summary": f"会员卡{card_id}的余额为50.5元，用户名：测试用户",
-        "balance": 50.5,
-        "username": "测试用户",
+        "summary": f"会员卡{card_id}的余额为{balance}元，用户名：{username}",
+        "balance": balance,
+        "username": username,
         "card_id": card_id,
     }
-
-
-# ====== 修改后（Adapter 模式） ======
-import os
-import httpx
-
-REAL_API_BASE = os.getenv("BILLING_REAL_API", "https://api.8quan.com/v1")
-REAL_API_TOKEN = os.getenv("BILLING_API_TOKEN", "")
-
-@app.get("/api/balance/{card_id}")
-async def get_balance(card_id: str):
-    async with httpx.AsyncClient(timeout=30.0) as client:
-        try:
-            # 1. 调用真实 API
-            resp = await client.get(
-                f"{REAL_API_BASE}/member/balance",
-                params={"memberCardNo": card_id},
-                headers={"Authorization": f"Bearer {REAL_API_TOKEN}"},
-            )
-            resp.raise_for_status()
-            data = resp.json()
-
-            # 2. 字段映射
-            balance = data.get("accountBalance", 0)
-            username = data.get("memberName", "未知")
-
-            # 3. 返回标准格式（含 summary）
-            return {
-                "summary": f"会员卡{card_id}的余额为{balance}元，用户名：{username}",
-                "balance": balance,
-                "username": username,
-                "card_id": card_id,
-            }
-        except httpx.HTTPStatusError as e:
-            return {
-                "summary": f"查询失败：{e.response.status_code}",
-                "error": str(e),
-            }
-        except Exception as e:
-            return {
-                "summary": "系统暂时繁忙，请稍后再试",
-                "error": str(e),
-            }
 ```
 
 ### Step 4: 配置环境变量
 
-在 `docker-compose.yaml` 中添加：
+在 `docker-compose.yaml` 的 `api-server-billing` 服务下添加：
 
 ```yaml
-mock-api-billing:
+api-server-billing:
   environment:
-    - BILLING_REAL_API=https://api.8quan.com/v1
-    - BILLING_API_TOKEN=your_token_here
+    APP: billing
+    FEE_API_HOST: https://api.8quan.com/v1
+    FEE_API_TOKEN: your_token_here
 ```
 
 ### Step 5: 重建并测试
 
 ```bash
-docker compose build mock-api-billing
-docker compose up -d mock-api-billing
+docker compose build api-server-billing
+docker compose up -d api-server-billing
 
 # 验证
+curl http://localhost:8001/health
 curl http://localhost:8001/api/balance/CARD001
 ```
 
@@ -124,7 +137,7 @@ curl http://localhost:8001/api/balance/CARD001
 
 ## 三、三个系统的对接模板
 
-### 3.1 计费系统（mock-api-billing）
+### 3.1 计费系统（api-server-billing）
 
 | 我方接口 | 真实 API（待填） | 字段映射（待填） |
 |---------|----------------|----------------|
@@ -139,7 +152,7 @@ curl http://localhost:8001/api/balance/CARD001
 - [ ] Session Cookie
 - [ ] 其他
 
-### 3.2 无盘系统（mock-api-maintenance）
+### 3.2 无盘系统（api-server-maintenance）
 
 | 我方接口 | 真实 API（待填） | 字段映射（待填） |
 |---------|----------------|----------------|
@@ -150,7 +163,7 @@ curl http://localhost:8001/api/balance/CARD001
 **鉴权方式（待填）：**
 - [ ] 待确认
 
-### 3.3 菜单/收银系统（mock-api-menu）
+### 3.3 菜单/收银系统（api-server-menu）
 
 | 我方接口 | 真实 API（待填） | 字段映射（待填） |
 |---------|----------------|----------------|

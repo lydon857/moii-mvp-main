@@ -211,21 +211,23 @@
   |     |
   |     |-- apps/                                # 各 app（每个 app = 一个独立 server）
   |     |     |
-  |     |     |-- moii/                          # langgraph-moii-server
+  |     |     |-- moii/                          # langgraph-moii（APP=moii, :8100）
   |     |     |     |-- __init__.py
   |     |     |     |-- config.py                # MOII 专属配置（PERSONA_NAME="小八"等）
   |     |     |     |-- main.py                  # FastAPI app 入口, port 8100
   |     |     |     |-- api_routing.py           # MOII API 路由注册
+  |     |     |     |-- mcp_server.py            # MCP 节点（取代独立 mcp-server）
   |     |     |     |-- prompts/                 # MOII 系统 prompt / router prompt
   |     |     |     |-- skills/                  # MOII 技能 YAML
   |     |     |     |-- tools/                   # MOII 工具（billing/fault/food/rag...）
   |     |     |     |-- services/                # MOII 业务服务（voice 等）
   |     |     |
-  |     |     |-- 8plusbot/                      # langgraph-8plusbot-server
+  |     |     |-- bot8p/                         # langgraph-bot8p（APP=bot8p, :8200）
   |     |           |-- __init__.py
   |     |           |-- config.py                # 8P 专属配置（PERSONA_NAME="八哥"等）
   |     |           |-- main.py                  # FastAPI app 入口, port 8200
   |     |           |-- api_routing.py           # 8P API 路由注册
+  |     |           |-- mcp_server.py            # MCP 节点
   |     |           |-- prompts/                 # 8P 系统 prompt / router prompt
   |     |           |-- skills/                  # 8P 技能 YAML
   |     |           |-- tools/                   # 8P 工具（revenue/device/shop_config...）
@@ -233,49 +235,51 @@
   |     |           |-- services/                # 8P 业务服务
   |     |
   |     |-- Dockerfile                           # 单一镜像，APP 环境变量决定入口
-  |     |-- docker-entrypoint.sh                 # APP=moii|8plusbot 选择启动哪个 main
   |     |-- requirements.txt                     # 统一依赖
   |     |-- tests/                               # 测试（按 app 子目录组织）
 ```
 
 **关键特征**：
 - **一个 langgraph-server 目录**，内部 core/ + engine/ + providers/ + memory/ 是公共层，apps/ 下放各产品
-- **一份 Dockerfile、一个镜像**，通过 `APP=moii|8plusbot` 环境变量决定启动哪个 app
+- **一份 Dockerfile、一个镜像**（`moii/langgraph-server:latest`），通过 `APP=moii|bot8p` 环境变量决定启动哪个 app
 - 两个 app 共享同一份 requirements.txt（公共依赖 + 各 app 特有依赖合并）
 - import 路径清晰：`from core.db_pool import ...`、`from engine.router import ...`
+- **MCP 能力内聚**：每个 app 自带 `mcp_server.py`，不再独立部署 mcp-server 服务
 
 #### 4.2.2 Docker 编排
 
 ```yaml
-# docker-compose.yaml
+# docker-compose.yaml（实际实现）
 
-langgraph-moii-server:                     # MOII 面客 Agent
+langgraph-moii:                            # MOII 面客 Agent
+  image: moii/langgraph-server:latest      # 同一镜像
   build:
     context: ./langgraph-server
-  image: moii/langgraph-server:v0.4.0      # 同一镜像
+  container_name: moii-langgraph-moii
   environment:
     APP: moii
     SERVER_PORT: 8100
   ports: ["8100:8100"]
-  depends_on: [db_postgres, redis, ollama]
+  depends_on: [db_postgres, redis]
 
-langgraph-8plusbot-server:                  # 8P 店长 Agent
+langgraph-bot8p:                           # 8P 店长 Agent
+  image: moii/langgraph-server:latest      # 同一镜像
   build:
     context: ./langgraph-server
-  image: moii/langgraph-server:v0.4.0      # 同一镜像
+  container_name: moii-langgraph-bot8p
   environment:
-    APP: 8plusbot
+    APP: bot8p
     SERVER_PORT: 8200
   ports: ["8200:8200"]
-  depends_on: [db_postgres, redis, ollama]
+  depends_on: [db_postgres, redis]
 ```
 
-`docker-entrypoint.sh`：
+`Dockerfile` 启动命令（节选）：
 
-```bash
-#!/bin/bash
-APP="${APP:-moii}"
-exec python -m apps.${APP}.main
+```dockerfile
+ENV APP=moii
+EXPOSE 8100 8200
+CMD ["sh", "-c", "uvicorn apps.${APP}.main:app --host 0.0.0.0 --port ${SERVER_PORT}"]
 ```
 
 **一次构建、一个镜像、两个容器**，site-agent 管理两个容器实例，可独立重启。
@@ -753,11 +757,14 @@ Phase 3: 推 100%
 **核心原则：镜像是通用的，配置是场所特有的。**
 
 ```
-镜像（全场所统一）          配置（每场所独立）
-  langgraph-server:v0.4.0     .env.production（场所特有密钥/连接串）
-  8p-server:v0.4.0             skills/（可能有场所定制 YAML）
-  postgres:16                  knowledge-base/（场所定制知识库）
-  redis:7                      site-config.yaml（店名/价格/套餐）
+镜像（全场所统一）                                配置（每场所独立）
+  moii/langgraph-server:${MOII_VERSION}           .env.production（场所特有密钥/连接串）
+    └─ 双实例：langgraph-moii / langgraph-bot8p   skills/（可能有场所定制 YAML）
+  moii/api-server:${MOII_VERSION}                 knowledge-base/（场所定制知识库）
+    └─ 五实例：api-server-{billing/maintenance/   site-config.yaml（店名/价格/套餐）
+                menu/memory/user}
+  postgres:16
+  redis:7
 ```
 
 **更新矩阵**：
@@ -778,9 +785,12 @@ Phase 3: 推 100%
 ```yaml
 # docker-compose.yaml（平台下发的基础模板）
 services:
-  langgraph-server:
+  langgraph-moii:
     image: registry.cn-hangzhou.aliyuncs.com/moii/langgraph-server:${MOII_VERSION}
     restart: unless-stopped
+    environment:
+      APP: moii
+      SERVER_PORT: 8100
     ports:
       - "8100:8100"
     env_file: .env.production
@@ -794,9 +804,12 @@ services:
       timeout: 10s
       retries: 3
 
-  8p-server:
-    image: registry.cn-hangzhou.aliyuncs.com/moii/8p-server:${P8_VERSION}
+  langgraph-bot8p:
+    image: registry.cn-hangzhou.aliyuncs.com/moii/langgraph-server:${MOII_VERSION}
     restart: unless-stopped
+    environment:
+      APP: bot8p
+      SERVER_PORT: 8200
     ports:
       - "8200:8200"
     env_file: .env.production
@@ -825,7 +838,7 @@ volumes:
   whisper-models:
 ```
 
-**镜像 tag 由 site-agent 在更新时写入 `.env` 的 `MOII_VERSION` / `P8_VERSION`，compose 模板本身不变。**
+**镜像 tag 由 site-agent 在更新时写入 `.env` 的 `MOII_VERSION`，langgraph-moii 和 langgraph-bot8p 共用同一镜像版本；compose 模板本身不变。**
 
 ### 6.9 CI/CD Pipeline
 
@@ -836,8 +849,8 @@ trigger: push tag v*
 
 steps:
   1. checkout code
-  2. docker build -t moii/langgraph-server:${TAG}
-     docker build -t moii/8p-server:${TAG}
+  2. docker build -t moii/langgraph-server:${TAG}    # 供 langgraph-moii / langgraph-bot8p 共用
+     docker build -t moii/api-server:${TAG}           # 供 api-server-{billing,maintenance,menu,memory,user} 共用
   3. docker push -> Aliyun ACR
   4. POST /api/release/notify -> 平台 API
      {
@@ -1314,7 +1327,7 @@ site-agent (Go)
 | 4 | **数据看板** | 自研 / 嵌入 Metabase / Grafana | 开发量 vs 定制度 | 初期自研简单图表，复杂分析嵌 Metabase |
 | 5 | **场所 -> 平台通信频率** | 实时 / 5分钟 / 1小时 | 带宽 vs 时效性 | 指标 5min，日志 1h，升级事件准实时(1min) |
 | 6 | **Phase 1 谁来做** | 邓晖 / 陈雪松 / 新人 | 进度 vs 现有产能 | 邓晖出架构+骨架，陈雪松做 CRUD + 前端 |
-| 7 | **8p-server 与 langgraph-server 关系** | fork / 独立 / 共架构 | 代码复用 vs 解耦 | **共架构**：langgraph-server 内部 core/engine 公共层 + apps/moii 和 apps/8plusbot，同镜像两容器（见 §4.2） |
+| 7 | **8P 与 MOII 的关系** | fork / 独立 / 共架构 | 代码复用 vs 解耦 | **已落地：共架构** — langgraph-server 内部 core/engine 公共层 + apps/moii + apps/bot8p，同镜像两容器（langgraph-moii / langgraph-bot8p，见 §4.2） |
 | 8 | **Phase 1 启动时间** | W5 / W6 / 更后 | W4 桌宠主链路优先 | W5 出架构, W6 开写 |
 | 9 | **镜像仓库** | 阿里云 ACR / 腾讯 TCR / 自建 Harbor | 成本 + 国内速度 + 私有化 | V1 阿里云 ACR 个人版（免费），规模化后切企业版 |
 | 10 | **site-agent 语言** | Go 单二进制 / Python+PyInstaller | 部署便捷性 vs 团队技能 | Go（无运行时依赖，Windows/Linux 双平台交叉编译） |
@@ -1335,7 +1348,7 @@ site-agent (Go)
 | 代码 | 处置 |
 |------|------|
 | `/admin`（React 前端） | 不沿用，Phase 1 重新搭建 |
-| `agent-shopkeeper/` | 不沿用，8P 作为 apps/8plusbot 在 langgraph-server 内新建 |
+| `agent-shopkeeper/`（旧独立仓） | 不沿用，8P 已作为 `langgraph-server/apps/bot8p/` 在 langgraph-server 内实现（容器名 langgraph-bot8p） |
 | `platform_sync/` | HMAC 签名思路可参考，代码重写 |
 
 ### 可复用的部分

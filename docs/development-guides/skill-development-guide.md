@@ -43,54 +43,68 @@ Skill（用户可感知的能力）
 
 ### 1.2 Custom Tool Provider 拆分原则
 
-**一个真实业务系统 = 一个 Custom Tool Provider = 一个 Mock API 服务 = 一个 OpenAPI Schema 文件。**
+**一个真实业务系统 = 一个 Custom Tool Provider = `api-server/apps/<app>` 中的一个 app = 一个 OpenAPI Schema 文件。**
 
-| Custom Tool Provider | 对接真实系统 | Mock 服务 | 端口 | OpenAPI Schema |
-|---------------------|-------------|-----------|------|----------------|
-| 8圈计费系统 API | 8 圈计费系统 | mock-api-billing | :8001 | `mock-api-billing/openapi.json` |
-| 无盘系统 API | 电竞馆无盘系统 | mock-api-maintenance | :8002 | `mock-api-maintenance/openapi.json` |
-| 菜单/商品系统 API | 收银/菜单系统 | mock-api-menu | :8003 | `mock-api-menu/openapi.json` |
+| Custom Tool Provider | 对接真实系统 | api-server app | 容器/端口 | OpenAPI Schema |
+|---------------------|-------------|----------------|----------|----------------|
+| 8圈计费系统 API | 8 圈计费系统 | api-server-billing（APP=billing） | `moii-api-billing`:8001 | `api-server/apps/billing/openapi.json` |
+| 无盘系统 API | 电竞馆无盘系统 | api-server-maintenance（APP=maintenance） | `moii-api-maintenance`:8002 | `api-server/apps/maintenance/openapi.json` |
+| 菜单/商品系统 API | 收银/菜单系统 | api-server-menu（APP=menu） | `moii-api-menu`:8003 | `api-server/apps/menu/openapi.json` |
+| 用户记忆 API | PostgreSQL moii DB | api-server-memory（APP=memory） | `moii-api-memory`:8004 | `api-server/apps/memory/openapi.json` |
+| 8圈用户信息 API | 8 圈计费系统 | api-server-user（APP=user） | `moii-api-user`:8015→8005 | `api-server/apps/user/openapi.json` |
 
 **为什么要拆？**
 
-- 真实环境中三个系统的 URL、鉴权方式、运维周期都不同
+- 真实环境中各业务系统的 URL、鉴权方式、运维周期都不同
 - Dify Custom Tool Provider 的 `servers.url` 是 Provider 级别的，不能按 operationId 配不同地址
 - 拆开后可以独立替换 Mock → Adapter → 真实 API，互不影响
+- 同时通过 monorepo 单镜像 + `APP` 环境变量多实例，共享 `core/` 基础设施（app_factory/db/http/health/log），避免代码重复
 
 ### 1.3 目录结构
 
 ```
-MOII/
-├── mock-api-billing/            # 计费系统 Mock
+8claw/
+├── api-server/                      # monorepo：单镜像 + APP 环境变量多实例
+│   ├── Dockerfile                   # CMD: uvicorn apps.${APP}.main:app
+│   ├── requirements.txt             # 统一依赖
+│   ├── core/                        # 公共层（所有 app 复用）
+│   │   ├── app_factory.py           # create_app（FastAPI + tracing + CORS）
+│   │   ├── db.py                    # ensure_database + create_pool
+│   │   ├── http.py                  # 单例 AsyncClient + call_upstream
+│   │   ├── health.py                # add_health_endpoint
+│   │   └── log.py                   # setup_logging（带 rid）
+│   └── apps/
+│       ├── billing/                 # 计费 Adapter（代理 FEE_API_HOST）
+│       │   ├── main.py
+│       │   └── openapi.json         # Dify Custom Tool 导入用
+│       ├── maintenance/             # 无盘 Mock（PostgreSQL）
+│       │   ├── main.py
+│       │   └── openapi.json
+│       ├── menu/                    # 菜单 Mock（PostgreSQL）
+│       │   ├── main.py
+│       │   └── openapi.json
+│       ├── memory/                  # 用户记忆（PostgreSQL / moii DB）
+│       │   ├── main.py
+│       │   └── openapi.json
+│       └── user/                    # 用户信息 Adapter（代理 FEE_API_HOST）
+│           ├── main.py
+│           └── openapi.json
+│
+├── langgraph-server/                # 同样 monorepo：moii + bot8p 共用镜像
 │   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── main.py                  # FastAPI 接口实现
-│   └── openapi.json             # Dify Custom Tool 导入用
+│   ├── core/ engine/ providers/ memory/
+│   └── apps/
+│       ├── moii/                    # 墨一桌宠（:8100, APP=moii）
+│       └── bot8p/                   # 8P 店长（:8200, APP=bot8p）
 │
-├── mock-api-maintenance/        # 无盘系统 Mock
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── main.py
-│   └── openapi.json
+├── chatflow-dsl/                    # Dify Chatflow DSL
+│   └── MOII-v7-memory.yml
 │
-├── mock-api-menu/               # 菜单/商品系统 Mock
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   ├── main.py
-│   └── openapi.json
+├── knowledge-base/                  # 知识库
+│   ├── game/*.md
+│   └── faq/*.md
 │
-├── mock-api/                    # [已废弃] 旧的合并版本，保留作参考
-│
-├── dify/dsl/                    # Chatflow DSL 导出
-│   └── 8moii-chatflowv4.yml
-│
-├── knowledge-base/              # 知识库文件
-│   ├── game_*.md
-│   └── faq_*.md
-│
-├── test-v4.py                   # 单轮自动化测试
-├── test-multiturn.py            # 多轮对话测试
-└── docker-compose.yaml          # 全部服务编排
+└── docker-compose.yaml              # 全部服务编排
 ```
 
 ---
@@ -146,8 +160,8 @@ MOII/
   },
   "servers": [
     {
-      "url": "http://mock-api-{name}:{port}",
-      "description": "Mock 环境"
+      "url": "http://api-server-{name}:{port}",
+      "description": "Mock / Adapter 环境（Docker 容器内访问）"
     }
   ],
   "paths": {
@@ -163,70 +177,86 @@ MOII/
 }
 ```
 
-### 2.3 Step 2: 创建 Mock API 服务
+### 2.3 Step 2: 在 api-server 中新增 app
 
 **输入:** OpenAPI Schema
 
-**输出:** 可运行的 Mock API Docker 服务
+**输出:** 可运行的 `api-server/apps/{name}` 实例（共用镜像）
 
 **操作:**
 
-1. 创建 `mock-api-{name}/` 目录
-2. 编写 `main.py` — FastAPI 实现，返回硬编码测试数据
-3. 复用标准 `Dockerfile` 和 `requirements.txt`
-4. 在 `docker-compose.yaml` 中添加服务定义
-5. 构建并启动: `docker compose build mock-api-{name} && docker compose up -d mock-api-{name}`
-6. 验证: `curl http://localhost:{port}/health`
+1. 在 `api-server/apps/` 下新建 `{name}/` 目录
+2. 编写 `main.py` — 复用 `core.app_factory.create_app` / `core.db` / `core.http` / `core.health`
+3. 将 `openapi.json` 放到 `apps/{name}/`（供 Dify 导入）
+4. 在 `docker-compose.yaml` 中添加一个 `api-server-{name}` 服务（build 同一个镜像，`APP={name}`）
+5. 构建并启动：`docker compose build api-server-{name} && docker compose up -d api-server-{name}`
+6. 验证：`curl http://localhost:{port}/health`
 
-**Mock API 代码模板:**
+**main.py 模板（复用 core/）:**
 
 ```python
+# api-server/apps/{name}/main.py
+import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
-from pydantic import BaseModel
 
-app = FastAPI(title="{系统名称} Mock API")
+from core.app_factory import create_app
+from core.health import add_health_endpoint
 
+# 场景 A：HTTP Adapter（代理真实 API）
+from core.http import call_upstream, close_client
 
-# === 定义数据模型 ===
-class ExampleResponse(BaseModel):
-    id: str
-    name: str
-    value: float
+UPSTREAM = os.getenv("UPSTREAM_HOST", "")
 
 
-# === 实现接口 ===
-@app.get("/api/{resource}/{param}")
-def get_example(param: str):
-    """接口描述"""
-    return ExampleResponse(id=param, name="测试", value=100.0)
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await close_client()
 
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "service": "{name}"}
+app = create_app(title="{系统名称}", lifespan=lifespan)
+add_health_endpoint(
+    app, service="{name}",
+    upstream_url=UPSTREAM, upstream_path="/ping",
+)
+
+
+@app.get("/api/{resource}/{{param}}", operation_id="{verb}_{noun}")
+async def get_example(param: str):
+    return await call_upstream(UPSTREAM, "/queryExample", {"param": param})
+
+# 场景 B：若使用自建 DB，改为 from core.db import ensure_database, create_pool
 ```
 
-**Dockerfile 模板（统一使用）:**
+**Dockerfile 不新增**：`api-server/Dockerfile` 已提供统一镜像：
 
 ```dockerfile
+# api-server/Dockerfile（已有，所有 app 共用）
 FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY main.py .
-EXPOSE {port}
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "{port}"]
+COPY . /app
+ENV APP=billing
+EXPOSE 8001 8002 8003 8004 8005
+CMD ["sh", "-c", "uvicorn apps.${APP}.main:app --host 0.0.0.0 --port ${SERVER_PORT}"]
 ```
 
 **docker-compose.yaml 服务定义模板:**
 
 ```yaml
-  mock-api-{name}:
+  api-server-{name}:
+    image: moii/api-server:latest      # 与其他 app 共用
     build:
-      context: ./mock-api-{name}
+      context: ./api-server
       dockerfile: Dockerfile
-    container_name: MOII-mock-api-{name}
+    container_name: moii-api-{name}
     restart: always
+    environment:
+      APP: {name}
+      SERVER_PORT: "{port}"
+      # 按 app 需要加 FEE_API_HOST / DB_HOST / ...
     ports:
       - "{port}:{port}"
     networks:
@@ -244,7 +274,7 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "{port}"]
 1. 打开 Dify 控制台 → 顶部菜单 "工具"
 2. 点击 "自定义" → "创建自定义工具"
 3. 填写名称: `{系统中文名}` (如 "8圈计费系统")
-4. 粘贴 `mock-api-{name}/openapi.json` 的完整内容
+4. 粘贴 `api-server/apps/{name}/openapi.json` 的完整内容
 5. 点击 "测试" 确认连通
 6. 保存
 
@@ -303,9 +333,11 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "{port}"]
 
 ```bash
 # 检查各服务的请求日志
-docker logs MOII-mock-api-billing    2>&1 | grep "HTTP/1.1"
-docker logs MOII-mock-api-maintenance 2>&1 | grep "HTTP/1.1"
-docker logs MOII-mock-api-menu        2>&1 | grep "HTTP/1.1"
+docker logs moii-api-billing     2>&1 | grep "HTTP/1.1"
+docker logs moii-api-maintenance 2>&1 | grep "HTTP/1.1"
+docker logs moii-api-menu        2>&1 | grep "HTTP/1.1"
+docker logs moii-api-memory      2>&1 | grep "HTTP/1.1"
+docker logs moii-api-user        2>&1 | grep "HTTP/1.1"
 ```
 
 5. 确认每个 Agent 回复的数据都有对应的 API 请求（防止幻觉）
@@ -320,9 +352,13 @@ docker logs MOII-mock-api-menu        2>&1 | grep "HTTP/1.1"
 | 端口 | 服务 | 说明 |
 |------|------|------|
 | 80 | Dify Web (Nginx) | Dify 控制台和 API |
-| 8001 | mock-api-billing | 8 圈计费系统 Mock |
-| 8002 | mock-api-maintenance | 无盘系统 Mock |
-| 8003 | mock-api-menu | 菜单/商品系统 Mock |
+| 8001 | api-server-billing | 8 圈计费 Adapter |
+| 8002 | api-server-maintenance | 无盘系统 |
+| 8003 | api-server-menu | 菜单/商品 |
+| 8004 | api-server-memory | 用户记忆 |
+| 8015→8005 | api-server-user | 8 圈用户信息 Adapter |
+| 8100 | langgraph-moii | 墨一桌宠 Agent |
+| 8200 | langgraph-bot8p | 8P 店长 Agent |
 
 ### 3.2 operationId 总表
 
@@ -352,14 +388,14 @@ docker logs MOII-mock-api-menu        2>&1 | grep "HTTP/1.1"
 
 ## 四、Mock → Adapter → 真实 API 演进路径
 
-每个 Mock API 服务后续会按以下路径演进：
+每个 `api-server/apps/<app>` 可按以下路径演进（billing / user 已是 Phase 2）：
 
 ```
-Phase 1 (当前)         Phase 2              Phase 3
-Mock API          →   Adapter API      →   直连真实 API
-硬编码返回              转发+字段映射          改 OpenAPI servers.url
-mock-api-billing       adapter-billing       8圈真实API
-:8001                  :8001                  servers.url 改为真实地址
+Phase 1                Phase 2 (当前 billing/user)   Phase 3
+Mock 硬编码返回   →   Adapter（call_upstream）   →  直连真实 API
+同一 api-server app，只改 main.py 内部实现             OpenAPI servers.url 换地址
+例：api-server-billing  api-server-billing → FEE_API   servers.url = 8圈真实域名
+    :8001                :8001                          :8001（app 不变）
 ```
 
 ### 4.1 Mock → Adapter 演进示例

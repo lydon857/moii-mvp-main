@@ -19,10 +19,18 @@ Dify API / Web（AI 平台）
     ├── Chatflow v7（意图分类 → 5个Agent）
     ├── 知识库 RAG（Weaviate 向量检索）
     └── 工具调用 ↓
-        ├── mock-api-billing    (:8001)  计费
-        ├── mock-api-maintenance (:8002) 运维
-        ├── mock-api-menu       (:8003)  菜单
-        └── mock-api-memory     (:8004)  用户记忆
+        │
+        ├── langgraph-server/（单镜像 + APP 环境变量多实例）
+        │     ├── langgraph-moii   (:8100)  墨一桌宠 Agent（APP=moii）
+        │     └── langgraph-bot8p  (:8200)  8P 店长 Agent（APP=bot8p）
+        │           └─→ 下游 api-server/* 业务接口
+        │
+        └── api-server/（单镜像 + APP 环境变量多实例，共享 core/）
+              ├── api-server-billing      (:8001)  计费（代理 FEE_API_HOST）
+              ├── api-server-maintenance  (:8002)  运维（PostgreSQL）
+              ├── api-server-menu         (:8003)  菜单（PostgreSQL）
+              ├── api-server-memory       (:8004)  用户记忆（PostgreSQL / moii DB）
+              └── api-server-user         (:8015→:8005)  用户信息（代理 FEE_API_HOST）
 
 Ollama（本地模型，独立部署）
     ↓ :11434
@@ -31,6 +39,11 @@ Ollama（本地模型，独立部署）
 PostgreSQL（数据库 + pgvector 向量）
 Redis（缓存）
 ```
+
+> **架构说明：**
+> - `api-server/` 采用 monorepo 多 app 模式：单个 Docker 镜像 + `APP` 环境变量区分实例（billing/maintenance/menu/memory/user），共享 `core/`（app_factory/db/http/health/log）。
+> - `langgraph-server/` 同样是单镜像多实例：`langgraph-moii` 和 `langgraph-bot8p` 共用 `moii/langgraph-server:latest`，通过 `APP` 环境变量启动不同 app。
+> - 旧的 `mock-api-*`、`agent-shopkeeper`、`mcp-server` 独立服务已下线，MCP 能力收敛到各 app 的 `mcp_server.py` 节点。
 
 ---
 
@@ -50,10 +63,13 @@ Redis（缓存）
 | **sandbox** | — | Dify 代码沙箱 | — |
 | **plugin_daemon** | — | Dify 插件 | — |
 | **ssrf_proxy** | — | 安全代理 | — |
-| **mock-api-billing** | 8001 | 计费 Mock | `curl http://localhost:8001/health` |
-| **mock-api-maintenance** | 8002 | 运维 Mock | `curl http://localhost:8002/health` |
-| **mock-api-menu** | 8003 | 菜单 Mock | `curl http://localhost:8003/health` |
-| **mock-api-memory** | 8004 | 用户记忆 | `curl http://localhost:8004/health` |
+| **api-server-billing** | 8001 | 计费（代理 8圈 FEE_API_HOST） | `curl http://localhost:8001/health` |
+| **api-server-maintenance** | 8002 | 无盘运维（PostgreSQL） | `curl http://localhost:8002/health` |
+| **api-server-menu** | 8003 | 菜单（PostgreSQL） | `curl http://localhost:8003/health` |
+| **api-server-memory** | 8004 | 用户记忆（PostgreSQL / moii DB） | `curl http://localhost:8004/health` |
+| **api-server-user** | 8015→8005 | 用户信息（代理 8圈 FEE_API_HOST） | `curl http://localhost:8015/health` |
+| **langgraph-moii** | 8100 | 墨一桌宠 Agent（APP=moii） | `curl http://localhost:8100/health` |
+| **langgraph-bot8p** | 8200 | 8P 店长 Agent（APP=bot8p） | `curl http://localhost:8200/health` |
 
 ### 独立部署（不在 docker-compose 里）
 
@@ -146,11 +162,16 @@ docker compose logs -f --tail 50
 # Dify 后台（浏览器打开）
 open http://localhost
 
-# Mock API 健康检查
-curl http://localhost:8001/health  # billing
-curl http://localhost:8002/health  # maintenance
-curl http://localhost:8003/health  # menu
-curl http://localhost:8004/health  # memory
+# api-server 健康检查
+curl http://localhost:8001/health   # api-server-billing
+curl http://localhost:8002/health   # api-server-maintenance
+curl http://localhost:8003/health   # api-server-menu
+curl http://localhost:8004/health   # api-server-memory
+curl http://localhost:8015/health   # api-server-user（host 8015 → container 8005）
+
+# langgraph 健康检查
+curl http://localhost:8100/health   # langgraph-moii
+curl http://localhost:8200/health   # langgraph-bot8p
 
 # 数据库
 docker compose exec db_postgres pg_isready
@@ -181,12 +202,13 @@ DSL 中的 Agent 需要调用 Mock API 工具。**必须先注册工具，再导
 1. 进入 **工具** → **自定义工具** → **创建自定义工具**
 2. 依次导入 4 个 OpenAPI 规范：
 
-| 序号 | 文件 | 工具名称 | 服务地址 |
+| 序号 | 文件 | 工具名称 | 服务地址（Docker 内部） |
 |------|------|---------|---------|
-| ① | `mock-api-billing/openapi.json` | mock-api-billing | `http://mock-api-billing:8001` |
-| ② | `mock-api-maintenance/openapi.json` | mock-api-maintenance | `http://mock-api-maintenance:8002` |
-| ③ | `mock-api-menu/openapi.json` | mock-api-menu | `http://mock-api-menu:8003` |
-| ④ | `mock-api-memory/openapi.json` | mock-api-memory | `http://mock-api-memory:8004` |
+| ① | `api-server/apps/billing/openapi.json` | api-server-billing | `http://api-server-billing:8001` |
+| ② | `api-server/apps/maintenance/openapi.json` | api-server-maintenance | `http://api-server-maintenance:8002` |
+| ③ | `api-server/apps/menu/openapi.json` | api-server-menu | `http://api-server-menu:8003` |
+| ④ | `api-server/apps/memory/openapi.json` | api-server-memory | `http://api-server-memory:8004` |
+| ⑤ | `api-server/apps/user/openapi.json` | api-server-user | `http://api-server-user:8005` |
 
 3. **记录每个工具的 provider_name（UUID）**，Dify 注册工具后会生成，在工具详情页可以看到
 
@@ -199,10 +221,10 @@ DSL 中的 Agent 需要调用 Mock API 工具。**必须先注册工具，再导
 
 | DSL 中的旧 ID | 对应工具 | 替换为你的 ID |
 |---------------|---------|-------------|
-| `21abb783-c9d2-434d-ba63-1c74feb27eb2` | mock-api-billing | （步骤六中记录的①） |
-| `5c478bc9-477a-4df1-a231-6333469d07df` | mock-api-maintenance | （步骤六中记录的②） |
-| `2c836d3f-a444-4a45-badf-c8602f3b66b1` | mock-api-menu | （步骤六中记录的③） |
-| `d55ea37f-6b13-4b77-9eb0-977b86a81664` | mock-api-memory | （步骤六中记录的④） |
+| `21abb783-c9d2-434d-ba63-1c74feb27eb2` | api-server-billing | （步骤六中记录的①） |
+| `5c478bc9-477a-4df1-a231-6333469d07df` | api-server-maintenance | （步骤六中记录的②） |
+| `2c836d3f-a444-4a45-badf-c8602f3b66b1` | api-server-menu | （步骤六中记录的③） |
+| `d55ea37f-6b13-4b77-9eb0-977b86a81664` | api-server-memory | （步骤六中记录的④） |
 
 可以用命令批量替换：
 ```bash
@@ -307,7 +329,7 @@ pnpm dev
 | LobeChat `:3210` | webapp-conversation `:3001` | LobeChat 方案暂未完成，当前使用 webapp-conversation 直连 Dify |
 | dify2openai adapter `:3000` | 暂未启用 | 适配器是给 LobeChat 等 OpenAI 兼容前端用的协议转换层，webapp-conversation 直连 Dify 不需要 |
 | Ollama 在 docker-compose 里 | Ollama 独立部署 | 官网引导的 Ollama 安装教程仍然有效，只是不在 docker-compose 中管理 |
-| 验证 4 个服务 | 验证 15+ 个服务 | 实际服务更多（含 Mock API、数据库、向量库等） |
+| 验证 4 个服务 | 验证 15+ 个服务 | 实际服务更多（含 api-server × 5、langgraph × 2、数据库、向量库等） |
 | `.env` 只有 3-4 个变量 | `.env.example` 包含完整配置 | 按 `.env.example` 填写 |
 
 ---
@@ -322,7 +344,7 @@ docker compose logs 服务名 --tail 100
 # 常见原因：
 # - db_postgres：数据目录权限问题 → rm -rf volumes/db_data && docker compose up -d db_postgres
 # - weaviate：端口冲突 → 检查 8080 是否被占用
-# - mock-api-memory：数据库还没启动 → 等 db_postgres ready 后自动恢复
+# - api-server-memory：数据库还没启动 → 等 db_postgres ready 后自动恢复（lifespan 里会 ensure_database + create_pool）
 ```
 
 ### Dify 后台打开空白
