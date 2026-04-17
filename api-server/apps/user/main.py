@@ -12,73 +12,40 @@
 import os
 from contextlib import asynccontextmanager
 
-import logging
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
-
-import httpx
 from fastapi import FastAPI
 
-from core.request_id import install_tracing, httpx_inject_rid
+from core.app_factory import create_app
+from core.health import add_health_endpoint
+from core.http import call_upstream, close_client
 
 # ── 配置 ──────────────────────────────────────────────
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")
 
-# ── 复用连接池，避免每次请求都建新连接导致不稳定 ──────
-_client: httpx.AsyncClient | None = None
+
+async def call_fee_api(path: str, body: dict) -> dict:
+    return await call_upstream(FEE_API_HOST, path, body, retries=3, error_code=502)
 
 
-async def _get_client() -> httpx.AsyncClient:
-    global _client
-    if _client is None or _client.is_closed:
-        _client = httpx.AsyncClient(
-            timeout=10,
-            event_hooks={"request": [httpx_inject_rid]},
-        )
-    return _client
-
-
+# ── Lifespan ──────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
-    global _client
-    if _client and not _client.is_closed:
-        await _client.aclose()
+    await close_client()
 
 
-app = FastAPI(
+# ── App ───────────────────────────────────────────────
+app = create_app(
     title="8圈用户信息 Adapter",
     description="代理真实8圈 queryClientUser 接口，对 LangGraph Agent 暴露友好格式",
     version="v1.0.0",
     lifespan=lifespan,
 )
-install_tracing(app)
-
-
-# ── 辅助 ──────────────────────────────────────────────
-
-async def call_fee_api(path: str, body: dict, retries: int = 3) -> dict:
-    """调用 8 圈真实接口，复用连接池，偶发 400 自动重试"""
-    import logging
-    logger = logging.getLogger("fee_api")
-    client = await _get_client()
-    for attempt in range(retries):
-        try:
-            resp = await client.post(f"{FEE_API_HOST}{path}", json=body)
-            data = resp.json()
-            logger.info(f"8圈 {path} attempt={attempt+1} http_status={resp.status_code} code={data.get('code')} msg={data.get('msg','')}")
-            # 8圈接口偶发返回 400（用户不在线），重试
-            if data.get("code") == 400 and attempt < retries - 1:
-                continue
-            return data
-        except httpx.ConnectError:
-            if attempt < retries - 1:
-                continue
-            return {"code": 500, "msg": "8圈服务连接失败", "data": None}
-        except httpx.TimeoutException:
-            return {"code": 500, "msg": "8圈服务响应超时", "data": None}
-        except Exception as e:
-            return {"code": 500, "msg": f"上游服务连接失败", "data": None}
-    return {"code": 500, "msg": "重试耗尽", "data": None}
+add_health_endpoint(
+    app,
+    service="user-adapter",
+    upstream_url=FEE_API_HOST,
+    upstream_path="/queryClientUser",
+)
 
 
 # ── 映射常量 ─────────────────────────────────────────
@@ -143,21 +110,3 @@ async def get_client_user(client_id: str):
 async def proxy_query_client_user(body: dict):
     """透传 8 圈 queryClientUser 原始接口"""
     return await call_fee_api("/queryClientUser", body)
-
-
-# ── 健康检查 ─────────────────────────────────────────
-
-@app.get("/health", operation_id="health")
-async def health():
-    """健康检查，同时验证 8 圈接口连通性"""
-    result = {"status": "ok", "service": "user-adapter"}
-    try:
-        client = await _get_client()
-        resp = await client.post(
-            f"{FEE_API_HOST}/queryClientUser", json={"client_id": "health_check"}
-        )
-        result["fee_api"] = "connected" if resp.status_code in (200, 400) else f"HTTP {resp.status_code}"
-    except Exception as e:
-        result["status"] = "degraded"
-        result["fee_api"] = "unreachable"
-    return result

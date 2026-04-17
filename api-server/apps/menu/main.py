@@ -6,7 +6,6 @@
 
 import json
 import logging
-import os
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -15,20 +14,11 @@ from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 from typing import Any
 
-from core.request_id import install_tracing
+from core.app_factory import create_app
+from core.db import ensure_database, create_pool
+from core.health import add_health_endpoint
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s",
-)
 logger = logging.getLogger("mock-menu")
-
-# ── 数据库配置 ──────────────────────────────────────────
-DB_HOST = os.getenv("DB_HOST", "db_postgres")
-DB_PORT = int(os.getenv("DB_PORT", 5432))
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "")
-DB_NAME = os.getenv("DB_NAME", "dify")
 
 DEFAULT_SITE_ID = "5009992233"
 
@@ -140,7 +130,6 @@ SEED_CATEGORIES = [
     (287, "面包", 11, 0, 3, 1, 6),
 ]
 
-# id, goods_name, images, type_id, select_num, category_id, sale_address, is_hote, is_recomme, sale_price
 SEED_GOODS = [
     (823, "桂花龙井茶",
      "https://yedone.oss-cn-hangzhou.aliyuncs.com/goods/20251107/茶小开桂花龙井茶饮料_500ml.png",
@@ -165,7 +154,6 @@ SEED_GOODS = [
      1, 0, 284, "1,2,3", 0, 0, 100),
 ]
 
-# id, goods_id, spec, price, activity_info(json or None)
 SEED_PRICES = [
     (458, 829, "小", 1000, {"activity_detail": [{"activity_text": "第2件打10折", "num": 2, "ratio": 10, "total_price": None, "sub_price": None, "promotion_price": None}], "activity_text": "第2件打10折"}),
     (459, 829, "大", 4000, {"activity_detail": [{"activity_text": "第2件打2折", "num": 2, "ratio": 2, "total_price": None, "sub_price": None, "promotion_price": None}], "activity_text": "第2件打2折"}),
@@ -176,7 +164,6 @@ SEED_PRICES = [
 ]
 
 SEED_FEATURES = [
-    # goods_id, feature_id, name, nature_list
     (823, 105, "温度", [{"_id": 105, "nature": "冰"}, {"_id": 105, "nature": "常温"}, {"_id": 105, "nature": "100°"}, {"_id": 105, "nature": "-100°"}]),
     (824, 105, "温度", [{"_id": 105, "nature": "冰"}, {"_id": 105, "nature": "常温"}, {"_id": 105, "nature": "100°"}, {"_id": 105, "nature": "-100°"}]),
     (829, 124, "温度", [{"_id": 124, "nature": "10°"}, {"_id": 124, "nature": "20°"}, {"_id": 124, "nature": "30°"}]),
@@ -192,7 +179,6 @@ SEED_MATERIALS = [
     (294, 829, "布丁", 200),
 ]
 
-# package_id, goods_id, name, images, price_id, spec, num, sale_price
 SEED_PACKAGE_ITEMS = [
     (46, 827, "顽皮兔每日果蔬胡萝卜果汁果冻",
      "https://yedone.oss-cn-hangzhou.aliyuncs.com/goods/20251107/顽皮兔每日果蔬胡萝卜果汁果冻_270g.jpg",
@@ -202,7 +188,6 @@ SEED_PACKAGE_ITEMS = [
      506, "中", 3, 100),
 ]
 
-# goods_id, warehouse_id, inventory_num
 SEED_STOCK = [
     (823, 1, 68),
     (824, 1, 100),
@@ -213,7 +198,6 @@ SEED_STOCK = [
     (46, 1, 20),
 ]
 
-# goods_id, activity_text, activity_detail(json)
 SEED_ACTIVITIES_GOODS = [
     (823, "买2件打9折", [
         {"activity_text": "买2件打9折", "num": 2, "ratio": 9, "total_price": None, "sub_price": None, "promotion_price": None},
@@ -232,24 +216,6 @@ SEED_ACTIVITIES_GOODS = [
 
 
 # ── 启动 ────────────────────────────────────────────────
-async def _ensure_database() -> None:
-    try:
-        sys_conn = await asyncpg.connect(
-            host=DB_HOST, port=DB_PORT,
-            user=DB_USER, password=DB_PASSWORD, database="postgres",
-        )
-    except Exception:
-        return
-    try:
-        exists = await sys_conn.fetchval(
-            "SELECT 1 FROM pg_database WHERE datname = $1", DB_NAME
-        )
-        if not exists:
-            await sys_conn.execute(f'CREATE DATABASE "{DB_NAME}"')
-    finally:
-        await sys_conn.close()
-
-
 async def _seed(conn: asyncpg.Connection) -> None:
     if await conn.fetchval("SELECT COUNT(*) FROM goods_categories"):
         return
@@ -304,13 +270,8 @@ async def _seed(conn: asyncpg.Connection) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
-    await _ensure_database()
-    pool = await asyncpg.create_pool(
-        host=DB_HOST, port=DB_PORT,
-        user=DB_USER, password=DB_PASSWORD,
-        database=DB_NAME,
-        min_size=2, max_size=10,
-    )
+    await ensure_database()
+    pool = await create_pool()
     async with pool.acquire() as conn:
         await conn.execute(DDL)
         await _seed(conn)
@@ -318,8 +279,8 @@ async def lifespan(app: FastAPI):
     await pool.close()
 
 
-app = FastAPI(title="商品/订单 Mock API", lifespan=lifespan)
-install_tracing(app)
+app = create_app(title="商品/订单 Mock API", lifespan=lifespan)
+add_health_endpoint(app, service="menu", get_pool=lambda: pool)
 
 
 def ok(data: Any) -> dict:
@@ -496,7 +457,7 @@ class CalcGoodsMaterial(BaseModel):
 
 class CalcGoods(BaseModel):
     id: int | None = None
-    goods_id: int | None = None  # 兼容文档示例
+    goods_id: int | None = None
     goods_name: str | None = None
     price_id: int | None = None
     num: int = 1
@@ -519,7 +480,6 @@ class CalcPackage(BaseModel):
     num: int = 1
     goods: list[CalcPackageGoods] = Field(default_factory=list)
 
-    # 文档示例里用的 _id，这里兼容
     class Config:
         extra = "allow"
 
@@ -694,20 +654,6 @@ async def order_detail(site_id: str = Query(...), order_code: str = Query(...)):
 
 
 # ── 7. 创建订单 ────────────────────────────────────────
-@app.get("/health")
-async def health():
-    status = "ok"
-    if pool:
-        try:
-            async with pool.acquire() as conn:
-                await conn.fetchval("SELECT 1")
-        except Exception:
-            status = "db_error"
-    else:
-        status = "no_pool"
-    return {"status": status, "service": "menu"}
-
-
 @app.post("/api/order/create")
 async def order_create(req: CalcRequest):
     calc = await _calc(req)
@@ -715,7 +661,6 @@ async def order_create(req: CalcRequest):
     pay_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     async with pool.acquire() as conn:
-        # 查 goods_images，按文档 order/detail 的 goods 字段格式存储
         order_goods = []
         for d in calc["goods_details"]:
             row = await conn.fetchrow(
@@ -731,7 +676,6 @@ async def order_create(req: CalcRequest):
                 "total_price": d["subtotal"],
             })
 
-        # 按文档 order/detail 的 packages.goods 字段格式存储
         order_packages = []
         for d in calc["packages"]:
             pkg_goods = []
@@ -765,5 +709,3 @@ async def order_create(req: CalcRequest):
         )
 
     return ok({"order_id": order_code, "order_code": order_code})
-
-

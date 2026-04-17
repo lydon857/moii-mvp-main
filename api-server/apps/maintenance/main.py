@@ -3,23 +3,13 @@ import random
 from contextlib import asynccontextmanager
 from datetime import datetime
 
-import logging
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
-
 import asyncpg
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from core.request_id import install_tracing
-
-# ── Database config ──────────────────────────────────────────────────────────
-DB_HOST = os.getenv("DB_HOST", "db_postgres")
-DB_PORT = int(os.getenv("DB_PORT", 5432))
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "")
-DB_NAME = os.getenv("DB_NAME", "dify")
-
-pool: asyncpg.Pool | None = None
+from core.app_factory import create_app
+from core.db import ensure_database, create_pool
+from core.health import add_health_endpoint
 
 # ── SQL ──────────────────────────────────────────────────────────────────────
 CREATE_TABLES_SQL = """
@@ -82,7 +72,6 @@ async def seed_data(conn: asyncpg.Connection):
         machines,
     )
 
-    # Seed 2 tickets
     tickets = [
         ("TK20260327001", "PC003", "蓝屏", "pending", "", None),
         ("TK20260327002", "PC107", "鼠标不动", "resolved", "张师傅", datetime(2026, 3, 27, 10, 30)),
@@ -94,42 +83,20 @@ async def seed_data(conn: asyncpg.Connection):
         tickets,
     )
 
-    # Mark PC003 as reported (it has a pending ticket)
     await conn.execute(
         "UPDATE pclaw_machines SET status = 'reported' WHERE machine_id = 'PC003'"
     )
 
 
 # ── Lifespan ─────────────────────────────────────────────────────────────────
-async def _ensure_database() -> None:
-    """升级兜底:旧站点已有数据卷会绕过 postgres-init,启动时自动建库。"""
-    try:
-        sys_conn = await asyncpg.connect(
-            host=DB_HOST, port=DB_PORT,
-            user=DB_USER, password=DB_PASSWORD, database="postgres",
-        )
-    except Exception:
-        return
-    try:
-        exists = await sys_conn.fetchval(
-            "SELECT 1 FROM pg_database WHERE datname = $1", DB_NAME
-        )
-        if not exists:
-            await sys_conn.execute(f'CREATE DATABASE "{DB_NAME}"')
-    finally:
-        await sys_conn.close()
+pool: asyncpg.Pool | None = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
-    await _ensure_database()
-    pool = await asyncpg.create_pool(
-        host=DB_HOST, port=DB_PORT,
-        user=DB_USER, password=DB_PASSWORD,
-        database=DB_NAME,
-        min_size=2, max_size=10,
-    )
+    await ensure_database()
+    pool = await create_pool()
     async with pool.acquire() as conn:
         await conn.execute(CREATE_TABLES_SQL)
         await seed_data(conn)
@@ -137,8 +104,8 @@ async def lifespan(app: FastAPI):
     await pool.close()
 
 
-app = FastAPI(title="无盘系统 Mock API", lifespan=lifespan)
-install_tracing(app)
+app = create_app(title="无盘系统 Mock API", lifespan=lifespan)
+add_health_endpoint(app, service="maintenance", get_pool=lambda: pool)
 
 
 # ── Endpoints ────────────────────────────────────────────────────────────────
@@ -229,7 +196,6 @@ async def restart_machine(machine_id: str):
         if machine is None:
             raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
 
-        # Set to restarting, then immediately back to online (simulated)
         await conn.execute(
             "UPDATE pclaw_machines SET status = 'restarting', updated_at = NOW() WHERE machine_id = $1",
             machine_id,
@@ -245,14 +211,3 @@ async def restart_machine(machine_id: str):
         "machine_id": machine_id,
         "message": "重启请求已提交",
     }
-
-
-@app.get("/health")
-async def health():
-    """健康检查"""
-    try:
-        async with pool.acquire() as conn:
-            await conn.fetchval("SELECT 1")
-        return {"status": "ok", "service": "maintenance", "database": "connected"}
-    except Exception:
-        return {"status": "degraded", "service": "maintenance", "database": "disconnected"}

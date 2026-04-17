@@ -9,27 +9,22 @@
   FEE_API_HOST: 8 圈计费服务地址（从 .env 配置）
 """
 
+import logging
 import os
+from contextlib import asynccontextmanager
 from datetime import datetime
 
-import logging
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
-
-import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from core.request_id import install_tracing, httpx_inject_rid
+from core.app_factory import create_app
+from core.health import add_health_endpoint
+from core.http import call_upstream, close_client
 
 # ── 配置 ──────────────────────────────────────────────
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")
 
-app = FastAPI(
-    title="8圈计费系统 Adapter",
-    description="代理真实8圈计费接口，对Dify Agent暴露友好格式（分→元 + summary）",
-    version="v4.0.0",
-)
-install_tracing(app)
+logger = logging.getLogger("billing")
 
 
 # ── 辅助 ──────────────────────────────────────────────
@@ -49,42 +44,30 @@ def fmt_yuan(v) -> str:
         return "0"
 
 
-_http_client: httpx.AsyncClient | None = None
+async def call_fee_api(path: str, body: dict) -> dict:
+    return await call_upstream(FEE_API_HOST, path, body, retries=2, error_code=502)
 
 
-async def _get_http_client() -> httpx.AsyncClient:
-    global _http_client
-    if _http_client is None or _http_client.is_closed:
-        _http_client = httpx.AsyncClient(
-            timeout=10,
-            event_hooks={"request": [httpx_inject_rid]},
-        )
-    return _http_client
+# ── Lifespan ──────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    yield
+    await close_client()
 
 
-async def call_fee_api(path: str, body: dict, retries: int = 2) -> dict:
-    """调用 8 圈真实接口，复用连接池，偶发 400 自动重试。
-
-    上游文档只定义 200/400 两种 code。adapter 自身故障一律用 502，
-    并通过 `adapter_error: true` 标记，避免伪装成上游响应。
-    """
-    client = await _get_http_client()
-    for attempt in range(retries):
-        try:
-            resp = await client.post(f"{FEE_API_HOST}{path}", json=body)
-            data = resp.json()
-            if data.get("code") == 400 and attempt < retries - 1:
-                continue
-            return data
-        except httpx.ConnectError:
-            if attempt < retries - 1:
-                continue
-            return {"code": 502, "msg": f"8圈服务连接失败({FEE_API_HOST})", "data": None, "adapter_error": True}
-        except httpx.TimeoutException:
-            return {"code": 502, "msg": "8圈服务响应超时", "data": None, "adapter_error": True}
-        except Exception:
-            return {"code": 502, "msg": "上游服务连接失败", "data": None, "adapter_error": True}
-    return {"code": 502, "msg": "重试耗尽", "data": None, "adapter_error": True}
+# ── App ───────────────────────────────────────────────
+app = create_app(
+    title="8圈计费系统 Adapter",
+    description="代理真实8圈计费接口，对Dify Agent暴露友好格式（分→元 + summary）",
+    version="v4.0.0",
+    lifespan=lifespan,
+)
+add_health_endpoint(
+    app,
+    service="billing-adapter",
+    upstream_url=FEE_API_HOST,
+    upstream_path="/queryBalance",
+)
 
 
 # ── Agent 调用的接口（POST body + summary）──────────────
@@ -110,8 +93,10 @@ async def query_balance(req: BalanceRequest):
     raw = await call_fee_api("/queryBalance", {"paper_id": req.paper_id})
 
     if raw["code"] != 200 or not raw.get("data") or raw["data"].get("status") != "0":
-        logger = logging.getLogger("billing")
-        logger.warning(f"[balance] 8圈异常: paper_id={req.paper_id} code={raw.get('code')} msg={raw.get('msg')} data={raw.get('data')}")
+        logger.warning(
+            "[balance] 8圈异常: paper_id=%s code=%s msg=%s data=%s",
+            req.paper_id, raw.get("code"), raw.get("msg"), raw.get("data"),
+        )
         if raw["code"] == 400:
             return {"summary": "你当前不在线，上机后才能查余额", "paper_id": req.paper_id, "online": False}
         return {"summary": "系统开小差了，去前台问一下吧", "paper_id": req.paper_id, "online": False}
@@ -146,9 +131,6 @@ async def query_consume(req: ConsumeRequest):
     if raw["code"] != 200 or not raw.get("data"):
         return {"summary": "暂无消费记录", "records": [], "total_count": 0}
 
-    # busi_type / account_type 枚举：
-    # 文档明确：busi_type=6 充值；account_type 0=现金、2=网费
-    # 其余值为项目内部约定（文档备注"参考项目内业务定义"），未知值会显示原始数字
     busi_map = {1: "上机扣费", 2: "商品消费", 3: "套餐购买", 6: "充值", 7: "退款"}
     acct_map = {0: "现金", 1: "赠送", 2: "网费"}
 
@@ -236,16 +218,3 @@ async def proxy_query_consume_log(body: dict):
 async def proxy_query_package_list(body: dict):
     """透传 8 圈 queryPackageList 原始接口"""
     return await call_fee_api("/queryPackageList", body)
-
-@app.get("/health", operation_id="health")
-async def health():
-    """健康检查，同时验证 8 圈接口连通性"""
-    result = {"status": "ok", "service": "billing-adapter"}
-    try:
-        async with httpx.AsyncClient(timeout=5) as client:
-            resp = await client.post(f"{FEE_API_HOST}/queryBalance", json={"paper_id": "health_check"})
-            result["fee_api"] = "connected" if resp.status_code in (200, 400) else f"HTTP {resp.status_code}"
-    except Exception as e:
-        result["status"] = "degraded"
-        result["fee_api"] = "unreachable"
-    return result

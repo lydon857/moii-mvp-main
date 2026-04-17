@@ -5,67 +5,37 @@ MOII 用户画像服务 — 独立 moii 数据库
 """
 
 import asyncio
+import json
 import logging
 import os
-import json
 import re
-from datetime import datetime, timedelta
 from contextlib import asynccontextmanager
-
-logger = logging.getLogger("auto-learn")
+from datetime import datetime
 
 import asyncpg
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [rid=%(rid)s] %(name)s %(levelname)s %(message)s")
-from core.request_id import install_tracing
+from core.app_factory import create_app
+from core.db import ensure_database, create_pool
+from core.health import add_health_endpoint
+
+logger = logging.getLogger("auto-learn")
 
 # ── 配置 ──────────────────────────────────────────────
-DB_HOST = os.getenv("DB_HOST", "db_postgres")
-DB_PORT = int(os.getenv("DB_PORT", 5432))
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "")
-DB_NAME = os.getenv("DB_NAME", "moii")  # 独立数据库，不再用 dify
+MEMORY_DB_NAME = os.getenv("DB_NAME", "moii")
+AUTO_LEARN_INTERVAL = int(os.getenv("AUTO_LEARN_INTERVAL", 300))
+AUTO_LEARN_IDLE = int(os.getenv("AUTO_LEARN_IDLE", 300))
 
-pool: asyncpg.Pool = None
+pool: asyncpg.Pool | None = None
 
 
-AUTO_LEARN_INTERVAL = int(os.getenv("AUTO_LEARN_INTERVAL", 300))  # 秒，默认5分钟
-AUTO_LEARN_IDLE = int(os.getenv("AUTO_LEARN_IDLE", 300))  # 空闲多久触发学习，默认5分钟
-
-
-async def _ensure_database() -> None:
-    """升级兜底:postgres-init/*.sql 仅在 PGDATA 全新初始化时执行,
-    旧站点已有 dify 数据卷会绕过它,这里启动时自动建库。"""
-    try:
-        sys_conn = await asyncpg.connect(
-            host=DB_HOST, port=DB_PORT,
-            user=DB_USER, password=DB_PASSWORD, database="postgres",
-        )
-    except Exception as e:
-        logger.warning("ensure_database: 连接 postgres 系统库失败,跳过: %s", e)
-        return
-    try:
-        exists = await sys_conn.fetchval(
-            "SELECT 1 FROM pg_database WHERE datname = $1", DB_NAME
-        )
-        if not exists:
-            await sys_conn.execute(f'CREATE DATABASE "{DB_NAME}"')
-            logger.warning("ensure_database: 已自动创建数据库 %s", DB_NAME)
-    finally:
-        await sys_conn.close()
-
-
+# ── Lifespan ──────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
-    await _ensure_database()
-    pool = await asyncpg.create_pool(
-        host=DB_HOST, port=DB_PORT,
-        user=DB_USER, password=DB_PASSWORD,
-        database=DB_NAME, min_size=2, max_size=10,
-    )
+    await ensure_database(MEMORY_DB_NAME)
+    pool = await create_pool(db_name=MEMORY_DB_NAME)
     # 向 user_sessions 补 machine_id 列(幂等)
     async with pool.acquire() as conn:
         has_col = await conn.fetchval("""
@@ -75,29 +45,20 @@ async def lifespan(app: FastAPI):
         if not has_col:
             await conn.execute("ALTER TABLE user_sessions ADD COLUMN machine_id TEXT DEFAULT ''")
             logger.info("user_sessions: 已补 machine_id 列")
-    # 启动自动画像学习后台任务
     task = asyncio.create_task(_auto_learn_loop())
     yield
     task.cancel()
     await pool.close()
 
 
-from fastapi.middleware.cors import CORSMiddleware
-
-app = FastAPI(
+app = create_app(
     title="MOII 用户画像服务",
     description="独立 moii 数据库，跨店用户画像+行为记录+会话管理",
     version="v2.0.0",
     lifespan=lifespan,
+    cors=True,
 )
-install_tracing(app)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localhost").split(","),
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
-)
+add_health_endpoint(app, service="user-profile", get_pool=lambda: pool, db_name=MEMORY_DB_NAME)
 
 
 # ── 数据模型 ──────────────────────────────────────────
@@ -161,7 +122,6 @@ def _build_memory_summary(user: dict, profile: dict | None, last_session: dict |
         if profile.get("favorite_games"):
             parts.append(f"常玩：{', '.join(profile['favorite_games'][:3])}")
         if profile.get("favorite_food"):
-            # 区分饮品和食品
             drinks = {"可乐", "红牛", "雪碧", "奶茶", "咖啡", "矿泉水", "果汁", "冰茶", "脉动", "柠檬茶"}
             foods = {"泡面", "薯片", "辣条", "炒饭", "汉堡", "热狗", "鸡翅", "面包", "鸡爪", "炒面", "鸡排饭", "火腿肠"}
             user_drinks = [f for f in profile["favorite_food"] if f in drinks]
@@ -200,10 +160,8 @@ async def init_user(req: UserInitRequest):
     - 返回 user_memory（注入 Agent）
     """
     async with pool.acquire() as conn:
-        # 查找用户
         user = await conn.fetchrow("SELECT * FROM users WHERE paper_id = $1", req.paper_id)
 
-        # 先检查是否有活跃会话（10分钟内），决定是"新访问"还是"同一次对话的后续轮"
         active_session = await conn.fetchrow("""
             SELECT id FROM user_sessions
             WHERE paper_id = $1 AND ended_at IS NULL
@@ -213,7 +171,6 @@ async def init_user(req: UserInitRequest):
         is_continuation = active_session is not None
 
         if not user:
-            # 新用户
             await conn.execute("""
                 INSERT INTO users (paper_id, user_name, sex, account_level,
                                    last_store_id, last_store_name, total_visits)
@@ -228,15 +185,12 @@ async def init_user(req: UserInitRequest):
             is_new = True
             user = await conn.fetchrow("SELECT * FROM users WHERE paper_id = $1", req.paper_id)
         else:
-            # 老用户 → 只在新会话时才增加 visits
             if is_continuation:
-                # 同一次对话的后续轮，只更新 last_seen_at
                 await conn.execute("""
                     UPDATE users SET last_seen_at = NOW(), updated_at = NOW()
                     WHERE paper_id = $1
                 """, req.paper_id)
             else:
-                # 真正的新访问
                 await conn.execute("""
                     UPDATE users SET
                         last_seen_at = NOW(), last_store_id = $2, last_store_name = $3,
@@ -247,18 +201,15 @@ async def init_user(req: UserInitRequest):
             is_new = False
             user = await conn.fetchrow("SELECT * FROM users WHERE paper_id = $1", req.paper_id)
 
-        # 加载画像
         profile = await conn.fetchrow(
             "SELECT * FROM user_profiles WHERE paper_id = $1", req.paper_id
         )
 
-        # 最近会话摘要
         last_session = await conn.fetchrow("""
             SELECT summary, key_topics FROM user_sessions
             WHERE paper_id = $1 ORDER BY created_at DESC LIMIT 1
         """, req.paper_id)
 
-        # 复用活跃会话 or 创建新会话
         if active_session:
             session_id = active_session["id"]
         else:
@@ -333,7 +284,6 @@ async def save_action(paper_id: str, action: ActionInput):
         """, paper_id, action.site_id, action.session_id, action.action_type,
              json.dumps(action.content), action.text_content)
 
-        # 自动更新画像（简单聚合）
         if action.action_type == "game_play" and action.content.get("game"):
             game = action.content["game"]
             await conn.execute("""
@@ -352,7 +302,6 @@ async def save_action(paper_id: str, action: ActionInput):
                 WHERE paper_id = $1
             """, paper_id, item)
 
-        # 更新会话消息计数
         if action.session_id:
             await conn.execute("""
                 UPDATE user_sessions SET message_count = message_count + 1
@@ -372,7 +321,6 @@ async def end_session(session_id: int, data: SessionEndInput):
             WHERE id = $1
         """, session_id, data.summary, data.key_topics, json.dumps(data.learned_preferences))
 
-        # 根据 learned_preferences 增量更新画像
         if data.learned_preferences:
             session = await conn.fetchrow("SELECT paper_id FROM user_sessions WHERE id = $1", session_id)
             if session:
@@ -429,7 +377,6 @@ async def learn_by_machine(machine_id: str):
     if not re.fullmatch(r'(?:PC|VIP)\d{1,5}', machine_id, re.IGNORECASE):
         return {"summary": "机器号格式不对", "machine_id": machine_id}
     async with pool.acquire() as conn:
-        # 通过 machine_id 列找到该机器最近的活跃会话
         session = await conn.fetchrow("""
             SELECT id, paper_id FROM user_sessions
             WHERE ended_at IS NULL AND message_count > 0
@@ -462,19 +409,8 @@ async def learn_session(session_id: int):
         return result or {"summary": "无对话记录", "session_id": session_id}
 
 
-@app.get("/health", operation_id="health")
-async def health():
-    try:
-        async with pool.acquire() as conn:
-            await conn.fetchval("SELECT 1")
-        return {"status": "ok", "service": "user-profile", "database": DB_NAME, "db": "connected"}
-    except Exception as e:
-        return {"status": "degraded", "service": "user-profile", "db": str(e)}
-
-
 # ── 自动画像学习 ─────────────────────────────────────────
 
-# 游戏/食物关键词（与 conversation_store.py 保持一致）
 _GAME_PATTERNS = {
     r"\bLOL\b|英雄联盟": "英雄联盟",
     r"\bCS2?\b|反恐精英": "CS2",
@@ -503,7 +439,6 @@ _FOOD_PATTERNS = {
 
 async def _auto_learn_session(conn, session_id: int, paper_id: str):
     """对单个会话执行画像学习"""
-    # 取该会话的对话消息
     msgs = await conn.fetch("""
         SELECT role, content, intent FROM conversation_messages
         WHERE session_id = $1 ORDER BY created_at
@@ -518,7 +453,6 @@ async def _auto_learn_session(conn, session_id: int, paper_id: str):
 
     learned = {}
 
-    # 学习游戏偏好
     profile = await conn.fetchrow("SELECT favorite_games, favorite_food FROM user_profiles WHERE paper_id = $1", paper_id)
     current_games = list(profile["favorite_games"]) if profile and profile["favorite_games"] else []
     current_food = list(profile["favorite_food"]) if profile and profile["favorite_food"] else []
@@ -539,7 +473,6 @@ async def _auto_learn_session(conn, session_id: int, paper_id: str):
         n = int(group_match.group(1) or group_match.group(2) or group_match.group(3))
         learned["avg_group_size"] = n + 1
 
-    # 写入画像
     if learned:
         for game in learned.get("favorite_games", []):
             await conn.execute("""
@@ -569,7 +502,6 @@ async def _auto_learn_session(conn, session_id: int, paper_id: str):
                 paper_id, learned["avg_group_size"],
             )
 
-    # 生成摘要并关闭会话
     topic_parts = []
     games_found = learned.get("favorite_games", [])
     food_found = learned.get("favorite_food", [])
@@ -595,11 +527,10 @@ async def _auto_learn_session(conn, session_id: int, paper_id: str):
 
 async def _auto_learn_loop():
     """后台定时扫描空闲会话，自动触发画像学习"""
-    await asyncio.sleep(10)  # 启动后等 10 秒再开始
+    await asyncio.sleep(10)
     while True:
         try:
             async with pool.acquire() as conn:
-                # 找空闲超过 AUTO_LEARN_IDLE 秒、有消息但未结束的会话
                 idle_sessions = await conn.fetch("""
                     SELECT s.id, s.paper_id
                     FROM user_sessions s
@@ -618,17 +549,16 @@ async def _auto_learn_loop():
                     try:
                         result = await _auto_learn_session(conn, s["id"], s["paper_id"])
                         if result and result["learned"]:
-                            logger.info(f"自动学习: session={s['id']} paper={s['paper_id']} learned={result['learned']}")
+                            logger.info("自动学习: session=%s paper=%s learned=%s", s["id"], s["paper_id"], result["learned"])
                         else:
-                            # 没学到东西也关闭会话
                             await conn.execute(
                                 "UPDATE user_sessions SET ended_at = NOW() WHERE id = $1 AND ended_at IS NULL",
                                 s["id"],
                             )
-                    except Exception as e:
-                        logger.warning(f"自动学习 session {s['id']} 失败: {e}")
+                    except Exception:
+                        logger.warning("自动学习 session %s 失败", s["id"], exc_info=True)
 
-        except Exception as e:
-            logger.warning(f"自动学习循环异常: {e}")
+        except Exception:
+            logger.warning("自动学习循环异常", exc_info=True)
 
         await asyncio.sleep(AUTO_LEARN_INTERVAL)
