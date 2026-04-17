@@ -74,8 +74,8 @@ PetWidget::PetWidget(QWidget *parent)
     }
 
     // ── 文字输入窗口（键盘按钮弹出）──────────────────────────
-    // 文字窗口不需要自己起 server，直接加载语音 server 的 /#/chat 路由 — 480×640
-    m_textChat = new WebChatWindow(this, 480, 640);
+    // 文字窗口不需要自己起 server，直接加载语音 server 的 /#/chat 路由 — 800×167
+    m_textChat = new WebChatWindow(this, 800, 167);
     m_textChat->loadDirectUrl(m_chat->serverUrl() + QStringLiteral("#/chat"));
     connect(m_textChat, &WebChatWindow::dialogClosed, this, [this]() {
         m_textChatVisible = false;
