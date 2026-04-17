@@ -13,7 +13,6 @@
 -->
 <script setup>
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { useRecorder } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 
@@ -23,7 +22,6 @@ const props = defineProps({
 
 const emit = defineEmits(['voice-start', 'voice-end'])
 
-const router = useRouter()
 const { sendDataToQt } = useQtBridge()
 
 const isRecording = ref(false)
@@ -70,7 +68,6 @@ function toggleRecord() {
 
 function goToChat() {
   sendDataToQt({ type: 2, data: { status: 'keyboard' } })
-  router.push('/chat')
 }
 </script>
 

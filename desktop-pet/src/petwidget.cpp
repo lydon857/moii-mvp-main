@@ -55,8 +55,10 @@ PetWidget::PetWidget(QWidget *parent)
         m_chatVisible = false;
     });
     connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
-        if (action == QStringLiteral("quit"))      { QApplication::quit(); return; }
-        if (action == QStringLiteral("show-text")) { toggleTextChat(); return; }
+        if (action == QStringLiteral("quit")) { QApplication::quit(); return; }
+    });
+    connect(m_chat->bridge(), &ChatBridge::modeSwitched, this, [this](const QString &status) {
+        if (status == QStringLiteral("keyboard")) toggleTextChat();
     });
 
     // 启动时直接展示语音窗口
