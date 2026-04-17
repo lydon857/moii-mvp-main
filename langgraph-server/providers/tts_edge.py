@@ -11,7 +11,7 @@ import logging
 
 import edge_tts
 
-from config import AUDIO_REQUEST_TIMEOUT, EDGE_TTS_RATE, EDGE_TTS_VOICE
+from core.config import AUDIO_REQUEST_TIMEOUT, EDGE_TTS_RATE, EDGE_TTS_VOICE
 from providers.base import TTSProvider, TTSResult
 
 logger = logging.getLogger(__name__)

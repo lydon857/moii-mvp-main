@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from unresolved_store import save_unresolved_question, should_capture  # noqa: E402
+from memory.unresolved_store import save_unresolved_question, should_capture  # noqa: E402
 
 
 # ── should_capture：纯函数单测 ─────────────────────────────
@@ -81,7 +81,7 @@ async def test_save_basic():
     """完整字段写入，返回新 id"""
     pool, conn = _fake_pool(new_id=42)
 
-    with patch("unresolved_store.get_pool", AsyncMock(return_value=pool)):
+    with patch("memory.unresolved_store.get_pool", AsyncMock(return_value=pool)):
         new_id = await save_unresolved_question(
             site_id="store_A",
             paper_id="u1",
@@ -109,7 +109,7 @@ async def test_save_minimal():
     """只传必填字段，可空字段写入 NULL"""
     pool, conn = _fake_pool(new_id=1)
 
-    with patch("unresolved_store.get_pool", AsyncMock(return_value=pool)):
+    with patch("memory.unresolved_store.get_pool", AsyncMock(return_value=pool)):
         new_id = await save_unresolved_question(
             site_id="store_B",
             question="  你们家营业到几点？  ",  # 注意首尾空白会被 strip
@@ -133,7 +133,7 @@ async def test_save_minimal():
 @pytest.mark.asyncio
 async def test_site_id_required():
     """空 site_id 直接抛 ValueError，不访问 DB"""
-    with patch("unresolved_store.get_pool", AsyncMock()) as m:
+    with patch("memory.unresolved_store.get_pool", AsyncMock()) as m:
         with pytest.raises(ValueError, match="site_id"):
             await save_unresolved_question(
                 site_id="",
@@ -174,7 +174,7 @@ async def test_tool_calls_jsonb_roundtrip():
         {"tool": "memory.get", "success": False, "error": "timeout"},
     ]
 
-    with patch("unresolved_store.get_pool", AsyncMock(return_value=pool)):
+    with patch("memory.unresolved_store.get_pool", AsyncMock(return_value=pool)):
         await save_unresolved_question(
             site_id="store_A",
             question="有什么吃的",

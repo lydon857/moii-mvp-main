@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import pytest
 
-from unresolved_store import should_capture
+from memory.unresolved_store import should_capture
 
 
 @pytest.mark.parametrize("intent,result,expected", [

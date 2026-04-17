@@ -19,9 +19,9 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from tools import registry
-from tools.http_helper import request_upstream
-from tools.registry import (
+from engine import tool_registry as registry
+from apps.moii.tools.http_helper import request_upstream
+from engine.tool_registry import (
     BusinessError,
     ToolDef,
     UpstreamError,
@@ -183,7 +183,7 @@ async def test_execute_tool_retries_on_upstream_then_succeeds():
         return {"ok": True}
 
     _register_fake_tool("fake.flaky", handler, retries=1)
-    with patch("tools.registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
+    with patch("engine.tool_registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
         result = await execute_tool("fake.flaky", {})
     assert result == {"success": True, "data": {"ok": True}}
     assert calls["n"] == 2
@@ -198,7 +198,7 @@ async def test_execute_tool_business_error_never_retries():
         raise BusinessError("bad input", tool_name="fake.biz")
 
     _register_fake_tool("fake.biz", handler, retries=3)
-    with patch("tools.registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
+    with patch("engine.tool_registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
         result = await execute_tool("fake.biz", {})
     assert result == {"success": False, "error": "bad input"}
     assert calls["n"] == 1
@@ -214,7 +214,7 @@ async def test_execute_tool_retries_zero_for_post():
         raise UpstreamError("boom", tool_name="fake.post")
 
     _register_fake_tool("fake.post", handler, retries=0)
-    with patch("tools.registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
+    with patch("engine.tool_registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
         result = await execute_tool("fake.post", {})
     assert result["success"] is False
     assert calls["n"] == 1
@@ -232,7 +232,7 @@ async def test_execute_tool_backoff_invoked():
     async def fake_sleep(d):
         sleeps.append(d)
 
-    with patch("tools.registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))), \
+    with patch("engine.tool_registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))), \
          patch("asyncio.sleep", side_effect=fake_sleep):
         await execute_tool("fake.slow", {})
     # retries=1 → 2 次尝试 → 1 次 backoff
@@ -251,7 +251,7 @@ async def test_execute_tool_timeout_goes_through_retry():
         return {"ok": True}
 
     _register_fake_tool("fake.timeout", handler, retries=1)
-    with patch("tools.registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))), \
+    with patch("engine.tool_registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))), \
          patch("asyncio.sleep", return_value=None):
         result = await execute_tool("fake.timeout", {})
     assert result["success"] is True
@@ -271,7 +271,7 @@ async def test_execute_tool_4xx_business_not_cached():
     # 加入 IDEMPOTENT_TOOLS 验证缓存路径
     registry.IDEMPOTENT_TOOLS.add("fake.cachable")
     try:
-        with patch("tools.registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
+        with patch("engine.tool_registry.get_client", return_value=_make_client(lambda r: httpx.Response(200, json={}))):
             r1 = await execute_tool("fake.cachable", {"a": 1})
             r2 = await execute_tool("fake.cachable", {"a": 1})
         assert r1["success"] is False

@@ -24,7 +24,7 @@ import struct
 import tempfile
 from pathlib import Path
 
-from config import (
+from core.config import (
     AUDIO_REQUEST_TIMEOUT,
     WHISPER_COMPUTE_TYPE,
     WHISPER_DEVICE,

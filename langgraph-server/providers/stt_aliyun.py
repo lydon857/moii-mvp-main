@@ -6,7 +6,7 @@ V4 接口保留、契约稳定（POST body=audio bytes → {"text": "..."}）。
 
 from __future__ import annotations
 
-from config import ALIYUN_NLS_APPKEY, ALIYUN_NLS_TOKEN
+from core.config import ALIYUN_NLS_APPKEY, ALIYUN_NLS_TOKEN
 from providers.base import STTProvider
 
 

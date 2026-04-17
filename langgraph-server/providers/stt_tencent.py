@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from config import TENCENT_ASR_APPID, TENCENT_ASR_SECRET_ID, TENCENT_ASR_SECRET_KEY
+from core.config import TENCENT_ASR_APPID, TENCENT_ASR_SECRET_ID, TENCENT_ASR_SECRET_KEY
 from providers.base import STTProvider
 
 

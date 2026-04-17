@@ -1,0 +1,136 @@
+"""商品/订单域工具 — 对齐《商品 API.md》七接口
+
+所有工具只做参数校验 + HTTP 调用 + 透传 JSON。
+切换 MENU_API_URL 即可指向真实上游（mock 与真实接口路径一致）。
+site_id 由调用方（消息入口）传入。
+"""
+
+import httpx
+
+from core.config import MENU_API_URL
+from apps.moii.tools.upstream_auth import auth_request
+from engine.tool_registry import register_tool, BusinessError, UpstreamError, invalidate_tool_cache
+
+
+def _require(args: dict, *keys: str) -> None:
+    missing = [k for k in keys if args.get(k) in (None, "")]
+    if missing:
+        raise BusinessError(f"缺少必填参数: {missing}", tool_name="food")
+
+
+async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
+    return await auth_request(client, "GET", MENU_API_URL, path, params=params)
+
+
+async def _post(client: httpx.AsyncClient, path: str, body: dict) -> dict:
+    return await auth_request(client, "POST", MENU_API_URL, path, json=body)
+
+
+# ── 1. 获取分类 ────────────────────────────────────────
+@register_tool(
+    "food.categories",
+    description="获取商品分类列表",
+    required_args=["site_id"],
+)
+async def goods_categories(args: dict, client) -> dict:
+    _require(args, "site_id")
+    return await _get(client, "/api/goods/categories", {"site_id": args["site_id"]})
+
+
+# ── 2. 获取库存 ────────────────────────────────────────
+@register_tool(
+    "food.stock",
+    description="查询商品库存（按仓库明细）",
+    required_args=["site_id", "goods_id"],
+    optional_args=["type_id", "warehouse_id"],
+)
+async def goods_stock(args: dict, client) -> dict:
+    _require(args, "site_id", "goods_id")
+    params = {"site_id": args["site_id"], "goods_id": args["goods_id"]}
+    if args.get("type_id") is not None:
+        params["type_id"] = args["type_id"]
+    if args.get("warehouse_id") is not None:
+        params["warehouse_id"] = args["warehouse_id"]
+    return await _get(client, "/api/goods/stock", params)
+
+
+# ── 3. 获取商品列表 ────────────────────────────────────
+@register_tool(
+    "food.list",
+    description="获取商品列表（必须传 category_id，不知道分类 ID 请先调 food.categories）",
+    required_args=["site_id", "category_id"],
+    optional_args=["area_id", "level_id"],
+)
+async def goods_list(args: dict, client) -> dict:
+    _require(args, "site_id", "category_id")
+    params = {"site_id": args["site_id"], "category_id": args["category_id"]}
+    for k in ("area_id", "level_id"):
+        if args.get(k) is not None:
+            params[k] = args[k]
+    return await _get(client, "/api/goods/list", params)
+
+
+# ── 4. 计算价格 ────────────────────────────────────────
+@register_tool(
+    "food.calc_price",
+    description="下单前试算（商品/套餐/小料/活动折扣）",
+    required_args=["site_id"],
+    optional_args=[
+        "goods", "packages", "client_id", "area_id", "user_card_md5",
+        "shift_id", "user_level", "level_id", "from_type", "order_type",
+        "sale_address", "paper_id", "user_name", "operator_name",
+    ],
+)
+async def goods_calc_price(args: dict, client) -> dict:
+    _require(args, "site_id")
+    return await _post(client, "/api/order/calc-price", args)
+
+
+# ── 5. 订单列表 ────────────────────────────────────────
+@register_tool(
+    "food.order_list",
+    description="查询订单列表",
+    required_args=["site_id"],
+    optional_args=["limit"],
+)
+async def order_list(args: dict, client) -> dict:
+    _require(args, "site_id")
+    params = {"site_id": args["site_id"]}
+    if args.get("limit") is not None:
+        params["limit"] = args["limit"]
+    return await _get(client, "/api/order/list", params)
+
+
+# ── 6. 订单详情 ────────────────────────────────────────
+@register_tool(
+    "food.order_detail",
+    description="查询订单详情",
+    required_args=["site_id", "order_code"],
+)
+async def order_detail(args: dict, client) -> dict:
+    _require(args, "site_id", "order_code")
+    return await _get(
+        client,
+        "/api/order/detail",
+        {"site_id": args["site_id"], "order_code": args["order_code"]},
+    )
+
+
+# ── 7. 创建订单 ────────────────────────────────────────
+@register_tool(
+    "food.create_order",
+    description="创建订单（入参与 calc_price 结构一致）",
+    required_args=["site_id"],
+    optional_args=[
+        "goods", "packages", "client_id", "area_id", "user_card_md5",
+        "shift_id", "user_level", "level_id", "from_type", "order_type",
+        "sale_address", "paper_id", "user_name", "operator_name",
+    ],
+    retries=0,  # 副作用 POST：下单不幂等，5xx 后不能盲目重放
+)
+async def create_order(args: dict, client) -> dict:
+    _require(args, "site_id")
+    result = await _post(client, "/api/order/create", args)
+    # 下单成功后清掉订单查询类缓存（TTL 10s，旧缓存会让用户刚下完单查列表/详情看到过期数据）
+    invalidate_tool_cache("food.order_list", "food.order_detail")
+    return result

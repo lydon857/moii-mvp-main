@@ -6,7 +6,7 @@ TTS_PROVIDER=aliyun。
 
 from __future__ import annotations
 
-from config import ALIYUN_NLS_APPKEY, ALIYUN_NLS_TOKEN
+from core.config import ALIYUN_NLS_APPKEY, ALIYUN_NLS_TOKEN
 from providers.base import TTSProvider, TTSResult
 
 

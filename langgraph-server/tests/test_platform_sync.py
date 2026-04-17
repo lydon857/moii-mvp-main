@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import pytest
 
-from platform_sync.client import PlatformSyncClient, sign_request
+from apps.moii.platform_sync.client import PlatformSyncClient, sign_request
 
 
 # ── 签名纯函数 ─────────────────────────────────────────
@@ -48,7 +48,7 @@ def test_sign_request_changes_when_any_field_changes():
 @pytest.mark.asyncio
 async def test_post_batch_skips_when_disabled():
     """PLATFORM_SYNC_ENABLED=false 时直接 skip，不访问网络"""
-    with patch("platform_sync.client.PLATFORM_SYNC_ENABLED", False):
+    with patch("apps.moii.platform_sync.client.PLATFORM_SYNC_ENABLED", False):
         client = PlatformSyncClient(url="https://p.example/", sign_key="k")
         result = await client.post_batch("unresolved", "store_A", [{"id": 1}])
     assert result == {"skipped": True, "reason": "disabled"}
@@ -57,7 +57,7 @@ async def test_post_batch_skips_when_disabled():
 @pytest.mark.asyncio
 async def test_post_batch_skips_when_url_empty():
     """启用但 URL 为空也 skip"""
-    with patch("platform_sync.client.PLATFORM_SYNC_ENABLED", True):
+    with patch("apps.moii.platform_sync.client.PLATFORM_SYNC_ENABLED", True):
         client = PlatformSyncClient(url="", sign_key="k")
         result = await client.post_batch("unresolved", "store_A", [{"id": 1}])
     assert result == {"skipped": True, "reason": "disabled"}
@@ -65,7 +65,7 @@ async def test_post_batch_skips_when_url_empty():
 
 @pytest.mark.asyncio
 async def test_post_batch_skips_when_no_site_id():
-    with patch("platform_sync.client.PLATFORM_SYNC_ENABLED", True):
+    with patch("apps.moii.platform_sync.client.PLATFORM_SYNC_ENABLED", True):
         client = PlatformSyncClient(url="https://p.example/", sign_key="k")
         result = await client.post_batch("unresolved", "", [{"id": 1}])
     assert result == {"skipped": True, "reason": "no_site_id"}

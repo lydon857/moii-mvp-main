@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from memory_writer import _dedup_facts, _upsert_fact
+from memory.memory_writer import _dedup_facts, _upsert_fact
 
 
 # ── 1. explicit 覆盖 ────────────────────────────────────

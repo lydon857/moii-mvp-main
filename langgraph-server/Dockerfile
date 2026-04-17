@@ -27,7 +27,10 @@ COPY docker-entrypoint.sh /usr/local/bin/
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 # 保持 root 启动，交由 entrypoint 降权；不再硬编码 USER appuser
-EXPOSE 8100
+# APP 环境变量决定启动哪个 server（moii 或 bot8p）
+ENV APP=moii
+
+EXPOSE 8100 8200
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8100"]
+CMD ["sh", "-c", "uvicorn apps.${APP}.main:app --host 0.0.0.0 --port ${SERVER_PORT:-8100}"]
