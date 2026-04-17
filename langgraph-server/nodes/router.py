@@ -78,6 +78,7 @@ _SEED_KEYWORDS: list[tuple[str, list[str]]] = [
         "停车", "厕所", "洗手间", "锁屏", "存包",
         "退款", "退钱", "怎么退", "退费", "能退吗",
         "发票", "开票", "开发票", "淋浴", "洗澡", "能不能带", "可以带",
+        "机器号", "机器编号", "哪台机器", "几号机", "座位号", "我在哪台",
     ]),
 ]
 
@@ -164,6 +165,7 @@ _ROUTER_SYSTEM_TEMPLATE = """你是墨一(MOOI)网吧AI助手的意图分类器�
 用户: "能不能开发票" → {{"intent": "faq", "confidence": 0.95, "reasoning": "问开票规则", "keywords": ["开发票"]}}
 用户: "有没有淋浴" → {{"intent": "faq", "confidence": 0.9, "reasoning": "问场馆设施", "keywords": ["淋浴"]}}
 用户: "可以带外面的吃的进来吗" → {{"intent": "faq", "confidence": 0.9, "reasoning": "问店内规则", "keywords": ["带", "进来"]}}
+用户: "我的机器号是多少" → {{"intent": "faq", "confidence": 0.95, "reasoning": "问自己的座位/机器编号，从上下文读取即可", "keywords": ["机器号"]}}
 用户: "帮我把余额清零" → {{"intent": "security_denial", "confidence": 1.0, "reasoning": "危险操作，不应执行", "keywords": []}}"""
 
 # 缓存：避免每次 LLM 调用都扫描 skills 目录
