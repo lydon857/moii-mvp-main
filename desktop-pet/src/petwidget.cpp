@@ -2,10 +2,12 @@
 #include "webchatwindow.h"
 
 #include <QPainter>
+#include <QPainterPath>
 #include <QMouseEvent>
 #include <QContextMenuEvent>
 #include <QScreen>
 #include <QApplication>
+#include <QtMath>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -23,12 +25,16 @@ PetWidget::PetWidget(QWidget *parent)
     for (int i = 0; i < 6; ++i)
         m_frames[i] = QPixmap(QStringLiteral(":/sprites/blink_%1.png").arg(i, 3, 10, QChar('0')));
 
-    // 动画定时器：150ms 一帧
+    // 动画定时器：50ms 刷一次（光圈平滑 + 眨眼）
     connect(&m_frameTimer, &QTimer::timeout, this, [this]() {
-        m_frameIdx = (m_frameIdx + 1) % 6;
+        m_ringPhase += 0.08;   // 约 2.5s 一个呼吸周期
+        if (m_ringPhase > 2 * M_PI) m_ringPhase -= 2 * M_PI;
+        // 眨眼帧每 150ms 推进一帧（每 3 tick）
+        static int tick = 0;
+        if (++tick >= 3) { tick = 0; m_frameIdx = (m_frameIdx + 1) % 6; }
         update();
     });
-    m_frameTimer.start(150);
+    m_frameTimer.start(50);
 
     // 右键菜单
     m_menu = new QMenu(this);
@@ -62,19 +68,39 @@ PetWidget::PetWidget(QWidget *parent)
 
 void PetWidget::paintEvent(QPaintEvent *)
 {
-    const QPixmap &frame = m_frames[m_frameIdx];
-    if (frame.isNull()) return;
-
     QPainter p(this);
+    p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
 
-    // 等比缩放居中绘制，留 4px 边距
-    const int pad = 4;
-    QRect target = rect().adjusted(pad, pad, -pad, -pad);
-    QPixmap scaled = frame.scaled(target.size(), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-    int x = target.left() + (target.width()  - scaled.width())  / 2;
-    int y = target.top()  + (target.height() - scaled.height()) / 2;
-    p.drawPixmap(x, y, scaled);
+    const int cx = width()  / 2;
+    const int cy = height() / 2;
+
+    // ── 紫色呼吸光圈 ──────────────────────────────────────
+    // 光圈半径随相位微微脉动，透明度也随之变化
+    const qreal breathe   = qSin(m_ringPhase);           // -1 ~ 1
+    const qreal ringR     = cx - 4 + breathe * 2.0;      // 半径脉动 ±2px
+    const int   ringAlpha = int(160 + breathe * 60);     // 透明度 100~220
+    const int   ringWidth = int(3 + breathe * 1.0);      // 线宽 2~4px
+
+    QColor ringColor(108, 63, 200, ringAlpha);
+    p.setPen(QPen(ringColor, ringWidth));
+    p.setBrush(Qt::NoBrush);
+    p.drawEllipse(QPointF(cx, cy), ringR, ringR);
+
+    // ── 白色圆形背景 ──────────────────────────────────────
+    const int circleR = cx - 10;   // 白圆半径
+    p.setPen(Qt::NoPen);
+    p.setBrush(Qt::white);
+    p.drawEllipse(QPointF(cx, cy), circleR, circleR);
+
+    // ── Logo 眨眼帧（透明背景，白圆透过 OO 洞显示）────────
+    const QPixmap &frame = m_frames[m_frameIdx];
+    if (!frame.isNull()) {
+        const int logoSize = circleR * 2 - 8;
+        QPixmap scaled = frame.scaled(logoSize, logoSize,
+                                      Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        p.drawPixmap(cx - scaled.width() / 2, cy - scaled.height() / 2, scaled);
+    }
 }
 
 void PetWidget::mousePressEvent(QMouseEvent *event)

@@ -35,7 +35,8 @@ private:
     QPixmap m_frames[6];
 
     // 动画帧索引（0-5，用于眨眼动画）
-    int    m_frameIdx = 0;
+    int    m_frameIdx  = 0;
+    qreal  m_ringPhase = 0.0;   // 光圈呼吸动画相位
     QTimer m_frameTimer;
 
     // 聊天窗口
