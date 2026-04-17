@@ -119,8 +119,7 @@ function close() {
 <style scoped>
 /* 整体居中，背景透明交给 Qt */
 .wrapper {
-  width: 800px;
-  margin: 0 auto;
+  width: 100%;
   padding: 20px 0;
 }
 

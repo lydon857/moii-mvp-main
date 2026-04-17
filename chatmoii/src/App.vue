@@ -14,5 +14,6 @@ html, body, #app {
   height: 100%;
   font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
   background: #0F0E14;
+  overflow: hidden;
 }
 </style>
