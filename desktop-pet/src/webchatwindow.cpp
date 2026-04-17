@@ -147,6 +147,16 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, con
     });
 }
 
+QString WebChatWindow::serverUrl() const
+{
+    return m_httpServer ? m_httpServer->url() : QString();
+}
+
+void WebChatWindow::loadDirectUrl(const QString &url)
+{
+    m_view->load(QUrl(url));
+}
+
 void WebChatWindow::showAt(const QPoint &pos)
 {
     move(pos);

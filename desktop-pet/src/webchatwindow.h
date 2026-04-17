@@ -84,6 +84,11 @@ public:
     qreal popupProgress() const { return m_popupProgress; }
     void  setPopupProgress(qreal p);
 
+    // 返回本窗口 HTTP server 的根 URL（如 http://127.0.0.1:19527/）
+    QString serverUrl() const;
+    // 直接加载指定 URL（跳过内部 server 逻辑）
+    void loadDirectUrl(const QString &url);
+
     // 供外部连接，向 Vue 推送自定义事件
     ChatBridge *bridge() const { return m_bridge; }
 
