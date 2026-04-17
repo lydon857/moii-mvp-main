@@ -173,12 +173,15 @@ from collections import defaultdict as _defaultdict
 from api_routing import classify_bucket as _classify_bucket_raw, select_token as _select_token_raw
 
 _rate_counters: dict[tuple[str, str], list[float]] = _defaultdict(list)
+_rate_last_gc: float = 0.0
+_RATE_GC_INTERVAL = 300.0  # 每 5 分钟清理一次不活跃 IP
 RATE_LIMIT_WINDOW = 60  # 秒
 # 各桶独立配额（每 IP 每分钟）
 RATE_LIMIT_CHAT = int(os.getenv("RATE_LIMIT_CHAT", "30"))
 RATE_LIMIT_ADMIN = int(os.getenv("RATE_LIMIT_ADMIN", "120"))
 RATE_LIMIT_MCP = int(os.getenv("RATE_LIMIT_MCP", "60"))
 RATE_LIMIT_DEFAULT = int(os.getenv("RATE_LIMIT_MAX", "30"))
+RATE_LIMIT_AUDIO = int(os.getenv("RATE_LIMIT_AUDIO", "20"))
 
 
 def _classify_bucket(path: str) -> tuple[str, int]:
@@ -187,6 +190,7 @@ def _classify_bucket(path: str) -> tuple[str, int]:
         chat=RATE_LIMIT_CHAT,
         admin=RATE_LIMIT_ADMIN,
         mcp=RATE_LIMIT_MCP,
+        audio=RATE_LIMIT_AUDIO,
         default=RATE_LIMIT_DEFAULT,
     )
 
@@ -246,6 +250,14 @@ async def auth_and_rate_limit_middleware(request: Request, call_next):
     now = _time.monotonic()
     cutoff = now - RATE_LIMIT_WINDOW
     _rate_counters[key] = [t for t in _rate_counters[key] if t > cutoff]
+
+    # 定期淘汰不活跃 IP，防止 dict 无限增长
+    global _rate_last_gc
+    if now - _rate_last_gc > _RATE_GC_INTERVAL:
+        _rate_last_gc = now
+        stale = [k for k, v in _rate_counters.items() if not v]
+        for k in stale:
+            del _rate_counters[k]
     if len(_rate_counters[key]) >= limit:
         return JSONResponse(
             {"error": "请求太频繁，请稍后再试", "bucket": bucket},
@@ -715,18 +727,11 @@ async def audio_transcribe(request: Request):
     契约已定：客户端 POST body=audio bytes，response JSON = {"text": "..."}。
     """
     content_type = request.headers.get("Content-Type", "application/octet-stream")
-    content_length = int(request.headers.get("Content-Length", "0") or 0)
-    if content_length > AUDIO_MAX_UPLOAD_BYTES:
-        return JSONResponse(
-            {"error": f"音频超过上限 {AUDIO_MAX_UPLOAD_BYTES} 字节"},
-            status_code=413,
-        )
 
     try:
         from tools.audio import get_stt
         stt = await get_stt()
     except ValueError as e:
-        # 未知 provider 名：配置错误
         return JSONResponse({"error": str(e)}, status_code=500)
     except Exception:
         logging.exception("STT provider 初始化失败")
@@ -738,14 +743,20 @@ async def audio_transcribe(request: Request):
             status_code=501,
         )
 
-    audio = await request.body()
+    # 流式读取 body，强制字节上限（不信任 Content-Length）
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > AUDIO_MAX_UPLOAD_BYTES:
+            return JSONResponse(
+                {"error": f"音频超过上限 {AUDIO_MAX_UPLOAD_BYTES} 字节"},
+                status_code=413,
+            )
+        chunks.append(chunk)
+    audio = b"".join(chunks)
     if not audio:
         return JSONResponse({"error": "请求体为空"}, status_code=400)
-    if len(audio) > AUDIO_MAX_UPLOAD_BYTES:
-        return JSONResponse(
-            {"error": f"音频超过上限 {AUDIO_MAX_UPLOAD_BYTES} 字节"},
-            status_code=413,
-        )
 
     try:
         text = await stt.transcribe(audio, content_type=content_type)

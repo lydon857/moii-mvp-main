@@ -9,12 +9,14 @@ from __future__ import annotations
 from typing import Callable
 
 
-def classify_bucket(path: str, *, chat: int, admin: int, mcp: int, default: int) -> tuple[str, int]:
+def classify_bucket(path: str, *, chat: int, admin: int, mcp: int, audio: int, default: int) -> tuple[str, int]:
     """按路径前缀返回 (桶名, 配额)。"""
     if path.startswith("/admin"):
         return "admin", admin
     if path.startswith("/mcp") or path in ("/sse", "/messages"):
         return "mcp", mcp
+    if path.startswith("/v1/audio"):
+        return "audio", audio
     if (
         path.startswith("/v1/chat-messages")
         or path.startswith("/v1/agent/chat")
