@@ -49,16 +49,19 @@ PetWidget::PetWidget(QWidget *parent)
     int webY = sg.bottom() - webH - margin;
     move(webX, webY - height() - 20);
 
-    // ── 语音窗口（主窗口，logo 下方，默认展示）──────────────
-    m_chat = new WebChatWindow(this);
+    // ── 语音窗口（主窗口，logo 下方，默认展示）── 240×300
+    m_chat = new WebChatWindow(this, 240, 300);
     connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
         m_chatVisible = false;
     });
     connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
         if (action == QStringLiteral("quit")) { QApplication::quit(); return; }
     });
-    connect(m_chat->bridge(), &ChatBridge::modeSwitched, this, [this](const QString &status) {
-        if (status == QStringLiteral("keyboard")) toggleTextChat();
+    connect(m_chat->bridge(), &ChatBridge::modeSwitched, this, [this](const QString &status, int height) {
+        if (status == QStringLiteral("keyboard")) {
+            if (height > 0) m_textChat->resizeHeight(height);
+            toggleTextChat();
+        }
     });
 
     // 启动时直接展示语音窗口
@@ -71,8 +74,8 @@ PetWidget::PetWidget(QWidget *parent)
     }
 
     // ── 文字输入窗口（键盘按钮弹出）──────────────────────────
-    // 文字窗口不需要自己起 server，直接加载语音 server 的 /#/chat 路由
-    m_textChat = new WebChatWindow(this);
+    // 文字窗口不需要自己起 server，直接加载语音 server 的 /#/chat 路由 — 480×640
+    m_textChat = new WebChatWindow(this, 480, 640);
     m_textChat->loadDirectUrl(m_chat->serverUrl() + QStringLiteral("#/chat"));
     connect(m_textChat, &WebChatWindow::dialogClosed, this, [this]() {
         m_textChatVisible = false;

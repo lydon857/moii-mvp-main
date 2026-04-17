@@ -42,8 +42,9 @@ void ChatBridge::sendData(const QString &jsonStr)
     case 2: {
         // 语音 / 键盘切换
         QString status = data.value("status").toString();
-        qDebug() << "[sendData] type=2 switch:" << status;
-        emit modeSwitched(status);  // "voice" | "keyboard"
+        int height = data.value("height").toInt(0);
+        qDebug() << "[sendData] type=2 switch:" << status << "height:" << height;
+        emit modeSwitched(status, height);
         break;
     }
     default:
@@ -53,30 +54,30 @@ void ChatBridge::sendData(const QString &jsonStr)
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
-WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, const QString &hashRoute, QWidget *parent)
+WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString &distHint, const QString &hashRoute, QWidget *parent)
     : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute)
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-    setFixedSize(240, 300);
+    setFixedSize(w, h);
     setWindowOpacity(0.0);
 
-    // 圆角裁切：用 bitmap mask 裁掉四角，WebEngineView 内容也会被裁切
-    QBitmap mask(240, 300);
+    // 圆角裁切
+    QBitmap mask(w, h);
     mask.fill(Qt::color0);
     {
         QPainter mp(&mask);
         mp.setRenderHint(QPainter::Antialiasing);
         mp.setBrush(Qt::color1);
         mp.setPen(Qt::NoPen);
-        mp.drawRoundedRect(0, 0, 240, 300, 15, 15);
+        mp.drawRoundedRect(0, 0, w, h, 15, 15);
     }
     setMask(mask);
 
     // ---- WebEngineView ----
     m_view = new QWebEngineView(this);
     m_view->setPage(new ChatWebPage(m_view));
-    m_view->setGeometry(0, 0, 240, 300);
+    m_view->setGeometry(0, 0, w, h);
 
     // 允许页面访问远端接口
     m_view->settings()->setAttribute(
@@ -155,6 +156,22 @@ QString WebChatWindow::serverUrl() const
 void WebChatWindow::loadDirectUrl(const QString &url)
 {
     m_view->load(QUrl(url));
+}
+
+void WebChatWindow::resizeHeight(int h)
+{
+    int w = width();
+    setFixedSize(w, h);
+    m_view->setGeometry(0, 0, w, h);
+
+    QBitmap mask(w, h);
+    mask.fill(Qt::color0);
+    QPainter mp(&mask);
+    mp.setRenderHint(QPainter::Antialiasing);
+    mp.setBrush(Qt::color1);
+    mp.setPen(Qt::NoPen);
+    mp.drawRoundedRect(0, 0, w, h, 15, 15);
+    setMask(mask);
 }
 
 void WebChatWindow::showAt(const QPoint &pos)

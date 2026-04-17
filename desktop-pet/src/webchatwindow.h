@@ -51,8 +51,8 @@ signals:
 
     // type=1：打开 App
     void openApp(const QString &appName);
-    // type=2：语音/键盘切换，status = "voice" | "keyboard"
-    void modeSwitched(const QString &status);
+    // type=2：语音/键盘切换，status = "voice" | "keyboard"，height=0 表示不改变
+    void modeSwitched(const QString &status, int height);
 
 public slots:
     // Vue 调用
@@ -74,6 +74,8 @@ class WebChatWindow : public QWidget
 
 public:
     explicit WebChatWindow(QWidget *anchorWidget,
+                           int width        = 240,
+                           int height       = 300,
                            const QString &distHint  = QString(),
                            const QString &hashRoute = QString(),
                            QWidget *parent = nullptr);
@@ -88,6 +90,8 @@ public:
     QString serverUrl() const;
     // 直接加载指定 URL（跳过内部 server 逻辑）
     void loadDirectUrl(const QString &url);
+    // 动态调整窗口高度（宽度不变）
+    void resizeHeight(int h);
 
     // 供外部连接，向 Vue 推送自定义事件
     ChatBridge *bridge() const { return m_bridge; }
