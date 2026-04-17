@@ -120,7 +120,7 @@ function goToChat() {
   justify-content: center;
   gap: 16px;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   padding: 20px 12px;
 }
 
