@@ -14,7 +14,11 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import VoiceAssistant from './components/VoiceAssistant.vue'
+import TextInputPanel from './components/TextInputPanel.vue'
 import { streamChat, transcribeAudio } from './api/langgraph.js'
+
+// ── 界面模式 ─────────────────────────────────────────
+const mode = ref('voice') // 'voice' | 'text'
 
 // ── 处理状态 ─────────────────────────────────────────
 const isThinking = ref(false)
@@ -69,19 +73,28 @@ async function handleSend(content) {
   }
 }
 
+// ── 模式切换 ─────────────────────────────────────────
+
+function switchToText() {
+  mode.value = 'text'
+  sendDataToQt(JSON.stringify({
+    type: 2,
+    data: { status: 'keyboard' },
+  }))
+}
+
+function switchToVoice() {
+  mode.value = 'voice'
+  sendDataToQt(JSON.stringify({
+    type: 2,
+    data: { status: 'voice' },
+  }))
+}
+
 // ── 语音事件 ─────────────────────────────────────────
 
 function handleVoiceStart() {
   console.log('[语音] 开始录音')
-}
-
-// 通知 Qt 弹出文字输入窗口
-function notifyQtShowText() {
-  if (qtBridge.value && typeof qtBridge.value.triggerAction === 'function') {
-    qtBridge.value.triggerAction('show-text')
-  } else {
-    console.log('[Qt Bridge] show-text (非Qt环境)')
-  }
 }
 
 async function handleVoiceEnd(duration, blob) {
@@ -99,10 +112,17 @@ async function handleVoiceEnd(duration, blob) {
 <template>
   <div class="overlay">
     <VoiceAssistant
+      v-if="mode === 'voice'"
       :is-thinking="isThinking"
       @voice-start="handleVoiceStart"
       @voice-end="handleVoiceEnd"
-      @switch-to-text="notifyQtShowText"
+      @switch-to-text="switchToText"
+    />
+    <TextInputPanel
+      v-else
+      :disabled="isThinking"
+      @send="handleSend"
+      @switch-to-voice="switchToVoice"
     />
   </div>
 </template>

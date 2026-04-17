@@ -49,6 +49,11 @@ signals:
     void messageFromJS(const QString &text);
     void actionFromJS(const QString &action);
 
+    // type=1：打开 App
+    void openApp(const QString &appName);
+    // type=2：语音/键盘切换，status = "voice" | "keyboard"
+    void modeSwitched(const QString &status);
+
 public slots:
     // Vue 调用
     void sendMessage(const QString &text)     { emit messageFromJS(text); }

@@ -3,6 +3,8 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QBitmap>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QScreen>
 #include <QApplication>
 #include <QCoreApplication>
@@ -22,9 +24,32 @@ void ChatBridge::sendData(const QString &jsonStr)
 {
     qDebug() << "[ChatBridge] sendData:" << jsonStr;
 
-    // TODO: 测试用，收到任意消息就打开飞书，验证 AppLauncher 正常工作后删除
-    bool ok = AppLauncher::launchByName("飞书");
-    qDebug() << "[ChatBridge] launchByName(飞书) result:" << ok;
+    QJsonDocument doc = QJsonDocument::fromJson(jsonStr.toUtf8());
+    if (!doc.isObject()) return;
+    QJsonObject obj = doc.object();
+
+    int type = obj.value("type").toInt(-1);
+    QJsonObject data = obj.value("data").toObject();
+
+    switch (type) {
+    case 1: {
+        // 打开 App
+        QString appName = data.value("app").toString();
+        qDebug() << "[sendData] type=1 open app:" << appName;
+        emit openApp(appName);
+        break;
+    }
+    case 2: {
+        // 语音 / 键盘切换
+        QString status = data.value("status").toString();
+        qDebug() << "[sendData] type=2 switch:" << status;
+        emit modeSwitched(status);  // "voice" | "keyboard"
+        break;
+    }
+    default:
+        qDebug() << "[sendData] unknown type:" << type;
+        break;
+    }
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
