@@ -2,6 +2,7 @@
 
 #include <QPainter>
 #include <QPainterPath>
+#include <QBitmap>
 #include <QScreen>
 #include <QApplication>
 #include <QCoreApplication>
@@ -34,6 +35,18 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, QWi
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     setFixedSize(240, 300);
     setWindowOpacity(0.0);
+
+    // 圆角裁切：用 bitmap mask 裁掉四角，WebEngineView 内容也会被裁切
+    QBitmap mask(240, 300);
+    mask.fill(Qt::color0);
+    {
+        QPainter mp(&mask);
+        mp.setRenderHint(QPainter::Antialiasing);
+        mp.setBrush(Qt::color1);
+        mp.setPen(Qt::NoPen);
+        mp.drawRoundedRect(0, 0, 240, 300, 15, 15);
+    }
+    setMask(mask);
 
     // ---- WebEngineView ----
     m_view = new QWebEngineView(this);
