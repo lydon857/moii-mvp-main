@@ -134,14 +134,14 @@ async def dispatcher_node(state: AgentState) -> dict:
 
     # ── 需要身份的意图：未识别时降级引导，不调 Agent ──
     # billing FAQ（充值优惠、怎么查消费、办卡）不需要身份，正常走 agent
-    _BILLING_FAQ_KW = ["充100", "充值", "优惠", "怎么查", "怎么办", "办卡", "收费", "多少钱"]
+    _BILLING_FAQ_KW = ["充100", "充值", "优惠", "怎么查", "怎么办", "办卡", "多少钱一小时", "怎么收费"]
     is_billing_faq = intent == "billing" and any(kw in last_msg for kw in _BILLING_FAQ_KW) and not any(
         kw in last_msg for kw in ["余额", "还剩", "卡里", "消费记录", "花了多少", "流水", "扣费", "账单", "剩多少"]
     )
 
     r = load_system_responses()
 
-    if intent == "billing" and auth_level != "identified" and not is_billing_faq:
+    if intent == "billing" and auth_level == "anonymous" and not is_billing_faq:
         agent_results = [{"intent": intent, "result": {
             "answer": r.get("billing_auth_required", "请先确认身份~"),
             "tool_calls": [], "success": True,
