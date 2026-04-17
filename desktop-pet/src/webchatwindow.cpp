@@ -138,7 +138,7 @@ void WebChatWindow::paintEvent(QPaintEvent *)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
     QPainterPath path;
-    path.addRoundedRect(rect(), 14, 14);
+    path.addRoundedRect(rect(), 15, 15);
     painter.setPen(QPen(QColor(0, 0, 0, 30), 1));
     painter.setBrush(QColor(245, 246, 250));
     painter.drawPath(path);
