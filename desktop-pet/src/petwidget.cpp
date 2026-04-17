@@ -100,20 +100,26 @@ void PetWidget::paintEvent(QPaintEvent *)
     const int cx = width()  / 2;
     const int cy = height() / 2;
 
-    // ── 紫色呼吸光圈 ──────────────────────────────────────
-    // 光圈半径随相位微微脉动，透明度也随之变化
-    const qreal breathe   = qSin(m_ringPhase);           // -1 ~ 1
-    const qreal ringR     = cx - 4 + breathe * 2.0;      // 半径脉动 ±2px
-    const int   ringAlpha = int(160 + breathe * 60);     // 透明度 100~220
-    const int   ringWidth = int(3 + breathe * 1.0);      // 线宽 2~4px
+    // ── 白圆半径（缩小让光圈有足够空间）─────────────────────
+    const int circleR = cx - 28;   // 240px widget → 白圆直径 184px
 
-    QColor ringColor(108, 63, 200, ringAlpha);
-    p.setPen(QPen(ringColor, ringWidth));
+    // ── 紫色多层发光光圈 ──────────────────────────────────
+    const qreal breathe = qSin(m_ringPhase);              // -1 ~ 1
+    const qreal ringBase = circleR + 10 + breathe * 5;   // 基础半径随呼吸脉动
+
     p.setBrush(Qt::NoBrush);
-    p.drawEllipse(QPointF(cx, cy), ringR, ringR);
 
-    // ── 白色圆形背景 ──────────────────────────────────────
-    const int circleR = cx - 10;   // 白圆半径
+    // 最外层：最淡、最宽（营造大范围光晕）
+    p.setPen(QPen(QColor(108, 63, 200, int(25 + breathe * 15)), 18));
+    p.drawEllipse(QPointF(cx, cy), ringBase + 10, ringBase + 10);
+
+    // 中间层
+    p.setPen(QPen(QColor(120, 70, 215, int(70 + breathe * 40)), 10));
+    p.drawEllipse(QPointF(cx, cy), ringBase + 4, ringBase + 4);
+
+    // 核心光圈：最亮、最细
+    p.setPen(QPen(QColor(140, 90, 230, int(200 + breathe * 55)), 4));
+    p.drawEllipse(QPointF(cx, cy), ringBase, ringBase);
     p.setPen(Qt::NoPen);
     p.setBrush(Qt::white);
     p.drawEllipse(QPointF(cx, cy), circleR, circleR);

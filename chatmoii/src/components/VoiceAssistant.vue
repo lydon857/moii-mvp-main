@@ -86,7 +86,7 @@ function toggleRecord() {
         @click="toggleRecord"
       >
         <!-- 麦克风图标 -->
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="currentColor">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
         </svg>
       </button>
@@ -97,7 +97,7 @@ function toggleRecord() {
 
     <!-- 键盘切换按钮 -->
     <button class="keyboard-btn" @click="emit('switch-to-text')">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
         <path d="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm10 0H7v-2h10v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2zm-3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/>
       </svg>
     </button>
@@ -111,28 +111,28 @@ function toggleRecord() {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 32px;
+  gap: 16px;
   width: 100%;
   height: 100%;
-  padding: 40px 24px;
+  padding: 20px 12px;
 }
 
 /* ── 顶部状态胶囊 ── */
 .status-pill {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   background: rgba(25, 20, 55, 0.82);
   border: 1px solid rgba(108, 99, 255, 0.35);
   border-radius: 50px;
-  padding: 14px 32px;
+  padding: 7px 16px;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 .pill-dot {
-  width: 8px;
-  height: 8px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: rgba(108, 99, 255, 0.5);
   flex-shrink: 0;
@@ -141,22 +141,22 @@ function toggleRecord() {
 
 .pill-dot.active {
   background: #7c6dff;
-  box-shadow: 0 0 8px rgba(124, 109, 255, 0.8);
+  box-shadow: 0 0 6px rgba(124, 109, 255, 0.8);
 }
 
 .pill-text {
-  font-size: 22px;
+  font-size: 13px;
   font-weight: 500;
   color: rgba(220, 215, 255, 0.9);
-  letter-spacing: 0.5px;
+  letter-spacing: 0.3px;
   white-space: nowrap;
 }
 
 /* ── 麦克风按钮区域 ── */
 .mic-wrapper {
   position: relative;
-  width: 200px;
-  height: 200px;
+  width: 100px;
+  height: 100px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -167,15 +167,14 @@ function toggleRecord() {
 .wave {
   position: absolute;
   border-radius: 50%;
-  border: 2px solid rgba(108, 99, 255, 0.5);
+  border: 1.5px solid rgba(108, 99, 255, 0.5);
   opacity: 0;
   pointer-events: none;
 }
 
-/* 三层大小略有差异，错开延迟形成连续扩散感 */
 .wave-1 { inset: 0; }
-.wave-2 { inset: -8px; }
-.wave-3 { inset: -16px; }
+.wave-2 { inset: -4px; }
+.wave-3 { inset: -8px; }
 
 .mic-wrapper.recording .wave-1 {
   animation: waveExpand 2s ease-out infinite;
@@ -197,13 +196,13 @@ function toggleRecord() {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 3px solid rgba(108, 99, 255, 0.6);
+  border: 2px solid rgba(108, 99, 255, 0.6);
   transition: all 0.3s;
 }
 
 .mic-wrapper.recording .mic-ring {
   border-color: #7c6dff;
-  box-shadow: 0 0 24px rgba(124, 109, 255, 0.45);
+  box-shadow: 0 0 12px rgba(124, 109, 255, 0.45);
 }
 
 .mic-wrapper.thinking .mic-ring {
@@ -218,8 +217,8 @@ function toggleRecord() {
 
 /* 主按钮 */
 .mic-btn {
-  width: 174px;
-  height: 174px;
+  width: 86px;
+  height: 86px;
   border-radius: 50%;
   border: none;
   background: rgba(35, 28, 75, 0.92);
@@ -230,7 +229,7 @@ function toggleRecord() {
   cursor: pointer;
   transition: all 0.25s;
   box-shadow:
-    0 0 40px rgba(108, 99, 255, 0.15),
+    0 0 20px rgba(108, 99, 255, 0.15),
     inset 0 1px 0 rgba(255,255,255,0.06);
   position: relative;
   z-index: 1;
@@ -239,7 +238,7 @@ function toggleRecord() {
 .mic-btn:hover {
   background: rgba(45, 38, 90, 0.95);
   box-shadow:
-    0 0 50px rgba(108, 99, 255, 0.25),
+    0 0 28px rgba(108, 99, 255, 0.25),
     inset 0 1px 0 rgba(255,255,255,0.08);
 }
 
@@ -251,7 +250,7 @@ function toggleRecord() {
   background: rgba(40, 32, 88, 0.95);
   color: #fff;
   box-shadow:
-    0 0 60px rgba(124, 109, 255, 0.35),
+    0 0 32px rgba(124, 109, 255, 0.35),
     inset 0 1px 0 rgba(255,255,255,0.1);
 }
 
@@ -262,21 +261,21 @@ function toggleRecord() {
 
 /* ── 状态文字 ── */
 .status-text {
-  font-size: 20px;
+  font-size: 12px;
   font-weight: 400;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
   transition: color 0.3s;
-  margin-top: -8px;
+  margin-top: -4px;
 }
 
 .status-text.idle    { color: rgba(180, 175, 210, 0.7); }
 .status-text.active  { color: #7c6dff; }
-.status-text.error   { color: #e57373; font-size: 14px; }
+.status-text.error   { color: #e57373; font-size: 11px; }
 
 /* ── 键盘切换按钮 ── */
 .keyboard-btn {
-  width: 60px;
-  height: 60px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: none;
   background: rgba(55, 55, 65, 0.75);
@@ -288,7 +287,7 @@ function toggleRecord() {
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   transition: all 0.2s;
-  margin-top: -8px;
+  margin-top: -4px;
 }
 
 .keyboard-btn:hover {
