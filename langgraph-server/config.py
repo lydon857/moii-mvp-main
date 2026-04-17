@@ -47,6 +47,9 @@ REDIS_INTENT_DB = int(os.getenv("REDIS_INTENT_DB", "2"))  # DB2 专用，不与 
 BILLING_API_URL = os.getenv("BILLING_API_URL", "http://mock-api-billing:8001")
 MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://mock-api-maintenance:8002")
 MENU_API_URL = os.getenv("MENU_API_URL", "http://mock-api-menu:8003")
+UPSTREAM_AUTH_USERNAME = os.getenv("UPSTREAM_AUTH_USERNAME", "")  # = site_id
+UPSTREAM_AUTH_PASSWORD = os.getenv("UPSTREAM_AUTH_PASSWORD", "")  # 明文，运行时加密
+UPSTREAM_AUTH_ENABLED = bool(UPSTREAM_AUTH_USERNAME and UPSTREAM_AUTH_PASSWORD)
 MEMORY_API_URL = os.getenv("MEMORY_API_URL", "http://mock-api-memory:8004")
 USER_API_URL = os.getenv("USER_API_URL", "http://mock-api-user:8005")
 

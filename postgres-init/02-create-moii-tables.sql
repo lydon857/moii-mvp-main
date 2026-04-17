@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
     preferred_zone VARCHAR(32) DEFAULT '',
     preferred_time VARCHAR(16) DEFAULT '',
     communication_style VARCHAR(16) DEFAULT 'normal',
+    sync_version INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
@@ -101,6 +102,9 @@ CREATE TABLE IF NOT EXISTS profile_learn_log (
     confidence FLOAT DEFAULT 0.5,
     created_at TIMESTAMP DEFAULT NOW()
 );
+
+-- 迁移：已有部署补 sync_version 列（新建库走 CREATE TABLE 已包含）
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS sync_version INT DEFAULT 0;
 
 -- stores: 门店元数据
 CREATE TABLE IF NOT EXISTS stores (

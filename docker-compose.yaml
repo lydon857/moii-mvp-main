@@ -1747,6 +1747,8 @@ services:
       BILLING_API_URL: http://mock-api-billing:8001
       MAINTENANCE_API_URL: http://mock-api-maintenance:8002
       MENU_API_URL: ${MENU_API_URL:-http://120.27.130.123:8010}
+      UPSTREAM_AUTH_USERNAME: ${UPSTREAM_AUTH_USERNAME:-}
+      UPSTREAM_AUTH_PASSWORD: ${UPSTREAM_AUTH_PASSWORD:-}
       MEMORY_API_URL: http://mock-api-memory:8004
       USER_API_URL: http://mock-api-user:8005
       DB_HOST: db_postgres

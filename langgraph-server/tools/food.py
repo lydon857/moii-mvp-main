@@ -8,7 +8,7 @@ site_id 由调用方（消息入口）传入。
 import httpx
 
 from config import MENU_API_URL
-from tools.http_helper import request_upstream
+from tools.upstream_auth import auth_request
 from tools.registry import register_tool, BusinessError, UpstreamError, invalidate_tool_cache
 
 
@@ -19,11 +19,11 @@ def _require(args: dict, *keys: str) -> None:
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
-    return await request_upstream(client, "GET", MENU_API_URL, path, params=params)
+    return await auth_request(client, "GET", MENU_API_URL, path, params=params)
 
 
 async def _post(client: httpx.AsyncClient, path: str, body: dict) -> dict:
-    return await request_upstream(client, "POST", MENU_API_URL, path, json=body)
+    return await auth_request(client, "POST", MENU_API_URL, path, json=body)
 
 
 # ── 1. 获取分类 ────────────────────────────────────────

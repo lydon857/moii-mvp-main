@@ -286,16 +286,7 @@ async def handle_chat_streaming(
     except Exception:
         logger.warning("会话状态持久化失败", exc_info=True)
 
-    paper_id = accumulated.get("paper_id", "")
-    session_id = accumulated.get("session_id")
-    if paper_id and session_id:
-        try:
-            await save_message(session_id, paper_id, "human", query, intent=intent)
-            await save_message(session_id, paper_id, "ai", answer, intent=intent)
-        except Exception:
-            logger.debug("save_message failed", exc_info=True)
-
-    # ── 汇总工具调用列表 ──
+    # ── 汇总工具调用列表（save_message 需要，提前到这里） ──
     tools_used = []
     for r in accumulated.get("agent_results", []):
         for tc in r.get("result", {}).get("tool_calls", []):
@@ -304,6 +295,29 @@ async def handle_chat_streaming(
     for tr in accumulated.get("tool_results", []):
         if tr.get("tool"):
             tools_used.append(tr["tool"])
+
+    paper_id = accumulated.get("paper_id", "")
+    session_id = accumulated.get("session_id")
+    site_id = accumulated.get("site_id", "")
+    if paper_id and session_id:
+        try:
+            await save_message(session_id, paper_id, "human", query, intent=intent)
+            await save_message(session_id, paper_id, "ai", answer, intent=intent, tools_called=tools_used)
+        except Exception:
+            logger.debug("save_message failed", exc_info=True)
+
+        # 异步触发记忆提炼（不阻塞响应流）
+        import asyncio as _asyncio_mem
+        async def _flush_memory():
+            try:
+                from memory_writer import extract_and_save_facts
+                await extract_and_save_facts(
+                    conv_id, paper_id, trigger="auto",
+                    session_id=session_id, site_id=site_id,
+                )
+            except Exception:
+                logger.debug("auto extract_and_save_facts failed", exc_info=True)
+        _asyncio_mem.create_task(_flush_memory())
 
     # ── 给根 span 补 output（在关闭前） ──
     set_request_output(_req_span, {"answer": answer, "intent": intent, "tools_used": tools_used})
@@ -412,12 +426,23 @@ async def _persist_after_response(
 
     paper_id = result.get("paper_id") or inputs.get("paper_id", "")
     session_id = result.get("session_id")
+    site_id = result.get("site_id") or inputs.get("site_id", "")
     if paper_id and session_id:
         try:
             await save_message(session_id, paper_id, "human", query, intent=intent)
             await save_message(session_id, paper_id, "ai", answer, intent=intent, tools_called=tools_used)
         except Exception:
             logger.warning("消息持久化失败", exc_info=True)
+
+        # 自动触发记忆提炼
+        try:
+            from memory_writer import extract_and_save_facts
+            await extract_and_save_facts(
+                conv_id, paper_id, trigger="auto",
+                session_id=session_id, site_id=site_id,
+            )
+        except Exception:
+            logger.debug("auto extract_and_save_facts failed", exc_info=True)
 
 
 def _sse_event(event_type: str, data: dict) -> str:
