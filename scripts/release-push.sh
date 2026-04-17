@@ -58,27 +58,32 @@ IMAGES=(
     "langgraph-server:langgraph-server"
 )
 
-# ── 1. 构建 ──
-echo "[1/3] 构建镜像..."
-docker build -t "${ACR_REGISTRY}/api-server:${TAG}" \
-             -t "${ACR_REGISTRY}/api-server:latest" \
-             ./api-server
-docker build -t "${ACR_REGISTRY}/langgraph-server:${TAG}" \
-             -t "${ACR_REGISTRY}/langgraph-server:latest" \
-             ./langgraph-server
+# ── 多架构构建：店端 Windows/Linux x86 是 amd64，Mac M 系列是 arm64 ──
+PLATFORMS="linux/amd64,linux/arm64"
+REG_HOST="$(echo "$ACR_REGISTRY" | cut -d/ -f1)"
 
-# ── 2. 推送（假设已 docker login，否则 push 会报 401）──
 if [ "$PUSH" = "1" ]; then
-    REG_HOST="$(echo "$ACR_REGISTRY" | cut -d/ -f1)"
-    echo ""
-    echo "[2/2] 推送镜像（假设已 docker login $REG_HOST）..."
+    echo "[1/2] 多架构构建 + 推送 ($PLATFORMS)..."
+    echo "      假设已 docker login $REG_HOST"
     echo "      未登录请先执行: docker login --username=$ACR_USERNAME $REG_HOST"
     echo ""
-    docker push "${ACR_REGISTRY}/api-server:${TAG}"
-    docker push "${ACR_REGISTRY}/api-server:latest"
-    docker push "${ACR_REGISTRY}/langgraph-server:${TAG}"
-    docker push "${ACR_REGISTRY}/langgraph-server:latest"
+    # buildx 多架构必须 --push 直推（本地 docker 一次只能存一种架构）
+    docker buildx build --platform "$PLATFORMS" \
+        -t "${ACR_REGISTRY}/api-server:${TAG}" \
+        -t "${ACR_REGISTRY}/api-server:latest" \
+        --push ./api-server
+    docker buildx build --platform "$PLATFORMS" \
+        -t "${ACR_REGISTRY}/langgraph-server:${TAG}" \
+        -t "${ACR_REGISTRY}/langgraph-server:latest" \
+        --push ./langgraph-server
 else
+    echo "[1/2] 本地单架构构建（--no-push，仅当前机器架构）..."
+    docker build -t "${ACR_REGISTRY}/api-server:${TAG}" \
+                 -t "${ACR_REGISTRY}/api-server:latest" \
+                 ./api-server
+    docker build -t "${ACR_REGISTRY}/langgraph-server:${TAG}" \
+                 -t "${ACR_REGISTRY}/langgraph-server:latest" \
+                 ./langgraph-server
     echo ""
     echo "[2/2] 跳过推送（--no-push）"
 fi

@@ -2,6 +2,10 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
+# 国内构建：apt + pip 都换清华源（deb.debian.org / pypi.org 在国内不稳）
+# Debian 13 (trixie) 用 DEB822 格式 /etc/apt/sources.list.d/debian.sources，安全源也合并到 deb.debian.org/debian-security
+RUN sed -i 's|http://deb.debian.org|https://mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources
+
 # 系统依赖：libgomp1 for ctranslate2, ffmpeg for faster-whisper 音频解码
 # gosu: entrypoint 里降权到 appuser，同时保证能 chown 已挂载的 docker volume
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -10,7 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # 安装依赖
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir \
+      -i https://pypi.tuna.tsinghua.edu.cn/simple \
+      -r requirements.txt
 
 # 非特权用户运行
 RUN useradd -m -s /bin/bash appuser

@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from core.app_factory import create_app
-from core.db import ensure_database, create_pool
+from core.db import ensure_database, create_pool, ensure_moii_schema
 from core.health import add_health_endpoint
 
 logger = logging.getLogger("auto-learn")
@@ -36,8 +36,11 @@ async def lifespan(app: FastAPI):
     global pool
     await ensure_database(MEMORY_DB_NAME)
     pool = await create_pool(db_name=MEMORY_DB_NAME)
-    # 向 user_sessions 补 machine_id 列(幂等)
     async with pool.acquire() as conn:
+        # 旧站点 PGDATA 已存在 → 绕过 postgres-init/02-create-moii-tables.sql，
+        # 这里兜底建表（CREATE TABLE IF NOT EXISTS 幂等）
+        await ensure_moii_schema(conn)
+        # 向 user_sessions 补 machine_id 列(幂等)
         has_col = await conn.fetchval("""
             SELECT 1 FROM information_schema.columns
             WHERE table_name='user_sessions' AND column_name='machine_id'
