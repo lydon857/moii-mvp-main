@@ -44,7 +44,7 @@ PetWidget::PetWidget(QWidget *parent)
     // web: 240×480，右下角留 24px margin
     QRect sg = QApplication::primaryScreen()->availableGeometry();
     const int margin = 24;
-    const int webW = 240, webH = 360;
+    const int webW = 240, webH = 300;
     int webX = sg.right()  - webW - margin;
     int webY = sg.bottom() - webH - margin;
     move(webX, webY - height() - 20);

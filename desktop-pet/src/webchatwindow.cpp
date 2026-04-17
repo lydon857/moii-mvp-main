@@ -32,13 +32,13 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, QWi
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
-    setFixedSize(240, 360);
+    setFixedSize(240, 300);
     setWindowOpacity(0.0);
 
     // ---- WebEngineView ----
     m_view = new QWebEngineView(this);
     m_view->setPage(new ChatWebPage(m_view));
-    m_view->setGeometry(0, 0, 240, 360);
+    m_view->setGeometry(0, 0, 240, 300);
 
     // 允许页面访问远端接口
     m_view->settings()->setAttribute(
