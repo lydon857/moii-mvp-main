@@ -74,10 +74,10 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     }
     setMask(mask);
 
-    // ---- WebEngineView ----
+    // ---- WebEngineView ----（内缩 2px 让 Qt 边框可见）
     m_view = new QWebEngineView(this);
     m_view->setPage(new ChatWebPage(m_view));
-    m_view->setGeometry(0, 0, w, h);
+    m_view->setGeometry(2, 2, w - 4, h - 4);
 
     // 允许页面访问远端接口
     m_view->settings()->setAttribute(
@@ -162,7 +162,7 @@ void WebChatWindow::resizeHeight(int h)
 {
     int w = width();
     setFixedSize(w, h);
-    m_view->setGeometry(0, 0, w, h);
+    m_view->setGeometry(2, 2, w - 4, h - 4);
 
     QBitmap mask(w, h);
     mask.fill(Qt::color0);
@@ -204,9 +204,18 @@ void WebChatWindow::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing);
+
+    // 背景（WebEngineView 内缩 2px，这里填充边框区域背景）
     QPainterPath path;
     path.addRoundedRect(rect(), 15, 15);
-    painter.setPen(QPen(QColor(0, 0, 0, 30), 1));
-    painter.setBrush(QColor(245, 246, 250));
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(QColor(13, 11, 30, 245));
     painter.drawPath(path);
+
+    // 紫色边框 1.5px
+    QPainterPath borderPath;
+    borderPath.addRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), 15, 15);
+    painter.setPen(QPen(QColor(108, 99, 255, 140), 1.5));
+    painter.setBrush(Qt::NoBrush);
+    painter.drawPath(borderPath);
 }

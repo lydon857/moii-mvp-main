@@ -125,12 +125,7 @@ function close() {
 /* 主卡片 */
 .panel {
   background: rgba(13, 11, 30, 0.96);
-  border: 1.5px solid rgba(108, 99, 255, 0.55);
   border-radius: 16px;
-  box-shadow:
-    0 0 0 1px rgba(108, 99, 255, 0.1),
-    0 8px 40px rgba(0, 0, 0, 0.5),
-    0 0 60px rgba(108, 99, 255, 0.08);
   overflow: hidden;
 }
 
