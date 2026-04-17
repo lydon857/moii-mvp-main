@@ -70,9 +70,9 @@ PetWidget::PetWidget(QWidget *parent)
 
     // ── 文字输入窗口（键盘按钮弹出）──────────────────────────
 #ifdef TEXT_DIST_SOURCE_DIR
-    m_textChat = new WebChatWindow(this, QStringLiteral(TEXT_DIST_SOURCE_DIR));
+    m_textChat = new WebChatWindow(this, QStringLiteral(TEXT_DIST_SOURCE_DIR), QStringLiteral("#/chat"));
 #else
-    m_textChat = new WebChatWindow(this);
+    m_textChat = new WebChatWindow(this, QString(), QStringLiteral("#/chat"));
 #endif
     connect(m_textChat, &WebChatWindow::dialogClosed, this, [this]() {
         m_textChatVisible = false;

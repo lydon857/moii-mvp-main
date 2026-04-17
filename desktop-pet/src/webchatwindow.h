@@ -74,7 +74,8 @@ class WebChatWindow : public QWidget
 
 public:
     explicit WebChatWindow(QWidget *anchorWidget,
-                           const QString &distHint = QString(),
+                           const QString &distHint  = QString(),
+                           const QString &hashRoute = QString(),
                            QWidget *parent = nullptr);
 
     void showAt(const QPoint &anchorPos);
@@ -99,6 +100,7 @@ private:
     ChatBridge         *m_bridge     = nullptr;
     ChatHttpServer     *m_httpServer = nullptr;
     QWidget            *m_anchorWidget;
+    QString             m_hashRoute;
 
     QPropertyAnimation *m_popupAnim     = nullptr;
     qreal               m_popupProgress = 0.0;

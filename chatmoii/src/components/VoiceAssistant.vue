@@ -13,13 +13,18 @@
 -->
 <script setup>
 import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useRecorder } from '@/composables/useRecorder'
+import { useQtBridge } from '@/composables/useQtBridge'
 
 const props = defineProps({
   isThinking: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['voice-start', 'voice-end', 'switch-to-text'])
+const emit = defineEmits(['voice-start', 'voice-end'])
+
+const router = useRouter()
+const { sendDataToQt } = useQtBridge()
 
 const isRecording = ref(false)
 const recordError = ref('')
@@ -62,6 +67,11 @@ function toggleRecord() {
     recorder.start()
   }
 }
+
+function goToChat() {
+  sendDataToQt({ type: 2, data: { status: 'keyboard' } })
+  router.push('/chat')
+}
 </script>
 
 <template>
@@ -96,7 +106,7 @@ function toggleRecord() {
     <p class="status-text" :class="statusClass">{{ statusText }}</p>
 
     <!-- 键盘切换按钮 -->
-    <button class="keyboard-btn" @click="emit('switch-to-text')">
+    <button class="keyboard-btn" @click="goToChat()">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
         <path d="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 5H5v-2h2v2zm10 0H7v-2h10v2zm0-3h-2v-2h2v2zm0-3h-2V8h2v2zm-3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/>
       </svg>

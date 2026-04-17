@@ -53,8 +53,8 @@ void ChatBridge::sendData(const QString &jsonStr)
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
-WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, QWidget *parent)
-    : QWidget(parent), m_anchorWidget(anchorWidget)
+WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, const QString &hashRoute, QWidget *parent)
+    : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute)
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
@@ -130,8 +130,10 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, const QString &distHint, QWi
 
     m_httpServer = new ChatHttpServer(this);
     if (!distDir.isEmpty() && m_httpServer->start(distDir)) {
-        qDebug() << "[WebChatWindow] serving at" << m_httpServer->url();
-        m_view->load(QUrl(m_httpServer->url()));
+        QString loadUrl = m_httpServer->url();
+        if (!m_hashRoute.isEmpty()) loadUrl += m_hashRoute;
+        qDebug() << "[WebChatWindow] serving at" << loadUrl;
+        m_view->load(QUrl(loadUrl));
     } else {
         qWarning() << "[WebChatWindow] HTTP server failed, distDir:" << distDir;
     }
