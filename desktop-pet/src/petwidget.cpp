@@ -93,14 +93,20 @@ void PetWidget::paintEvent(QPaintEvent *)
     p.setBrush(Qt::white);
     p.drawEllipse(QPointF(cx, cy), circleR, circleR);
 
-    // ── Logo 眨眼帧（透明背景，白圆透过 OO 洞显示）────────
-    // logo 占白圆直径的 70%，四周有明显留白
+    // ── Logo 眨眼帧（裁切到白圆内，四角不溢出）────────────
     const QPixmap &frame = m_frames[m_frameIdx];
     if (!frame.isNull()) {
+        // 将后续绘制裁切到白圆区域
+        QPainterPath clipPath;
+        clipPath.addEllipse(QPointF(cx, cy), circleR, circleR);
+        p.setClipPath(clipPath);
+
         const int logoSize = circleR * 2 * 70 / 100;
         QPixmap scaled = frame.scaled(logoSize, logoSize,
                                       Qt::KeepAspectRatio, Qt::SmoothTransformation);
         p.drawPixmap(cx - scaled.width() / 2, cy - scaled.height() / 2, scaled);
+
+        p.setClipping(false);   // 恢复，不影响后续绘制
     }
 }
 
