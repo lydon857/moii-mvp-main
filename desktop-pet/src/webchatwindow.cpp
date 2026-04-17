@@ -77,6 +77,7 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     // ---- WebEngineView ----（内缩 2px 让 Qt 边框可见）
     m_view = new QWebEngineView(this);
     m_view->setPage(new ChatWebPage(m_view));
+    m_view->page()->setBackgroundColor(QColor(0x0F, 0x0E, 0x14));
     m_view->setGeometry(2, 2, w - 4, h - 4);
 
     // 允许页面访问远端接口
