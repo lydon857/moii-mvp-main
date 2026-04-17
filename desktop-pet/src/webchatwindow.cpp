@@ -37,6 +37,7 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
 
     // ---- WebEngineView ----
     m_view = new QWebEngineView(this);
+    m_view->setPage(new ChatWebPage(m_view));
     m_view->setGeometry(0, 0, 480, 720);
 
     // 允许页面访问远端接口
@@ -63,18 +64,11 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, QWidget *parent)
     m_channel->registerObject(QStringLiteral("bridge"), m_bridge);
     m_view->page()->setWebChannel(m_channel);
 
-    // 捕获 JS console 输出
+    // 捕获 page 加载结果
     connect(m_view->page(), &QWebEnginePage::loadFinished, this, [](bool ok) {
         qDebug() << "[WebChatWindow] page loadFinished, ok=" << ok;
     });
-    connect(m_view->page(), &QWebEnginePage::javaScriptConsoleMessage,
-            this, [](QWebEnginePage::JavaScriptConsoleMessageLevel level,
-                     const QString &message, int lineNumber, const QString &sourceID) {
-        Q_UNUSED(lineNumber); Q_UNUSED(sourceID);
-        const char *tag = (level == QWebEnginePage::ErrorMessageLevel)   ? "[JS][E]" :
-                          (level == QWebEnginePage::WarningMessageLevel) ? "[JS][W]" : "[JS][I]";
-        qDebug() << tag << message;
-    });
+    // JS console 输出由 ChatWebPage::javaScriptConsoleMessage 处理
 
     // 关闭 / 自定义操作
     connect(m_bridge, &ChatBridge::actionFromJS, this, [this](const QString &action) {

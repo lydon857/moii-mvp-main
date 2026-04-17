@@ -3,9 +3,29 @@
 
 #include <QWidget>
 #include <QWebEngineView>
+#include <QWebEnginePage>
 #include <QWebChannel>
 #include <QPropertyAnimation>
+#include <QDebug>
 #include "chathttpserver.h"
+
+// Qt 6.8+ javaScriptConsoleMessage 是 protected 虚函数，需子类化重写
+class ChatWebPage : public QWebEnginePage
+{
+    Q_OBJECT
+public:
+    explicit ChatWebPage(QObject *parent = nullptr) : QWebEnginePage(parent) {}
+protected:
+    void javaScriptConsoleMessage(JavaScriptConsoleMessageLevel level,
+                                  const QString &message, int lineNumber,
+                                  const QString &sourceID) override
+    {
+        Q_UNUSED(lineNumber); Q_UNUSED(sourceID);
+        const char *tag = (level == ErrorMessageLevel)   ? "[JS][E]" :
+                          (level == WarningMessageLevel) ? "[JS][W]" : "[JS][I]";
+        qDebug() << tag << message;
+    }
+};
 
 // ============================================================
 //  ChatBridge — Qt ↔ JavaScript 双向通信桥
