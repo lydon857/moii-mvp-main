@@ -347,6 +347,7 @@ async def _single_shot(
     context: dict | None,
     prefetch_data: dict,
     intent: str = "",
+    history: list[tuple[str, str]] | None = None,
 ) -> dict | None:
     """
     RAG 预取有数据时，1 次 LLM 调用直接生成回复（跳过 ReAct）。
@@ -372,6 +373,9 @@ async def _single_shot(
     messages = [{"role": "system", "content": compact_prompt}]
     if ctx_str:
         messages.append({"role": "user", "content": f"[上下文]\n{ctx_str}"})
+    if history:
+        for role, content in history[-6:]:
+            messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": user_message})
 
     try:
@@ -502,7 +506,7 @@ async def run_react_agent(
 
     # ── 单次推理模式（RAG 内容需 LLM 生成回复）──
     if prefetch_data:
-        single_result = await _single_shot(system_prompt, user_message, context, prefetch_data, intent)
+        single_result = await _single_shot(system_prompt, user_message, context, prefetch_data, intent, history)
         if single_result:
             return _cache_and_return(single_result)
 
