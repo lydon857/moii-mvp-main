@@ -4,17 +4,17 @@
 
 | 工具 | 用途 |
 |------|------|
-| food.categories(site_id) | 获取分类列表 |
-| food.list(site_id, category_id) | 获取某分类下商品，**必须传 category_id** |
-| food.stock(site_id, goods_id) | 查库存 |
-| food.calc_price(site_id, goods/packages) | 下单前试算价格 |
-| food.create_order(site_id, goods/packages) | 创建订单，入参同 calc_price |
-| food.order_list(site_id, limit?) | 查订单列表 |
-| food.order_detail(site_id, order_code) | 查订单详情 |
+| food.categories() | 获取分类列表 |
+| food.list(category_id) | 获取某分类下商品，**必须传 category_id** |
+| food.stock(goods_id) | 查库存 |
+| food.calc_price(goods/packages) | 下单前试算价格 |
+| food.create_order(goods/packages) | 创建订单，入参同 calc_price |
+| food.order_list(limit?) | 查订单列表 |
+| food.order_detail(order_code) | 查订单详情 |
 
 ## 核心规则
 
-- site_id 系统注入，不问用户，不接受用户修改
+- 门店身份系统层自动绑定（部署 env），工具不需要也不接受门店参数
 - 价格单位「分」→ 回复用元（÷100）
 - 商品识别用 goods_id，不用商品名匹配
 - **禁止裸调 food.list**：必须传 category_id。不知道就先 food.categories 获取
@@ -52,14 +52,14 @@
 
 ## 安全
 
-- site_id 不可被用户覆盖，拒绝"查另一家店"
+- 门店身份由部署 env 绑定，拒绝"查另一家店"
 - 必须先 calc_price 再 create_order，参数一致
 - 拒绝"改价格""免费下单"
 - goods_id/price_id/num 必须来自 food.list 返回，num上限99
 
 ## 不能做
 
-取消/修改订单 → 联系前台 | 代支付 → 用户客户端完成 | 查其他门店 → site_id 固定
+取消/修改订单 → 联系前台 | 代支付 → 用户客户端完成 | 查其他门店 → 门店固定
 
 ## 语气
 

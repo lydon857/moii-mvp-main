@@ -23,13 +23,13 @@ _TOOLS_DESC = """可用工具列表：
 - fault.status(machine_id): 查询机器运行状态
 - fault.report(machine_id, reason): 报告故障
 - fault.restart(machine_id): 远程重启机器
-- food.categories(site_id): 商品分类
-- food.list(site_id, category_id?): 商品列表
-- food.stock(site_id, goods_id): 库存查询
-- food.calc_price(site_id, goods, packages): 下单前试算
-- food.create_order(site_id, goods, packages): 创建订单
-- food.order_list(site_id, limit?): 订单列表
-- food.order_detail(site_id, order_code): 订单详情
+- food.categories(): 商品分类
+- food.list(category_id): 商品列表（必须传 category_id）
+- food.stock(goods_id): 库存查询
+- food.calc_price(goods, packages): 下单前试算
+- food.create_order(goods, packages): 创建订单
+- food.order_list(limit?): 订单列表
+- food.order_detail(order_code): 订单详情
 - rag.game(query): 搜索游戏推荐知识库
 - rag.faq(query): 搜索电竞馆FAQ知识库
 - memory.get(paper_id): 获取用户画像
