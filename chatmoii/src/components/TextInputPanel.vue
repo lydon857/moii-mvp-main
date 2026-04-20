@@ -2,15 +2,65 @@
   TextInputPanel.vue — 指令输入面板 (/chat)
 -->
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, onUnmounted } from 'vue'
 import { useQtBridge } from '@/composables/useQtBridge'
-import { streamChat } from '@/api/langgraph'
+import { streamChat, transcribeAudio } from '@/api/langgraph'
+import { useRecorder } from '@/composables/useRecorder'
 
 const { sendDataToQt } = useQtBridge()
 
 // ── 输入 ───────────────────────────────────────────────
 const inputText = ref('')
 const inputRef  = ref(null)
+
+// ── 录音状态 ───────────────────────────────────────────
+const isRecording     = ref(false)
+const isTranscribing  = ref(false)
+const recordError     = ref('')
+
+const recorder = useRecorder({
+  onStart() {
+    isRecording.value = true
+    recordError.value = ''
+  },
+  async onStop(duration, blob) {
+    isRecording.value    = false
+    isTranscribing.value = true
+    try {
+      const result = await transcribeAudio(blob)
+      const text   = result?.text?.trim() || result?.transcript?.trim() || ''
+      if (text) {
+        inputText.value = text
+        await nextTick()
+        send()
+      } else {
+        recordError.value = '未识别到语音，请重试'
+      }
+    } catch (err) {
+      console.error('[transcribeAudio]', err)
+      recordError.value = '语音识别失败，请重试'
+    } finally {
+      isTranscribing.value = false
+    }
+  },
+  onError(msg) {
+    isRecording.value = false
+    recordError.value = msg
+  },
+})
+
+function toggleRecord() {
+  if (isRecording.value) {
+    recorder.stop()
+  } else {
+    recordError.value = ''
+    recorder.start()
+  }
+}
+
+onUnmounted(() => {
+  if (isRecording.value) recorder.stop()
+})
 
 // ── 消息列表 ──────────────────────────────────────────
 const messages = ref([])          // { role: 'user'|'assistant', content: string, loading?: bool }
@@ -138,11 +188,30 @@ function close() {
         />
 
         <!-- 麦克风按钮 -->
-        <button class="mic-btn" :disabled="isStreaming" @click="close">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <button
+          class="mic-btn"
+          :class="{ recording: isRecording, transcribing: isTranscribing }"
+          :disabled="isStreaming || isTranscribing"
+          :title="isRecording ? '点击停止录音' : '点击开始录音'"
+          @click="toggleRecord"
+        >
+          <!-- 转写中：旋转加载圈 -->
+          <svg v-if="isTranscribing" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin">
+            <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
+            <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/>
+          </svg>
+          <!-- 录音中：停止方块 -->
+          <svg v-else-if="isRecording" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+          <!-- 默认：麦克风图标 -->
+          <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
           </svg>
         </button>
+
+        <!-- 录音错误提示 -->
+        <span v-if="recordError" class="record-error">{{ recordError }}</span>
 
         <!-- 关闭按钮 -->
         <button class="esc-btn" :disabled="isStreaming" @click="close">Esc 关闭</button>
@@ -334,6 +403,41 @@ function close() {
 .mic-btn:hover {
   background: rgba(108, 99, 255, 0.25);
   border-color: #7c6dff;
+}
+
+/* 麦克风录音状态 */
+.mic-btn.recording {
+  background: rgba(255, 70, 70, 0.18);
+  border-color: rgba(255, 70, 70, 0.7);
+  color: #ff4646;
+  animation: pulse-ring 1.2s ease-out infinite;
+}
+
+.mic-btn.transcribing {
+  background: rgba(108, 99, 255, 0.2);
+  border-color: rgba(108, 99, 255, 0.6);
+  color: #7c6dff;
+}
+
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0   rgba(255, 70, 70, 0.35); }
+  70%  { box-shadow: 0 0 0 8px rgba(255, 70, 70, 0);    }
+  100% { box-shadow: 0 0 0 0   rgba(255, 70, 70, 0);    }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+.record-error {
+  font-size: 12px;
+  color: rgba(255, 100, 100, 0.85);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Esc 关闭胶囊 */
