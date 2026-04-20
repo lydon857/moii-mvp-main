@@ -7,6 +7,10 @@
  *   Android       → 调用注入的 window.Android Java 桥，原生录音后回传文件
  */
 
+// ── 全局配置 ──────────────────────────────────────────────
+/** 最长录音秒数，修改此处即可全局生效 */
+export const MAX_RECORD_SECONDS = 30
+
 // ── 平台检测 ──────────────────────────────────────────────
 const ua = navigator.userAgent
 
@@ -18,7 +22,7 @@ export const platform = (() => {
 })()
 
 // ── Qt / Web：MediaRecorder 录音 ─────────────────────────
-function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
+function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECORD_SECONDS }) {
   let mediaRecorder = null
   let audioChunks = []
   let timer = null
