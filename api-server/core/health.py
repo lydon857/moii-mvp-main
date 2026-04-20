@@ -30,7 +30,8 @@ def add_health_endpoint(
 
     @app.get("/health", operation_id="health")
     async def health():
-        result = {"status": "ok", "service": service}
+        from core.version import get_version
+        result = {"status": "ok", "service": service, "version": get_version()}
 
         if get_pool is not None:
             pool = get_pool()

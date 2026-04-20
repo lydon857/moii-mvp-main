@@ -262,6 +262,14 @@ async def _router_impl(state: AgentState) -> dict:
         if any(kw in q for kw in kws_a) and any(kw in q for kw in kws_b):
             return {"intent": target, "confidence": 0.95}
 
+    # ── 阶段0e: 显式追问关键词 + last_intent（优先于 cache lookup）──
+    # cache lookup 是子串匹配，老 LLM learnings 会让 "还有吗" 命中错误意图。
+    # 显式 followup 词必须先判定，沿用上轮意图。
+    if last_intent:
+        for kw in _FOLLOWUP_KW:
+            if kw in q:
+                return {"intent": last_intent, "confidence": 0.85}
+
     # ── 阶段1: 动态关键词缓存查找（纠正语气时跳过）──
     await _ensure_seed_loaded()
 
@@ -296,14 +304,9 @@ async def _router_impl(state: AgentState) -> dict:
                 "confidence": 0.95,
             }
 
-    # ── 追问检测 ──
+    # ── 追问 fallback ──
+    # 显式 followup 词已在 0e 阶段命中；这里只处理「短消息但没命中显式词」的情况
     if last_intent:
-        for kw in _FOLLOWUP_KW:
-            if kw in q:
-                return {
-                    "intent": last_intent,
-                    "confidence": 0.8,
-                }
         # 短消息：如果关键词缓存命中了不同意图，优先用缓存（用户换话题了）
         if len(q) <= 15:
             if cached_intent and cached_intent != last_intent:

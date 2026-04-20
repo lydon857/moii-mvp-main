@@ -134,6 +134,11 @@ cp "$PROJECT_ROOT/.env.production" "$STAGING/.env.production"
 # ── 写入版本信息 ──
 echo "[3/4] 写入版本信息..."
 echo "$VERSION" > "$STAGING/VERSION"
+# 复制到各 build context（Dockerfile COPY . . 后位于 /app/VERSION，供 /health 读取）
+[ -d "$STAGING/langgraph-server" ] && echo "$VERSION" > "$STAGING/langgraph-server/VERSION"
+[ -d "$STAGING/api-server" ] && echo "$VERSION" > "$STAGING/api-server/VERSION"
+# 一键更新脚本放到 zip 根
+[ -f "$STAGING/scripts/update.bat" ] && cp "$STAGING/scripts/update.bat" "$STAGING/update.bat"
 cat > "$STAGING/RELEASE_INFO" <<RELEASE
 版本: $VERSION
 分支: $(git branch --show-current)

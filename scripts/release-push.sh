@@ -58,6 +58,13 @@ IMAGES=(
     "langgraph-server:langgraph-server"
 )
 
+# ── 复制 VERSION 到各 build context（容器内 /app/VERSION 供 /health 读取）──
+for ctx in api-server langgraph-server; do
+    if [ -d "$PROJECT_ROOT/$ctx" ]; then
+        echo "$TAG" > "$PROJECT_ROOT/$ctx/VERSION"
+    fi
+done
+
 # ── 多架构构建：店端 Windows/Linux x86 是 amd64，Mac M 系列是 arm64 ──
 PLATFORMS="linux/amd64,linux/arm64"
 REG_HOST="$(echo "$ACR_REGISTRY" | cut -d/ -f1)"

@@ -5,6 +5,10 @@ __pycache__/
 .venv/
 venv/
 
+# 各 build context 自动生成的 VERSION（release.sh / release-push.sh 写入）
+api-server/VERSION
+langgraph-server/VERSION
+
 # Docker
 docker-compose.override.yml
 

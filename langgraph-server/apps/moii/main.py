@@ -760,7 +760,8 @@ async def audio_transcribe(request: Request):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "version": "v8-langgraph"}
+    from core.version import get_version
+    return {"status": "ok", "app": "langgraph-moii", "version": get_version()}
 
 
 @app.get("/admin/metrics")

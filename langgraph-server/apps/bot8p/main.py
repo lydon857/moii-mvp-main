@@ -24,7 +24,8 @@ app.add_middleware(
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "app": "8plusbot", "persona": PERSONA_NAME}
+    from core.version import get_version
+    return {"status": "ok", "app": "bot8p", "persona": PERSONA_NAME, "version": get_version()}
 
 
 @app.on_event("startup")
