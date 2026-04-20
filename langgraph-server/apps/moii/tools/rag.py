@@ -3,7 +3,7 @@
 from core.config import (
     DIFY_API_BASE, DIFY_DATASET_API_KEY,
     DIFY_GAME_KB_ID, DIFY_FAQ_KB_ID,
-    DIFY_RAG_TOP_K, DIFY_RAG_SCORE_THRESHOLD,
+    DIFY_RAG_TOP_K, DIFY_RAG_SCORE_THRESHOLD, DIFY_RAG_SEARCH_METHOD,
 )
 from apps.moii.tools.http_helper import request_upstream
 from engine.tool_registry import register_tool, UpstreamError
@@ -14,20 +14,22 @@ async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
     if not dataset_id or not DIFY_DATASET_API_KEY:
         raise UpstreamError("Dify KB 未配置 (dataset_id 或 api_key 为空)", tool_name="rag")
 
+    # 经济索引(keyword)不需要 embedding,score_threshold 也无意义
+    is_keyword = DIFY_RAG_SEARCH_METHOD == "keyword_search"
+    retrieval_model = {
+        "search_method": DIFY_RAG_SEARCH_METHOD,
+        "reranking_enable": False,
+        "top_k": DIFY_RAG_TOP_K,
+    }
+    if not is_keyword:
+        retrieval_model["score_threshold_enabled"] = True
+        retrieval_model["score_threshold"] = DIFY_RAG_SCORE_THRESHOLD
+
     data = await request_upstream(
         client, "POST", DIFY_API_BASE,
         f"/datasets/{dataset_id}/retrieve",
         headers={"Authorization": f"Bearer {DIFY_DATASET_API_KEY}"},
-        json={
-            "query": query[:250],
-            "retrieval_model": {
-                "search_method": "hybrid_search",
-                "reranking_enable": False,
-                "top_k": DIFY_RAG_TOP_K,
-                "score_threshold_enabled": True,
-                "score_threshold": DIFY_RAG_SCORE_THRESHOLD,
-            },
-        },
+        json={"query": query[:250], "retrieval_model": retrieval_model},
     )
     records = data.get("records", [])
 

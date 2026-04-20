@@ -36,6 +36,9 @@ if not DIFY_FAQ_KB_ID:
     _logger.warning("DIFY_FAQ_KB_ID 未设置，FAQ-RAG 知识库查询将不可用")
 DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
 DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
+# Dify 检索方式: keyword_search(经济索引,默认) / semantic_search / hybrid_search / full_text_search
+# 经济模式知识库只能用 keyword_search,否则上游 400 "Default model not found for text-embedding"
+DIFY_RAG_SEARCH_METHOD = os.getenv("DIFY_RAG_SEARCH_METHOD", "keyword_search")
 
 # ── Redis（意图关键词缓存） ─────────────────────────────
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
