@@ -26,8 +26,13 @@ from core.db_pool import close_pool as close_db_pool
 from apps.moii.mcp_server import router as mcp_router
 from apps.moii.mcp_sse import router as mcp_sse_router
 from engine.tool_registry import close_client
-from engine.skill_loader import preload_all as preload_skills
+from engine.skill_loader import preload_all as preload_skills, set_skills_dir
+import apps.moii.tools  # noqa: F401  触发所有 @register_tool 装饰器（billing/user/fault/food/rag/memory_tool）
 from core.request_id import install_tracing  # noqa: F811
+
+# engine 是 app-agnostic，运行时由 app 指定 skills 目录
+from pathlib import Path as _Path
+set_skills_dir(_Path(__file__).resolve().parent / "skills")
 
 
 @asynccontextmanager

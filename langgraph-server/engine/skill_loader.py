@@ -30,8 +30,21 @@ from pathlib import Path
 
 logger = logging.getLogger("skill_loader")
 
-_SKILLS_DIR = Path(__file__).parent / "skills"
+# engine 不应硬编码 app skills 路径。优先 SKILLS_DIR 环境变量；
+# 否则等 app 在启动时调 set_skills_dir() 注入。
+_SKILLS_DIR = Path(os.getenv("SKILLS_DIR", "")) if os.getenv("SKILLS_DIR") else None
 _RELOAD_INTERVAL = float(os.getenv("SKILL_RELOAD_INTERVAL", "30"))
+
+
+def set_skills_dir(path: Path) -> None:
+    global _SKILLS_DIR
+    _SKILLS_DIR = Path(path)
+
+
+def _skills_dir() -> Path:
+    if _SKILLS_DIR is None:
+        raise RuntimeError("skill_loader: SKILLS_DIR not set; call set_skills_dir() at app startup or set SKILLS_DIR env")
+    return _SKILLS_DIR
 
 # 缓存：intent → (content, mtime, loaded_at)
 _prompt_cache:   dict[str, tuple[str, float, float]] = {}
@@ -53,7 +66,7 @@ def _load_with_cache(
     parse,
     fallback,
 ):
-    path = _SKILLS_DIR / intent / filename
+    path = _skills_dir() / intent / filename
     now = time.monotonic()
 
     if intent in cache:
@@ -145,16 +158,17 @@ def load_system_responses() -> dict:
 
 def get_skill_description(intent: str) -> str:
     """读取触发条件描述（description.txt），不缓存（仅 router 启动时读一次）"""
-    path = _SKILLS_DIR / intent / "description.txt"
+    path = _skills_dir() / intent / "description.txt"
     return path.read_text(encoding="utf-8").strip() if path.exists() else ""
 
 
 def list_skills() -> list[str]:
     """列出 skills/ 下所有已定义的技能名称"""
-    if not _SKILLS_DIR.exists():
+    base = _skills_dir()
+    if not base.exists():
         return []
     return [
-        d.name for d in sorted(_SKILLS_DIR.iterdir())
+        d.name for d in sorted(base.iterdir())
         if d.is_dir() and (d / "skill.md").exists()
     ]
 
@@ -170,7 +184,7 @@ def validate_skill(intent: str) -> list[str]:
     每个 tool name 在 registry 中已注册。
     """
     errors: list[str] = []
-    base = _SKILLS_DIR / intent
+    base = _skills_dir() / intent
 
     # skill.md
     skill_file = base / "skill.md"
