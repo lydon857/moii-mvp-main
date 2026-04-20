@@ -54,16 +54,15 @@ def _pick_answer(ans: Any) -> str:
 # ─────────────────────────────────────────────
 
 def _compact_goods_item(item: dict) -> dict:
-    """food.list 单品裁剪：只保留名称、sale_price（已元化）、price_info 规格价、活动文案。
+    """food.list 单品裁剪：只保留名称 + 价格相关字段。
 
-    去掉 goods_images/feature_info/material_infos/goods_infos 等对 LLM 无用的长字段，
-    以及 activity_info.activity_detail 的结构化数组（保 activity_text 足以让 LLM 说清楚）。
+    去掉 goods_images/feature_info/material_infos/goods_infos 等对 LLM 无用的长字段。
+    关键：有 price_info 规格价时**不**返回 item 级 sale_price（LLM 容易把它当成某个规格价）。
     """
     compact: dict = {"goods_name": item.get("goods_name"), "id": item.get("id")}
-    if item.get("sale_price") not in (None, ""):
-        compact["sale_price"] = item.get("sale_price")
     pi = item.get("price_info")
-    if isinstance(pi, list) and pi:
+    has_specs = isinstance(pi, list) and len(pi) > 0
+    if has_specs:
         compact["price_info"] = [
             {
                 "specification": p.get("specification"),
@@ -76,6 +75,10 @@ def _compact_goods_item(item: dict) -> dict:
             }
             for p in pi
         ]
+    else:
+        # 无规格时才透出 item 级 sale_price
+        if item.get("sale_price") not in (None, ""):
+            compact["sale_price"] = item.get("sale_price")
     ai = item.get("activity_info")
     if isinstance(ai, dict) and ai.get("activity_text"):
         compact["activity_text"] = ai["activity_text"]
@@ -83,13 +86,27 @@ def _compact_goods_item(item: dict) -> dict:
 
 
 def _compact_tool_result(tool_name: str, result: Any) -> Any:
-    """按工具名裁剪注入给 LLM 的结果，保留语义关键字段。"""
+    """按工具名裁剪注入给 LLM 的结果，保留语义关键字段。
+
+    注意 tool_registry 会把 tool 返回包成 {success: true, data: <raw>}，
+    而 raw 自己又是 {code, msg, data: [...]} 的上游包装，所以需要递归到真正的 goods 列表。
+    """
     if tool_name != "food.list" or not isinstance(result, dict):
         return result
-    data = result.get("data")
-    if not isinstance(data, list):
-        return result
-    return {**result, "data": [_compact_goods_item(x) if isinstance(x, dict) else x for x in data]}
+
+    def _walk(node):
+        if isinstance(node, list):
+            return [
+                _compact_goods_item(x) if isinstance(x, dict) and "goods_name" in x else _walk(x)
+                for x in node
+            ]
+        if isinstance(node, dict):
+            if "goods_name" in node:
+                return _compact_goods_item(node)
+            return {k: _walk(v) for k, v in node.items()}
+        return node
+
+    return _walk(result)
 
 
 _response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
@@ -662,18 +679,28 @@ JSON格式三选一:
     else:
         set_path_type("react")
 
-    # single_turn 模式：强制单轮，禁止再调工具
-    if single_turn_inject:
-        messages.append({
-            "role": "user",
-            "content": (
-                "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。"
-                "严禁编造工具结果里没有的商品名、价格、规格；"
-                "如果用户画像提到某个具体商品而工具结果里没有该单品详情，"
-                "只能按分类名回复让用户自己选，不要给出具体价格。"
-            ),
-        })
-        effective_max_iter = 1
+    # 所有 inject 路径都加反幻觉锚点：LLM 只能用工具返回里真实存在的商品
+    if inject_list:
+        anti_halluc = (
+            "严禁编造工具结果里没有的商品名、价格、规格。"
+            "只能列出上面工具返回 data 里**实际存在**的商品，"
+            "不要凭记忆补充其他品牌/口味/规格。"
+            "价格必须照抄工具返回的字符串（如 '10.00元'），禁止自己换算、四舍五入或发明。"
+        )
+        if single_turn_inject:
+            messages.append({
+                "role": "user",
+                "content": (
+                    "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。"
+                    + anti_halluc
+                    + "如果用户画像提到某个具体商品而工具结果里没有该单品详情，"
+                    "只能按分类名回复让用户自己选，不要给出具体价格。"
+                ),
+            })
+            effective_max_iter = 1
+        else:
+            messages.append({"role": "user", "content": anti_halluc})
+            effective_max_iter = max_iter
     else:
         effective_max_iter = max_iter
 
