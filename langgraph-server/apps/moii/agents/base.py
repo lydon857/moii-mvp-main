@@ -314,7 +314,12 @@ async def _prefetch_context(
             ref = _pick_answer(exact[msg])
         else:
             for entry in ia.get("fuzzy", []):
-                if any(kw in msg for kw in entry.get("keywords", [])):
+                if "keywords_all" in entry:
+                    slots = entry["keywords_all"]
+                    if slots and all(any(kw in msg for kw in slot) for slot in slots):
+                        ref = _pick_answer(entry.get("answer"))
+                        break
+                elif any(kw in msg for kw in entry.get("keywords", [])):
                     ref = _pick_answer(entry.get("answer"))
                     break
 
