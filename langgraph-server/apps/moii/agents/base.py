@@ -49,6 +49,49 @@ def _pick_answer(ans: Any) -> str:
         return random.choice(ans) if ans else ""
     return ans or ""
 
+# ─────────────────────────────────────────────
+# 工具结果压缩（注入 LLM 前裁剪噪声字段，保真价格/规格）
+# ─────────────────────────────────────────────
+
+def _compact_goods_item(item: dict) -> dict:
+    """food.list 单品裁剪：只保留名称、sale_price（已元化）、price_info 规格价、活动文案。
+
+    去掉 goods_images/feature_info/material_infos/goods_infos 等对 LLM 无用的长字段，
+    以及 activity_info.activity_detail 的结构化数组（保 activity_text 足以让 LLM 说清楚）。
+    """
+    compact: dict = {"goods_name": item.get("goods_name"), "id": item.get("id")}
+    if item.get("sale_price") not in (None, ""):
+        compact["sale_price"] = item.get("sale_price")
+    pi = item.get("price_info")
+    if isinstance(pi, list) and pi:
+        compact["price_info"] = [
+            {
+                "specification": p.get("specification"),
+                "sale_price": p.get("sale_price"),
+                **(
+                    {"activity_text": p["activity_info"]["activity_text"]}
+                    if isinstance(p.get("activity_info"), dict) and p["activity_info"].get("activity_text")
+                    else {}
+                ),
+            }
+            for p in pi
+        ]
+    ai = item.get("activity_info")
+    if isinstance(ai, dict) and ai.get("activity_text"):
+        compact["activity_text"] = ai["activity_text"]
+    return compact
+
+
+def _compact_tool_result(tool_name: str, result: Any) -> Any:
+    """按工具名裁剪注入给 LLM 的结果，保留语义关键字段。"""
+    if tool_name != "food.list" or not isinstance(result, dict):
+        return result
+    data = result.get("data")
+    if not isinstance(data, list):
+        return result
+    return {**result, "data": [_compact_goods_item(x) if isinstance(x, dict) else x for x in data]}
+
+
 _response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
 _inflight_locks: dict[str, asyncio.Event] = {}  # key → event (并发去重)
 RESPONSE_CACHE_TTL = 300  # 5 分钟
@@ -247,32 +290,44 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
 
                     elif result_type == "inject":
                         # 注入型：预取 categories 后自动匹配分类并预取 food.list
-                        # single_turn=true 时跳过分类预取，由主流程强制单轮 final_answer
                         single_turn = bool(rule.get("single_turn", False))
+                        inject_items = [{"tool": tool_name, "args": args, "result": result}]
+                        upgraded_by_profile = False
+                        categories = data.get("data", []) if tool_name == "food.categories" else []
+                        if categories:
+                            # 1) 从用户消息匹配分类（原逻辑，non-single_turn）
+                            match_src = clean_msg
+                            matched_cats = _match_categories(match_src, categories) if not single_turn else []
+                            # 2) single_turn 场景：如果画像里有具体商品词，按画像匹配分类，追加 list
+                            #    避免画像提 "可乐/薯片" 却只 inject categories 让 LLM 编价格
+                            if single_turn and not matched_cats:
+                                user_memory = (ctx.get("user_memory") or "").strip()
+                                if user_memory and any(
+                                    kw in user_memory
+                                    for kws in _CATEGORY_KEYWORDS.values() for kw in kws
+                                ):
+                                    matched_cats = _match_categories(user_memory, categories)
+                                    if matched_cats:
+                                        upgraded_by_profile = True
+                                        single_turn = False
+                            if matched_cats:
+                                list_tasks = [
+                                    execute_tool("food.list", {"category_id": cid})
+                                    for cid in matched_cats
+                                ]
+                                list_results = await asyncio.gather(*list_tasks)
+                                for cid, lr in zip(matched_cats, list_results):
+                                    inject_items.append({
+                                        "tool": "food.list",
+                                        "args": {"category_id": cid},
+                                        "result": lr,
+                                    })
+                                logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
                         logger.info(
                             f"快速路径预注入: {tool_name}"
                             + (" [single_turn]" if single_turn else "")
+                            + (" [profile_upgraded]" if upgraded_by_profile else "")
                         )
-                        inject_items = [{"tool": tool_name, "args": args, "result": result}]
-                        if not single_turn:
-                            # 尝试追加预取：根据用户消息匹配分类，预取 food.list
-                            categories = data.get("data", [])
-                            if categories and tool_name == "food.categories":
-                                matched_cats = _match_categories(clean_msg, categories)
-                                if matched_cats:
-                                    # site_id 由 food 工具层从 env 自注入，这里不再传
-                                    list_tasks = [
-                                        execute_tool("food.list", {"category_id": cid})
-                                        for cid in matched_cats
-                                    ]
-                                    list_results = await asyncio.gather(*list_tasks)
-                                    for cid, lr in zip(matched_cats, list_results):
-                                        inject_items.append({
-                                            "tool": "food.list",
-                                            "args": {"category_id": cid},
-                                            "result": lr,
-                                        })
-                                    logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
                         return {"_inject_list": inject_items, "_single_turn": single_turn}
 
                     else:
@@ -576,9 +631,11 @@ JSON格式三选一:
                 ensure_ascii=False,
             )
             messages.append({"role": "assistant", "content": fake_call})
-            result_str = json.dumps(inj_result, ensure_ascii=False, default=str)
-            if len(result_str) > 1500:
-                result_str = result_str[:1500] + "..."
+            # 先按工具名裁剪噪声字段，再按上限截断；避免截断切掉价格 JSON 导致幻觉
+            compact_result = _compact_tool_result(inj_tool, inj_result)
+            result_str = json.dumps(compact_result, ensure_ascii=False, default=str)
+            if len(result_str) > 6000:
+                result_str = result_str[:6000] + "..."
             messages.append({"role": "user", "content": f"[工具 {inj_tool} 返回]\n{result_str}"})
             tool_calls_log.append({"tool": inj_tool, "args": inj_args, "result": inj_result})
 
@@ -609,7 +666,12 @@ JSON格式三选一:
     if single_turn_inject:
         messages.append({
             "role": "user",
-            "content": "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。",
+            "content": (
+                "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。"
+                "严禁编造工具结果里没有的商品名、价格、规格；"
+                "如果用户画像提到某个具体商品而工具结果里没有该单品详情，"
+                "只能按分类名回复让用户自己选，不要给出具体价格。"
+            ),
         })
         effective_max_iter = 1
     else:

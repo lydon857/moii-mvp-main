@@ -38,6 +38,29 @@ async def _post(client: httpx.AsyncClient, path: str, body: dict) -> dict:
     return await auth_request(client, "POST", MENU_API_URL, path, json=body)
 
 
+def _fen_to_yuan(v) -> str:
+    """sale_price 单位为分，转成 "X.XX元" 字符串给 LLM 明确识别"""
+    try:
+        return f"{int(v) / 100:.2f}元"
+    except (TypeError, ValueError):
+        return ""
+
+
+def _format_prices(obj):
+    """递归把所有 sale_price 字段从分转成 '元' 字符串。避免 LLM 看到 500 脑补成 30 元。"""
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            if k == "sale_price" and isinstance(v, (int, float)):
+                out[k] = _fen_to_yuan(v)
+            else:
+                out[k] = _format_prices(v)
+        return out
+    if isinstance(obj, list):
+        return [_format_prices(x) for x in obj]
+    return obj
+
+
 # ── 1. 获取分类 ────────────────────────────────────────
 @register_tool(
     "food.categories",
@@ -77,7 +100,11 @@ async def goods_list(args: dict, client) -> dict:
     for k in ("area_id", "level_id"):
         if args.get(k) is not None:
             params[k] = args[k]
-    return await _get(client, "/api/goods/list", params)
+    result = await _get(client, "/api/goods/list", params)
+    # sale_price 分 → 元字符串，避免 LLM 瞎猜单位
+    if isinstance(result, dict):
+        result["data"] = _format_prices(result.get("data"))
+    return result
 
 
 # ── 4. 计算价格 ────────────────────────────────────────
