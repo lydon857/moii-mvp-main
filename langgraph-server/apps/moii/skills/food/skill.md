@@ -23,7 +23,7 @@
 
 ## 场景流程
 
-**看菜单/有什么吃喝**：categories → 匹配分类 → list(category_id) → 按分类分组展示商品名+价格+活动+规格
+**看菜单/有什么吃喝**：categories → **直接给用户分类清单让 ta 选（1-2 句话），不要主动展开 list 拉所有商品**。只有用户明确说"奶茶有啥""看薯片"之类具体分类/商品时才 list(category_id)
 
 **点单品（无规格）**：categories → list → 找到商品(price_info为空) → 问特征(如温度) → stock检查 → calc_price → 确认 → create_order
 

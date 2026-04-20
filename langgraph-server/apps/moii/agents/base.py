@@ -247,27 +247,33 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
 
                     elif result_type == "inject":
                         # 注入型：预取 categories 后自动匹配分类并预取 food.list
-                        logger.info(f"快速路径预注入: {tool_name}")
+                        # single_turn=true 时跳过分类预取，由主流程强制单轮 final_answer
+                        single_turn = bool(rule.get("single_turn", False))
+                        logger.info(
+                            f"快速路径预注入: {tool_name}"
+                            + (" [single_turn]" if single_turn else "")
+                        )
                         inject_items = [{"tool": tool_name, "args": args, "result": result}]
-                        # 尝试追加预取：根据用户消息匹配分类，预取 food.list
-                        categories = data.get("data", [])
-                        if categories and tool_name == "food.categories":
-                            matched_cats = _match_categories(clean_msg, categories)
-                            if matched_cats:
-                                # site_id 由 food 工具层从 env 自注入，这里不再传
-                                list_tasks = [
-                                    execute_tool("food.list", {"category_id": cid})
-                                    for cid in matched_cats
-                                ]
-                                list_results = await asyncio.gather(*list_tasks)
-                                for cid, lr in zip(matched_cats, list_results):
-                                    inject_items.append({
-                                        "tool": "food.list",
-                                        "args": {"category_id": cid},
-                                        "result": lr,
-                                    })
-                                logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
-                        return {"_inject_list": inject_items}
+                        if not single_turn:
+                            # 尝试追加预取：根据用户消息匹配分类，预取 food.list
+                            categories = data.get("data", [])
+                            if categories and tool_name == "food.categories":
+                                matched_cats = _match_categories(clean_msg, categories)
+                                if matched_cats:
+                                    # site_id 由 food 工具层从 env 自注入，这里不再传
+                                    list_tasks = [
+                                        execute_tool("food.list", {"category_id": cid})
+                                        for cid in matched_cats
+                                    ]
+                                    list_results = await asyncio.gather(*list_tasks)
+                                    for cid, lr in zip(matched_cats, list_results):
+                                        inject_items.append({
+                                            "tool": "food.list",
+                                            "args": {"category_id": cid},
+                                            "result": lr,
+                                        })
+                                    logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
+                        return {"_inject_list": inject_items, "_single_turn": single_turn}
 
                     else:
                         # "summary"（默认）：adapter 已生成 summary 字段
@@ -484,10 +490,12 @@ async def run_react_agent(
 
     # ── 快速路径 ──
     inject_list = None
+    single_turn_inject = False
     fast_result = await _try_fast_path(user_message, context, intent)
     if fast_result:
         if fast_result.get("_inject_list"):
             inject_list = fast_result["_inject_list"]
+            single_turn_inject = bool(fast_result.get("_single_turn"))
         elif fast_result.get("_inject"):
             inject_list = [{"tool": fast_result["tool"], "args": fast_result["args"], "result": fast_result["result"]}]
         else:
@@ -586,12 +594,23 @@ JSON格式三选一:
         })
 
     if inject_list:
-        set_path_type("react_inject")
+        set_path_type("react_inject_single" if single_turn_inject else "react_inject")
     elif prefetch_data:
         set_path_type("react_prefetch")
     else:
         set_path_type("react")
-    for i in range(max_iter):
+
+    # single_turn 模式：强制单轮，禁止再调工具
+    if single_turn_inject:
+        messages.append({
+            "role": "user",
+            "content": "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。",
+        })
+        effective_max_iter = 1
+    else:
+        effective_max_iter = max_iter
+
+    for i in range(effective_max_iter):
         t0 = time.monotonic()
         resp = await llm.ainvoke(messages)
         elapsed_ms = int((time.monotonic() - t0) * 1000)
