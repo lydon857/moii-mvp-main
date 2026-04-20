@@ -17,6 +17,7 @@ import logging
 
 from engine.graph import compiled_graph
 from core.state import AgentState
+from core.config import UPSTREAM_AUTH_USERNAME
 from memory.conversation_store import save_message, learn_from_session
 from core.request_id import _current_rid
 
@@ -40,6 +41,24 @@ _background_tasks: set = set()
 
 def _make_id() -> str:
     return uuid.uuid4().hex[:24]
+
+
+def validate_site_id(inputs: dict | None) -> None:
+    """部署若配置了 UPSTREAM_AUTH_USERNAME，inputs 带的 site_id 必须一致。
+
+    防跨店冒用：客户端不能用 inputs 覆盖部署 site_id。
+    在 FastAPI 入口调用，不一致时抛 HTTPException 400。
+    """
+    deploy_site_id = (UPSTREAM_AUTH_USERNAME or "").strip()
+    if not deploy_site_id:
+        return
+    inputs_site_id = ((inputs or {}).get("site_id") or "").strip()
+    if inputs_site_id and inputs_site_id != deploy_site_id:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=400,
+            detail=f"site_id 不一致: inputs={inputs_site_id}, deploy={deploy_site_id}",
+        )
 
 
 async def handle_chat_blocking(
@@ -396,15 +415,21 @@ async def _build_initial_state(
         except Exception:
             logger.warning("加载会话状态失败", exc_info=True)
 
-    site_id = inputs.get("site_id") or prior.get("site_id", "")
-    if not site_id:
-        # 多店隔离硬约束：缺失时告警 + 埋点，方便后续收紧到 400
-        from apps.moii.api_metrics import inc_missing_site_id
-        inc_missing_site_id("chat_messages")
-        logger.warning(
-            "chat_messages: site_id missing conv=%s paper_id=%s",
-            conversation_id, inputs.get("paper_id", ""),
-        )
+    # site_id 唯一可信源是部署 env (UPSTREAM_AUTH_USERNAME)。
+    # inputs 带的 site_id 仅用于一致性比对，不参与实际身份判定。
+    deploy_site_id = (UPSTREAM_AUTH_USERNAME or "").strip()
+    if deploy_site_id:
+        site_id = deploy_site_id
+    else:
+        # 部署未配（dev / 上游认证未启用）：兜底 inputs/prior，仅做埋点
+        site_id = (inputs.get("site_id") or "").strip() or prior.get("site_id", "")
+        if not site_id:
+            from apps.moii.api_metrics import inc_missing_site_id
+            inc_missing_site_id("chat_messages")
+            logger.warning(
+                "chat_messages: site_id missing conv=%s paper_id=%s",
+                conversation_id, inputs.get("paper_id", ""),
+            )
 
     # 合并优先级：当前轮 inputs > 持久化 prior > 空值
     modality = (inputs.get("input_modality") or "text").lower()

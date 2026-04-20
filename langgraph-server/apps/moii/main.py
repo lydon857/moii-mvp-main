@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from core.config import AUDIO_MAX_UPLOAD_BYTES, SERVER_HOST, SERVER_PORT, STT_PROVIDER
-from apps.moii.dify_compat import handle_chat_blocking, handle_chat_streaming
+from apps.moii.dify_compat import handle_chat_blocking, handle_chat_streaming, validate_site_id
 from memory.conversation_store import learn_from_session, get_conversation_history
 from core.db_pool import close_pool as close_db_pool
 from apps.moii.mcp_server import router as mcp_router
@@ -59,55 +59,33 @@ async def lifespan(app: FastAPI):
     await close_redis()
 
 
-def _warm_cache_site_ids() -> list[str]:
-    """预热需要覆盖的门店列表：优先 env WARM_CACHE_SITE_IDS（逗号分隔），
-    兜底单店 5009992233（历史默认）。返回去重后的非空列表。"""
-    raw = os.getenv("WARM_CACHE_SITE_IDS", "").strip()
-    if raw:
-        ids = [s.strip() for s in raw.split(",") if s.strip()]
-    else:
-        ids = ["5009992233"]  # 兼容多店配置未下发的环境
-    seen = set()
-    out = []
-    for s in ids:
-        if s not in seen:
-            seen.add(s)
-            out.append(s)
-    return out
+async def _warm_food_cache():
+    """启动预热：预取当前部署门店的分类 + 各分类商品到工具缓存。
 
-
-async def _warm_food_cache_for_site(site_id: str, _log) -> None:
-    """为单个门店预取分类 + 各分类商品。出错只记日志，不抛。"""
+    site_id = UPSTREAM_AUTH_USERNAME (部署唯一可信源)，工具层自注入。"""
     import asyncio
+    import logging
     from engine.tool_registry import execute_tool
+    from core.config import UPSTREAM_AUTH_USERNAME
+
+    _log = logging.getLogger("warm_cache")
+    site_id = (UPSTREAM_AUTH_USERNAME or "").strip() or "(未配置)"
     try:
-        cat_result = await execute_tool("food.categories", {"site_id": site_id})
+        cat_result = await execute_tool("food.categories", {})
         if not cat_result.get("success"):
             _log.warning("预热[%s]: food.categories 失败，跳过", site_id)
             return
         categories = cat_result["data"].get("data", [])
         _log.info("预热[%s]: 获取 %d 个分类", site_id, len(categories))
-        tasks = []
-        for cat in categories:
-            cat_id = cat.get("id")
-            if cat_id:
-                tasks.append(execute_tool("food.list", {"site_id": site_id, "category_id": cat_id}))
+        tasks = [
+            execute_tool("food.list", {"category_id": cat["id"]})
+            for cat in categories if cat.get("id")
+        ]
         results = await asyncio.gather(*tasks, return_exceptions=True)
         ok = sum(1 for r in results if isinstance(r, dict) and r.get("success"))
         _log.info("预热[%s]: 预取 %d/%d 个分类商品成功", site_id, ok, len(tasks))
     except Exception:
         _log.warning("预热[%s] 失败，不影响服务启动", site_id, exc_info=True)
-
-
-async def _warm_food_cache():
-    """启动预热：预取商品分类和各分类下的商品列表到工具缓存。
-    多店场景通过 env WARM_CACHE_SITE_IDS 传入逗号分隔的 site_id 列表。"""
-    import logging
-    _log = logging.getLogger("warm_cache")
-    site_ids = _warm_cache_site_ids()
-    _log.info("预热: 开始，覆盖 %d 个门店 %s", len(site_ids), site_ids)
-    for site_id in site_ids:
-        await _warm_food_cache_for_site(site_id, _log)
 
 
 FOOD_CACHE_REFRESH_INTERVAL = int(os.getenv("FOOD_CACHE_REFRESH_SEC", "300"))  # 默认 5 分钟
@@ -295,6 +273,7 @@ async def chat_messages(req: ChatRequest):
     Dify 兼容的 chat API。
     webapp-conversation 直接调用此接口，格式与 Dify 完全一致。
     """
+    validate_site_id(req.inputs)
     if req.response_mode == "streaming":
         return StreamingResponse(
             handle_chat_streaming(

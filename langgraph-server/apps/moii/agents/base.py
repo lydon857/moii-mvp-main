@@ -143,10 +143,9 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
         if "client_id" in args and context.get("machine_id"):
             args["client_id"] = context["machine_id"]
     if tool_name.startswith("food."):
-        if context.get("site_id"):
-            args["site_id"] = context["site_id"]
-        else:
-            logger.warning(f"food 工具 {tool_name} 缺少 site_id，客户端应在 inputs 中传入 site_id")
+        # site_id 不暴露给 LLM；工具层从 env (UPSTREAM_AUTH_USERNAME) 自注入。
+        # 这里把 LLM 误填的 site_id 清掉，避免污染缓存 key 和上游参数。
+        args.pop("site_id", None)
         # calc_price/create_order: 清理 LLM 瞎猜的身份参数，只保留商品信息
         if tool_name in ("food.calc_price", "food.create_order"):
             for k in ("client_id", "area_id", "user_card_md5", "shift_id",
@@ -255,15 +254,16 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                         if categories and tool_name == "food.categories":
                             matched_cats = _match_categories(clean_msg, categories)
                             if matched_cats:
+                                # site_id 由 food 工具层从 env 自注入，这里不再传
                                 list_tasks = [
-                                    execute_tool("food.list", {"site_id": ctx.get("site_id", ""), "category_id": cid})
+                                    execute_tool("food.list", {"category_id": cid})
                                     for cid in matched_cats
                                 ]
                                 list_results = await asyncio.gather(*list_tasks)
                                 for cid, lr in zip(matched_cats, list_results):
                                     inject_items.append({
                                         "tool": "food.list",
-                                        "args": {"site_id": ctx.get("site_id", ""), "category_id": cid},
+                                        "args": {"category_id": cid},
                                         "result": lr,
                                     })
                                 logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
@@ -368,7 +368,9 @@ async def _single_shot(
 
     ctx_str = ""
     if context:
-        ctx_str = "\n".join(f"- {k}: {v}" for k, v in context.items() if v)
+        # site_id 不暴露给 LLM（工具层从 env 自注入）
+        ctx_str = "\n".join(f"- {k}: {v}" for k, v in context.items()
+                            if v and k != "site_id")
 
     messages = [{"role": "system", "content": compact_prompt}]
     if ctx_str:
@@ -535,11 +537,10 @@ JSON格式三选一:
     messages = [{"role": "system", "content": react_system}]
 
     if context:
-        ctx_items = {k: v for k, v in context.items() if v and not k.startswith("_")}
+        # site_id 不暴露给 LLM（工具层从 env 自注入），上下文里也别透出去
+        ctx_items = {k: v for k, v in context.items()
+                     if v and not k.startswith("_") and k != "site_id"}
         ctx_str = "\n".join(f"- {k}: {v}" for k, v in ctx_items.items())
-        # 提醒 LLM：machine_id ≠ site_id
-        if context.get("machine_id") and not context.get("site_id"):
-            ctx_str += "\n- 注意: machine_id 是机器号，不是 site_id（门店ID）。site_id 需从上下文获取，不要用 machine_id 替代。"
         if ctx_str:
             messages.append({"role": "user", "content": f"[上下文信息]\n{ctx_str}"})
 
