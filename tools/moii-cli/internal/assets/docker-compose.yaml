@@ -1658,6 +1658,9 @@ services:
       - default
 
   api-server-maintenance:
+    build:
+      context: ./api-server
+      dockerfile: Dockerfile
     image: ${ACR_REGISTRY:-moii}/api-server:${IMAGE_TAG:-latest}
     container_name: moii-api-maintenance
     restart: always
@@ -1677,6 +1680,9 @@ services:
       - default
 
   api-server-menu:
+    build:
+      context: ./api-server
+      dockerfile: Dockerfile
     image: ${ACR_REGISTRY:-moii}/api-server:${IMAGE_TAG:-latest}
     container_name: moii-api-menu
     restart: always
@@ -1696,6 +1702,9 @@ services:
       - default
 
   api-server-memory:
+    build:
+      context: ./api-server
+      dockerfile: Dockerfile
     image: ${ACR_REGISTRY:-moii}/api-server:${IMAGE_TAG:-latest}
     container_name: moii-api-memory
     restart: always
@@ -1715,6 +1724,9 @@ services:
       - default
 
   api-server-user:
+    build:
+      context: ./api-server
+      dockerfile: Dockerfile
     image: ${ACR_REGISTRY:-moii}/api-server:${IMAGE_TAG:-latest}
     container_name: moii-api-user
     restart: always
@@ -1751,7 +1763,7 @@ services:
       DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
       BILLING_API_URL: http://api-server-billing:8001
       MAINTENANCE_API_URL: http://api-server-maintenance:8002
-      MENU_API_URL: ${MENU_API_URL:-http://120.27.130.123:8010}
+      MENU_API_URL: ${MENU_API_URL:?MENU_API_URL is required}
       UPSTREAM_AUTH_USERNAME: ${UPSTREAM_AUTH_USERNAME:-}
       UPSTREAM_AUTH_PASSWORD: ${UPSTREAM_AUTH_PASSWORD:-}
       MEMORY_API_URL: http://api-server-memory:8004
@@ -1835,7 +1847,7 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       BILLING_API_URL: http://api-server-billing:8001
       MAINTENANCE_API_URL: http://api-server-maintenance:8002
-      MENU_API_URL: ${MENU_API_URL:-http://120.27.130.123:8010}
+      MENU_API_URL: ${MENU_API_URL:?MENU_API_URL is required}
       MEMORY_API_URL: http://api-server-memory:8004
       USER_API_URL: http://api-server-user:8005
     depends_on:

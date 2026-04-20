@@ -117,6 +117,16 @@ find "$STAGING" -name ".DS_Store" -delete 2>/dev/null || true
 # 本地 .env 不进 zip（本来就 gitignore）
 rm -f "$STAGING/.env.example" "$STAGING/.env"
 
+# ── 处理 docker-compose.yaml：剔除 ACR image tag，让 zip 部署必走源码 build ──
+# release-push.sh 推 ACR 用源文件（保留 image:），zip 仅用 build:
+COMPOSE_PATH="$STAGING/docker-compose.yaml"
+if [ -f "$COMPOSE_PATH" ]; then
+    # 删除 moii 自有镜像（api-server / langgraph-server）的 image: 行
+    # 保留第三方（dify/redis/postgres 等）image:
+    sed -i.bak -E '/^[[:space:]]+image: \$\{ACR_REGISTRY:-moii\}\/(api-server|langgraph-server):\$\{IMAGE_TAG:-latest\}$/d' "$COMPOSE_PATH"
+    rm -f "$COMPOSE_PATH.bak"
+fi
+
 # ── 复制 .env.production（原样保留，不改名、不生成 .env.example）──
 echo "[2/4] 复制 .env.production（原样保留，不改名）..."
 cp "$PROJECT_ROOT/.env.production" "$STAGING/.env.production"
