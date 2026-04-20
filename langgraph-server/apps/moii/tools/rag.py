@@ -14,16 +14,16 @@ async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
     if not dataset_id or not DIFY_DATASET_API_KEY:
         raise UpstreamError("Dify KB 未配置 (dataset_id 或 api_key 为空)", tool_name="rag")
 
-    # 经济索引(keyword)不需要 embedding,score_threshold 也无意义
+    # Dify 后端无论 search_method 是什么都强制要 score_threshold_enabled / score_threshold，
+    # keyword_search 时阈值无意义但字段必须存在，否则 Dify 抛 KeyError 500
     is_keyword = DIFY_RAG_SEARCH_METHOD == "keyword_search"
     retrieval_model = {
         "search_method": DIFY_RAG_SEARCH_METHOD,
         "reranking_enable": False,
         "top_k": DIFY_RAG_TOP_K,
+        "score_threshold_enabled": False if is_keyword else True,
+        "score_threshold": 0.0 if is_keyword else DIFY_RAG_SCORE_THRESHOLD,
     }
-    if not is_keyword:
-        retrieval_model["score_threshold_enabled"] = True
-        retrieval_model["score_threshold"] = DIFY_RAG_SCORE_THRESHOLD
 
     data = await request_upstream(
         client, "POST", DIFY_API_BASE,
