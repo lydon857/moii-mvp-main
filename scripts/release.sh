@@ -137,8 +137,11 @@ echo "$VERSION" > "$STAGING/VERSION"
 # 复制到各 build context（Dockerfile COPY . . 后位于 /app/VERSION，供 /health 读取）
 [ -d "$STAGING/langgraph-server" ] && echo "$VERSION" > "$STAGING/langgraph-server/VERSION"
 [ -d "$STAGING/api-server" ] && echo "$VERSION" > "$STAGING/api-server/VERSION"
-# 一键更新脚本放到 zip 根
-[ -f "$STAGING/scripts/update.bat" ] && cp "$STAGING/scripts/update.bat" "$STAGING/update.bat"
+# 一键更新脚本放到 zip 根（强制 CRLF：git archive 不认 .gitattributes 的 eol=crlf）
+if [ -f "$STAGING/scripts/update.bat" ]; then
+    cp "$STAGING/scripts/update.bat" "$STAGING/update.bat"
+    perl -i -pe 's/\r?\n$/\r\n/' "$STAGING/update.bat" "$STAGING/scripts/update.bat"
+fi
 cat > "$STAGING/RELEASE_INFO" <<RELEASE
 版本: $VERSION
 分支: $(git branch --show-current)
