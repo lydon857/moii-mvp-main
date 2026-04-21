@@ -29,10 +29,13 @@
 Dify → 右上角头像 → **Settings** → **Monitoring** → Langfuse:
 
 ```
-Public Key: pk-lf-c61aa81a-f558-4a55-bfad-41a5a6add85f
-Secret Key: sk-lf-05c20f13-234b-4685-ae2d-5cff5f45bc5d
+Public Key: <见 .env 的 LANGFUSE_PUBLIC_KEY,格式 pk-lf-xxxxxxxx>
+Secret Key: <见 .env 的 LANGFUSE_SECRET_KEY,格式 sk-lf-xxxxxxxx>
 Host:       http://langfuse:3000
 ```
+
+> **⚠️ 不要把真实 key 粘到文档/代码里**,所有 key 以 `.env` 为准。
+> 如果你在 Dify UI 需要填真实值,请从服务器 `.env` 读取或联系运维。
 
 保存后 **对当前 workspace 所有 App 生效**,每次对话会自动 trace。
 
