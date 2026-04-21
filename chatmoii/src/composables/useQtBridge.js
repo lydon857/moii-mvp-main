@@ -16,6 +16,7 @@ export function useQtBridge() {
     new QWebChannel(qt.webChannelTransport, (channel) => {
       const bridge = channel.objects.bridge
       qtBridge.value = bridge
+      window.qtBridge = bridge  // 供非组件代码（如 useRecorder）访问
 
       // 监听 Qt 主动推送的事件（信号机制，不走 execCallbacks，可靠）
       bridge.pushToJS.connect((event, data) => {

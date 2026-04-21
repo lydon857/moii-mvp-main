@@ -44,6 +44,12 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach(t => t.stop())
         clearInterval(timer)
+        // P2: 通知 Qt 释放麦克风权限（type=3）
+        try {
+          if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
+            window.qtBridge.sendData(JSON.stringify({ type: 3 }))
+          }
+        } catch {}
         const blob = new Blob(audioChunks, { type: mimeType })
         onStop(seconds || 1, blob)
       }

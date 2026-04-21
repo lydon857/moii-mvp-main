@@ -13,6 +13,8 @@
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QUrl>
 #include <QEasingCurve>
 #include <QTimer>
@@ -50,6 +52,15 @@ void ChatBridge::sendData(const QString &jsonStr)
         int height = data.value("height").toInt(0);
         qDebug() << "[sendData] type=2 switch:" << status << "height:" << height;
         emit modeSwitched(status, height);
+        break;
+    }
+    case 3: {
+        // 录音结束：reset 已暂存的麦克风权限（下次录音重新触发授权流程）
+        qDebug() << "[sendData] type=3 recording ended, resetting audio permission";
+        if (m_audioPermission.isValid()) {
+            m_audioPermission.reset();
+            m_audioPermission = QWebEnginePermission();
+        }
         break;
     }
     default:
@@ -154,6 +165,7 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
         if (isAudioPerm && fromLocalServer) {
             qDebug() << "[Permission] granting audio capture";
             permission.grant();
+            m_audioPermission = permission;  // 暂存，录音结束后 reset
         } else {
             qDebug() << "[Permission] denied (not audio or unknown origin)";
             permission.deny();
@@ -198,6 +210,25 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     }
 
     m_httpServer = new ChatHttpServer(this);
+
+    // ── 加载运行时 API 配置（P1）────────────────────────────────
+    // 查找 config.json：优先 dist 同级目录，再找 binary 旁，最后 macOS 束 Resources/
+    {
+        QStringList cfgCandidates;
+        if (!distDir.isEmpty())
+            cfgCandidates << QFileInfo(distDir).dir().absolutePath() + QStringLiteral("/config.json");
+        cfgCandidates << QCoreApplication::applicationDirPath() + QStringLiteral("/config.json")
+                      << QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/config.json");
+        for (const QString &cfgPath : cfgCandidates) {
+            QFile cfgFile(cfgPath);
+            if (cfgFile.open(QIODevice::ReadOnly)) {
+                m_httpServer->setApiConfig(cfgFile.readAll());
+                qDebug() << "[WebChatWindow] loaded api config from" << cfgPath;
+                break;
+            }
+        }
+    }
+
     if (!distDir.isEmpty() && m_httpServer->start(distDir)) {
         QString loadUrl = m_httpServer->url();
         if (!m_hashRoute.isEmpty()) loadUrl += m_hashRoute;

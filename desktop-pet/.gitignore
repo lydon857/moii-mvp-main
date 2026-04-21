@@ -4,3 +4,6 @@ CMakeUserPresets.json
 *.app
 *.dmg
 .DS_Store
+# 本地 API 配置（含敏感 token，不提交版本控制）
+config.json
+log/

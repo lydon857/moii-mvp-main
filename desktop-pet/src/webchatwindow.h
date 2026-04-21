@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QWebEngineView>
 #include <QWebEnginePage>
+#include <QWebEnginePermission>
 #include <QWebChannel>
 #include <QPropertyAnimation>
 #include <QSysInfo>
@@ -127,6 +128,7 @@ private:
     ChatHttpServer     *m_httpServer = nullptr;
     QWidget            *m_anchorWidget;
     QString             m_hashRoute;
+    QWebEnginePermission m_audioPermission;  // P2: 暂存已授权的麦克风权限，录音结束后 reset
 
     QPropertyAnimation *m_popupAnim     = nullptr;
     qreal               m_popupProgress = 0.0;

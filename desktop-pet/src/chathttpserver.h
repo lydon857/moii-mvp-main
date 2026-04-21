@@ -32,6 +32,9 @@ public:
     quint16 port()   const { return m_port; }
     QString url()    const { return QString("http://127.0.0.1:%1/").arg(m_port); }
 
+    // 注入运行时 API 配置，前端通过 GET /api/config 获取
+    void setApiConfig(const QByteArray &configJson) { m_apiConfig = configJson; }
+
 private slots:
     void onNewConnection();
 
@@ -42,6 +45,7 @@ private:
     QTcpServer *m_server  = nullptr;
     QString     m_distDir;
     quint16     m_port    = 19527;
+    QByteArray  m_apiConfig;
 };
 
 #endif // CHATHTTPSERVER_H

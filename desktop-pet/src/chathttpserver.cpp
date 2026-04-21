@@ -69,6 +69,18 @@ void ChatHttpServer::onNewConnection()
 // ── 构建 HTTP 响应 ───────────────────────────────────────────
 QByteArray ChatHttpServer::buildResponse(const QString &urlPath)
 {
+    // 虚拟端点：/api/config — 返回运行时注入的 API 配置（不走文件系统）
+    if (urlPath == QLatin1String("/api/config")) {
+        const QByteArray body = m_apiConfig.isEmpty()
+            ? QByteArray("{\"apiBaseUrl\":\"\",\"apiToken\":\"\"}")
+            : m_apiConfig;
+        return "HTTP/1.1 200 OK\r\n"
+               "Content-Type: application/json\r\n"
+               "Content-Length: " + QByteArray::number(body.size()) + "\r\n"
+               "Cache-Control: no-store\r\n"
+               "Connection: close\r\n\r\n" + body;
+    }
+
     // 取 distDir 的规范路径作为安全基准（解析符号链接 / 多余的 ..）
     const QString canonicalDist = QFileInfo(m_distDir).canonicalFilePath();
 

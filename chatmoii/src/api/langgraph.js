@@ -1,9 +1,23 @@
 import axios from 'axios'
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL
-const TOKEN    = import.meta.env.VITE_API_TOKEN
+// ── 运行时配置（从 Qt HTTP 服务器注入的 /api/config 获取）────
+// 构建期不内联任何敏感值；Qt 在启动时从本地 config.json 读取并服务。
+let _cfg = null
+async function getConfig() {
+  if (_cfg) return _cfg
+  try {
+    const res = await fetch('/api/config')
+    _cfg = await res.json()
+  } catch {
+    _cfg = { apiBaseUrl: '', apiToken: '' }
+  }
+  return _cfg
+}
 
-const authHeader = () => ({ Authorization: `Bearer ${TOKEN}` })
+const authHeader = async () => {
+  const { apiToken } = await getConfig()
+  return { Authorization: `Bearer ${apiToken}` }
+}
 
 export async function streamChat({
   query,
@@ -19,8 +33,9 @@ export async function streamChat({
   let buffer = ''
 
   try {
+    const { apiBaseUrl } = await getConfig()
     await axios.post(
-      `${BASE_URL}/v1/chat-messages`,
+      `${apiBaseUrl}/v1/chat-messages`,
       {
         query,
         conversation_id: conversationId,
@@ -34,7 +49,7 @@ export async function streamChat({
         },
       },
       {
-        headers:      { ...authHeader(), 'Content-Type': 'application/json' },
+        headers:      { ...(await authHeader()), 'Content-Type': 'application/json' },
         responseType: 'text',
         onDownloadProgress(evt) {
           const raw      = evt.event?.target?.responseText || ''
@@ -61,10 +76,11 @@ export async function streamChat({
 }
 
 export async function transcribeAudio(audioBlob) {
+  const { apiBaseUrl } = await getConfig()
   const { data } = await axios.post(
-    `${BASE_URL}/v1/audio/transcribe`,
+    `${apiBaseUrl}/v1/audio/transcribe`,
     audioBlob,
-    { headers: { ...authHeader(), 'Content-Type': 'audio/webm' } }
+    { headers: { ...(await authHeader()), 'Content-Type': 'audio/webm' } }
   )
   return data
 }
