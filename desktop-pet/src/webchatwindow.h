@@ -62,6 +62,8 @@ signals:
     void openApp(const QString &appName);
     // type=2：语音/键盘切换，status = "voice" | "keyboard"，height=0 表示不改变
     void modeSwitched(const QString &status, int height);
+    // type=3：录音结束，通知 WebChatWindow reset 麦克风权限
+    void recordingEnded();
 
 public slots:
     // Vue 调用

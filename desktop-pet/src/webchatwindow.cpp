@@ -55,12 +55,9 @@ void ChatBridge::sendData(const QString &jsonStr)
         break;
     }
     case 3: {
-        // 录音结束：reset 已暂存的麦克风权限（下次录音重新触发授权流程）
-        qDebug() << "[sendData] type=3 recording ended, resetting audio permission";
-        if (m_audioPermission.isValid()) {
-            m_audioPermission.reset();
-            m_audioPermission = QWebEnginePermission();
-        }
+        // 录音结束：通知 WebChatWindow reset 麦克风权限
+        qDebug() << "[sendData] type=3 recording ended";
+        emit recordingEnded();
         break;
     }
     default:
@@ -193,6 +190,15 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     connect(m_bridge, &ChatBridge::actionFromJS, this, [this](const QString &action) {
         if (action == QStringLiteral("close")) { hideWithAnimation(); return; }
         emit actionTriggered(action);
+    });
+
+    // P2：录音结束后 reset 麦克风权限（下次录音重新触发 permissionRequested）
+    connect(m_bridge, &ChatBridge::recordingEnded, this, [this]() {
+        qDebug() << "[WebChatWindow] recordingEnded: resetting audio permission";
+        if (m_audioPermission.isValid()) {
+            m_audioPermission.reset();
+            m_audioPermission = QWebEnginePermission();
+        }
     });
 
     // ---- 查找 dist/ 并启动 HTTP 服务器 ----
