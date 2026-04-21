@@ -1,4 +1,4 @@
 {
   "max_iterations": 3,
-  "fallback_message": "系统在处理你的账单，稍后再试或去前台查一下~"
+  "fallback_message": "余额系统卡了一下，你稍等几秒再问我，或者直接去前台让人帮你瞄一眼~"
 }

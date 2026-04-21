@@ -1,4 +1,4 @@
 {
   "max_iterations": 6,
-  "fallback_message": "点餐有点忙，稍后再试或直接告诉前台~"
+  "fallback_message": "后厨网有点慢，你想喝点啥或者吃点啥，告诉我大方向（凉的热的、甜的咸的）我再帮你挑~"
 }

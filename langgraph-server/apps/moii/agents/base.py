@@ -218,32 +218,39 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
 # 快速路径
 # ─────────────────────────────────────────────
 
-# 用户消息 → 分类名映射
+# 用户消息关键词 → 分类名子串（按顺序优先匹配）
+# 值用"子串列表"而非精确名，支持"饮品"匹配"自制饮品"/"饮料"匹配"限时促销饮料"等
 _CATEGORY_KEYWORDS = {
-    "饮料": ["饮料", "喝的", "喝", "可乐", "雪碧", "芬达", "茶", "水"],
-    "饮品": ["饮品", "奶茶", "咖啡", "果汁", "牛奶"],
-    "零食": ["零食", "吃的", "吃", "小吃", "薯片", "辣条"],
-    "面包": ["面包"],
-    "商品套餐": ["套餐"],
+    "饮料":   (["饮料", "喝的", "可乐", "雪碧", "芬达", "汽水", "矿泉水", "水", "东方树叶"], ["饮料"]),
+    "饮品":   (["饮品", "奶茶", "咖啡", "果汁", "牛奶", "酸奶", "安慕希"], ["自制饮品", "饮品"]),
+    "零食":   (["零食", "吃的", "小吃", "薯片", "辣条", "果冻", "糖"], ["零食"]),
+    "面包":   (["面包"], ["面包"]),
+    "套餐":   (["套餐"], ["商品套餐", "套餐"]),
+    "快餐":   (["快餐", "饭", "简餐"], ["快餐"]),
 }
 
 
 def _match_categories(msg: str, categories: list[dict]) -> list[int]:
-    """根据用户消息匹配分类 ID 列表"""
-    cat_name_to_id = {c["name"]: c["id"] for c in categories if c.get("name") and c.get("id")}
-    matched_ids = []
+    """根据用户消息匹配分类 ID 列表（按分类名子串模糊匹配）"""
+    active_cats = [c for c in categories if c.get("id") and c.get("name")]
+    matched_ids: list[int] = []
+    seen: set[int] = set()
 
-    # 精确匹配
-    for cat_name, keywords in _CATEGORY_KEYWORDS.items():
-        if any(kw in msg for kw in keywords):
-            if cat_name in cat_name_to_id:
-                matched_ids.append(cat_name_to_id[cat_name])
+    for _, (trigger_words, cat_substrs) in _CATEGORY_KEYWORDS.items():
+        if not any(kw in msg for kw in trigger_words):
+            continue
+        # 匹配所有分类名里含任一子串的分类（捕获 "自制饮品" 和 "饮品" 两个同时存在的情况）
+        for c in active_cats:
+            if any(sub in c["name"] for sub in cat_substrs):
+                cid = c["id"]
+                if cid not in seen:
+                    seen.add(cid)
+                    matched_ids.append(cid)
 
     # "菜单"/"所有商品"/"饿了"/"渴了" → 取所有实体商品分类（type=1 的）
-    broad_kw = ["菜单", "所有商品", "全部", "饿了", "渴了", "有什么吃", "有什么喝"]
+    broad_kw = ["菜单", "所有商品", "全部", "饿了", "渴了", "有什么吃", "有什么喝", "想要外卖", "点外卖"]
     if not matched_ids and any(kw in msg for kw in broad_kw):
-        # type=1 表示实体商品分类（非活动分类）
-        matched_ids = [c["id"] for c in categories if c.get("type") == 1]
+        matched_ids = [c["id"] for c in active_cats if c.get("type") == 1]
 
     return matched_ids
 
@@ -681,23 +688,64 @@ JSON格式三选一:
 
     # 所有 inject 路径都加反幻觉锚点：LLM 只能用工具返回里真实存在的商品
     if inject_list:
-        anti_halluc = (
+        def _inject_has_items(inj: dict) -> bool:
+            if inj.get("tool") != "food.list":
+                return False
+            # execute_tool 包一层: {"success": True, "data": {raw_upstream}}
+            # raw_upstream 一般是 {"code":200, "data":[items]} 或直接 [items]
+            outer = inj.get("result", {})
+            if not isinstance(outer, dict):
+                return False
+            payload = outer.get("data")
+            if isinstance(payload, list):
+                return len(payload) > 0
+            if isinstance(payload, dict):
+                inner = payload.get("data")
+                if isinstance(inner, list):
+                    return len(inner) > 0
+            return False
+
+        has_items = any(_inject_has_items(inj) for inj in inject_list)
+        anti_halluc_common = (
             "【硬规则】回复必须严格对应上面工具返回的 data：\n"
-            "1) 只能列出 data 里**实际出现**的 goods_name，不要补充其他品牌/口味。\n"
-            "2) 每件商品的价格**逐条独立**照抄它自己的 sale_price 字符串，"
-            "禁止把几件商品合并成同一个价格，禁止说'都是 X 元'或'也是 X 元'来偷懒，"
-            "禁止四舍五入、换算或发明。\n"
-            "3) 有 price_info 时，规格价来自 price_info 里的 specification+sale_price 对。\n"
-            "违反任一条即为幻觉。"
+            "1) 只能列出 data 里**实际出现**的 goods_name 和 category.name，"
+            "不要补充其他品牌/口味/分类。data 里没出现的商品名（比如'绿茶''桂花乌龙''薯片''红豆包'等）"
+            "**一个字也不许写**，违反就是幻觉。\n"
+            "2) 禁止把'A 的价格'说成'B 的价格'。用户问某个商品（比如'汽水多少钱'），"
+            "data 里没有精确同名的就老实说'没看到汽水，饮料里有 X 和 Y，要哪个'，"
+            "绝对不要拿个不相关的商品（阳光橙、碳酸饮料、其他品牌）顶上，"
+            "也不要编'冰镇/常温'这类 data 里没有的规格。\n"
+            "3) 不要写编号列表（1. / 2. / 3.），改口语连贯叙述。\n"
         )
+        if has_items:
+            anti_halluc = anti_halluc_common + (
+                "4) 每件商品的 sale_price **必须紧挨着它自己的 goods_name 出现在回复里**，"
+                "像'公仔面 5.69元、果冻 10元、益达 10元'这样逐件写全。\n"
+                "   — 禁止把几件商品合并成同一个价格（'都是 X 元'/'也是 X 元'）；\n"
+                "   — 禁止只写活动文案省略价格（'都是满10减1.1活动'不带单价是不够的）；\n"
+                "   — 禁止四舍五入、换算或发明价格；\n"
+                "   — activity_text 必须绑在它所属的那一件 goods_name 后面，不要拿出来当多件的共同属性。\n"
+                "5) 有 price_info 时，规格价来自 price_info 里的 specification+sale_price 对，"
+                "整类商品的规格价都要列全（别只报其中一两个）。\n"
+                "6) **数量要求**：data 里返回几件就列几件，**严格按 data 的顺序从第 1 件开始挨个列**，一件也不许漏、不许跳。"
+                "用户问分类清单（'有零食吗'/'有什么饮料'），回复的是商品而不是分类。\n"
+                "违反任一条即为幻觉。"
+            )
+        else:
+            # 只有 categories 没有商品：禁止任何价格/商品名
+            anti_halluc = anti_halluc_common + (
+                "4) 这次工具只返回了**分类列表**，没有具体商品数据。回复**只能列分类名**，"
+                "**绝对禁止**写任何价格数字或具体商品名——写了就是幻觉。\n"
+                "   正确示范：'咱这儿有饮料、零食、面包，你想看哪个？'\n"
+                "   错误示范（不许）：'咱这儿有绿茶 5元、薯片 7元'——data 里没有这些数据。\n"
+                "违反任一条即为幻觉。"
+            )
         if single_turn_inject:
             messages.append({
                 "role": "user",
                 "content": (
                     "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。"
                     + anti_halluc
-                    + "如果用户画像提到某个具体商品而工具结果里没有该单品详情，"
-                    "只能按分类名回复让用户自己选，不要给出具体价格。"
                 ),
             })
             effective_max_iter = 1
