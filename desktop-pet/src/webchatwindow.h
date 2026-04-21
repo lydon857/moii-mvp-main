@@ -70,6 +70,11 @@ public slots:
 
     // 返回电脑名称（JS：bridge.getComputerName()）
     Q_INVOKABLE QString getComputerName();
+
+    // JS 调用此槽，Qt 通过 pushToJS 信号推送电脑名称（避免 execCallbacks 问题）
+    Q_INVOKABLE void requestComputerName() {
+        emit pushToJS(QStringLiteral("computerName"), getComputerName());
+    }
 };
 
 // ============================================================
