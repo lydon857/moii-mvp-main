@@ -1,0 +1,23 @@
+[
+  {
+    "name": "fault.status",
+    "params": ["machine_id"],
+    "required_context": ["machine_id"],
+    "idempotent": true,
+    "description": "查询机器运行状态（在线/离线/CPU/内存/IP）"
+  },
+  {
+    "name": "fault.report",
+    "params": ["machine_id", "reason"],
+    "required_context": ["machine_id"],
+    "idempotent": false,
+    "description": "报告机器故障，返回工单号"
+  },
+  {
+    "name": "fault.restart",
+    "params": ["machine_id"],
+    "required_context": ["machine_id"],
+    "idempotent": false,
+    "description": "远程重启机器"
+  }
+]

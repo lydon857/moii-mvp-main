@@ -1,0 +1,551 @@
+app:
+  description: 墨一 v9.4 — Dify 管入口+知识库，LangGraph 管工具编排。
+    RAG 由 Dify 知识库节点检索，有结果直接回复，无结果转 LangGraph。
+  icon: 🧠
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 墨一-v9.4-langgraph
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables:
+  - description: 用户当前机器号，跨轮次保持
+    id: 4a9fed11-65f8-4101-ab1c-01e5435d51a4
+    name: machine_id
+    selector:
+    - conversation
+    - machine_id
+    value: ''
+    value_type: string
+  - description: 当前门店ID
+    id: c3d4e5f6-a7b8-9012-cdef-123456789012
+    name: site_id
+    selector:
+    - conversation
+    - site_id
+    value: ''
+    value_type: string
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: '嘿！欢迎来 墨一 😎 我是墨小一，你的网吧搭子。
+
+      一个人来还是跟朋友一起？想玩啥我帮你推荐，渴了饿了也可以找我～'
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - 和朋友开黑玩什么好
+    - 来杯可乐
+    - 通宵多少钱
+    - 电脑有点卡
+    - 推荐个游戏
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    # Start → 拼接上下文
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+      id: e_start_to_context
+      source: node_start
+      sourceHandle: source
+      target: node_context
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # 拼接上下文 → 知识库检索
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: knowledge-retrieval
+      id: e_context_to_kb
+      source: node_context
+      sourceHandle: source
+      target: node_kb_search
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # 知识库检索 → 判断是否有结果
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: knowledge-retrieval
+        targetType: code
+      id: e_kb_to_check
+      source: node_kb_search
+      sourceHandle: source
+      target: node_kb_check
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # 判断 → 有 RAG 结果 → LLM 直接回复
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+      id: e_check_to_branch
+      source: node_kb_check
+      sourceHandle: source
+      target: node_branch
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # 分支: 有 RAG → LLM 格式化
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: llm
+      id: e_branch_to_llm
+      source: node_branch
+      sourceHandle: 'true'
+      target: node_rag_llm
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # 分支: 无 RAG → Agent (LangGraph)
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: agent
+      id: e_branch_to_agent
+      source: node_branch
+      sourceHandle: 'false'
+      target: node_langgraph
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # LLM 格式化 → 回复
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: llm
+        targetType: answer
+      id: e_llm_to_answer
+      source: node_rag_llm
+      sourceHandle: source
+      target: node_answer_rag
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    # Agent → 回复
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_to_answer
+      source: node_langgraph
+      sourceHandle: source
+      target: node_answer_agent
+      targetHandle: target
+      type: custom
+      zIndex: 0
+
+    nodes:
+    # ── 1. 用户输入 ──
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - label: 机器号
+          max_length: 20
+          options: []
+          required: false
+          type: text-input
+          variable: machine_id
+        - label: 门店ID
+          max_length: 64
+          options: []
+          required: false
+          type: text-input
+          variable: site_id
+      height: 145
+      id: node_start
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 2. 拼接上下文 ──
+    - data:
+        code: "\ndef main(query: str, machine_id: str, site_id: str,\n         conv_machine_id:\
+          \ str, conv_site_id: str) -> dict:\n    eff_machine = (machine_id or '').strip()\
+          \ or (conv_machine_id or '').strip()\n    eff_site = (site_id or '').strip()\
+          \ or (conv_site_id or '').strip()\n\n    parts = [query]\n    ctx = []\n\
+          \    if eff_machine:\n        ctx.append(f'machine_id={eff_machine}')\n\
+          \    if eff_site:\n        ctx.append(f'store_id={eff_site}')\n    if ctx:\n\
+          \        parts.append('[上下文: ' + ', '.join(ctx) + ']')\n\n    return {\n\
+          \        'enriched_query': ' '.join(parts),\n        'effective_machine_id':\
+          \ eff_machine,\n    }\n"
+        code_language: python3
+        desc: 把 machine_id/site_id 拼入 query
+        outputs:
+          effective_machine_id:
+            children: null
+            type: string
+          enriched_query:
+            children: null
+            type: string
+        selected: false
+        title: 拼接上下文
+        type: code
+        variables:
+        - value_selector:
+          - sys
+          - query
+          variable: query
+        - value_selector:
+          - node_start
+          - machine_id
+          variable: machine_id
+        - value_selector:
+          - node_start
+          - site_id
+          variable: site_id
+        - value_selector:
+          - conversation
+          - machine_id
+          variable: conv_machine_id
+        - value_selector:
+          - conversation
+          - site_id
+          variable: conv_site_id
+      height: 80
+      id: node_context
+      position:
+        x: 380
+        y: 282
+      positionAbsolute:
+        x: 380
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 3. 知识库检索（Game-RAG + FAQ-RAG 多路召回）──
+    - data:
+        dataset_ids:
+        - b861f8bc-899a-475d-9547-682b212526f2
+        - 55ff6279-a18e-40b0-a3a1-97f1aa4d5613
+        desc: 同时检索 Game-RAG 和 FAQ-RAG，取 Top 3
+        multiple_retrieval_config:
+          reranking_mode: weighted_score
+          score_threshold: 0.4
+          score_threshold_enabled: true
+          top_k: 3
+          weights:
+            vector_setting:
+              vector_weight: 0.7
+              embedding_provider_name: langgenius/tongyi/tongyi
+              embedding_model_name: text-embedding-v4
+            keyword_setting:
+              keyword_weight: 0.3
+        query_variable_selector:
+        - sys
+        - query
+        retrieval_mode: multiple
+        selected: false
+        single_retrieval_config:
+          model:
+            completion_params: {}
+            mode: chat
+            model: deepseek-chat
+            name: deepseek-chat
+            provider: langgenius/deepseek/deepseek
+        title: 知识库检索
+        type: knowledge-retrieval
+      height: 90
+      id: node_kb_search
+      position:
+        x: 680
+        y: 282
+      positionAbsolute:
+        x: 680
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 4. 检查 RAG 结果 ──
+    - data:
+        code: "\ndef main(kb_result, query: str) -> dict:\n    # kb_result 可能是 list[dict]（新版 Dify）或 str（旧版）\n\
+          \    if isinstance(kb_result, list):\n        text = '\\n\\n'.join((item.get('content') or '') for item in kb_result if isinstance(item, dict))\n\
+          \    else:\n        text = (kb_result or '')\n    text = text.strip()\n\
+          \    # 个人数据/动作类问题强制走 LangGraph 工具，不走 RAG\n\
+          \    q = (query or '').lower()\n    tool_keywords = ['余额','多少钱','充值','我的','我还','账户','卡里','订单','下单','点单','点餐','买','报修','故障','坏了','维修','修一下','卡顿','蓝屏','黑屏','开机','关机','重启','发票','开票']\n\
+          \    if any(k in q for k in tool_keywords):\n        return {'has_rag': False, 'rag_text': ''}\n\
+          \    has_result = bool(text)\n    return {\n        'has_rag': has_result,\n        'rag_text': text if has_result else '',\n    }\n"
+        code_language: python3
+        desc: 判断知识库是否检索到有效内容
+        outputs:
+          has_rag:
+            children: null
+            type: boolean
+          rag_text:
+            children: null
+            type: string
+        selected: false
+        title: 检查 RAG 结果
+        type: code
+        variables:
+        - value_selector:
+          - node_kb_search
+          - result
+          variable: kb_result
+        - value_selector:
+          - sys
+          - query
+          variable: query
+      height: 80
+      id: node_kb_check
+      position:
+        x: 980
+        y: 282
+      positionAbsolute:
+        x: 980
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 5. 条件分支 ──
+    - data:
+        conditions:
+        - comparison_operator: is
+          id: cond_has_rag
+          value: 'true'
+          variable_selector:
+          - node_kb_check
+          - has_rag
+        desc: RAG 有结果走 LLM 格式化，无结果走 LangGraph
+        logical_operator: and
+        selected: false
+        title: 有知识库结果？
+        type: if-else
+      height: 125
+      id: node_branch
+      position:
+        x: 1280
+        y: 282
+      positionAbsolute:
+        x: 1280
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 6a. LLM 格式化（RAG 有结果，Dify 直出）──
+    - data:
+        context:
+          enabled: true
+          variable_selector:
+          - node_kb_check
+          - rag_text
+        desc: 用墨小一人设格式化 RAG 检索结果，不调 LangGraph
+        model:
+          completion_params:
+            temperature: 0.4
+          mode: chat
+          model: deepseek-chat
+          name: deepseek-chat
+          provider: langgenius/deepseek/deepseek
+        prompt_template:
+        - role: system
+          text: '你是墨小一，墨一网吧的AI助手。用参考资料回答用户问题。
+
+            规则：用"你"不用"您"，口语化，简洁直接，不超过3句话。
+
+            参考资料：
+
+            {{#context#}}'
+        - role: user
+          text: '{{#sys.query#}}'
+        selected: false
+        title: 墨小一回复（RAG）
+        type: llm
+      height: 150
+      id: node_rag_llm
+      position:
+        x: 1580
+        y: 170
+      positionAbsolute:
+        x: 1580
+        y: 170
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 6b. Agent（无 RAG 结果，走 LangGraph）──
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: '你是 墨一 网吧 AI 助手的调度层。你的唯一职责：调用 agent_chat 工具并输出结果。
+
+              ## 调用规则
+              1. 每次收到用户消息，必须调用 agent_chat 工具
+              2. query 参数 = enriched_query 的内容。但如果用户消息很短（如"啊？""然后呢"），根据对话历史补充上下文
+              3. conversation_id 参数必须固定填写这个值（一字不差，不要改动、不要翻译、不要补前缀）：{{#sys.conversation_id#}}
+              4. 拿到返回的 answer → 原封不动输出
+
+              ## 禁止事项
+              - 禁止在 answer 前后添加任何额外文字
+              - 禁止用"您"，用"你"
+              - 禁止不调用工具就直接回答
+              - 工具失败时回复：系统开小差了，你去前台问一下吧'
+          maximum_iterations:
+            type: constant
+            value: 3
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              name: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#node_context.enriched_query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 墨一 AI 工具编排。处理余额查询、故障报修、点餐下单等需要工具调用的请求。
+              parameters:
+                query:
+                  auto: 1
+                  value: null
+              provider_name: d5e174e4-9f3d-45da-9804-efa037eb2d0d
+              provider_show_name: LangGraph
+              settings: {}
+              tool_description: 墨一 AI 工具编排，处理需要工具调用的请求
+              tool_label: agent_chat
+              tool_name: agent_chat
+              type: api
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        selected: false
+        title: 墨小一（LangGraph）
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_langgraph
+      position:
+        x: 1580
+        y: 400
+      positionAbsolute:
+        x: 1580
+        y: 400
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 7a. 回复（RAG 路径）──
+    - data:
+        answer: '{{#node_rag_llm.text#}}'
+        desc: Dify RAG + LLM 直出
+        selected: false
+        title: 回复（知识库）
+        type: answer
+      height: 100
+      id: node_answer_rag
+      position:
+        x: 1880
+        y: 170
+      positionAbsolute:
+        x: 1880
+        y: 170
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    # ── 7b. 回复（LangGraph 路径）──
+    - data:
+        answer: '{{#node_langgraph.text#}}'
+        desc: LangGraph 工具编排结果
+        selected: false
+        title: 回复（LangGraph）
+        type: answer
+      height: 100
+      id: node_answer_agent
+      position:
+        x: 1880
+        y: 400
+      positionAbsolute:
+        x: 1880
+        y: 400
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+
+    viewport:
+      x: -14.399999999999977
+      y: 338.5
+      zoom: 0.6
+  rag_pipeline_variables: []

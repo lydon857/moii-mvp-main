@@ -1,0 +1,66 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MOOI LangGraph Agent",
+    "description": "MOOI 全能 AI Agent 编排服务",
+    "version": "1.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://langgraph-moii:8100"
+    }
+  ],
+  "paths": {
+    "/v1/agent/chat": {
+      "post": {
+        "operationId": "agent_chat",
+        "summary": "AI 助手对话",
+        "description": "传入用户消息，自动识别意图（余额/故障/餐饮/游戏/FAQ），分派专业 Agent 处理，返回墨小一人设的回复。",
+        "deprecated": false,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["query"],
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "description": "用户消息原文，包含上下文信息如 [上下文: machine_id=PC017]"
+                  },
+                  "conversation_id": {
+                    "type": "string",
+                    "description": "全链路追踪ID，固定填 {{conversation_id}}，由 Dify 自动注入；用于把 Dify 与 LangGraph 两侧日志串成同一条 trace。",
+                    "default": "{{conversation_id}}"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agent 回复",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answer": {
+                      "type": "string",
+                      "description": "小八的回复内容"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {}
+  }
+}

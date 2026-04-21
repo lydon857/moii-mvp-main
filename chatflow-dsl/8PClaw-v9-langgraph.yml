@@ -1,0 +1,297 @@
+app:
+  description: 8PClaw v9.3 — Dify Agent + LangGraph Function Calling 工具。 前端只需传 site_id
+    + machine_id，LangGraph 自动解析用户身份、加载画像。
+  icon: 🧠
+  icon_background: '#E4FBCC'
+  icon_type: emoji
+  mode: advanced-chat
+  name: 8PClaw-v9-langgraph
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.6.0
+workflow:
+  conversation_variables:
+  - description: 用户当前机器号，跨轮次保持
+    id: 4a9fed11-65f8-4101-ab1c-01e5435d51a4
+    name: machine_id
+    selector:
+    - conversation
+    - machine_id
+    value: ''
+    value_type: string
+  - description: 当前门店ID
+    id: c3d4e5f6-a7b8-9012-cdef-123456789012
+    name: site_id
+    selector:
+    - conversation
+    - site_id
+    value: ''
+    value_type: string
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: '嘿！欢迎来 8PClaw 😎 我是小八，你的网吧搭子。
+
+      一个人来还是跟朋友一起？想玩啥我帮你推荐，渴了饿了也可以找我～'
+    retriever_resource:
+      enabled: true
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+    - 和朋友开黑玩什么好
+    - 来杯可乐
+    - 通宵多少钱
+    - 电脑有点卡
+    - 推荐个游戏
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+      id: e_start_to_code
+      source: node_start
+      sourceHandle: source
+      target: node_context
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: agent
+      id: e_code_to_agent
+      source: node_context
+      sourceHandle: source
+      target: node_langgraph
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: agent
+        targetType: answer
+      id: e_agent_to_answer
+      source: node_langgraph
+      sourceHandle: source
+      target: node_answer
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: 用户输入
+        type: start
+        variables:
+        - label: 机器号
+          max_length: 20
+          options: []
+          required: false
+          type: text-input
+          variable: machine_id
+        - label: 门店ID
+          max_length: 64
+          options: []
+          required: false
+          type: text-input
+          variable: site_id
+      height: 145
+      id: node_start
+      position:
+        x: 80
+        y: 282
+      positionAbsolute:
+        x: 80
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        code: "\ndef main(query: str, machine_id: str, site_id: str,\n         conv_machine_id:\
+          \ str, conv_site_id: str) -> dict:\n    eff_machine = (machine_id or '').strip()\
+          \ or (conv_machine_id or '').strip()\n    eff_site = (site_id or '').strip()\
+          \ or (conv_site_id or '').strip()\n\n    parts = [query]\n    ctx = []\n\
+          \    if eff_machine:\n        ctx.append(f'machine_id={eff_machine}')\n\
+          \    if eff_site:\n        ctx.append(f'store_id={eff_site}')\n    if ctx:\n\
+          \        parts.append('[上下文: ' + ', '.join(ctx) + ']')\n\n    return {\n\
+          \        'enriched_query': ' '.join(parts),\n        'effective_machine_id':\
+          \ eff_machine,\n    }\n"
+        code_language: python3
+        desc: 把 machine_id/site_id 拼入 query
+        outputs:
+          effective_machine_id:
+            children: null
+            type: string
+          enriched_query:
+            children: null
+            type: string
+        selected: false
+        title: 拼接上下文
+        type: code
+        variables:
+        - value_selector:
+          - sys
+          - query
+          variable: query
+        - value_selector:
+          - node_start
+          - machine_id
+          variable: machine_id
+        - value_selector:
+          - node_start
+          - site_id
+          variable: site_id
+        - value_selector:
+          - conversation
+          - machine_id
+          variable: conv_machine_id
+        - value_selector:
+          - conversation
+          - site_id
+          variable: conv_site_id
+      height: 80
+      id: node_context
+      position:
+        x: 424
+        y: 282
+      positionAbsolute:
+        x: 424
+        y: 282
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        agent_parameters:
+          instruction:
+            type: constant
+            value: '你是 8PClaw 网吧 AI 助手的调度层。你的唯一职责：调用 agent_chat 工具并输出结果。
+
+              ## 调用规则
+              1. 每次收到用户消息，必须调用 agent_chat 工具
+              2. query 参数 = enriched_query 的内容。但如果用户消息很短（如"啊？""然后呢""最近3笔呢"），说明是对前面对话的追问，你需要根据对话历史补充上下文，让 query 包含完整语义。例如：
+                 - 用户之前问了消费记录，现在说"最近3笔呢" → query 应该是"查最近3笔消费记录 [上下文: ...]"
+                 - 用户之前聊游戏，现在说"还有吗" → query 应该是"还有其他游戏推荐吗 [上下文: ...]"
+                 - 用户说"啊？" → 根据上文判断是对什么的疑问，补充完整
+              3. 拿到返回的 answer → 原封不动输出
+
+              ## 禁止事项
+              - 禁止在 answer 前后添加任何额外文字
+              - 禁止用"您"，用"你"
+              - 禁止不调用工具就直接回答
+              - 工具失败时回复：系统开小差了，你去前台问一下吧'
+          maximum_iterations:
+            type: constant
+            value: 3
+          model:
+            type: constant
+            value:
+              completion_params: {}
+              mode: chat
+              model: deepseek-chat
+              model_type: llm
+              provider: langgenius/deepseek/deepseek
+              type: model-selector
+          query:
+            type: constant
+            value: '{{#node_context.enriched_query#}}'
+          tools:
+            type: constant
+            value:
+            - enabled: true
+              extra:
+                description: 传入用户消息，自动识别意图（余额/故障/餐饮/游戏/FAQ），分派专业 Agent 处理，返回小八人设的回复。
+              parameters:
+                query:
+                  auto: 1
+                  value: null
+              provider_name: d5e174e4-9f3d-45da-9804-efa037eb2d0d
+              provider_show_name: langgraph-agent
+              settings: {}
+              tool_description: 传入用户消息，自动识别意图（余额/故障/餐饮/游戏/FAQ），分派专业 Agent 处理，返回小八人设的回复。
+              tool_label: agent_chat
+              tool_name: agent_chat
+              type: api
+        agent_strategy_label: FunctionCalling
+        agent_strategy_name: function_calling
+        agent_strategy_provider_name: langgenius/agent/agent
+        meta:
+          minimum_dify_version: 1.7.0
+          version: 0.0.2
+        output_schema: {}
+        selected: false
+        title: 小八（LangGraph）
+        tool_node_version: '2'
+        type: agent
+      height: 188
+      id: node_langgraph
+      position:
+        x: 768
+        y: 282
+      positionAbsolute:
+        x: 768
+        y: 282
+      selected: true
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    - data:
+        answer: '{{#node_langgraph.text#}}'
+        desc: LangGraph 处理结果
+        selected: false
+        title: 回复
+        type: answer
+      height: 132
+      id: node_answer
+      position:
+        x: 1112
+        y: 282
+      positionAbsolute:
+        x: 1112
+        y: 282
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+    viewport:
+      x: 252.5999999999999
+      y: 345.5
+      zoom: 0.8
+  rag_pipeline_variables: []

@@ -1,0 +1,126 @@
+"""
+MOOI v8 — 集中配置，所有参数从环境变量读取
+"""
+
+import logging
+import os
+
+_logger = logging.getLogger(__name__)
+
+# ── LLM（主: 本地 Ollama，备: DeepSeek 云端） ─────────────
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
+LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:7b-moii")
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.3"))
+# 主提供方: ollama | deepseek;失败会自动 fallback 到另一方
+LLM_PRIMARY = os.getenv("LLM_PRIMARY", "ollama").lower()
+# 单次 LLM 请求超时(秒),超时触发熔断器失败计数
+LLM_REQUEST_TIMEOUT = float(os.getenv("LLM_REQUEST_TIMEOUT", "5"))
+# router/分类场景强制走本地 Ollama(降低云端成本)
+ROUTER_USE_LOCAL = os.getenv("ROUTER_USE_LOCAL", "1") == "1"
+
+# DeepSeek 云端兜底
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+
+# ── Dify RAG ────────────────────────────────────────────
+DIFY_API_BASE = os.getenv("DIFY_API_BASE", "http://nginx/v1")
+DIFY_DATASET_API_KEY = os.getenv("DIFY_DATASET_API_KEY", "")
+if not DIFY_DATASET_API_KEY:
+    _logger.warning("DIFY_DATASET_API_KEY 未设置，RAG 功能将不可用")
+DIFY_GAME_KB_ID = os.getenv("DIFY_GAME_KB_ID", "")
+if not DIFY_GAME_KB_ID:
+    _logger.warning("DIFY_GAME_KB_ID 未设置，Game-RAG 知识库查询将不可用")
+DIFY_FAQ_KB_ID = os.getenv("DIFY_FAQ_KB_ID", "")
+if not DIFY_FAQ_KB_ID:
+    _logger.warning("DIFY_FAQ_KB_ID 未设置，FAQ-RAG 知识库查询将不可用")
+DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
+DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
+# Dify 检索方式: keyword_search(经济索引,默认) / semantic_search / hybrid_search / full_text_search
+# 经济模式知识库只能用 keyword_search,否则上游 400 "Default model not found for text-embedding"
+DIFY_RAG_SEARCH_METHOD = os.getenv("DIFY_RAG_SEARCH_METHOD", "keyword_search")
+
+# ── Redis（意图关键词缓存） ─────────────────────────────
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
+REDIS_INTENT_DB = int(os.getenv("REDIS_INTENT_DB", "2"))  # DB2 专用，不与 Dify(DB0)/Celery(DB1) 冲突
+
+# ── API Server ──────────────────────────────────────────
+BILLING_API_URL = os.getenv("BILLING_API_URL", "http://api-server-billing:8001")
+MAINTENANCE_API_URL = os.getenv("MAINTENANCE_API_URL", "http://api-server-maintenance:8002")
+MENU_API_URL = os.getenv("MENU_API_URL", "http://api-server-menu:8003")
+UPSTREAM_AUTH_USERNAME = os.getenv("UPSTREAM_AUTH_USERNAME", "")  # = site_id
+UPSTREAM_AUTH_PASSWORD = os.getenv("UPSTREAM_AUTH_PASSWORD", "")  # 明文，运行时加密
+UPSTREAM_AUTH_ENABLED = bool(UPSTREAM_AUTH_USERNAME and UPSTREAM_AUTH_PASSWORD)
+MEMORY_API_URL = os.getenv("MEMORY_API_URL", "http://api-server-memory:8004")
+USER_API_URL = os.getenv("USER_API_URL", "http://api-server-user:8005")
+
+# ── PostgreSQL (状态持久化) ──────────────────────────────
+DB_HOST = os.getenv("DB_HOST", "db_postgres")
+DB_PORT = int(os.getenv("DB_PORT", "5432"))
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "")
+if not DB_PASSWORD:
+    _logger.warning("DB_PASSWORD 未设置，数据库连接可能失败")
+DB_NAME = os.getenv("DB_NAME", "dify")
+# 注意：不在模块级别构造 DB_URI，避免密码明文驻留内存
+# 各服务用 DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME 独立连接
+
+# ── Server ──────────────────────────────────────────────
+SERVER_HOST = os.getenv("SERVER_HOST", "0.0.0.0")
+SERVER_PORT = int(os.getenv("SERVER_PORT", "8100"))
+
+# ── 平台同步（Issue #50 预留，默认关闭；W4+ 平台侧真实开发） ──────
+PLATFORM_SYNC_ENABLED = os.getenv("PLATFORM_SYNC_ENABLED", "false").lower() == "true"
+PLATFORM_SYNC_URL = os.getenv("PLATFORM_SYNC_URL", "")
+PLATFORM_SIGN_KEY = os.getenv("PLATFORM_SIGN_KEY", "")
+PLATFORM_SYNC_INTERVAL_SEC = int(os.getenv("PLATFORM_SYNC_INTERVAL_SEC", "300"))
+PLATFORM_SYNC_BATCH_SIZE = int(os.getenv("PLATFORM_SYNC_BATCH_SIZE", "100"))
+if PLATFORM_SYNC_ENABLED and (not PLATFORM_SYNC_URL or not PLATFORM_SIGN_KEY):
+    _logger.warning(
+        "PLATFORM_SYNC_ENABLED=true 但 PLATFORM_SYNC_URL/PLATFORM_SIGN_KEY 未配置，同步将跳过"
+    )
+
+# ── 语音代理（W3 2026-04-14：云端优先） ──────────────────
+# STT/TTS provider 选择；实现见 providers/*.py
+STT_PROVIDER = os.getenv("STT_PROVIDER", "aliyun").lower()   # aliyun | tencent | whisper(dev)
+TTS_PROVIDER = os.getenv("TTS_PROVIDER", "edge").lower()     # edge | aliyun
+
+# 阿里云 ASR/TTS（NLS）
+ALIYUN_NLS_APPKEY = os.getenv("ALIYUN_NLS_APPKEY", "")
+ALIYUN_NLS_TOKEN = os.getenv("ALIYUN_NLS_TOKEN", "")          # 预签发 token，由运维定期刷新
+ALIYUN_NLS_REGION = os.getenv("ALIYUN_NLS_REGION", "shanghai")
+
+# 腾讯云 ASR（备选）
+TENCENT_ASR_APPID = os.getenv("TENCENT_ASR_APPID", "")
+TENCENT_ASR_SECRET_ID = os.getenv("TENCENT_ASR_SECRET_ID", "")
+TENCENT_ASR_SECRET_KEY = os.getenv("TENCENT_ASR_SECRET_KEY", "")
+
+# 本地 Whisper（faster-whisper）— dev 环境验证完整闭环用，生产走云端
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "base")              # tiny/base/small/medium
+WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")             # cpu / cuda
+WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
+WHISPER_LANGUAGE = os.getenv("WHISPER_LANGUAGE", "zh")
+
+# Edge-TTS 人设（zh-CN-XiaoyiNeural 女声活泼 / zh-CN-YunxiNeural 男声年轻）
+EDGE_TTS_VOICE = os.getenv("EDGE_TTS_VOICE", "zh-CN-XiaoyiNeural")
+EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+0%")
+
+# TTS 文本缓存（Redis），高频短句复用
+TTS_CACHE_TTL = int(os.getenv("TTS_CACHE_TTL", str(7 * 24 * 3600)))   # 默认 7 天
+TTS_CACHE_MAX_TEXT = int(os.getenv("TTS_CACHE_MAX_TEXT", "120"))       # 超过 N 字不缓存（长文本命中率低）
+
+# 音频体积上限（防止被当存储后端滥用）
+AUDIO_MAX_UPLOAD_BYTES = int(os.getenv("AUDIO_MAX_UPLOAD_BYTES", str(4 * 1024 * 1024)))  # 4MB
+AUDIO_REQUEST_TIMEOUT = float(os.getenv("AUDIO_REQUEST_TIMEOUT", "15"))
+
+# 语音回复压缩（input_modality=voice 时启用）
+VOICE_REPLY_MAX_CHARS = int(os.getenv("VOICE_REPLY_MAX_CHARS", "80"))
+
+# ── 业务常量 ────────────────────────────────────────────
+PERSONA_NAME = "小八"
+MAX_PLAN_STEPS = 5
+ROUTER_CONFIDENCE_THRESHOLD = 0.7   # 低于此值触发 planner 或反问
+EXECUTOR_TIMEOUT = 10               # 单个工具调用超时秒数
+SESSION_TTL_HOURS = max(1, min(int(os.getenv("SESSION_TTL_HOURS", "24")), 720))  # 1~720h

@@ -11,6 +11,19 @@ const DIFY_API_URL = "http://localhost/v1";     // Dify API 地址
 const DIFY_API_KEY = "app-demo-key";            // Dify App API Key
 const USE_IFRAME = false;                        // true = iframe 模式
 const IFRAME_URL = "http://localhost:3001";       // webapp-conversation 地址
+const LEARN_API = "http://localhost:8004/api/learn/by-machine"; // 画像学习接口
+
+/** 关窗时触发画像学习 */
+async function triggerLearn() {
+  const params = new URLSearchParams(window.location.search);
+  const machineId = params.get("machine_id") || "";
+  if (!machineId) return;
+  try {
+    await fetch(`${LEARN_API}/${machineId}`, { method: "POST" });
+  } catch {
+    // 学习失败不阻塞关窗
+  }
+}
 
 // ===== DOM =====
 const closeBtn = document.getElementById("close-btn") as HTMLButtonElement;
@@ -154,8 +167,9 @@ document.querySelectorAll<HTMLButtonElement>(".quick-btn").forEach((btn) => {
   });
 });
 
-// ===== 窗口控制 =====
+// ===== 窗口控制（关窗触发画像学习）=====
 closeBtn.addEventListener("click", async () => {
+  await triggerLearn();
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await invoke("close_chat");

@@ -19,7 +19,7 @@ import useBreakpoints, { MediaType } from '@/hooks/use-breakpoints'
 import Loading from '@/app/components/base/loading'
 import { replaceVarWithValues, userInputsFormToPromptVariables } from '@/utils/prompt'
 import AppUnavailable from '@/app/components/app-unavailable'
-import { APP_ID, APP_INFO, isShowPrompt, promptTemplate } from '@/config'
+import { APP_ID, APP_INFO, LEARN_API_URL, isShowPrompt, promptTemplate } from '@/config'
 import type { Annotation as AnnotationType } from '@/types/log'
 import { addFileInfos, sortAgentSorts } from '@/utils/tools'
 
@@ -60,6 +60,23 @@ const Main: FC<IMainProps> = () => {
     return () => {
       setAutoFreeze(true)
     }
+  }, [])
+
+  // 页面离开时触发画像学习
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      const params = new URLSearchParams(window.location.search)
+      const machineId = params.get('machine_id') || ''
+      if (machineId) {
+        // LEARN_API_URL 为空时走同源 /api/learn/*（由 nginx 反代到 mock-api-memory）
+        // 本地开发若直连 memory 服务，设 NEXT_PUBLIC_LEARN_API_URL=http://localhost:8004
+        navigator.sendBeacon(
+          `${LEARN_API_URL}/api/learn/by-machine/${machineId}`,
+        )
+      }
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [])
 
   /*

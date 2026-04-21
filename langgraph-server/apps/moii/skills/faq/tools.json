@@ -1,0 +1,9 @@
+[
+  {
+    "name": "rag.faq",
+    "params": ["query"],
+    "required_context": [],
+    "idempotent": true,
+    "description": "搜索电竞馆FAQ知识库（价格/规则/设施/服务等）"
+  }
+]

@@ -274,7 +274,7 @@
 
 ## 十一、附录
 
-- 测试 API Key: `app-dtTmkgP32QTptO8yxMOur2nP`
+- 测试 API Key: `（已脱敏，从 Dify 后台获取）`
 - 测试 inputs: `machine_id=PC003, card_id=CARD001, username=张三`
 - Chatflow: MOII-v5-deepseek
 - 基础测试时间: 2026-03-25 15:40

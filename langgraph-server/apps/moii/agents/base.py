@@ -1,0 +1,892 @@
+"""
+子 Agent 基类 — 快速路径 + ReAct 推理循环
+借鉴 Claude Code: 简单查询直接调工具，复杂查询走 ReAct
+
+业务规则（快速路径关键词、零延迟回答、最大迭代数、兜底文案）
+全部从 skills/{intent}/ 配置文件加载，本文件不含任何业务硬编码。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from typing import Any
+
+from core.llm import get_llm
+from engine.tool_registry import execute_tool
+from core.cost_tracker import set_path_type, set_intent, track_llm_call
+
+logger = logging.getLogger(__name__)
+
+# ── 流式输出上下文（通过 contextvars 传递 stream queue）──
+from contextvars import ContextVar
+_stream_queue_var: ContextVar[asyncio.Queue | None] = ContextVar("_stream_queue", default=None)
+
+
+def set_stream_queue(q: asyncio.Queue | None):
+    _stream_queue_var.set(q)
+
+
+def get_stream_queue() -> asyncio.Queue | None:
+    return _stream_queue_var.get()
+
+MAX_ITERATIONS_DEFAULT = 3
+
+# ─────────────────────────────────────────────
+# 响应级缓存（完整 agent 回复缓存）
+# ─────────────────────────────────────────────
+
+import hashlib
+import random
+import re
+
+
+def _pick_answer(ans: Any) -> str:
+    """instant_answers 的 answer 可为 str（固定）或 list[str]（随机挑一条避免死板）"""
+    if isinstance(ans, list):
+        return random.choice(ans) if ans else ""
+    return ans or ""
+
+# ─────────────────────────────────────────────
+# 工具结果压缩（注入 LLM 前裁剪噪声字段，保真价格/规格）
+# ─────────────────────────────────────────────
+
+def _compact_goods_item(item: dict) -> dict:
+    """food.list 单品裁剪：只保留名称 + 价格相关字段。
+
+    去掉 goods_images/feature_info/material_infos/goods_infos 等对 LLM 无用的长字段。
+    关键：有 price_info 规格价时**不**返回 item 级 sale_price（LLM 容易把它当成某个规格价）。
+    """
+    compact: dict = {"goods_name": item.get("goods_name"), "id": item.get("id")}
+    pi = item.get("price_info")
+    has_specs = isinstance(pi, list) and len(pi) > 0
+    if has_specs:
+        compact["price_info"] = [
+            {
+                "specification": p.get("specification"),
+                "sale_price": p.get("sale_price"),
+                **(
+                    {"activity_text": p["activity_info"]["activity_text"]}
+                    if isinstance(p.get("activity_info"), dict) and p["activity_info"].get("activity_text")
+                    else {}
+                ),
+            }
+            for p in pi
+        ]
+    else:
+        # 无规格时才透出 item 级 sale_price
+        if item.get("sale_price") not in (None, ""):
+            compact["sale_price"] = item.get("sale_price")
+    ai = item.get("activity_info")
+    if isinstance(ai, dict) and ai.get("activity_text"):
+        compact["activity_text"] = ai["activity_text"]
+    return compact
+
+
+def _compact_tool_result(tool_name: str, result: Any) -> Any:
+    """按工具名裁剪注入给 LLM 的结果，保留语义关键字段。
+
+    注意 tool_registry 会把 tool 返回包成 {success: true, data: <raw>}，
+    而 raw 自己又是 {code, msg, data: [...]} 的上游包装，所以需要递归到真正的 goods 列表。
+    """
+    if tool_name != "food.list" or not isinstance(result, dict):
+        return result
+
+    def _walk(node):
+        if isinstance(node, list):
+            return [
+                _compact_goods_item(x) if isinstance(x, dict) and "goods_name" in x else _walk(x)
+                for x in node
+            ]
+        if isinstance(node, dict):
+            if "goods_name" in node:
+                return _compact_goods_item(node)
+            return {k: _walk(v) for k, v in node.items()}
+        return node
+
+    return _walk(result)
+
+
+_response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
+_inflight_locks: dict[str, asyncio.Event] = {}  # key → event (并发去重)
+RESPONSE_CACHE_TTL = 300  # 5 分钟
+
+# 不缓存的关键词（涉及下单、支付等状态变更操作）
+_NO_CACHE_KEYWORDS = ["下单", "点单", "支付", "买", "购买", "取消", "退款", "报障", "充值"]
+
+# 不缓存的意图（创意类回复，同一问题期望有变化，避免死板）
+_NO_CACHE_INTENTS = {"game", "greeting", "out_of_scope", "negative_feedback", "clarify"}
+
+
+def _response_cache_key(intent: str, query: str, context: dict | None) -> str | None:
+    """生成响应缓存 key。创意类意图/含状态变更关键词的查询不缓存，返回 None。"""
+    if intent in _NO_CACHE_INTENTS:
+        return None
+    q = query.strip().lower()
+    if any(kw in q for kw in _NO_CACHE_KEYWORDS):
+        return None
+    # 归一化：去除标点空格
+    normalized = re.sub(r"[^\u4e00-\u9fff\w]", "", q)
+    ctx_key = ""
+    if context:
+        ctx_key = f"{context.get('site_id', '')}:{context.get('paper_id', '')}"
+    raw = f"{intent}:{normalized}:{ctx_key}"
+    return hashlib.md5(raw.encode()).hexdigest()
+
+
+def _get_response_cache(key: str) -> dict | None:
+    if key in _response_cache:
+        expire, result = _response_cache[key]
+        if time.monotonic() < expire:
+            return result
+        del _response_cache[key]
+    return None
+
+
+async def _wait_inflight(key: str, timeout: float = 60) -> dict | None:
+    """等待同 key 的在途请求完成，返回缓存结果或 None（超时）"""
+    event = _inflight_locks.get(key)
+    if not event:
+        return None
+    try:
+        await asyncio.wait_for(event.wait(), timeout=timeout)
+    except asyncio.TimeoutError:
+        return None
+    return _get_response_cache(key)
+
+
+def _set_response_cache(key: str, result: dict):
+    # 限制缓存大小
+    if len(_response_cache) > 200:
+        now = time.monotonic()
+        expired = [k for k, (exp, _) in _response_cache.items() if now >= exp]
+        for k in expired:
+            del _response_cache[k]
+    _response_cache[key] = (time.monotonic() + RESPONSE_CACHE_TTL, result)
+
+
+# ─────────────────────────────────────────────
+# 内部工具：fast_paths.json args 模板解析
+# ─────────────────────────────────────────────
+
+def _resolve_args(args_template: dict, ctx: dict, msg: str) -> dict:
+    """
+    将 fast_paths.json 的 args 模板展开为实际参数。
+    约定：字符串值以 "$" 开头表示变量替换：
+      "$paper_id"  → ctx["paper_id"]
+      "$machine_id" → ctx["machine_id"]
+      "$msg"       → 用户消息（已去除上下文标注）
+    """
+    result = {}
+    for k, v in args_template.items():
+        if isinstance(v, str) and v.startswith("$"):
+            field = v[1:]
+            result[k] = msg if field == "msg" else ctx.get(field, "")
+        else:
+            result[k] = v
+    return result
+
+
+# ─────────────────────────────────────────────
+# 安全上下文注入
+# ─────────────────────────────────────────────
+
+def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
+    """将可信的 context 参数注入工具调用，覆盖 LLM 伪造的身份参数"""
+    if not context:
+        return
+    if tool_name.startswith("billing."):
+        if "paper_id" in args and context.get("paper_id"):
+            args["paper_id"] = context["paper_id"]
+        if "client_id" in args and context.get("machine_id"):
+            args["client_id"] = context["machine_id"]
+    if tool_name.startswith("food."):
+        # site_id 不暴露给 LLM；工具层从 env (UPSTREAM_AUTH_USERNAME) 自注入。
+        # 这里把 LLM 误填的 site_id 清掉，避免污染缓存 key 和上游参数。
+        args.pop("site_id", None)
+        # calc_price/create_order: 清理 LLM 瞎猜的身份参数，只保留商品信息
+        if tool_name in ("food.calc_price", "food.create_order"):
+            for k in ("client_id", "area_id", "user_card_md5", "shift_id",
+                       "user_level", "level_id", "from_type", "order_type",
+                       "sale_address", "paper_id", "user_name", "operator_name"):
+                args.pop(k, None)
+
+
+# ─────────────────────────────────────────────
+# 快速路径
+# ─────────────────────────────────────────────
+
+# 用户消息关键词 → 分类名子串（按顺序优先匹配）
+# 值用"子串列表"而非精确名，支持"饮品"匹配"自制饮品"/"饮料"匹配"限时促销饮料"等
+_CATEGORY_KEYWORDS = {
+    "饮料":   (["饮料", "喝的", "可乐", "雪碧", "芬达", "汽水", "矿泉水", "水", "东方树叶"], ["饮料"]),
+    "饮品":   (["饮品", "奶茶", "咖啡", "果汁", "牛奶", "酸奶", "安慕希"], ["自制饮品", "饮品"]),
+    "零食":   (["零食", "吃的", "小吃", "薯片", "辣条", "果冻", "糖"], ["零食"]),
+    "面包":   (["面包"], ["面包"]),
+    "套餐":   (["套餐"], ["商品套餐", "套餐"]),
+    "快餐":   (["快餐", "饭", "简餐"], ["快餐"]),
+}
+
+
+def _match_categories(msg: str, categories: list[dict]) -> list[int]:
+    """根据用户消息匹配分类 ID 列表（按分类名子串模糊匹配）"""
+    active_cats = [c for c in categories if c.get("id") and c.get("name")]
+    matched_ids: list[int] = []
+    seen: set[int] = set()
+
+    for _, (trigger_words, cat_substrs) in _CATEGORY_KEYWORDS.items():
+        if not any(kw in msg for kw in trigger_words):
+            continue
+        # 匹配所有分类名里含任一子串的分类（捕获 "自制饮品" 和 "饮品" 两个同时存在的情况）
+        for c in active_cats:
+            if any(sub in c["name"] for sub in cat_substrs):
+                cid = c["id"]
+                if cid not in seen:
+                    seen.add(cid)
+                    matched_ids.append(cid)
+
+    # "菜单"/"所有商品"/"饿了"/"渴了" → 取所有实体商品分类（type=1 的）
+    broad_kw = ["菜单", "所有商品", "全部", "饿了", "渴了", "有什么吃", "有什么喝", "想要外卖", "点外卖"]
+    if not matched_ids and any(kw in msg for kw in broad_kw):
+        matched_ids = [c["id"] for c in active_cats if c.get("type") == 1]
+
+    return matched_ids
+
+async def _try_fast_path(user_message: str, context: dict | None, intent: str) -> dict | None:
+    """
+    尝试快速路径：从 skills/{intent}/fast_paths.json 加载规则，直调工具。
+    """
+    from engine.skill_loader import load_fast_paths
+    fast_path_rules = load_fast_paths(intent)
+    if not fast_path_rules:
+        return None
+
+    ctx = context or {}
+    msg = user_message.lower()
+    clean_msg = msg.split("[上下文")[0].strip() if "[上下文" in msg else msg
+
+    # 纠正语气 → 跳过快速路径，让 ReAct 理解上下文
+    correction_patterns = ["不是", "说的是", "我是问", "我问的是", "我指的是"]
+    if any(p in clean_msg for p in correction_patterns) and len(clean_msg) > 6:
+        return None
+
+    for rule in fast_path_rules:
+        keywords = rule.get("keywords", [])
+        required_ctx = rule.get("required_context", [])
+        tool_name = rule.get("tool", "")
+        args_template = rule.get("args", {})
+
+        if any(kw in clean_msg for kw in keywords):
+            if all(ctx.get(k) for k in required_ctx):
+                args = _resolve_args(args_template, ctx, clean_msg)
+                result = await execute_tool(tool_name, args)
+                if result["success"]:
+                    data = result["data"]
+                    result_type = rule.get("result_type", "summary")
+
+                    if result_type == "rag":
+                        # RAG chunk 结果：单条且够短才直接返回，否则落回 ReAct
+                        chunks = data.get("chunks", [])
+                        if chunks:
+                            answer = "\n".join(c["content"] for c in chunks[:3])
+                            logger.info(f"快速路径命中: {tool_name} ({len(chunks)} chunks)")
+                            if len(chunks) == 1 and len(answer) < 200:
+                                return {
+                                    "answer": answer,
+                                    "tool_calls": [{"tool": tool_name, "args": args, "result": result}],
+                                    "success": True,
+                                }
+                        return None
+
+                    elif result_type == "ticket":
+                        # 工单类结果：优先用 summary，没有则用 ticket_no 拼接
+                        summary = data.get("summary", "")
+                        ticket = data.get("ticket_no", "")
+                        answer = summary or f"已帮你报障，工单号 {ticket}，网管马上到"
+                        logger.info(f"快速路径命中: {tool_name}")
+                        return {
+                            "answer": answer,
+                            "tool_calls": [{"tool": tool_name, "args": args, "result": result}],
+                            "success": True,
+                        }
+
+                    elif result_type == "inject":
+                        # 注入型：预取 categories 后自动匹配分类并预取 food.list
+                        single_turn = bool(rule.get("single_turn", False))
+                        inject_items = [{"tool": tool_name, "args": args, "result": result}]
+                        upgraded_by_profile = False
+                        categories = data.get("data", []) if tool_name == "food.categories" else []
+                        if categories:
+                            # 1) 从用户消息匹配分类（原逻辑，non-single_turn）
+                            match_src = clean_msg
+                            matched_cats = _match_categories(match_src, categories) if not single_turn else []
+                            # 2) single_turn 场景：如果画像里有具体商品词，按画像匹配分类，追加 list
+                            #    避免画像提 "可乐/薯片" 却只 inject categories 让 LLM 编价格
+                            if single_turn and not matched_cats:
+                                user_memory = (ctx.get("user_memory") or "").strip()
+                                if user_memory and any(
+                                    kw in user_memory
+                                    for kws in _CATEGORY_KEYWORDS.values() for kw in kws
+                                ):
+                                    matched_cats = _match_categories(user_memory, categories)
+                                    if matched_cats:
+                                        upgraded_by_profile = True
+                                        single_turn = False
+                            if matched_cats:
+                                list_tasks = [
+                                    execute_tool("food.list", {"category_id": cid})
+                                    for cid in matched_cats
+                                ]
+                                list_results = await asyncio.gather(*list_tasks)
+                                for cid, lr in zip(matched_cats, list_results):
+                                    inject_items.append({
+                                        "tool": "food.list",
+                                        "args": {"category_id": cid},
+                                        "result": lr,
+                                    })
+                                logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
+                        logger.info(
+                            f"快速路径预注入: {tool_name}"
+                            + (" [single_turn]" if single_turn else "")
+                            + (" [profile_upgraded]" if upgraded_by_profile else "")
+                        )
+                        return {"_inject_list": inject_items, "_single_turn": single_turn}
+
+                    else:
+                        # "summary"（默认）：adapter 已生成 summary 字段
+                        summary = data.get("summary", "")
+                        if summary:
+                            logger.info(f"快速路径命中: {tool_name}")
+                            set_path_type("fast_path")
+                            return {
+                                "answer": summary,
+                                "tool_calls": [{"tool": tool_name, "args": args, "result": result}],
+                                "success": True,
+                            }
+    return None
+
+
+# ─────────────────────────────────────────────
+# 预取：零延迟回答 + RAG
+# ─────────────────────────────────────────────
+
+async def _prefetch_context(
+    user_message: str, available_tools: list[dict], context: dict | None, intent: str
+) -> dict | None:
+    """
+    预取参考内容，注入单次推理。优先级：
+    1. instant_answers.json 本地参考答案（零 LLM 延迟）
+    2. RAG 检索结果（Dify 知识库）
+    """
+    from engine.skill_loader import load_instant_answers
+    ia = load_instant_answers(intent)
+
+    msg = user_message.lower().split("[上下文")[0].strip()
+
+    # ── 1. 本地参考答案 ──
+    ref = None
+    if ia:
+        exact = ia.get("exact", {})
+        if msg in exact:
+            ref = _pick_answer(exact[msg])
+        else:
+            for entry in ia.get("fuzzy", []):
+                if "keywords_all" in entry:
+                    slots = entry["keywords_all"]
+                    if slots and all(any(kw in msg for kw in slot) for slot in slots):
+                        ref = _pick_answer(entry.get("answer"))
+                        break
+                elif any(kw in msg for kw in entry.get("keywords", [])):
+                    ref = _pick_answer(entry.get("answer"))
+                    break
+
+    if ref:
+        logger.info("本地参考答案命中")
+        return {"tool": "local_knowledge", "content": ref, "result": {"success": True, "data": {"source": "local"}}}
+
+    # ── 2. RAG 检索 ──
+    tool_names = [t["name"] for t in available_tools]
+    rag_tool = next((n for n in ["rag.game", "rag.faq"] if n in tool_names), None)
+
+    if rag_tool:
+        result = await execute_tool(rag_tool, {"query": msg})
+        if result["success"]:
+            chunks = result["data"].get("chunks", [])
+            if chunks:
+                parts = []
+                for c in chunks[:3]:
+                    src = c.get("source", "")
+                    text = c["content"]
+                    parts.append(f"[来源: {src}]\n{text}" if src else text)
+                content = "\n\n".join(parts)
+                logger.info(f"RAG 预取命中: {rag_tool} ({len(chunks)} chunks)")
+                return {"tool": rag_tool, "content": content, "result": result}
+
+    return None
+
+
+# ─────────────────────────────────────────────
+# 单次推理模式
+# ─────────────────────────────────────────────
+
+async def _single_shot(
+    system_prompt: str,
+    user_message: str,
+    context: dict | None,
+    prefetch_data: dict,
+    intent: str = "",
+    history: list[tuple[str, str]] | None = None,
+) -> dict | None:
+    """
+    RAG 预取有数据时，1 次 LLM 调用直接生成回复（跳过 ReAct）。
+    """
+    rag_content = prefetch_data["content"]
+    rag_tool = prefetch_data["tool"]
+
+    compact_prompt = f"""{system_prompt}
+
+以下是本店知识库提供的权威资料，所有数据以此为准:
+{rag_content}
+
+规则:
+- 回答只能基于上面的资料，其中的型号、数字、配置、价格等必须原样引用
+- 你的训练数据可能有不同的数值，忽略它们，只用上面资料里的
+- 如果资料中没有相关信息，就说"这个我不太确定，你可以问前台"
+- 用"你"不用"您"，口语化，简洁，不超过3句话"""
+
+    ctx_str = ""
+    if context:
+        # site_id 不暴露给 LLM（工具层从 env 自注入）
+        ctx_str = "\n".join(f"- {k}: {v}" for k, v in context.items()
+                            if v and k != "site_id")
+
+    messages = [{"role": "system", "content": compact_prompt}]
+    if ctx_str:
+        messages.append({"role": "user", "content": f"[上下文]\n{ctx_str}"})
+    if history:
+        for role, content in history[-6:]:
+            messages.append({"role": role, "content": content})
+    messages.append({"role": "user", "content": user_message})
+
+    try:
+        # 创意类意图提升 temperature 增加回复多样性
+        temp = 0.7 if intent in _NO_CACHE_INTENTS else 0.3
+        llm = await get_llm(temperature=temp, json_mode=False)
+        t0 = time.monotonic()
+        resp = await llm.ainvoke(messages)
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        answer = resp.content.strip()
+        usage = resp.response_metadata.get("usage", {}) if hasattr(resp, "response_metadata") else {}
+        track_llm_call(
+            model=getattr(llm, "model", ""),
+            provider="ollama" if hasattr(llm, "base_url") else "deepseek",
+            prompt_tokens=usage.get("prompt_tokens", 0),
+            completion_tokens=usage.get("completion_tokens", 0),
+            duration_ms=elapsed_ms,
+            purpose="single_shot",
+        )
+        if answer:
+            logger.info(f"单次推理模式: {rag_tool}")
+            set_path_type("single_shot")
+            return {
+                "answer": answer,
+                "tool_calls": [{"tool": rag_tool, "args": {"query": user_message}, "result": prefetch_data["result"]}],
+                "success": True,
+            }
+    except Exception as e:
+        logger.warning(f"单次推理失败，回退 ReAct: {e}")
+
+    return None
+
+
+# ─────────────────────────────────────────────
+# ReAct 主循环
+# ─────────────────────────────────────────────
+
+async def run_react_agent(
+    system_prompt: str,
+    user_message: str,
+    available_tools: list[dict],
+    context: dict | None = None,
+    intent: str = "",
+    history: list[tuple[str, str]] | None = None,
+    stream_queue: "asyncio.Queue | None" = None,
+) -> dict:
+    """
+    通用 ReAct Agent 执行器。
+
+    每轮：
+    1. LLM 生成 thought + action (tool_call 或 final_answer)
+    2. 如果是 tool_call → 执行工具 → 将结果追加到对话
+    3. 如果是 final_answer → 返回结果
+    4. 超过 max_iterations 轮 → 强制返回
+
+    max_iterations 和 fallback_message 从 skills/{intent}/config.json 加载。
+
+    Args:
+        history: 最近 N 轮对话，格式 [("user", "..."), ("assistant", "..."), ...]
+
+    Returns:
+        {"answer": str, "tool_calls": list[dict], "success": bool}
+    """
+    from engine.skill_loader import load_skill_config
+
+    cfg = load_skill_config(intent) if intent else {}
+    max_iter = cfg.get("max_iterations", MAX_ITERATIONS_DEFAULT)
+    fallback_message = cfg.get("fallback_message", "稍等一下，有点忙，你也可以去前台问~")
+
+    # ── 响应级缓存 + 并发去重 ──
+    resp_cache_key = _response_cache_key(intent, user_message, context)
+    if resp_cache_key:
+        cached = _get_response_cache(resp_cache_key)
+        if cached:
+            logger.info(f"响应缓存命中: intent={intent}")
+            set_path_type("response_cache")
+            return cached
+        # 并发去重：如果有相同请求正在处理，等它完成后直接用缓存
+        if resp_cache_key in _inflight_locks:
+            logger.info(f"并发去重: 等待同 key 在途请求完成 intent={intent}")
+            dedup_result = await _wait_inflight(resp_cache_key)
+            if dedup_result:
+                set_path_type("response_cache")
+                return dedup_result
+        # 标记当前请求为在途
+        _inflight_locks[resp_cache_key] = asyncio.Event()
+
+    def _cache_and_return(result: dict) -> dict:
+        if resp_cache_key and result.get("success"):
+            # billing 不在线结果不缓存（临时状态，缓存会导致恢复后仍返回旧结果）
+            tool_calls = result.get("tool_calls", [])
+            has_offline = any(
+                tc.get("tool", "").startswith("billing.") and
+                tc.get("result", {}).get("data", {}).get("online") is False
+                for tc in tool_calls
+            )
+            if not has_offline:
+                _set_response_cache(resp_cache_key, result)
+        # 通知等待的并发请求
+        if resp_cache_key and resp_cache_key in _inflight_locks:
+            _inflight_locks[resp_cache_key].set()
+            _inflight_locks.pop(resp_cache_key, None)
+        return result
+
+    # ── 快速路径 ──
+    inject_list = None
+    single_turn_inject = False
+    fast_result = await _try_fast_path(user_message, context, intent)
+    if fast_result:
+        if fast_result.get("_inject_list"):
+            inject_list = fast_result["_inject_list"]
+            single_turn_inject = bool(fast_result.get("_single_turn"))
+        elif fast_result.get("_inject"):
+            inject_list = [{"tool": fast_result["tool"], "args": fast_result["args"], "result": fast_result["result"]}]
+        else:
+            return _cache_and_return(fast_result)
+
+    # ── 预取路径 ──
+    prefetch_data = await _prefetch_context(user_message, available_tools, context, intent)
+
+    # ── 本地参考答案直接返回（不经 LLM 改写，避免篡改数据）──
+    if prefetch_data and prefetch_data.get("tool") == "local_knowledge":
+        logger.info("本地参考答案直出")
+        set_path_type("instant_answer")
+        return _cache_and_return({
+            "answer": prefetch_data["content"],
+            "tool_calls": [{"tool": "local_knowledge", "args": {}, "result": prefetch_data["result"]}],
+            "success": True,
+        })
+
+    # ── 单次推理模式（RAG 内容需 LLM 生成回复）──
+    if prefetch_data:
+        single_result = await _single_shot(system_prompt, user_message, context, prefetch_data, intent, history)
+        if single_result:
+            return _cache_and_return(single_result)
+
+    # ── 正常 ReAct 路径 ──
+    # 创意类意图略微提升 temperature（但 json_mode 下不能太高，避免 JSON 格式坏）
+    react_temp = 0.5 if intent in _NO_CACHE_INTENTS else 0.2
+    llm = await get_llm(temperature=react_temp, json_mode=True)
+
+    tools_desc = "\n".join(
+        f"- {t['name']}({', '.join(t.get('params', []))}): {t['description']}"
+        for t in available_tools
+    )
+    tool_names = [t["name"] for t in available_tools]
+
+    react_system = f"""{system_prompt}
+
+工具: {tools_desc}
+
+JSON格式三选一:
+调工具: {{"thought":"想法","action":"tool_call","tool":"工具名","args":{{"参数":"值"}}}}
+并行调多个工具: {{"thought":"想法","action":"parallel_tool_calls","calls":[{{"tool":"工具名1","args":{{}}}},{{"tool":"工具名2","args":{{}}}}]}}
+最终回复: {{"thought":"想法","action":"final_answer","answer":"回复内容"}}
+
+规则: 用真实数据，最多{max_iter}轮。用"你"不用"您"，口语化，不暴露工具名/JSON。"""
+
+    messages = [{"role": "system", "content": react_system}]
+
+    if context:
+        # site_id 不暴露给 LLM（工具层从 env 自注入），上下文里也别透出去
+        ctx_items = {k: v for k, v in context.items()
+                     if v and not k.startswith("_") and k != "site_id"}
+        ctx_str = "\n".join(f"- {k}: {v}" for k, v in ctx_items.items())
+        if ctx_str:
+            messages.append({"role": "user", "content": f"[上下文信息]\n{ctx_str}"})
+
+    if history:
+        for role, content in history[-6:]:
+            messages.append({"role": role, "content": content})
+
+    messages.append({"role": "user", "content": user_message})
+
+    tool_calls_log = []
+
+    # 快速路径注入：把已执行的工具结果直接注入上下文，省一轮 LLM
+    if inject_list:
+        for inj in inject_list:
+            inj_tool = inj["tool"]
+            inj_args = inj["args"]
+            inj_result = inj["result"]
+            fake_call = json.dumps(
+                {"thought": f"已预取 {inj_tool} 结果", "action": "tool_call", "tool": inj_tool, "args": inj_args},
+                ensure_ascii=False,
+            )
+            messages.append({"role": "assistant", "content": fake_call})
+            # 先按工具名裁剪噪声字段，再按上限截断；避免截断切掉价格 JSON 导致幻觉
+            compact_result = _compact_tool_result(inj_tool, inj_result)
+            result_str = json.dumps(compact_result, ensure_ascii=False, default=str)
+            if len(result_str) > 6000:
+                result_str = result_str[:6000] + "..."
+            messages.append({"role": "user", "content": f"[工具 {inj_tool} 返回]\n{result_str}"})
+            tool_calls_log.append({"tool": inj_tool, "args": inj_args, "result": inj_result})
+
+    # 有预取 RAG 结果，注入后直接走 final_answer 轮
+    if prefetch_data:
+        rag_tool = prefetch_data["tool"]
+        rag_content = prefetch_data["content"]
+        fake_call = json.dumps(
+            {"thought": f"已有 {rag_tool} 检索结果", "action": "tool_call", "tool": rag_tool, "args": {"query": user_message}},
+            ensure_ascii=False,
+        )
+        messages.append({"role": "assistant", "content": fake_call})
+        messages.append({"role": "user", "content": f"[工具 {rag_tool} 返回]\n{rag_content}"})
+        tool_calls_log.append({
+            "tool": rag_tool,
+            "args": {"query": user_message},
+            "result": prefetch_data["result"],
+        })
+
+    if inject_list:
+        set_path_type("react_inject_single" if single_turn_inject else "react_inject")
+    elif prefetch_data:
+        set_path_type("react_prefetch")
+    else:
+        set_path_type("react")
+
+    # 所有 inject 路径都加反幻觉锚点：LLM 只能用工具返回里真实存在的商品
+    if inject_list:
+        def _inject_has_items(inj: dict) -> bool:
+            if inj.get("tool") != "food.list":
+                return False
+            # execute_tool 包一层: {"success": True, "data": {raw_upstream}}
+            # raw_upstream 一般是 {"code":200, "data":[items]} 或直接 [items]
+            outer = inj.get("result", {})
+            if not isinstance(outer, dict):
+                return False
+            payload = outer.get("data")
+            if isinstance(payload, list):
+                return len(payload) > 0
+            if isinstance(payload, dict):
+                inner = payload.get("data")
+                if isinstance(inner, list):
+                    return len(inner) > 0
+            return False
+
+        has_items = any(_inject_has_items(inj) for inj in inject_list)
+        anti_halluc_common = (
+            "【硬规则】回复必须严格对应上面工具返回的 data：\n"
+            "1) 只能列出 data 里**实际出现**的 goods_name 和 category.name，"
+            "不要补充其他品牌/口味/分类。data 里没出现的商品名（比如'绿茶''桂花乌龙''薯片''红豆包'等）"
+            "**一个字也不许写**，违反就是幻觉。\n"
+            "2) 禁止把'A 的价格'说成'B 的价格'。用户问某个商品（比如'汽水多少钱'），"
+            "data 里没有精确同名的就老实说'没看到汽水，饮料里有 X 和 Y，要哪个'，"
+            "绝对不要拿个不相关的商品（阳光橙、碳酸饮料、其他品牌）顶上，"
+            "也不要编'冰镇/常温'这类 data 里没有的规格。\n"
+            "3) 不要写编号列表（1. / 2. / 3.），改口语连贯叙述。\n"
+        )
+        if has_items:
+            anti_halluc = anti_halluc_common + (
+                "4) 每件商品的 sale_price **必须紧挨着它自己的 goods_name 出现在回复里**，"
+                "像'公仔面 5.69元、果冻 10元、益达 10元'这样逐件写全。\n"
+                "   — 禁止把几件商品合并成同一个价格（'都是 X 元'/'也是 X 元'）；\n"
+                "   — 禁止只写活动文案省略价格（'都是满10减1.1活动'不带单价是不够的）；\n"
+                "   — 禁止四舍五入、换算或发明价格；\n"
+                "   — activity_text 必须绑在它所属的那一件 goods_name 后面，不要拿出来当多件的共同属性。\n"
+                "5) 有 price_info 时，规格价来自 price_info 里的 specification+sale_price 对，"
+                "整类商品的规格价都要列全（别只报其中一两个）。\n"
+                "6) **数量要求**：data 里返回几件就列几件，**严格按 data 的顺序从第 1 件开始挨个列**，一件也不许漏、不许跳。"
+                "用户问分类清单（'有零食吗'/'有什么饮料'），回复的是商品而不是分类。\n"
+                "违反任一条即为幻觉。"
+            )
+        else:
+            # 只有 categories 没有商品：禁止任何价格/商品名
+            anti_halluc = anti_halluc_common + (
+                "4) 这次工具只返回了**分类列表**，没有具体商品数据。回复**只能列分类名**，"
+                "**绝对禁止**写任何价格数字或具体商品名——写了就是幻觉。\n"
+                "   正确示范：'咱这儿有饮料、零食、面包，你想看哪个？'\n"
+                "   错误示范（不许）：'咱这儿有绿茶 5元、薯片 7元'——data 里没有这些数据。\n"
+                "违反任一条即为幻觉。"
+            )
+        if single_turn_inject:
+            messages.append({
+                "role": "user",
+                "content": (
+                    "基于以上工具结果直接给用户回复（必须 action=final_answer），禁止再调工具。"
+                    + anti_halluc
+                ),
+            })
+            effective_max_iter = 1
+        else:
+            messages.append({"role": "user", "content": anti_halluc})
+            effective_max_iter = max_iter
+    else:
+        effective_max_iter = max_iter
+
+    for i in range(effective_max_iter):
+        t0 = time.monotonic()
+        resp = await llm.ainvoke(messages)
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        raw = resp.content
+        usage = resp.response_metadata.get("usage", {}) if hasattr(resp, "response_metadata") else {}
+        track_llm_call(
+            model=getattr(llm, "model", ""),
+            provider="ollama" if hasattr(llm, "base_url") else "deepseek",
+            prompt_tokens=usage.get("prompt_tokens", 0),
+            completion_tokens=usage.get("completion_tokens", 0),
+            duration_ms=elapsed_ms,
+            purpose=f"agent_react_round_{i+1}",
+        )
+
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return _cache_and_return({"answer": raw, "tool_calls": tool_calls_log, "success": True})
+
+        action = parsed.get("action", "final_answer")
+        thought = parsed.get("thought", "")
+
+        if action == "final_answer":
+            answer = parsed.get("answer", thought)
+            sq = stream_queue or get_stream_queue()
+            if sq and answer:
+                for char in answer:
+                    await sq.put(char)
+                # 不推 None sentinel：多 Agent 共享同一队列时，任一 agent 结束
+                # 都会让 handle_chat_streaming 提前退出并丢失后续 agent 输出。
+                # 队列关闭由 _run_graph() 的 finally 统一处理。
+            return _cache_and_return({
+                "answer": answer,
+                "tool_calls": tool_calls_log,
+                "success": True,
+            })
+
+        elif action == "tool_call":
+            tool_name = parsed.get("tool", "")
+            args = parsed.get("args", {})
+
+            if tool_name not in tool_names:
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({
+                    "role": "user",
+                    "content": f"工具 {tool_name} 不存在。可用工具: {tool_names}",
+                })
+                continue
+
+            _inject_context(tool_name, args, context)
+
+            result = await execute_tool(tool_name, args)
+            tool_calls_log.append({"tool": tool_name, "args": args, "result": result})
+
+            messages.append({"role": "assistant", "content": raw})
+            result_str = json.dumps(result, ensure_ascii=False, default=str)
+            if len(result_str) > 1500:
+                result_str = result_str[:1500] + "..."
+            messages.append({
+                "role": "user",
+                "content": f"[工具 {tool_name} 返回]\n{result_str}",
+            })
+
+        elif action == "parallel_tool_calls":
+            calls = parsed.get("calls", [])
+            valid_calls = []
+            for call in calls:
+                tn = call.get("tool", "")
+                ta = call.get("args", {})
+                if tn in tool_names:
+                    _inject_context(tn, ta, context)
+                    valid_calls.append((tn, ta))
+
+            if valid_calls:
+                results = await asyncio.gather(
+                    *(execute_tool(tn, ta) for tn, ta in valid_calls)
+                )
+                messages.append({"role": "assistant", "content": raw})
+                combined_results = []
+                for (tn, ta), result in zip(valid_calls, results):
+                    tool_calls_log.append({"tool": tn, "args": ta, "result": result})
+                    result_str = json.dumps(result, ensure_ascii=False, default=str)
+                    if len(result_str) > 1500:
+                        result_str = result_str[:1500] + "..."
+                    combined_results.append(f"[工具 {tn} 返回]\n{result_str}")
+                messages.append({
+                    "role": "user",
+                    "content": "\n\n".join(combined_results),
+                })
+        else:
+            return _cache_and_return({
+                "answer": parsed.get("answer", thought or raw),
+                "tool_calls": tool_calls_log,
+                "success": True,
+            })
+
+    # 超出最大轮次 → 降级兜底
+    last_success = next(
+        (tc for tc in reversed(tool_calls_log) if tc.get("result", {}).get("success")),
+        None,
+    )
+    if last_success:
+        summary = last_success["result"].get("data", {}).get("summary", "")
+        if summary:
+            logger.warning(f"ReAct 超出最大轮次({max_iter})，用最后工具结果兜底")
+            return _cache_and_return({"answer": summary, "tool_calls": tool_calls_log, "success": True})
+
+    # 有成功的工具数据时，给 LLM 一次额外机会用已有数据生成回复
+    successful_tools = [tc for tc in tool_calls_log if tc.get("result", {}).get("success")]
+    if successful_tools:
+        logger.info(f"ReAct 超出最大轮次({max_iter})，尝试用 {len(successful_tools)} 个成功结果生成回复")
+        messages.append({
+            "role": "user",
+            "content": "部分工具调用失败，但已有一些成功的结果。请根据已有的数据直接回复用户，不要再调用工具。用 {\"action\": \"final_answer\", \"answer\": \"...\"} 格式回复。",
+        })
+        try:
+            resp = await llm.ainvoke(messages)
+            parsed = json.loads(resp.content)
+            if parsed.get("action") == "final_answer" and parsed.get("answer"):
+                logger.warning(f"ReAct 超出最大轮次({max_iter})，用额外一轮生成回复成功")
+                return _cache_and_return({"answer": parsed["answer"], "tool_calls": tool_calls_log, "success": True})
+        except Exception:
+            pass
+
+    logger.warning(f"ReAct 超出最大轮次({max_iter})，使用 config 兜底: {intent}")
+    # 兜底也需要释放 inflight 锁（不缓存失败结果）
+    if resp_cache_key and resp_cache_key in _inflight_locks:
+        _inflight_locks[resp_cache_key].set()
+        _inflight_locks.pop(resp_cache_key, None)
+    return {
+        "answer": fallback_message,
+        "tool_calls": tool_calls_log,
+        "success": False,
+    }

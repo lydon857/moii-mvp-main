@@ -1,0 +1,33 @@
+[
+  {
+    "keywords": ["菜单", "完整菜单", "全部菜单", "所有商品", "有什么吃", "有什么喝", "饿了", "渴了", "吃的", "喝的", "想要外卖", "点外卖", "要外卖", "叫外卖", "想点餐", "想吃点", "想喝点"],
+    "tool": "food.categories",
+    "args": {},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["分类", "品类"],
+    "tool": "food.categories",
+    "args": {},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["饮料", "饮品", "零食", "小吃", "面包", "快餐", "推荐吃", "推荐喝", "热销", "可乐", "雪碧", "芬达", "汽水", "矿泉水", "奶茶", "咖啡", "酸奶", "果汁", "牛奶", "薯片", "辣条", "果冻", "点一", "来一", "来份", "来杯", "来瓶"],
+    "tool": "food.categories",
+    "args": {},
+    "result_type": "inject"
+  },
+  {
+    "keywords": ["我的订单", "订单记录", "之前点了什么", "点过什么"],
+    "tool": "food.order_list",
+    "args": {"limit": 5}
+  },
+  {
+    "keywords": ["有什么优惠", "打折", "活动", "促销"],
+    "tool": "food.categories",
+    "args": {},
+    "result_type": "inject"
+  }
+]
