@@ -102,11 +102,13 @@ QString ChatBridge::getComputerName()
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
-WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString &distHint, const QString &hashRoute, QWidget *parent)
-    : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute)
+WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString &distHint, const QString &hashRoute, bool transparent, QWidget *parent)
+    : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute), m_transparent(transparent)
 {
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
+    if (m_transparent)
+        setAttribute(Qt::WA_TranslucentBackground);
     setFixedSize(w, h);
     setWindowOpacity(0.0);
 
@@ -125,7 +127,7 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     // ---- WebEngineView ----（内缩 2px 让 Qt 边框可见）
     m_view = new QWebEngineView(this);
     m_view->setPage(new ChatWebPage(m_view));
-    m_view->page()->setBackgroundColor(QColor(0x0F, 0x0E, 0x14));
+    m_view->page()->setBackgroundColor(m_transparent ? Qt::transparent : QColor(0x0F, 0x0E, 0x14));
     m_view->setGeometry(2, 2, w - 4, h - 4);
 
     // 允许页面访问远端接口
@@ -258,8 +260,15 @@ void WebChatWindow::paintEvent(QPaintEvent *)
 {
     QPainter painter(this);
 
-    // 背景：fillRect 最轻量，圆角由 setMask 保证
-    painter.fillRect(rect(), QColor(0x0F, 0x0E, 0x14));
+    if (m_transparent) {
+        // 透明模式：清空背景，圆角由 setMask 保证
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.fillRect(rect(), Qt::transparent);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+    } else {
+        // 不透明模式：填充深色背景
+        painter.fillRect(rect(), QColor(0x0F, 0x0E, 0x14));
+    }
 
     // 紫色边框（仅此处需要抗锯齿）
     painter.setRenderHint(QPainter::Antialiasing);

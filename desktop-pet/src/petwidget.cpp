@@ -51,7 +51,7 @@ PetWidget::PetWidget(QWidget *parent)
     move(webX, webY - height() - 20);
 
     // ── 语音窗口（主窗口，logo 下方，默认展示）── 240×300
-    m_chat = new WebChatWindow(this, 240, 300);
+    m_chat = new WebChatWindow(this, 240, 300, QString(), QString(), true);
     connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
         m_chatVisible = false;
     });

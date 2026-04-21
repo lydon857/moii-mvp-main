@@ -94,6 +94,7 @@ public:
                            int height       = 300,
                            const QString &distHint  = QString(),
                            const QString &hashRoute = QString(),
+                           bool transparent = false,
                            QWidget *parent = nullptr);
 
     void showAt(const QPoint &anchorPos);
@@ -129,6 +130,7 @@ private:
 
     QPropertyAnimation *m_popupAnim     = nullptr;
     qreal               m_popupProgress = 0.0;
+    bool                m_transparent   = false;
 };
 
 #endif // WEBCHATWINDOW_H
