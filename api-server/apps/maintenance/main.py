@@ -1,133 +1,55 @@
-import os
+"""无盘系统 Mock API — 机位状态 + 报障 + 重启"""
+from __future__ import annotations
+
 import random
 from contextlib import asynccontextmanager
 from datetime import datetime
 
 import asyncpg
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from core.app_factory import create_app
-from core.db import ensure_database, create_pool
+from core.db import create_pool, ensure_database
+from core.dependencies import get_pool
 from core.health import add_health_endpoint
 
-# ── SQL ──────────────────────────────────────────────────────────────────────
-CREATE_TABLES_SQL = """
-CREATE TABLE IF NOT EXISTS pclaw_machines (
-    machine_id VARCHAR(32) PRIMARY KEY,
-    zone VARCHAR(32) DEFAULT '普通区',
-    status VARCHAR(16) DEFAULT 'online',
-    ip_address VARCHAR(15) DEFAULT '',
-    cpu_usage FLOAT DEFAULT 0,
-    memory_usage FLOAT DEFAULT 0,
-    updated_at TIMESTAMP DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS pclaw_tickets (
-    id SERIAL PRIMARY KEY,
-    ticket_no VARCHAR(32) UNIQUE NOT NULL,
-    machine_id VARCHAR(32) NOT NULL,
-    reason TEXT NOT NULL,
-    status VARCHAR(16) DEFAULT 'pending',
-    assigned_to VARCHAR(64) DEFAULT '',
-    created_at TIMESTAMP DEFAULT NOW(),
-    resolved_at TIMESTAMP
-);
-"""
+from . import repository as repo
+from .models import STATUS_CN
 
 
-async def seed_data(conn: asyncpg.Connection):
-    """Seed initial machines and tickets if the tables are empty."""
-    count = await conn.fetchval("SELECT COUNT(*) FROM pclaw_machines")
-    if count > 0:
-        return
-
-    machines = []
-    # 普通区 PC001-PC010
-    for i in range(1, 11):
-        machines.append((
-            f"PC{i:03d}", "普通区", "online", f"192.168.1.{i}",
-            round(random.uniform(10, 60), 1),
-            round(random.uniform(30, 70), 1),
-        ))
-    # 电竞区 PC101-PC110
-    for i in range(101, 111):
-        machines.append((
-            f"PC{i}", "电竞区", "online", f"192.168.1.{i}",
-            round(random.uniform(10, 60), 1),
-            round(random.uniform(30, 70), 1),
-        ))
-    # VIP包间 VIP01-VIP03
-    for i in range(1, 4):
-        machines.append((
-            f"VIP{i:02d}", "VIP包间", "online", f"192.168.1.{200 + i}",
-            round(random.uniform(10, 60), 1),
-            round(random.uniform(30, 70), 1),
-        ))
-
-    await conn.executemany(
-        """INSERT INTO pclaw_machines (machine_id, zone, status, ip_address, cpu_usage, memory_usage)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (machine_id) DO NOTHING""",
-        machines,
-    )
-
-    tickets = [
-        ("TK20260327001", "PC003", "蓝屏", "pending", "", None),
-        ("TK20260327002", "PC107", "鼠标不动", "resolved", "张师傅", datetime(2026, 3, 27, 10, 30)),
-    ]
-    await conn.executemany(
-        """INSERT INTO pclaw_tickets (ticket_no, machine_id, reason, status, assigned_to, resolved_at)
-           VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (ticket_no) DO NOTHING""",
-        tickets,
-    )
-
-    await conn.execute(
-        "UPDATE pclaw_machines SET status = 'reported' WHERE machine_id = 'PC003'"
-    )
-
-
-# ── Lifespan ─────────────────────────────────────────────────────────────────
-pool: asyncpg.Pool | None = None
+class ReportRequest(BaseModel):
+    reason: str = "未说明"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global pool
     await ensure_database()
-    pool = await create_pool()
-    async with pool.acquire() as conn:
-        await conn.execute(CREATE_TABLES_SQL)
-        await seed_data(conn)
+    app.state.pool = await create_pool()
+    async with app.state.pool.acquire() as conn:
+        await repo.ensure_schema(conn)
+        await repo.seed_if_empty(conn)
     yield
-    await pool.close()
+    await app.state.pool.close()
 
 
 app = create_app(title="无盘系统 Mock API", lifespan=lifespan)
-add_health_endpoint(app, service="maintenance", get_pool=lambda: pool)
+add_health_endpoint(app, service="maintenance", has_db=True)
 
 
-# ── Endpoints ────────────────────────────────────────────────────────────────
 @app.get("/api/machine/{machine_id}", operation_id="machine_status")
-async def get_machine_status(machine_id: str):
+async def get_machine_status(
+    machine_id: str, pool: asyncpg.Pool = Depends(get_pool)
+):
     """查询机器状态"""
     async with pool.acquire() as conn:
-        row = await conn.fetchrow(
-            "SELECT * FROM pclaw_machines WHERE machine_id = $1", machine_id
-        )
+        row = await repo.get_machine(conn, machine_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
 
     cpu = round(row["cpu_usage"], 1)
     mem = round(row["memory_usage"], 1)
-    status_map = {
-        "online": "在线",
-        "offline": "离线",
-        "reported": "已报障",
-        "restarting": "重启中",
-    }
-    status_cn = status_map.get(row["status"], row["status"])
+    status_cn = STATUS_CN.get(row["status"], row["status"])
 
     return {
         "summary": f"机器{machine_id}状态：{status_cn}，CPU {cpu}%，内存 {mem}%",
@@ -141,39 +63,21 @@ async def get_machine_status(machine_id: str):
     }
 
 
-class ReportRequest(BaseModel):
-    reason: str = "未说明"
-
-
 @app.post("/api/machine/{machine_id}/report", operation_id="report_issue")
-async def report_issue(machine_id: str, body: ReportRequest = None):
+async def report_issue(
+    machine_id: str,
+    body: ReportRequest | None = None,
+    pool: asyncpg.Pool = Depends(get_pool),
+):
     """报障。传入 machine_id 和 reason（故障原因）。"""
     reason = body.reason if body else "未说明"
     async with pool.acquire() as conn:
-        machine = await conn.fetchrow(
-            "SELECT machine_id FROM pclaw_machines WHERE machine_id = $1", machine_id
-        )
-        if machine is None:
+        if await repo.get_machine(conn, machine_id) is None:
             raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
 
-        today = datetime.now().strftime("%Y%m%d")
-        prefix = f"TK{today}"
-        last = await conn.fetchval(
-            "SELECT ticket_no FROM pclaw_tickets WHERE ticket_no LIKE $1 ORDER BY ticket_no DESC LIMIT 1",
-            f"{prefix}%",
-        )
-        seq = (int(last[-3:]) + 1) if last else 1
-        ticket_no = f"{prefix}{seq:03d}"
-
-        await conn.execute(
-            """INSERT INTO pclaw_tickets (ticket_no, machine_id, reason, status)
-               VALUES ($1, $2, $3, 'pending')""",
-            ticket_no, machine_id, reason,
-        )
-        await conn.execute(
-            "UPDATE pclaw_machines SET status = 'reported', updated_at = NOW() WHERE machine_id = $1",
-            machine_id,
-        )
+        ticket_no = await repo.next_ticket_no(conn, datetime.now().strftime("%Y%m%d"))
+        await repo.insert_ticket(conn, ticket_no=ticket_no, machine_id=machine_id, reason=reason)
+        await repo.set_machine_reported(conn, machine_id)
 
     wait_minutes = random.randint(3, 8)
     return {
@@ -187,23 +91,15 @@ async def report_issue(machine_id: str, body: ReportRequest = None):
 
 
 @app.post("/api/machine/{machine_id}/restart", operation_id="machine_restart")
-async def restart_machine(machine_id: str):
+async def restart_machine(
+    machine_id: str, pool: asyncpg.Pool = Depends(get_pool)
+):
     """重启请求。传入 machine_id 即可。"""
     async with pool.acquire() as conn:
-        machine = await conn.fetchrow(
-            "SELECT machine_id FROM pclaw_machines WHERE machine_id = $1", machine_id
-        )
-        if machine is None:
+        if await repo.get_machine(conn, machine_id) is None:
             raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
-
-        await conn.execute(
-            "UPDATE pclaw_machines SET status = 'restarting', updated_at = NOW() WHERE machine_id = $1",
-            machine_id,
-        )
-        await conn.execute(
-            "UPDATE pclaw_machines SET status = 'online', updated_at = NOW() WHERE machine_id = $1",
-            machine_id,
-        )
+        await repo.set_machine_status(conn, machine_id, "restarting")
+        await repo.set_machine_status(conn, machine_id, "online")
 
     return {
         "summary": f"{machine_id}正在重启，请等待约30秒",

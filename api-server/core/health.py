@@ -1,9 +1,6 @@
 """共享健康检查端点构建器"""
 from __future__ import annotations
 
-import asyncpg
-import httpx
-
 from fastapi import FastAPI
 
 from core.http import get_client
@@ -13,7 +10,7 @@ def add_health_endpoint(
     app: FastAPI,
     *,
     service: str,
-    get_pool=None,
+    has_db: bool = False,
     upstream_url: str = "",
     upstream_path: str = "",
     db_name: str | None = None,
@@ -22,7 +19,7 @@ def add_health_endpoint(
 
     Args:
         service: 服务名称（如 "billing-adapter"）
-        get_pool: 返回 asyncpg.Pool 的 callable（DB 类服务）
+        has_db: DB 类 app 传 True，会探测 app.state.pool
         upstream_url: 上游 HTTP 服务地址（proxy 类服务）
         upstream_path: 上游健康探测路径
         db_name: 显示用的数据库名
@@ -33,8 +30,8 @@ def add_health_endpoint(
         from core.version import get_version
         result = {"status": "ok", "service": service, "version": get_version()}
 
-        if get_pool is not None:
-            pool = get_pool()
+        if has_db:
+            pool = getattr(app.state, "pool", None)
             if pool is None:
                 result["status"] = "degraded"
                 result["database"] = "no_pool"
