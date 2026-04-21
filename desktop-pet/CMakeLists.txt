@@ -10,7 +10,7 @@ find_package(Qt6 6.10.0 REQUIRED COMPONENTS
     Core Gui Widgets Network WebEngineWidgets WebChannel)
 
 qt_add_executable(DesktopPet
-#    WIN32 MACOSX_BUNDLE
+    WIN32
     src/main.cpp
     src/petwidget.cpp
     src/petwidget.h
@@ -53,8 +53,9 @@ target_compile_definitions(DesktopPet PRIVATE
 
 if(APPLE)
     set_target_properties(DesktopPet PROPERTIES
-        MACOSX_BUNDLE_GUI_IDENTIFIER "com.mooi.desktoppet"
-        MACOSX_BUNDLE_BUNDLE_NAME "DesktopPet"
+        MACOSX_BUNDLE                 TRUE
+        MACOSX_BUNDLE_GUI_IDENTIFIER  "com.mooi.desktoppet"
+        MACOSX_BUNDLE_BUNDLE_NAME     "DesktopPet"
     )
     add_custom_command(TARGET DesktopPet POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory

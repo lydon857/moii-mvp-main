@@ -32,6 +32,12 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
     audioChunks = []
     seconds = 0
     try {
+      // P2: 通知 Qt 用户主动发起录音，开启一次性授权窗口
+      try {
+        if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
+          window.qtBridge.sendData(JSON.stringify({ type: 4 }))
+        }
+      } catch {}
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'

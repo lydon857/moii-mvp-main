@@ -60,6 +60,12 @@ void ChatBridge::sendData(const QString &jsonStr)
         emit recordingEnded();
         break;
     }
+    case 4: {
+        // 用户主动点击录音：开启一次性授权窗口
+        qDebug() << "[sendData] type=4 recording starting, opening permission window";
+        emit recordingStarting();
+        break;
+    }
     default:
         qDebug() << "[sendData] unknown type:" << type;
         break;
@@ -159,12 +165,16 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
                  << "origin=" << origin.toString()
                  << "fromLocalServer=" << fromLocalServer;
 
-        if (isAudioPerm && fromLocalServer) {
-            qDebug() << "[Permission] granting audio capture";
+        if (isAudioPerm && fromLocalServer && m_recordingActive) {
+            qDebug() << "[Permission] granting audio capture (one-time)";
             permission.grant();
             m_audioPermission = permission;  // 暂存，录音结束后 reset
+            // 标志消费：授权后清除，防止重复授权
+            m_recordingActive = false;
         } else {
-            qDebug() << "[Permission] denied (not audio or unknown origin)";
+            qDebug() << "[Permission] denied: isAudio=" << isAudioPerm
+                     << "fromLocal=" << fromLocalServer
+                     << "recordingActive=" << m_recordingActive;
             permission.deny();
         }
     });
@@ -195,10 +205,17 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     // P2：录音结束后 reset 麦克风权限（下次录音重新触发 permissionRequested）
     connect(m_bridge, &ChatBridge::recordingEnded, this, [this]() {
         qDebug() << "[WebChatWindow] recordingEnded: resetting audio permission";
+        m_recordingActive = false;
         if (m_audioPermission.isValid()) {
             m_audioPermission.reset();
             m_audioPermission = QWebEnginePermission();
         }
+    });
+
+    // P2：用户主动发起录音 → 开启一次性授权窗口
+    connect(m_bridge, &ChatBridge::recordingStarting, this, [this]() {
+        qDebug() << "[WebChatWindow] recordingStarting: permission window opened";
+        m_recordingActive = true;
     });
 
     // ---- 查找 dist/ 并启动 HTTP 服务器 ----

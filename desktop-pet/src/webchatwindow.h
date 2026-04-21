@@ -64,6 +64,8 @@ signals:
     void modeSwitched(const QString &status, int height);
     // type=3：录音结束，通知 WebChatWindow reset 麦克风权限
     void recordingEnded();
+    // type=4：用户主动点击录音，通知 WebChatWindow 开启一次性授权窗口
+    void recordingStarting();
 
 public slots:
     // Vue 调用
@@ -130,7 +132,8 @@ private:
     ChatHttpServer     *m_httpServer = nullptr;
     QWidget            *m_anchorWidget;
     QString             m_hashRoute;
-    QWebEnginePermission m_audioPermission;  // P2: 暂存已授权的麦克风权限，录音结束后 reset
+    QWebEnginePermission m_audioPermission;   // P2: 暂存已授权的麦克风权限，录音结束后 reset
+    bool                 m_recordingActive = false; // P2: 用户主动发起录音时置 true，授权后清除
 
     QPropertyAnimation *m_popupAnim     = nullptr;
     qreal               m_popupProgress = 0.0;
