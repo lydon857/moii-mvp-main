@@ -61,12 +61,14 @@ void ChatBridge::sendData(const QString &jsonStr)
 // JS 端调用：bridge.getComputerName()  → 返回电脑名称字符串
 QString ChatBridge::getComputerName()
 {
+    qDebug() << "[ChatBridge] getComputerName() called from JS";
 #ifdef Q_OS_WIN
     // 优先级 1：GetComputerNameExW（原始大小写 DNS 主机名）
     wchar_t dnsBuffer[MAX_PATH];
     DWORD dnsSize = MAX_PATH;
     if (GetComputerNameExW(ComputerNamePhysicalDnsHostname, dnsBuffer, &dnsSize)) {
         QString name = QString::fromWCharArray(dnsBuffer);
+        qDebug() << "[ChatBridge] getComputerName result (DNS):" << name;
         if (!name.isEmpty()) return name;
     }
 

@@ -7,6 +7,7 @@
 #include <QWebChannel>
 #include <QPropertyAnimation>
 #include <QSysInfo>
+#include <QMessageBox>
 #include <QDebug>
 #include "chathttpserver.h"
 
@@ -25,6 +26,12 @@ protected:
         const char *tag = (level == ErrorMessageLevel)   ? "[JS][E]" :
                           (level == WarningMessageLevel) ? "[JS][W]" : "[JS][I]";
         qDebug() << tag << message;
+    }
+
+    void javaScriptAlert(const QUrl &securityOrigin, const QString &msg) override
+    {
+        Q_UNUSED(securityOrigin);
+        QMessageBox::information(view(), QStringLiteral("提示"), msg);
     }
 };
 

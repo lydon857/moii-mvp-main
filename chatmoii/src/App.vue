@@ -7,7 +7,9 @@ const { qtBridge, getComputerName } = useQtBridge()
 // bridge ready 后立即获取电脑名称
 watch(qtBridge, async (bridge) => {
   if (!bridge) return
+  console.log('[App] bridge ready, calling getComputerName...')
   const name = await getComputerName()
+  console.log('[App] computerName =', name)
   alert('电脑名称: ' + name)
 }, { immediate: false })
 </script>
