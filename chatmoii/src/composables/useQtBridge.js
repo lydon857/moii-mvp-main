@@ -24,5 +24,16 @@ export function useQtBridge() {
     }
   }
 
-  return { sendDataToQt }
+  function getComputerName() {
+    return new Promise((resolve) => {
+      if (qtBridge.value && typeof qtBridge.value.getComputerName === 'function') {
+        qtBridge.value.getComputerName((name) => resolve(name))
+      } else {
+        console.log('[Qt Bridge] getComputerName not available')
+        resolve('')
+      }
+    })
+  }
+
+  return { qtBridge, sendDataToQt, getComputerName }
 }

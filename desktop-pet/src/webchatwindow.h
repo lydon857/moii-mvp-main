@@ -6,6 +6,7 @@
 #include <QWebEnginePage>
 #include <QWebChannel>
 #include <QPropertyAnimation>
+#include <QSysInfo>
 #include <QDebug>
 #include "chathttpserver.h"
 
@@ -59,6 +60,9 @@ public slots:
     void sendMessage(const QString &text)     { emit messageFromJS(text); }
     void triggerAction(const QString &action) { emit actionFromJS(action); }
     void sendData(const QString &jsonStr);      // Vue 传入 JSON 字符串
+
+    // 返回电脑名称（JS：bridge.getComputerName()）
+    Q_INVOKABLE QString getComputerName();
 };
 
 // ============================================================

@@ -1,5 +1,9 @@
 #include "webchatwindow.h"
 
+#ifdef Q_OS_WIN
+#  include <windows.h>
+#endif
+
 #include <QPainter>
 #include <QPainterPath>
 #include <QBitmap>
@@ -51,6 +55,47 @@ void ChatBridge::sendData(const QString &jsonStr)
         qDebug() << "[sendData] unknown type:" << type;
         break;
     }
+}
+
+// ── ChatBridge::getComputerName ───────────────────────────────────────────────
+// JS 端调用：bridge.getComputerName()  → 返回电脑名称字符串
+QString ChatBridge::getComputerName()
+{
+#ifdef Q_OS_WIN
+    // 优先级 1：GetComputerNameExW（原始大小写 DNS 主机名）
+    wchar_t dnsBuffer[MAX_PATH];
+    DWORD dnsSize = MAX_PATH;
+    if (GetComputerNameExW(ComputerNamePhysicalDnsHostname, dnsBuffer, &dnsSize)) {
+        QString name = QString::fromWCharArray(dnsBuffer);
+        if (!name.isEmpty()) return name;
+    }
+
+    // 优先级 2：从注册表 Tcpip\Parameters 读 Hostname
+    HKEY hKey = nullptr;
+    LPCWSTR subKey = L"SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters";
+    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, subKey, 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+        wchar_t rawName[MAX_PATH];
+        DWORD size = sizeof(rawName);
+        DWORD type = REG_SZ;
+        LONG res = RegQueryValueExW(hKey, L"Hostname", NULL, &type,
+                                    reinterpret_cast<LPBYTE>(rawName), &size);
+        RegCloseKey(hKey);
+        if (res == ERROR_SUCCESS && type == REG_SZ) {
+            QString name = QString::fromWCharArray(rawName);
+            if (!name.isEmpty()) return name;
+        }
+    }
+
+    // 优先级 3：GetComputerNameW 兜底
+    wchar_t backupBuffer[MAX_COMPUTERNAME_LENGTH + 1];
+    DWORD backupSize = MAX_COMPUTERNAME_LENGTH + 1;
+    if (GetComputerNameW(backupBuffer, &backupSize)) {
+        return QString::fromWCharArray(backupBuffer);
+    }
+    return QString();
+#else
+    return QSysInfo::machineHostName();
+#endif
 }
 
 // ── WebChatWindow ──────────────────────────────────────────────────────────────

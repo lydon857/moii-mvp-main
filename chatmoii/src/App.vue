@@ -1,3 +1,17 @@
+<script setup>
+import { watch } from 'vue'
+import { useQtBridge } from './composables/useQtBridge'
+
+const { qtBridge, getComputerName } = useQtBridge()
+
+// bridge ready 后立即获取电脑名称
+watch(qtBridge, async (bridge) => {
+  if (!bridge) return
+  const name = await getComputerName()
+  alert('电脑名称: ' + name)
+}, { immediate: false })
+</script>
+
 <template>
   <RouterView />
 </template>
