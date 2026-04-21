@@ -31,7 +31,7 @@ protected:
     void javaScriptAlert(const QUrl &securityOrigin, const QString &msg) override
     {
         Q_UNUSED(securityOrigin);
-        QMessageBox::information(view(), QStringLiteral("提示"), msg);
+        QMessageBox::information(nullptr, QStringLiteral("提示"), msg);
     }
 };
 

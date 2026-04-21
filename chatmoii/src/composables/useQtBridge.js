@@ -1,18 +1,21 @@
 import { ref, onMounted } from 'vue'
 
-/**
- * 共享 Qt WebChannel Bridge
- * 在任意组件中调用，自动初始化并复用
- */
-export function useQtBridge() {
-  const qtBridge = ref(null)
+// 模块级单例：整个 Vue 应用只创建一个 QWebChannel 实例
+const qtBridge = ref(null)
+let _initialized = false
 
+export function useQtBridge() {
   onMounted(() => {
-    if (typeof QWebChannel !== 'undefined' && typeof qt !== 'undefined') {
-      new QWebChannel(qt.webChannelTransport, (channel) => {
-        qtBridge.value = channel.objects.bridge
-      })
+    if (_initialized) return
+    if (typeof QWebChannel === 'undefined' || typeof qt === 'undefined') {
+      console.log('[Qt Bridge] QWebChannel not available (non-Qt env)')
+      return
     }
+    _initialized = true
+    new QWebChannel(qt.webChannelTransport, (channel) => {
+      qtBridge.value = channel.objects.bridge
+      console.log('[Qt Bridge] initialized, bridge =', qtBridge.value)
+    })
   })
 
   function sendDataToQt(payload) {
