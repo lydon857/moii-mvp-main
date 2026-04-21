@@ -2,6 +2,8 @@
 
 #include <QFile>
 #include <QFileInfo>
+#include <QDir>
+#include <QUrl>
 #include <QMap>
 #include <QDebug>
 
@@ -67,19 +69,40 @@ void ChatHttpServer::onNewConnection()
 // ── 构建 HTTP 响应 ───────────────────────────────────────────
 QByteArray ChatHttpServer::buildResponse(const QString &urlPath)
 {
-    // 映射 URL 到本地文件
-    QString filePath = m_distDir + urlPath;
+    // 取 distDir 的规范路径作为安全基准（解析符号链接 / 多余的 ..）
+    const QString canonicalDist = QFileInfo(m_distDir).canonicalFilePath();
+
+    // Guard: canonicalFilePath() 在路径不存在时返回空字符串。
+    // 若为空，"".startsWith("/") 恒为 true，后续穿越检查会失效，直接返回 503。
+    if (canonicalDist.isEmpty()) {
+        QByteArray body = "503 Service Unavailable";
+        return "HTTP/1.1 503 Service Unavailable\r\n"
+               "Content-Length: " + QByteArray::number(body.size()) + "\r\n"
+               "Connection: close\r\n\r\n" + body;
+    }
+
+    // URL decode（防止 %2e%2e 等绕过），然后用 cleanPath 折叠 .. / .
+    const QString decoded = QUrl::fromPercentEncoding(urlPath.toUtf8());
+    const QString cleaned = QDir::cleanPath(canonicalDist + "/" + decoded);
+
+    // 路径穿越检查：解析后的路径必须在 distDir 内
+    if (!cleaned.startsWith(canonicalDist + "/") && cleaned != canonicalDist) {
+        QByteArray body = "403 Forbidden";
+        return "HTTP/1.1 403 Forbidden\r\n"
+               "Content-Length: " + QByteArray::number(body.size()) + "\r\n"
+               "Connection: close\r\n\r\n" + body;
+    }
 
     // 根路径 → index.html
-    if (urlPath == "/" || urlPath.endsWith("/")) {
-        filePath = m_distDir + "/index.html";
-    }
+    QString filePath = (urlPath == "/" || urlPath.endsWith("/"))
+                       ? canonicalDist + "/index.html"
+                       : cleaned;
 
     QFile file(filePath);
 
     // 文件不存在 → Vue SPA 兜底，返回 index.html
     if (!file.exists()) {
-        filePath = m_distDir + "/index.html";
+        filePath = canonicalDist + "/index.html";
         file.setFileName(filePath);
     }
 

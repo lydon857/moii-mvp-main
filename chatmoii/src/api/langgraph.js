@@ -1,8 +1,7 @@
 import axios from 'axios'
 
-// const BASE_URL = 'http://127.0.0.1:8100'
-const BASE_URL = 'http://192.168.1.29:8100'
-const TOKEN    = 'moii-token-2026'
+const BASE_URL = import.meta.env.VITE_API_BASE_URL
+const TOKEN    = import.meta.env.VITE_API_TOKEN
 
 const authHeader = () => ({ Authorization: `Bearer ${TOKEN}` })
 

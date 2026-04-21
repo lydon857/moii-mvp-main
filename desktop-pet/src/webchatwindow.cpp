@@ -134,17 +134,29 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     m_view->settings()->setAttribute(
         QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
 
-    // 麦克风权限自动授权（Qt 6.8+ 新 API）
+    // 麦克风权限：仅对本地 HTTP 服务器 origin 授权（Qt 6.8+ 新 API）
     connect(m_view->page(), &QWebEnginePage::permissionRequested,
-            this, [](QWebEnginePermission permission) {
+            this, [this](QWebEnginePermission permission) {
+        const QUrl origin = permission.origin();
+        const bool isAudioPerm =
+            permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioCapture ||
+            permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioVideoCapture;
+        const bool fromLocalServer =
+            m_httpServer && m_httpServer->isRunning() &&
+            origin.scheme() == QLatin1String("http") &&
+            origin.host()   == QLatin1String("127.0.0.1") &&
+            origin.port()   == static_cast<int>(m_httpServer->port());
+
         qDebug() << "[Permission] type=" << (int)permission.permissionType()
-                 << "origin=" << permission.origin().toString();
-        if (permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioCapture ||
-            permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioVideoCapture) {
+                 << "origin=" << origin.toString()
+                 << "fromLocalServer=" << fromLocalServer;
+
+        if (isAudioPerm && fromLocalServer) {
             qDebug() << "[Permission] granting audio capture";
             permission.grant();
         } else {
-            qDebug() << "[Permission] not audio, ignoring";
+            qDebug() << "[Permission] denied (not audio or unknown origin)";
+            permission.deny();
         }
     });
 
