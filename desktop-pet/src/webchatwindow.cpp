@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QUrl>
 #include <QEasingCurve>
+#include <QTimer>
 #include <QWebEnginePage>
 #include <QWebEnginePermission>
 #include <QWebEngineSettings>
@@ -151,9 +152,14 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     m_channel->registerObject(QStringLiteral("bridge"), m_bridge);
     m_view->page()->setWebChannel(m_channel);
 
-    // 捕获 page 加载结果
-    connect(m_view->page(), &QWebEnginePage::loadFinished, this, [](bool ok) {
+    // 捕获 page 加载结果，延迟推送初始数据（等 QWebChannel JS 侧初始化完毕）
+    connect(m_view->page(), &QWebEnginePage::loadFinished, this, [this](bool ok) {
         qDebug() << "[WebChatWindow] page loadFinished, ok=" << ok;
+        if (!ok) return;
+        QTimer::singleShot(300, this, [this]() {
+            emit m_bridge->pushToJS(QStringLiteral("computerName"), m_bridge->getComputerName());
+            qDebug() << "[WebChatWindow] pushed computerName:" << m_bridge->getComputerName();
+        });
     });
     // JS console 输出由 ChatWebPage::javaScriptConsoleMessage 处理
 

@@ -17,16 +17,13 @@ export function useQtBridge() {
       const bridge = channel.objects.bridge
       qtBridge.value = bridge
 
-      // 监听 Qt → JS 的推送（信号机制，不走 execCallbacks，可靠）
+      // 监听 Qt 主动推送的事件（信号机制，不走 execCallbacks，可靠）
       bridge.pushToJS.connect((event, data) => {
         if (event === 'computerName') {
           computerName.value = data
           console.log('[Qt Bridge] computerName =', data)
         }
       })
-
-      // 请求电脑名称，Qt 通过 pushToJS 信号回推
-      bridge.requestComputerName()
     })
   })
 
