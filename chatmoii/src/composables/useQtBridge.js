@@ -2,6 +2,7 @@ import { ref, onMounted } from 'vue'
 
 // 模块级单例：整个 Vue 应用只创建一个 QWebChannel 实例
 const qtBridge = ref(null)
+const computerName = ref('')
 let _initialized = false
 
 export function useQtBridge() {
@@ -14,7 +15,10 @@ export function useQtBridge() {
     _initialized = true
     new QWebChannel(qt.webChannelTransport, (channel) => {
       qtBridge.value = channel.objects.bridge
-      console.log('[Qt Bridge] initialized, bridge =', qtBridge.value)
+      qtBridge.value.getComputerName((name) => {
+        computerName.value = name
+        console.log('[Qt Bridge] computerName =', name)
+      })
     })
   })
 
@@ -38,5 +42,5 @@ export function useQtBridge() {
     })
   }
 
-  return { qtBridge, sendDataToQt, getComputerName }
+  return { qtBridge, computerName, sendDataToQt, getComputerName }
 }

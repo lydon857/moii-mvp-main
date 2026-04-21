@@ -7,7 +7,7 @@ import { useQtBridge } from '@/composables/useQtBridge'
 import { streamChat, transcribeAudio } from '@/api/langgraph'
 import { useRecorder } from '@/composables/useRecorder'
 
-const { sendDataToQt } = useQtBridge()
+const { sendDataToQt, computerName } = useQtBridge()
 
 // ── 输入 ───────────────────────────────────────────────
 const inputText = ref('')
@@ -149,6 +149,16 @@ function close() {
   <div class="wrapper">
     <div class="panel">
 
+      <!-- ── 顶部栏：左侧电脑名 ── -->
+      <div class="top-bar">
+        <span v-if="computerName" class="device-name">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" style="opacity:0.55;flex-shrink:0">
+            <path d="M20 3H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h6v2H8v2h8v-2h-2v-2h6c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 13H4V5h16v11z"/>
+          </svg>
+          {{ computerName }}
+        </span>
+      </div>
+
       <!-- ── 消息列表 ── -->
       <div class="msg-list" ref="listRef">
         <div
@@ -256,6 +266,25 @@ function close() {
   background: rgba(13, 11, 30, 0.96);
   border-radius: 16px;
   overflow: hidden;
+}
+
+/* ── 顶部栏 ── */
+.top-bar {
+  display: flex;
+  align-items: center;
+  padding: 10px 20px 0;
+  flex-shrink: 0;
+}
+
+.device-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(160, 155, 200, 0.6);
+  letter-spacing: 0.3px;
+  user-select: none;
 }
 
 /* ── 消息列表 ── */
