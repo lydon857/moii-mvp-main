@@ -1,312 +1,900 @@
 <!DOCTYPE html>
-<html class="dark" lang="zh-CN"><head>
+<html lang="zh-CN">
+<head>
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>MOII - 电竞娱乐 AI Agent</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" rel="stylesheet"/>
-<style>
-@font-face {
-  font-family: 'HarmonyOS Sans SC';
-  src: url('https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css');
-}
-</style>
-<link href="https://cdn.jsdelivr.net/npm/harmonyos-sans@1.0.1/HarmonyOS_Sans_SC/HarmonyOS_Sans_SC.min.css" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
-<script id="tailwind-config">
-      tailwind.config = {
-        darkMode: "class",
-        theme: {
-          extend: {
-            colors: {
-              "on-tertiary-container": "#00285d",
-              "surface-container-highest": "#2e3545",
-              "tertiary-fixed-dim": "#adc6ff",
-              "on-surface": "#dce2f7",
-              "on-tertiary": "#002e6a",
-              "on-secondary-container": "#c4abff",
-              "on-primary-fixed": "#07006c",
-              "primary-fixed-dim": "#c0c1ff",
-              "inverse-on-surface": "#293040",
-              "on-surface-variant": "#c7c4d7",
-              "error-container": "#93000a",
-              "inverse-surface": "#dce2f7",
-              "background": "#0c1322",
-              "outline-variant": "#464554",
-              "surface-container": "#191f2f",
-              "inverse-primary": "#494bd6",
-              "on-secondary-fixed-variant": "#5516be",
-              "surface-container-lowest": "#070e1d",
-              "surface-variant": "#2e3545",
-              "secondary-fixed-dim": "#d0bcff",
-              "tertiary-container": "#4d8eff",
-              "secondary-container": "#571bc1",
-              "surface-bright": "#323949",
-              "tertiary-fixed": "#d8e2ff",
-              "error": "#ffb4ab",
-              "surface": "#0c1322",
-              "on-primary-fixed-variant": "#2f2ebe",
-              "on-secondary-fixed": "#23005c",
-              "on-primary": "#1000a9",
-              "primary": "#c0c1ff",
-              "on-error": "#690005",
-              "on-background": "#dce2f7",
-              "secondary": "#d0bcff",
-              "outline": "#908fa0",
-              "surface-container-low": "#141b2b",
-              "on-tertiary-fixed": "#001a42",
-              "tertiary": "#adc6ff",
-              "primary-fixed": "#e1e0ff",
-              "on-primary-container": "#0d0096",
-              "primary-container": "#8083ff",
-              "on-error-container": "#ffdad6",
-              "surface-container-high": "#232a3a",
-              "surface-dim": "#0c1322",
-              "secondary-fixed": "#e9ddff",
-              "on-secondary": "#3c0091",
-              "surface-tint": "#c0c1ff",
-              "on-tertiary-fixed-variant": "#004395"
-            },
-            fontFamily: {
-              "headline": ["'HarmonyOS Sans SC'", "sans-serif"],
-              "body": ["'HarmonyOS Sans SC'", "sans-serif"],
-              "label": ["'HarmonyOS Sans SC'", "sans-serif"]
-            },
-            borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
-          },
-        },
-      }
-    </script>
-<style>
-      body { background-color: #0c1322; color: #dce2f7; font-family: 'HarmonyOS Sans SC', sans-serif; }
-      .glass { backdrop-filter: blur(12px); border: 1px solid rgba(70, 69, 84, 0.15); }
-      .neon-glow { box-shadow: 0 0 20px rgba(99, 102, 241, 0.15); }
-      .gradient-text { background: linear-gradient(to right, #c0c1ff, #d0bcff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-      .primary-gradient { background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%); }
-      .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
-      html { scroll-behavior: smooth; }
-    </style>
-</head>
-<body class="min-h-screen flex flex-col selection:bg-primary/30 selection:text-primary-fixed overflow-x-hidden">
-<!-- 顶部导航栏 -->
-<nav class="fixed top-0 w-full z-50 bg-[#0c1322]/60 backdrop-blur-xl shadow-[0_0_40px_rgba(99,102,241,0.08)]">
-<div class="flex justify-between items-center px-8 py-4 max-w-7xl mx-auto">
-<a href="code.html" class="flex items-center gap-2"><img src="logo.png" alt="MOII" class="h-10 w-10 object-contain"><span class="text-2xl font-black tracking-tighter text-[#c0c1ff]">MOII</span></a>
-<div class="hidden md:flex gap-8 font-medium tracking-tight text-sm">
-<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="features.html">功能介绍</a>
-<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="scenarios.html">使用场景</a>
-<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="integration.html">多端接入</a>
-<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="download.html">下载安装</a>
-<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="config.html">配置文档</a>
-<a class="text-[#c7c4d7] hover:text-[#dce2f7] transition-colors" href="usage.html">操作指南</a>
-</div>
-<div class="flex items-center gap-4">
-<a href="contact.html" class="px-5 py-2 rounded-lg font-medium text-sm text-[#c7c4d7] hover:bg-[#2e3545]/40 transition-all duration-300">联系我们</a>
-<a href="download.html" class="px-5 py-2 rounded-lg primary-gradient font-semibold text-sm text-white hover:scale-105 active:scale-95 transition-all shadow-lg shadow-primary/20">立即下载</a>
-</div>
-</div>
-<div class="md:hidden flex justify-center pb-3 px-4">
-<div class="flex gap-4 text-xs overflow-x-auto">
-<a class="text-[#c7c4d7] whitespace-nowrap" href="features.html">功能</a>
-<a class="text-[#c7c4d7] whitespace-nowrap" href="scenarios.html">场景</a>
-<a class="text-[#c7c4d7] whitespace-nowrap" href="download.html">下载</a>
-<a class="text-[#c7c4d7] whitespace-nowrap" href="config.html">配置</a>
-<a class="text-[#c7c4d7] whitespace-nowrap" href="usage.html">操作</a>
-</div>
-</div>
-</nav>
-
-<!-- 首页横幅 -->
-<section class="relative pt-40 pb-24 px-6 overflow-hidden">
-<div class="absolute top-1/4 left-1/2 -translate-x-1/2 -z-10 w-[800px] h-[400px] bg-primary/10 blur-[120px] rounded-full"></div>
-<div class="absolute -top-20 -right-20 -z-10 w-96 h-96 bg-secondary/5 blur-[100px] rounded-full"></div>
-<div class="max-w-7xl mx-auto text-center">
-<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-highest/30 border border-outline-variant/20 mb-8 backdrop-blur-md">
-<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-<span class="text-xs tracking-widest text-on-surface-variant">新一代 AI 解决方案</span>
-</div>
-<h1 class="text-7xl md:text-9xl font-black tracking-tighter mb-4 text-white">MOII</h1>
-<h2 class="text-3xl md:text-5xl font-bold mb-8 text-on-surface">电竞娱乐 AI Agent</h2>
-<p class="max-w-2xl mx-auto text-lg md:text-xl text-on-surface-variant leading-relaxed mb-12">
-用户端：问余额、报故障、推游戏、点餐、查信息 — <span class="text-primary font-semibold">一句话搞定</span>。<br/>店长端：经营看板、设备监控、AI 交班、会员洞察 — <span class="text-primary font-semibold">数据驱动运营</span>。
-</p>
-<div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-<a href="download.html" class="w-full sm:w-auto px-10 py-4 rounded-xl primary-gradient text-white font-bold text-lg hover:scale-105 active:scale-95 transition-all shadow-2xl shadow-primary/30 text-center">立即下载</a>
-<a href="features.html" class="w-full sm:w-auto px-10 py-4 rounded-xl glass bg-surface-container-highest/40 text-on-surface font-bold text-lg hover:bg-surface-container-highest/60 transition-all text-center">了解更多</a>
-</div>
-</div>
-</section>
-
-<!-- 痛点分析 -->
-<section class="py-24 px-6 bg-surface-container-low/30">
-<div class="max-w-7xl mx-auto">
-<div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-<div class="glass p-8 rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all group">
-<div class="w-12 h-12 rounded-xl bg-error/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-<span class="material-symbols-outlined text-error">person_off</span>
-</div>
-<h3 class="text-xl font-bold mb-4 text-on-surface">服务无人值守</h3>
-<p class="text-on-surface-variant leading-relaxed">吧台繁忙或深夜交接班时，玩家问题难以及时响应，流失率悄然增加。</p>
-</div>
-<div class="glass p-8 rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all group">
-<div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-<span class="material-symbols-outlined text-primary">timer</span>
-</div>
-<h3 class="text-xl font-bold mb-4 text-on-surface">余额查询繁琐</h3>
-<p class="text-on-surface-variant leading-relaxed">玩家查余额需呼叫网管或退出游戏查看，操作路径过长，影响游戏快感。</p>
-</div>
-<div class="glass p-8 rounded-2xl bg-surface-container/30 hover:bg-surface-container/50 transition-all group">
-<div class="w-12 h-12 rounded-xl bg-tertiary/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
-<span class="material-symbols-outlined text-tertiary">report_problem</span>
-</div>
-<h3 class="text-xl font-bold mb-4 text-on-surface">故障报修滞后</h3>
-<p class="text-on-surface-variant leading-relaxed">设备故障描述不准确，沟通成本高，导致硬件维修周期拉长，降低上座率。</p>
-</div>
-</div>
-</div>
-</section>
-
-<!-- 核心能力概览 -->
-<section class="py-24 px-6 relative">
-<div class="max-w-7xl mx-auto">
-<div class="mb-16 text-center">
-<h2 class="text-4xl font-black mb-6">核心能力</h2>
-<div class="inline-flex rounded-xl bg-surface-container/60 p-1 border border-outline-variant/20">
-<button onclick="switchTab('user')" id="tab-user" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20">用户端</button>
-<button onclick="switchTab('admin')" id="tab-admin" class="tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface">店长端</button>
-</div>
-</div>
-
-<!-- 用户端能力 -->
-<div class="tab-panel-user">
-<div class="grid grid-cols-1 md:grid-cols-5 gap-6">
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">💰</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">余额与支付</h4>
-<p class="text-on-surface-variant text-sm">实时查询余额，扫码续费</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">🔧</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">智能故障诊断</h4>
-<p class="text-on-surface-variant text-sm">一键提交精准反馈</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">🎮</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">游戏精品推荐</h4>
-<p class="text-on-surface-variant text-sm">根据偏好推荐热门大作</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">🍔</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">在线点餐服务</h4>
-<p class="text-on-surface-variant text-sm">不离座即可享用美食</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">❓</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">场馆百事通</h4>
-<p class="text-on-surface-variant text-sm">常见问题即问即答</p>
-</div>
-</div>
-</div>
-
-<!-- 店长端能力 -->
-<div class="tab-panel-admin" style="display:none">
-<div class="grid grid-cols-1 md:grid-cols-5 gap-6">
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">📊</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">经营看板</h4>
-<p class="text-on-surface-variant text-sm">实时营收、上座率、趋势</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">🖥️</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">设备监控大屏</h4>
-<p class="text-on-surface-variant text-sm">全店 PC 状态实时监控</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">📋</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">AI 交班报告</h4>
-<p class="text-on-surface-variant text-sm">自动汇总班次数据</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">📚</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">知识库管理</h4>
-<p class="text-on-surface-variant text-sm">FAQ 编辑同步到 AI</p>
-</div>
-<div class="glass p-6 rounded-2xl bg-surface-container/40 text-center hover:bg-surface-container/60 transition-all group">
-<div class="text-4xl mb-4">👥</div>
-<h4 class="text-lg font-bold text-on-surface mb-2">订单与会员洞察</h4>
-<p class="text-on-surface-variant text-sm">数据驱动精准运营</p>
-</div>
-</div>
-</div>
-
-<div class="text-center mt-10">
-<a href="features.html" class="inline-flex items-center gap-2 text-primary hover:text-primary-fixed transition-colors font-bold">
-查看详细功能介绍 <span class="material-symbols-outlined">arrow_forward</span>
-</a>
-</div>
-</div>
-</section>
-
+<title>MOII - 你的电竞AI伙伴</title>
+<script src="https://cdn.tailwindcss.com"></script>
 <script>
-function switchTab(tab) {
-  document.querySelectorAll('.tab-panel-user').forEach(function(el) { el.style.display = tab === 'user' ? '' : 'none'; });
-  document.querySelectorAll('.tab-panel-admin').forEach(function(el) { el.style.display = tab === 'admin' ? '' : 'none'; });
-  document.getElementById('tab-user').className = tab === 'user' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
-  document.getElementById('tab-admin').className = tab === 'admin' ? 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all primary-gradient text-white shadow-lg shadow-primary/20' : 'tab-btn px-6 py-2.5 rounded-lg text-sm font-bold transition-all text-on-surface-variant hover:text-on-surface';
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50: '#f5f3ff',
+          100: '#ede9fe',
+          200: '#ddd6fe',
+          300: '#c4b5fd',
+          400: '#a78bfa',
+          500: '#8b5cf6',
+          600: '#7c3aed',
+          700: '#6d28d9',
+          800: '#5b21b6',
+          900: '#4c1d95',
+        }
+      },
+      fontFamily: {
+        sans: ['"PingFang SC"', '"Noto Sans SC"', 'system-ui', '-apple-system', 'sans-serif'],
+      }
+    }
+  }
 }
 </script>
+<style>
+html { scroll-behavior: smooth; }
+body { font-family: "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif; }
 
-<!-- 数据统计 -->
-<section class="py-24 px-6 bg-primary-container/5">
-<div class="max-w-7xl mx-auto">
-<div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
-<div>
-<div class="text-5xl font-black gradient-text mb-2">2</div>
-<div class="text-sm font-bold tracking-widest text-on-surface-variant">产品端</div>
-</div>
-<div>
-<div class="text-5xl font-black gradient-text mb-2">10</div>
-<div class="text-sm font-bold tracking-widest text-on-surface-variant">核心能力</div>
-</div>
-<div>
-<div class="text-5xl font-black gradient-text mb-2">&lt;1s</div>
-<div class="text-sm font-bold tracking-widest text-on-surface-variant">响应速度</div>
-</div>
-<div>
-<div class="text-5xl font-black gradient-text mb-2">7×24h</div>
-<div class="text-sm font-bold tracking-widest text-on-surface-variant">在线服务</div>
-</div>
-</div>
-</div>
+/* Scroll reveal animations */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(40px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.reveal {
+  opacity: 0;
+}
+.reveal.visible {
+  animation: fadeInUp 0.7s ease-out forwards;
+}
+.reveal-scale.visible {
+  animation: scaleIn 0.7s ease-out forwards;
+}
+.reveal-left.visible {
+  animation: slideInLeft 0.7s ease-out forwards;
+}
+.reveal-right.visible {
+  animation: slideInRight 0.7s ease-out forwards;
+}
+
+/* Staggered children */
+.stagger-children.visible > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-children.visible > *:nth-child(2) { animation-delay: 80ms; }
+.stagger-children.visible > *:nth-child(3) { animation-delay: 160ms; }
+.stagger-children.visible > *:nth-child(4) { animation-delay: 240ms; }
+.stagger-children.visible > *:nth-child(5) { animation-delay: 320ms; }
+.stagger-children.visible > *:nth-child(6) { animation-delay: 400ms; }
+
+/* FAQ accordion */
+.faq-answer {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.35s ease, padding 0.35s ease;
+}
+.faq-item.open .faq-answer {
+  max-height: 300px;
+  padding-top: 12px;
+  padding-bottom: 4px;
+}
+.faq-item .faq-icon {
+  transition: transform 0.3s ease;
+}
+.faq-item.open .faq-icon {
+  transform: rotate(180deg);
+}
+
+/* Floating AI concierge */
+.ai-concierge-panel {
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(640px, calc(100vh - 120px));
+}
+.ai-message {
+  animation: fadeInUp 0.22s ease-out forwards;
+}
+.ai-typing span {
+  animation: typingDot 1s infinite ease-in-out;
+}
+.ai-typing span:nth-child(2) { animation-delay: 0.15s; }
+.ai-typing span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typingDot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+/* Navbar backdrop */
+.nav-blur {
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+}
+
+/* Smooth button transitions */
+.btn-primary {
+  background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #a78bfa 100%);
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3);
+}
+.btn-primary:hover {
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.45);
+  transform: translateY(-1px);
+}
+.btn-outline {
+  transition: all 0.3s ease;
+}
+.btn-outline:hover {
+  background-color: rgba(124, 58, 237, 0.06);
+  border-color: #7c3aed;
+  color: #7c3aed;
+}
+
+/* Screenshot placeholder gradient */
+.screenshot-placeholder {
+  background: linear-gradient(145deg, #f3e8ff 0%, #ede9fe 30%, #e0e7ff 60%, #dbeafe 100%);
+  box-shadow: 0 25px 50px -12px rgba(124, 58, 237, 0.15), 0 0 0 1px rgba(124, 58, 237, 0.05);
+}
+
+/* Feature card hover */
+.feature-card {
+  transition: all 0.3s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.feature-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(124, 58, 237, 0.1), 0 0 0 1px rgba(124, 58, 237, 0.06);
+}
+
+/* Stats counter animation */
+@keyframes countUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Testimonial card */
+.testimonial-card {
+  transition: all 0.3s ease;
+}
+.testimonial-card:hover {
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+}
+</style>
+</head>
+<body class="bg-white text-gray-900 overflow-x-hidden">
+
+<!-- Navigation -->
+<nav class="fixed top-0 w-full z-50 nav-blur bg-white/80 border-b border-gray-100">
+  <div class="max-w-7xl mx-auto px-6 lg:px-8">
+    <div class="flex items-center justify-between h-16">
+      <!-- Logo -->
+      <a href="#" class="flex items-center gap-2.5">
+        <img src="logo-moii.png" alt="MOII" class="h-9 w-auto rounded-lg">
+        <span class="text-xl font-bold text-gray-900 tracking-tight">MOII</span>
+      </a>
+      <!-- Desktop Nav Links -->
+      <div class="hidden md:flex items-center gap-8">
+        <a href="#features" class="text-sm text-gray-500 hover:text-gray-900 transition-colors font-medium">功能介绍</a>
+        <a href="#capabilities" class="text-sm text-gray-500 hover:text-gray-900 transition-colors font-medium">核心能力</a>
+        <a href="#testimonials" class="text-sm text-gray-500 hover:text-gray-900 transition-colors font-medium">用户评价</a>
+        <a href="#faq" class="text-sm text-gray-500 hover:text-gray-900 transition-colors font-medium">常见问题</a>
+      </div>
+      <!-- Right side -->
+      <div class="flex items-center gap-3">
+        <a href="#contact" class="btn-primary px-5 py-2.5 rounded-full text-white text-sm font-semibold">联系我们</a>
+      </div>
+    </div>
+  </div>
+  <!-- Mobile sub-nav -->
+  <div class="md:hidden border-t border-gray-100 bg-white/90 nav-blur">
+    <div class="flex justify-center gap-6 py-2 px-4 overflow-x-auto">
+      <a href="#features" class="text-xs text-gray-500 whitespace-nowrap font-medium">功能</a>
+      <a href="#capabilities" class="text-xs text-gray-500 whitespace-nowrap font-medium">能力</a>
+      <a href="#testimonials" class="text-xs text-gray-500 whitespace-nowrap font-medium">评价</a>
+      <a href="#faq" class="text-xs text-gray-500 whitespace-nowrap font-medium">问答</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero Section -->
+<section class="relative pt-32 pb-20 lg:pt-40 lg:pb-28 overflow-hidden">
+  <!-- Gradient background -->
+  <div class="absolute inset-0 -z-10" style="background: linear-gradient(180deg, #f3e8ff 0%, #fce7f3 30%, #fef3f2 50%, #ffffff 100%);"></div>
+  <!-- Decorative blobs -->
+  <div class="absolute top-20 left-10 w-72 h-72 bg-purple-200/30 rounded-full blur-3xl -z-10"></div>
+  <div class="absolute top-40 right-10 w-64 h-64 bg-pink-200/20 rounded-full blur-3xl -z-10"></div>
+
+  <div class="max-w-5xl mx-auto px-6 text-center">
+    <!-- Badge -->
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-50 border border-brand-200/60 mb-8">
+      <span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>
+      <span class="text-xs font-medium text-brand-700 tracking-wide">电竞娱乐 AI 助手</span>
+    </div>
+
+    <!-- Headline -->
+    <h1 class="text-4xl sm:text-5xl lg:text-7xl font-extrabold tracking-tight text-gray-900 mb-6" style="line-height:1.2">
+      你的电竞娱乐AI伙伴<br>
+      <span class="bg-gradient-to-r from-brand-600 via-brand-500 to-purple-400 bg-clip-text text-transparent">YOUR AI DUO</span>
+    </h1>
+
+    <!-- Subtitle -->
+    <p class="max-w-2xl mx-auto text-lg sm:text-xl text-gray-500 leading-relaxed mb-10">
+      MOII 是你在网咖和电竞馆里的 AI 小助手，语音对话、游戏攻略、一键点单、余额查询，说句话就搞定一切。
+    </p>
+
+    <!-- CTA Buttons -->
+    <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
+      <a href="#contact" class="btn-primary w-full sm:w-auto px-8 py-3.5 rounded-full text-white font-semibold text-base">
+        联系我们
+      </a>
+      <a href="#features" class="btn-outline w-full sm:w-auto px-8 py-3.5 rounded-full border-2 border-gray-200 text-gray-700 font-semibold text-base">
+        了解功能
+      </a>
+    </div>
+
+    <!-- Product Demo Video -->
+    <div class="reveal reveal-scale max-w-4xl mx-auto">
+      <div class="relative rounded-2xl lg:rounded-3xl overflow-hidden shadow-2xl shadow-brand-500/15 ring-1 ring-brand-200/30">
+        <video id="heroVideo" class="w-full aspect-video object-cover" autoplay loop muted playsinline>
+          <source src="demo.mp4" type="video/mp4">
+        </video>
+        <button onclick="toggleMute()" class="absolute bottom-4 right-4 w-10 h-10 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/70 transition-all cursor-pointer">
+          <svg id="muteIcon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            <path id="muteLine" stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <script>
+    function toggleMute() {
+      const v = document.getElementById('heroVideo');
+      const line = document.getElementById('muteLine');
+      v.muted = !v.muted;
+      line.setAttribute('d', v.muted
+        ? 'M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2'
+        : 'M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728');
+    }
+    </script>
+  </div>
 </section>
 
-<!-- CTA -->
-<section class="py-24 px-6 relative">
-<div class="max-w-4xl mx-auto glass p-12 rounded-3xl bg-gradient-to-br from-surface-container-highest/40 to-surface-container-lowest/60 text-center overflow-hidden">
-<div class="absolute -top-10 -right-10 w-40 h-40 bg-primary/20 blur-3xl rounded-full"></div>
-<h2 class="text-4xl font-black mb-6">开启智能电竞时代</h2>
-<p class="text-xl text-on-surface-variant mb-10 leading-relaxed">
-无需复杂的环境配置。我们提供完整的 Docker 镜像，<span class="text-primary font-bold">30 分钟内</span>即可完成全量部署。
-</p>
-<div class="flex flex-col sm:flex-row items-center justify-center gap-6">
-<a href="download.html" class="px-12 py-4 rounded-xl primary-gradient text-white font-bold text-lg hover:shadow-[0_0_30px_rgba(99,102,241,0.4)] transition-all">立即开始部署</a>
-<a href="config.html" class="px-12 py-4 rounded-xl glass bg-surface-container-highest/40 text-on-surface font-bold text-lg hover:bg-surface-container-highest/60 transition-all">查看配置文档</a>
-</div>
-</div>
+<!-- Feature Icons Strip -->
+<section id="features" class="py-16 bg-white border-y border-gray-100">
+  <div class="max-w-6xl mx-auto px-6">
+    <div class="reveal stagger-children grid grid-cols-3 md:grid-cols-6 gap-6 lg:gap-8">
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center">
+          <svg class="w-7 h-7 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+        </div>
+        <span class="text-sm font-medium text-gray-700">语音对话</span>
+      </div>
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center">
+          <svg class="w-7 h-7 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+        </div>
+        <span class="text-sm font-medium text-gray-700">游戏百科</span>
+      </div>
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-orange-50 flex items-center justify-center">
+          <svg class="w-7 h-7 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/></svg>
+        </div>
+        <span class="text-sm font-medium text-gray-700">一键点单</span>
+      </div>
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-green-50 flex items-center justify-center">
+          <svg class="w-7 h-7 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
+        </div>
+        <span class="text-sm font-medium text-gray-700">余额查询</span>
+      </div>
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-red-50 flex items-center justify-center">
+          <svg class="w-7 h-7 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11.42 15.17l-5.384-3.19A2.625 2.625 0 013 9.658V5.25A2.25 2.25 0 015.25 3h13.5A2.25 2.25 0 0121 5.25v4.408a2.625 2.625 0 01-3.036 2.322l-5.384-3.19a.75.75 0 00-.06 0z M11.42 15.17l5.384 3.19A2.625 2.625 0 0021 15.842V20.25a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 20.25v-4.408a2.625 2.625 0 013.036-2.322l5.384 3.19a.75.75 0 00.06 0z"/></svg>
+        </div>
+        <span class="text-sm font-medium text-gray-700">设备报修</span>
+      </div>
+      <div class="flex flex-col items-center gap-3 text-center">
+        <div class="w-14 h-14 rounded-2xl bg-cyan-50 flex items-center justify-center">
+          <svg class="w-7 h-7 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z"/></svg>
+        </div>
+        <span class="text-sm font-medium text-gray-700">WiFi密码</span>
+      </div>
+    </div>
+  </div>
 </section>
 
-<!-- 页脚 -->
-<footer class="mt-auto w-full py-12 border-t border-[#464554]/20 bg-[#0c1322]">
-<div class="flex flex-col md:flex-row justify-between items-center px-8 max-w-7xl mx-auto gap-6">
-<div class="flex items-center gap-2"><img src="logo.png" alt="MOII" class="h-8 w-8 object-contain"><span class="text-lg font-bold text-[#dce2f7]">MOII AI</span></div>
-<div class="flex gap-8 text-xs tracking-widest">
-<a class="text-[#c7c4d7]/60 hover:text-[#c0c1ff] transition-colors" href="#">隐私政策</a>
-<a class="text-[#c7c4d7]/60 hover:text-[#c0c1ff] transition-colors" href="#">服务条款</a>
-<a class="text-[#c7c4d7]/60 hover:text-[#c0c1ff] transition-colors flex items-center gap-1" href="https://github.com/Michael00911/MOII-mvp">
-GitHub <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-</a>
+<!-- Feature Highlight: Voice Interaction -->
+<section class="py-20 lg:py-28 bg-white">
+  <div class="max-w-7xl mx-auto px-6 lg:px-8">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20 items-center">
+      <!-- Text -->
+      <div class="reveal reveal-left">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 border border-brand-100 mb-6">
+          <span class="text-xs font-semibold text-brand-600">核心体验</span>
+        </div>
+        <h2 class="text-3xl lg:text-4xl font-bold tracking-tight text-gray-900 mb-6">
+          说句话就行，AI 秒回
+        </h2>
+        <p class="text-lg text-gray-500 leading-relaxed mb-8">
+          不用打字、不用翻菜单。MOII 支持自然语音交互，你只需要像跟朋友说话一样，告诉它你需要什么。查攻略、点饮料、报故障，一句话全搞定。
+        </p>
+        <ul class="space-y-4">
+          <li class="flex items-start gap-3">
+            <div class="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <svg class="w-3.5 h-3.5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            </div>
+            <span class="text-gray-600">自然语言理解，无需学习指令</span>
+          </li>
+          <li class="flex items-start gap-3">
+            <div class="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <svg class="w-3.5 h-3.5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            </div>
+            <span class="text-gray-600">平均响应时间不到 1 秒</span>
+          </li>
+          <li class="flex items-start gap-3">
+            <div class="w-6 h-6 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+              <svg class="w-3.5 h-3.5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+            </div>
+            <span class="text-gray-600">7x24 小时在线，永不下班</span>
+          </li>
+        </ul>
+      </div>
+      <!-- Screenshot -->
+      <div class="reveal reveal-right">
+        <div class="relative rounded-2xl overflow-hidden shadow-lg shadow-brand-500/10 ring-1 ring-brand-200/30">
+          <video id="voiceVideo" class="w-full h-auto" autoplay loop muted playsinline>
+            <source src="voice-demo.mp4" type="video/mp4">
+          </video>
+          <button onclick="toggleVoiceMute()" class="absolute bottom-3 right-3 w-9 h-9 rounded-full bg-black/50 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/70 transition-all cursor-pointer">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+              <path id="voiceMuteLine" stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+            </svg>
+          </button>
+        </div>
+        <script>
+        function toggleVoiceMute(){var v=document.getElementById('voiceVideo'),l=document.getElementById('voiceMuteLine');v.muted=!v.muted;l.setAttribute('d',v.muted?'M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2':'M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728');}
+        </script>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Feature Grid: 随处可用 -->
+<section id="capabilities" class="py-20 lg:py-28 bg-gray-50/80">
+  <div class="max-w-7xl mx-auto px-6 lg:px-8">
+    <!-- Section Header -->
+    <div class="text-center mb-16 reveal">
+      <h2 class="text-3xl lg:text-4xl font-bold tracking-tight text-gray-900 mb-4">一个助手，搞定所有需求</h2>
+      <p class="text-lg text-gray-500 max-w-2xl mx-auto">MOII 覆盖你在网咖的全部场景，从游戏到生活，从查询到服务</p>
+    </div>
+
+    <!-- Grid -->
+    <div class="reveal stagger-children grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <!-- Card 1 -->
+      <div class="feature-card bg-white rounded-2xl p-7 border border-gray-100">
+        <div class="w-12 h-12 rounded-xl bg-brand-50 flex items-center justify-center mb-5">
+          <svg class="w-6 h-6 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">语音对话</h3>
+        <p class="text-gray-500 text-sm leading-relaxed">说句话就行，AI 秒回。支持自然语言，无需记指令，像聊天一样完成所有操作。</p>
+      </div>
+      <!-- Card 2 -->
+      <div class="feature-card bg-white rounded-2xl p-7 border border-gray-100">
+        <div class="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center mb-5">
+          <svg class="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">游戏百科</h3>
+        <p class="text-gray-500 text-sm leading-relaxed">英雄攻略、装备推荐、版本解读，覆盖 150+ 款热门游戏，随问随答。</p>
+      </div>
+      <!-- Card 3 -->
+      <div class="feature-card bg-white rounded-2xl p-7 border border-gray-100">
+        <div class="w-12 h-12 rounded-xl bg-orange-50 flex items-center justify-center mb-5">
+          <svg class="w-6 h-6 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">一键点单</h3>
+        <p class="text-gray-500 text-sm leading-relaxed">饮料零食语音下单，送到座位。不用离开座位、不用排队，专注你的游戏。</p>
+      </div>
+      <!-- Card 4 -->
+      <div class="feature-card bg-white rounded-2xl p-7 border border-gray-100">
+        <div class="w-12 h-12 rounded-xl bg-green-50 flex items-center justify-center mb-5">
+          <svg class="w-6 h-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">余额查询</h3>
+        <p class="text-gray-500 text-sm leading-relaxed">随时查余额、消费明细，不用退出游戏，不用喊网管，一句话搞定。</p>
+      </div>
+      <!-- Card 5 -->
+      <div class="feature-card bg-white rounded-2xl p-7 border border-gray-100">
+        <div class="w-12 h-12 rounded-xl bg-red-50 flex items-center justify-center mb-5">
+          <svg class="w-6 h-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75a4.5 4.5 0 01-4.884 4.484c-1.076-.091-2.264.071-2.95.904l-7.152 8.684a2.548 2.548 0 11-3.586-3.586l8.684-7.152c.833-.686.995-1.874.904-2.95a4.5 4.5 0 016.336-4.486l-3.276 3.276a3.004 3.004 0 002.25 2.25l3.276-3.276c.256.565.398 1.192.398 1.852z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">设备报修</h3>
+        <p class="text-gray-500 text-sm leading-relaxed">键盘鼠标有问题？一句话描述，AI 自动生成工单派给网管，高效解决。</p>
+      </div>
+      <!-- Card 6 -->
+      <div class="feature-card bg-white rounded-2xl p-7 border border-gray-100">
+        <div class="w-12 h-12 rounded-xl bg-cyan-50 flex items-center justify-center mb-5">
+          <svg class="w-6 h-6 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 017.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 011.06 0z"/></svg>
+        </div>
+        <h3 class="text-lg font-bold text-gray-900 mb-2">WiFi 密码</h3>
+        <p class="text-gray-500 text-sm leading-relaxed">不用问前台，直接问 MOII。WiFi 密码、营业时间、活动信息，场馆百事通。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Social Proof: Testimonials -->
+<section id="testimonials" class="py-20 lg:py-28 bg-white">
+  <div class="max-w-7xl mx-auto px-6 lg:px-8">
+    <!-- Header -->
+    <div class="text-center mb-16 reveal">
+      <h2 class="text-3xl lg:text-4xl font-bold tracking-tight text-gray-900 mb-4">玩家和老板都在用</h2>
+      <p class="text-lg text-gray-500">来自真实用户的声音</p>
+    </div>
+
+    <!-- Testimonial Grid -->
+    <div class="reveal stagger-children grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="testimonial-card bg-gray-50 rounded-2xl p-7 border border-gray-100">
+        <div class="flex items-center gap-1 mb-4">
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed mb-6">"打排位的时候想点杯奶茶，直接跟 MOII 说一声就行，太方便了。以前还要退游戏找小程序下单，现在完全不用。"</p>
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center">
+            <span class="text-sm font-bold text-brand-600">L</span>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-gray-900">小林</p>
+            <p class="text-xs text-gray-400">电竞馆常客</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="testimonial-card bg-gray-50 rounded-2xl p-7 border border-gray-100">
+        <div class="flex items-center gap-1 mb-4">
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed mb-6">"接入 MOII 之后，晚班只需要一个人就能撑住。设备报修、余额查询这些高频问题全让 AI 接了，省了两个人力成本。"</p>
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-green-100 flex items-center justify-center">
+            <span class="text-sm font-bold text-green-600">W</span>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-gray-900">王老板</p>
+            <p class="text-xs text-gray-400">星际电竞馆 · 店长</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="testimonial-card bg-gray-50 rounded-2xl p-7 border border-gray-100">
+        <div class="flex items-center gap-1 mb-4">
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+          <svg class="w-4 h-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </div>
+        <p class="text-gray-600 text-sm leading-relaxed mb-6">"LOL 新版本出了不知道怎么出装，问了一下 MOII 直接给了最新攻略，比自己查论坛快多了。而且还能语音，手不用离开键盘。"</p>
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center">
+            <span class="text-sm font-bold text-blue-600">Z</span>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-gray-900">阿哲</p>
+            <p class="text-xs text-gray-400">LOL 钻石玩家</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Stats Bar -->
+<section id="stats" class="py-20 bg-gray-50/80 border-y border-gray-100">
+  <div class="max-w-5xl mx-auto px-6 lg:px-8">
+    <div class="reveal stagger-children grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
+      <div class="text-center">
+        <div class="text-4xl lg:text-5xl font-extrabold text-brand-600 mb-2">50+</div>
+        <div class="text-sm text-gray-500 font-medium">覆盖电竞馆</div>
+      </div>
+      <div class="text-center">
+        <div class="text-4xl lg:text-5xl font-extrabold text-brand-600 mb-2">10,000+</div>
+        <div class="text-sm text-gray-500 font-medium">服务玩家</div>
+      </div>
+      <div class="text-center">
+        <div class="text-4xl lg:text-5xl font-extrabold text-brand-600 mb-2">150+</div>
+        <div class="text-sm text-gray-500 font-medium">支持游戏</div>
+      </div>
+      <div class="text-center">
+        <div class="text-4xl lg:text-5xl font-extrabold text-brand-600 mb-2">&lt;1s</div>
+        <div class="text-sm text-gray-500 font-medium">平均响应</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Download, Config, Usage sections moved to separate pages -->
+
+<!-- FAQ Accordion -->
+<section id="faq" class="py-20 lg:py-28 bg-gray-50/80">
+  <div class="max-w-3xl mx-auto px-6 lg:px-8">
+    <!-- Header -->
+    <div class="text-center mb-14 reveal">
+      <h2 class="text-3xl lg:text-4xl font-bold tracking-tight text-gray-900 mb-4">常见问题</h2>
+      <p class="text-lg text-gray-500">关于 MOII，你可能想知道的</p>
+    </div>
+
+    <!-- FAQ Items -->
+    <div class="reveal space-y-3">
+      <div class="faq-item border border-gray-150 rounded-xl bg-white hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="toggleFaq(this)">
+        <div class="flex items-center justify-between px-6 py-5">
+          <h3 class="text-base font-semibold text-gray-900 pr-4">MOII 是什么？</h3>
+          <svg class="faq-icon w-5 h-5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </div>
+        <div class="faq-answer px-6 text-sm text-gray-500 leading-relaxed">
+          MOII（墨一）是专为网咖和电竞馆用户打造的 AI 助手。它以桌面宠物形态运行在 Windows 上，支持语音对话，帮你查攻略、点餐、查余额、报修设备等，让你在网咖的体验更轻松更高效。
+        </div>
+      </div>
+
+      <div class="faq-item border border-gray-150 rounded-xl bg-white hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="toggleFaq(this)">
+        <div class="flex items-center justify-between px-6 py-5">
+          <h3 class="text-base font-semibold text-gray-900 pr-4">MOII 需要付费吗？</h3>
+          <svg class="faq-icon w-5 h-5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </div>
+        <div class="faq-answer px-6 text-sm text-gray-500 leading-relaxed">
+          对玩家完全免费。MOII 由电竞馆统一部署，玩家在馆内使用无需支付任何费用。开机即用，无需注册账号。
+        </div>
+      </div>
+
+      <div class="faq-item border border-gray-150 rounded-xl bg-white hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="toggleFaq(this)">
+        <div class="flex items-center justify-between px-6 py-5">
+          <h3 class="text-base font-semibold text-gray-900 pr-4">支持哪些游戏的攻略查询？</h3>
+          <svg class="faq-icon w-5 h-5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </div>
+        <div class="faq-answer px-6 text-sm text-gray-500 leading-relaxed">
+          目前已覆盖 150+ 款热门游戏，包括英雄联盟、王者荣耀、CSGO、永劫无间、DOTA2、原神等。我们持续更新游戏数据库，新版本攻略通常在更新后 24 小时内同步。
+        </div>
+      </div>
+
+      <div class="faq-item border border-gray-150 rounded-xl bg-white hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="toggleFaq(this)">
+        <div class="flex items-center justify-between px-6 py-5">
+          <h3 class="text-base font-semibold text-gray-900 pr-4">电竞馆如何接入 MOII？</h3>
+          <svg class="faq-icon w-5 h-5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </div>
+        <div class="faq-answer px-6 text-sm text-gray-500 leading-relaxed">
+          我们提供完整的部署方案。电竞馆只需联系我们的团队，即可获得 Docker 镜像和配置文档，30 分钟内完成全量部署。对接过程中有专人技术支持。
+        </div>
+      </div>
+
+      <div class="faq-item border border-gray-150 rounded-xl bg-white hover:bg-gray-50/50 transition-colors cursor-pointer" onclick="toggleFaq(this)">
+        <div class="flex items-center justify-between px-6 py-5">
+          <h3 class="text-base font-semibold text-gray-900 pr-4">MOII 会收集用户隐私吗？</h3>
+          <svg class="faq-icon w-5 h-5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+        </div>
+        <div class="faq-answer px-6 text-sm text-gray-500 leading-relaxed">
+          MOII 严格遵循数据最小化原则，不收集任何个人身份信息。语音交互数据仅在本地处理，不会上传或存储。我们的 AI 模型运行在场馆本地服务器上，确保数据安全。
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA Banner -->
+<section id="download" class="py-20 lg:py-28">
+  <div class="max-w-5xl mx-auto px-6 lg:px-8">
+    <div class="relative rounded-3xl overflow-hidden px-8 py-16 lg:px-16 lg:py-20 text-center" style="background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 40%, #a78bfa 100%);">
+      <!-- Decorative elements -->
+      <div class="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/4"></div>
+      <div class="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4"></div>
+
+      <div class="relative z-10">
+        <h2 class="text-3xl lg:text-4xl font-bold text-white mb-4 tracking-tight" id="contact">想为你的电竞馆接入 MOII？</h2>
+        <p class="text-lg text-white/80 max-w-xl lg:max-w-none mx-auto mb-10 lg:whitespace-nowrap">我们提供专属部署方案，30 分钟完成上线。联系团队，免费获取体验资格</p>
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <a href="mailto:contact@moii.ai" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white text-brand-700 font-semibold text-base hover:bg-gray-50 transition-colors shadow-lg">
+            联系商务团队
+          </a>
+          <a href="#faq" class="w-full sm:w-auto px-8 py-3.5 rounded-full border-2 border-white/40 text-white font-semibold text-base hover:bg-white/10 transition-colors">
+            了解更多
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Floating AI Concierge -->
+<div class="fixed right-4 top-1/2 z-50 -translate-y-1/2 sm:right-6">
+  <div id="aiConciergePanel" class="ai-concierge-panel hidden mb-4 overflow-hidden rounded-3xl border border-brand-100 bg-white shadow-2xl shadow-brand-900/15">
+    <div class="relative overflow-hidden px-5 py-4 text-white" style="background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 50%, #22d3ee 120%);">
+      <div class="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-white/15 blur-2xl"></div>
+      <div class="relative flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-white/30">
+            <img src="moii-avatar.png" alt="MOII AI 安装顾问" class="h-full w-full object-cover" onerror="this.onerror=null;this.src='logo-moii.png';this.classList.add('p-2');">
+          </div>
+          <div>
+            <p class="text-sm font-semibold">MOII 安装咨询</p>
+            <p class="text-xs text-white/75">给网吧老板的 AI 顾问</p>
+          </div>
+        </div>
+        <button id="aiCloseBtn" class="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white" aria-label="关闭客服">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="aiMessages" class="h-80 space-y-3 overflow-y-auto bg-gradient-to-b from-brand-50/50 to-white px-4 py-4"></div>
+
+    <div class="border-t border-gray-100 bg-white px-4 py-3">
+      <div id="aiQuickReplies" class="mb-3 flex flex-wrap gap-2"></div>
+      <form id="aiChatForm" class="flex items-center gap-2">
+        <input id="aiChatInput" type="text" autocomplete="off" placeholder="问问安装、成本、部署方式..." class="min-w-0 flex-1 rounded-full border border-gray-200 px-4 py-2.5 text-sm text-gray-700 outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100">
+        <button type="submit" class="rounded-full bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-600/20 transition hover:bg-brand-700">
+          发送
+        </button>
+      </form>
+      <p class="mt-2 text-center text-[11px] text-gray-400">留下微信或手机号，我们会安排团队联系你。</p>
+    </div>
+  </div>
+
+  <button id="aiOpenBtn" class="group flex flex-col items-center gap-1.5 bg-transparent p-0 text-gray-800 transition hover:-translate-y-1" aria-label="安装 MOII 咨询">
+    <span class="relative block h-20 w-20 overflow-hidden rounded-full bg-white shadow-2xl shadow-brand-900/20 ring-2 ring-white transition group-hover:shadow-brand-600/25 sm:h-24 sm:w-24">
+      <img src="moii-avatar.png" alt="MOII AI 安装顾问" class="h-full w-full object-cover" onerror="this.onerror=null;this.src='logo-moii.png';this.classList.add('p-4');">
+      <span class="absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-400"></span>
+    </span>
+    <span class="text-xs font-semibold text-gray-700 drop-shadow-sm sm:text-sm">安装MOII</span>
+  </button>
 </div>
-<div class="text-[#c7c4d7]/60 text-xs tracking-widest">© 2026 MOII AI · 保留所有权利</div>
-</div>
+
+<!-- Footer -->
+<footer class="bg-gray-50 border-t border-gray-100">
+  <div class="max-w-7xl mx-auto px-6 lg:px-8 py-16">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-8 lg:gap-12">
+      <!-- Brand -->
+      <div class="col-span-2 md:col-span-1">
+        <a href="#" class="flex items-center gap-2.5 mb-4">
+          <img src="logo-moii.png" alt="MOII" class="h-9 w-auto rounded-lg">
+          <span class="text-lg font-bold text-gray-900">MOII</span>
+        </a>
+        <p class="text-sm text-gray-500 leading-relaxed">你的电竞娱乐AI伙伴<br>YOUR AI DUO</p>
+      </div>
+      <!-- Products -->
+      <div>
+        <h4 class="text-sm font-semibold text-gray-900 mb-4">产品</h4>
+        <ul class="space-y-3">
+          <li><a href="#features" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">功能介绍</a></li>
+          <li><a href="#capabilities" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">核心能力</a></li>
+          <li><a href="#testimonials" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">用户评价</a></li>
+        </ul>
+      </div>
+      <!-- Support -->
+      <div>
+        <h4 class="text-sm font-semibold text-gray-900 mb-4">支持</h4>
+        <ul class="space-y-3">
+          <li><a href="#faq" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">常见问题</a></li>
+          <li><a href="#contact" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">联系我们</a></li>
+        </ul>
+      </div>
+      <!-- Company -->
+      <div>
+        <h4 class="text-sm font-semibold text-gray-900 mb-4">关于</h4>
+        <ul class="space-y-3">
+          <li><a href="#" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">隐私政策</a></li>
+          <li><a href="#" class="text-sm text-gray-500 hover:text-brand-600 transition-colors">服务条款</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Bottom bar -->
+    <div class="mt-12 pt-8 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p class="text-xs text-gray-400">© 2026 MOII AI. 保留所有权利。</p>
+      <div class="flex items-center gap-6">
+        <a href="#" class="text-xs text-gray-400 hover:text-gray-600 transition-colors">隐私政策</a>
+        <a href="#" class="text-xs text-gray-400 hover:text-gray-600 transition-colors">服务条款</a>
+      </div>
+    </div>
+  </div>
 </footer>
-</body></html>
+
+<!-- JavaScript: FAQ Toggle + Scroll Reveal -->
+<script>
+// FAQ Toggle
+function toggleFaq(el) {
+  var isOpen = el.classList.contains('open');
+  // Close all
+  document.querySelectorAll('.faq-item').forEach(function(item) {
+    item.classList.remove('open');
+  });
+  // Open clicked (if it was closed)
+  if (!isOpen) {
+    el.classList.add('open');
+  }
+}
+
+// Intersection Observer for scroll reveal
+(function() {
+  var revealElements = document.querySelectorAll('.reveal, .reveal-scale, .reveal-left, .reveal-right');
+  if (!('IntersectionObserver' in window)) {
+    // Fallback: show all
+    revealElements.forEach(function(el) { el.classList.add('visible'); });
+    return;
+  }
+  var observer = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+
+  revealElements.forEach(function(el) {
+    observer.observe(el);
+  });
+})();
+
+// Floating AI concierge
+(function() {
+  var panel = document.getElementById('aiConciergePanel');
+  var openBtn = document.getElementById('aiOpenBtn');
+  var closeBtn = document.getElementById('aiCloseBtn');
+  var messagesEl = document.getElementById('aiMessages');
+  var repliesEl = document.getElementById('aiQuickReplies');
+  var form = document.getElementById('aiChatForm');
+  var input = document.getElementById('aiChatInput');
+  var history = [];
+  var booted = false;
+
+  var quickReplies = [
+    '网吧安装需要什么条件？',
+    '部署大概多少钱？',
+    '多久能上线？',
+    '我要留联系方式'
+  ];
+
+  var systemPrompt = [
+    '你是 MOII 官网的 AI 安装顾问，面向网吧、电竞馆老板。',
+    '目标是激发好奇心，解释 MOII 能带来的体验升级和运营价值，并自然引导用户留下联系方式。',
+    '回答要简短、有销售转化意识，不夸大承诺。重点说明语音助手、游戏攻略、一键点单、余额查询、场馆本地化部署、30 分钟上线。',
+    '如果用户表达安装意向，请询问城市、门店数量、联系人微信或手机号。'
+  ].join('\n');
+
+  function openPanel() {
+    panel.classList.remove('hidden');
+    openBtn.classList.add('hidden');
+    if (!booted) {
+      booted = true;
+      addMessage('assistant', '你好，我是 MOII 安装顾问。MOII 可以让网吧顾客用语音查游戏攻略、点餐、查余额，也能帮门店做差异化体验。你想先了解安装条件，还是看看能带来什么收益？');
+      renderQuickReplies();
+    }
+    setTimeout(function() { input.focus(); }, 80);
+  }
+
+  function closePanel() {
+    panel.classList.add('hidden');
+    openBtn.classList.remove('hidden');
+  }
+
+  function addMessage(role, text) {
+    history.push({ role: role, content: text });
+    var row = document.createElement('div');
+    row.className = 'ai-message flex ' + (role === 'user' ? 'justify-end' : 'justify-start');
+    var bubble = document.createElement('div');
+    bubble.className = role === 'user'
+      ? 'max-w-[82%] rounded-2xl rounded-tr-md bg-brand-600 px-4 py-2.5 text-sm leading-relaxed text-white'
+      : 'max-w-[86%] rounded-2xl rounded-tl-md border border-brand-100 bg-white px-4 py-2.5 text-sm leading-relaxed text-gray-700 shadow-sm';
+    bubble.textContent = text;
+    row.appendChild(bubble);
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function setTyping(isTyping) {
+    var existing = document.getElementById('aiTyping');
+    if (existing) existing.remove();
+    if (!isTyping) return;
+    var row = document.createElement('div');
+    row.id = 'aiTyping';
+    row.className = 'flex justify-start';
+    row.innerHTML = '<div class="ai-typing rounded-2xl rounded-tl-md border border-brand-100 bg-white px-4 py-3 text-brand-500 shadow-sm"><span>●</span><span class="ml-1">●</span><span class="ml-1">●</span></div>';
+    messagesEl.appendChild(row);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+  }
+
+  function renderQuickReplies() {
+    repliesEl.innerHTML = '';
+    quickReplies.forEach(function(text) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rounded-full border border-brand-100 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-700 transition hover:border-brand-200 hover:bg-brand-100';
+      btn.textContent = text;
+      btn.addEventListener('click', function() {
+        submitMessage(text);
+      });
+      repliesEl.appendChild(btn);
+    });
+  }
+
+  function fallbackReply(text) {
+    var normalized = text.toLowerCase();
+    if (/联系|微信|手机|电话|安装|试用|体验/.test(text)) {
+      return '可以。你把城市、门店数量、联系人微信或手机号发我，我们会安排团队对接演示和部署方案。一般门店具备一台本地服务器或可用电脑、稳定网络，就能开始评估。';
+    }
+    if (/钱|价格|成本|费用|收费/.test(text)) {
+      return '费用会按门店规模、接入系统和部署方式评估。MOII 的价值主要在提升顾客体验、减少前台重复咨询、增加点单转化。你可以留下联系方式，我们按你的门店情况给一版方案。';
+    }
+    if (/多久|时间|上线|部署/.test(text)) {
+      return '标准部署链路通常 30 分钟左右可完成基础上线；如果要对接会员、计费或点单系统，需要看现有系统接口。你可以发一下门店使用的收银/计费系统名称。';
+    }
+    if (/条件|需要|服务器|电脑|系统/.test(text) || normalized.indexOf('condition') >= 0) {
+      return '基础条件很简单：门店网络稳定、有可部署的电脑或服务器、能提供点单/会员等系统接口更好。MOII 支持本地化部署，语音和门店数据可以留在场馆内。';
+    }
+    return 'MOII 更像门店里的电竞娱乐 AI 店员：顾客可以问游戏攻略、语音点单、查余额，也能减少前台重复沟通。你如果想装，我可以先记录城市、门店数量和联系方式，让团队给你评估。';
+  }
+
+  function callDeepSeek(text) {
+    return fetch('/api/moii-consult', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: text,
+        history: history.slice(-8),
+        systemPrompt: systemPrompt
+      })
+    }).then(function(response) {
+      if (!response.ok) throw new Error('AI service unavailable');
+      return response.json();
+    }).then(function(data) {
+      return data.reply || fallbackReply(text);
+    });
+  }
+
+  function submitMessage(text) {
+    var value = (text || input.value || '').trim();
+    if (!value) return;
+    input.value = '';
+    addMessage('user', value);
+    setTyping(true);
+    callDeepSeek(value)
+      .then(function(reply) {
+        setTyping(false);
+        addMessage('assistant', reply);
+      })
+      .catch(function() {
+        setTyping(false);
+        addMessage('assistant', fallbackReply(value));
+      });
+  }
+
+  openBtn.addEventListener('click', openPanel);
+  closeBtn.addEventListener('click', closePanel);
+  form.addEventListener('submit', function(event) {
+    event.preventDefault();
+    submitMessage();
+  });
+})();
+</script>
+
+</body>
+</html>
