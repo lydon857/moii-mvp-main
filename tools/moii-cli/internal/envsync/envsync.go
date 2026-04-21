@@ -36,6 +36,9 @@ var AutoGenKeys = map[string]func() string{
 	"PGVECTOR_POSTGRES_PASSWORD":   func() string { return password(24) },
 	"LANGGRAPH_API_TOKEN":          func() string { return hexBytes(32) },
 	"SECRET_KEY":                   func() string { return "sk-" + hexBytes(32) },
+	// Dify 内部鉴权 key — plugin_daemon ↔ dify-api 共享密钥，避免跨环境复用同一默认值
+	"PLUGIN_DAEMON_KEY":        func() string { return hexBytes(32) },
+	"PLUGIN_DIFY_INNER_API_KEY": func() string { return hexBytes(32) },
 	"INIT_PASSWORD":                func() string { return password(16) },
 	"LANGFUSE_DB_PASSWORD":         func() string { return password(24) },
 	"LANGFUSE_SALT":                func() string { return hexBytes(16) },
