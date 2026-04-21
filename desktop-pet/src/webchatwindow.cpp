@@ -270,11 +270,13 @@ void WebChatWindow::paintEvent(QPaintEvent *)
         painter.fillRect(rect(), QColor(0x0F, 0x0E, 0x14));
     }
 
-    // 紫色边框（仅此处需要抗锯齿）
-    painter.setRenderHint(QPainter::Antialiasing);
-    QPainterPath borderPath;
-    borderPath.addRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), 15, 15);
-    painter.setPen(QPen(QColor(108, 99, 255, 140), 1.5));
-    painter.setBrush(Qt::NoBrush);
-    painter.drawPath(borderPath);
+    if (!m_transparent) {
+        // 紫色边框（仅此处需要抗锯齿）
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPainterPath borderPath;
+        borderPath.addRoundedRect(QRectF(rect()).adjusted(0.75, 0.75, -0.75, -0.75), 15, 15);
+        painter.setPen(QPen(QColor(108, 99, 255, 140), 1.5));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawPath(borderPath);
+    }
 }
