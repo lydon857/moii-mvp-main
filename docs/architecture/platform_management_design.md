@@ -331,16 +331,30 @@ Router 在做意图识别时，只看当前 app 注册的 tools/skills，互不�
 
 ### 4.3 8P Agent 功能规划
 
-| 功能 | 对话示例 | 工具调用 | 数据源 | 优先级 |
-|------|---------|---------|--------|--------|
-| **经营数据查询** | "今天营收多少""上座率多少" | query_revenue | 8圈计费 API（内网） | P0 |
-| **交班报告** | "生成交班报告""昨天夜班报告" | generate_shift_report | 8圈 API + escalate_events | P0 |
-| **升级事件处置** | "有什么未处理的升级事件""标记已解决" | query_escalate / resolve_escalate | PG 视图 v_escalate_events | P0 |
-| **配置修改** | "把包厢最低消费改成88""A区改为20元/小时" | update_shop_config | 8圈配置 API（内网） | P0 |
-| **设备状态** | "3号机位怎么离线了""哪些机器超过3天没人用" | query_devices | 无盘系统 API（内网） | P1 |
-| **库存查询** | "可乐还有多少""今日销量Top5" | query_inventory | 收银系统 API（内网） | P1 |
-| **未解决问题** | "最近用户问了什么我们答不上来的" | query_unresolved | PG 视图 v_unresolved_questions | P1 |
-| **网管工具** | "重启3号机""清理A区缓存" | restart_device / clear_cache | MCP 远程操作 | P2 |
+> **2026-04-21 定调**：店长端只做两件核心事 —— ①**改店铺设置**、②**查报表/营收**。
+> 其他功能（设备/库存/未解决问题/网管）是支撑性补充，不是主线。
+
+**核心能力（Phase 3 P0，必须有）**：
+
+| 功能 | 对话示例 | 工具调用 | 数据源 |
+|------|---------|---------|--------|
+| **① 修改店铺设置** | "把包厢最低消费改成88""A区改为20元/小时""夜场时段改成22-8点" | update_shop_config | 8圈配置 API（内网，二次确认 + 审计） |
+| **② 查询营收/报表** | "今天营收多少""上座率多少""生成交班报告""昨天夜班报告" | query_revenue / generate_shift_report | 8圈计费 API + escalate_events |
+
+**补充能力（Phase 3+ P1，按需）**：
+
+| 功能 | 对话示例 | 工具调用 | 数据源 |
+|------|---------|---------|--------|
+| 升级事件处置 | "有什么未处理的升级事件""标记已解决" | query_escalate / resolve_escalate | PG 视图 v_escalate_events |
+| 设备状态 | "3号机位怎么离线了""哪些机器超过3天没人用" | query_devices | 无盘系统 API（内网） |
+| 库存查询 | "可乐还有多少""今日销量Top5" | query_inventory | 收银系统 API（内网） |
+| 未解决问题 | "最近用户问了什么我们答不上来的" | query_unresolved | PG 视图 v_unresolved_questions |
+
+**后续能力（Phase 4+ P2）**：
+
+| 功能 | 对话示例 | 工具调用 | 数据源 |
+|------|---------|---------|--------|
+| 网管工具 | "重启3号机""清理A区缓存" | restart_device / clear_cache | MCP 远程操作 |
 
 ### 4.4 8P 专属技术选型
 
@@ -427,21 +441,22 @@ Ollama 优先级实现方式：engine 层的 LLM 调用加 `priority` 参数，8
 
 ### 4.5 店长端入口形态
 
-| 方案 | 优势 | 劣势 |
-|------|------|------|
-| **Web 端（推荐 V1）** | 跨平台、无需安装、手机可用 | 需前端开发 |
-| 微信小程序 | 推送方便、店长手机常驻 | 审核周期、生态绑定 |
-| Qt 桌宠集成 | 不增加入口 | 店长不一定在机位前 |
+> **2026-04-21 定调**：店长端 = **纯 Agent**，不做传统 CRUD 后台。
+> 核心能力只有两项：①**修改店铺相关设置**（价格/时段/会员政策等，二次确认）；②**查询报表营收情况**（营收/上座率/交班/设备/库存）。
+> 所有能力都通过对话触发，不绑固定 UI 表单。
 
-**建议：混合模式。**
-- **场所内（网管/收银台）**：浏览器直连本地 8p-server:8200（低延迟、离线可用）
-- **场所外（店长手机）**：走平台云端，展示上报的经营汇总数据（每小时同步）
-- **Phase 1 先做云端只读入口**（升级事件 + 基础经营数据），不等 8P Agent 全部就绪
+**UI 形态**：纯对话界面 + Agent 返回结构化数据时渲染为卡片（类 ChatGPT）。
+- 不需要仪表盘、不需要多标签页、不需要菜单/知识库编辑页——店长说话就行
+- 历史方案里的 `admin/src/pages/shop/`（7 个 CRUD 页）**已 DEPRECATED**
 
-**本地 Web UI 技术**：
-- 8P 本地前端跟 MOII 共用一个前端构建产物（React+TS），通过路由区分
-- 或者 8P 用极简的对话界面（类 ChatGPT），不需要复杂仪表盘——店长说话就行，Agent 返回数据
-- V1 建议：**纯对话界面 + 关键数据卡片**（Agent 返回结构化数据时渲染为卡片）
+**入口分布**：
+| 场景 | 入口 | 连接方式 |
+|------|------|---------|
+| 场所内（网管/收银台） | 浏览器对话页 | 直连本地 `langgraph-bot8p:8200`，低延迟、离线可用 |
+| 场所外（店长手机） | 平台云端只读汇总 | 展示已上报的经营数据 + 升级事件（每小时同步） |
+
+**Phase 1 最小闭环**：云端只读汇总（不等 Agent 全部就绪）。
+**Phase 3 启动**：本地对话页（Web，React+TS，可与 moii-web 共用构建产物，路由区分）。
 
 ---
 
@@ -1347,8 +1362,10 @@ site-agent (Go)
 
 | 代码 | 处置 |
 |------|------|
-| `/admin`（React 前端） | 不沿用，Phase 1 重新搭建 |
-| `agent-shopkeeper/`（旧独立仓） | 不沿用，8P 已作为 `langgraph-server/apps/bot8p/` 在 langgraph-server 内实现（容器名 langgraph-bot8p） |
+| `admin/src/pages/shop/`（店长后台 CRUD 页面） | **已标记 DEPRECATED**（2026-04-21）。店长端定调为纯 Agent 形态，不做 CRUD 后台。见 `admin/src/pages/shop/DEPRECATED.md` |
+| `admin/src/pages/platform/`（平台管理员 UI） | 保留，Phase 1 继续演进（场所列表/发版/升级事件等） |
+| `agent-shopkeeper/`（旧独立仓） | **已标记 DEPRECATED**（2026-04-21）。8P 走 `langgraph-server/apps/bot8p/`（容器 langgraph-bot8p）。见 `agent-shopkeeper/DEPRECATED.md` |
+| `qq-adapter/`（dify_client agent 模式） | agent mode 随 agent-shopkeeper 一起 deprecated；QQ 机器人整体暂缓 |
 | `platform_sync/` | HMAC 签名思路可参考，代码重写 |
 
 ### 可复用的部分
