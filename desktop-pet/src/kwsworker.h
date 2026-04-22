@@ -34,8 +34,8 @@ private:
     QIODevice    *m_device  = nullptr;
     bool          m_running = false;
 #ifdef SHERPA_ONNX_ENABLED
-    SherpaOnnxOnlineRecognizer *m_recognizer = nullptr;
-    SherpaOnnxOnlineStream     *m_stream     = nullptr;
+    const SherpaOnnxOnlineRecognizer *m_recognizer = nullptr;
+    const SherpaOnnxOnlineStream     *m_stream     = nullptr;
 #endif
 };
 
