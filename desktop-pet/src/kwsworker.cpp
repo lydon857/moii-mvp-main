@@ -161,8 +161,15 @@ void KwsWorker::processAudio(const QByteArray &pcm)
         if (!text.isEmpty())
             qDebug() << "[KWS] 识别：" << text;
 
-        if (text.contains(m_wakeWord)) {
-            qDebug() << "[KWS] 检测到唤醒词：" << m_wakeWord;
+        // 同时匹配中文原词和拼音形式（模型可能输出带声调拼音）
+        // 小八 → xiǎobā / xiǎo bā / xiao ba
+        bool matched = text.contains(m_wakeWord)
+                    || text.contains(QStringLiteral("xiǎobā"))
+                    || text.contains(QStringLiteral("xiǎo bā"))
+                    || text.contains(QStringLiteral("xiao ba"))
+                    || text.contains(QStringLiteral("xiaoba"));
+        if (matched) {
+            qDebug() << "[KWS] 检测到唤醒词：" << text;
             SherpaOnnxDestroyOnlineRecognizerResult(result);
             stopListening();
             emit keywordDetected();
