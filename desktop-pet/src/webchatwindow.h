@@ -113,7 +113,8 @@ public:
     void resizeHeight(int h);
 
     // 供外部连接，向 Vue 推送自定义事件
-    ChatBridge *bridge() const { return m_bridge; }
+    ChatBridge    *bridge() const { return m_bridge; }
+    QWebEnginePage *page()  const { return m_view->page(); }
 
 signals:
     void dialogClosed();

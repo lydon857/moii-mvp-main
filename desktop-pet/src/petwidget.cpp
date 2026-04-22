@@ -131,9 +131,9 @@ PetWidget::PetWidget(QWidget *parent)
     // 线程启动 → 开始监听
     connect(m_kwsThread, &QThread::started, m_kwsWorker, &KwsWorker::startListening);
 
-    // 检测到"小八" → 弹出聊天窗口，并通知 Vue 自动开始录音
-    connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this]() {
-        qDebug() << "[PetWidget] 唤醒词触发，弹出聊天窗口";
+    // 检测到唤醒词 → 弹出聊天窗口 + alert 提示
+    connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this, wakeWord]() {
+        qDebug() << "[PetWidget] 唤醒词触发";
         if (!m_chatVisible) {
             QRect sg = QApplication::primaryScreen()->availableGeometry();
             int webX = sg.right()  - m_chat->width()  - 24;
@@ -141,8 +141,10 @@ PetWidget::PetWidget(QWidget *parent)
             m_chat->showAt(QPoint(webX, webY));
             m_chatVisible = true;
         }
-        // 通知 Vue 自动触发录音
-        emit m_chat->bridge()->pushToJS(QStringLiteral("wakeword"), QStringLiteral("小八"));
+        // 在 WebView 里弹 alert，方便验证唤醒词是否生效
+        m_chat->page()->runJavaScript(
+            QStringLiteral("alert('唤醒词触发：%1')").arg(wakeWord)
+        );
     });
 
     // Vue 录音结束（type:3）→ 重新开始监听唤醒词
