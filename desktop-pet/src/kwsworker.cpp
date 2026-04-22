@@ -15,6 +15,7 @@ void KwsWorker::processAudio(const QByteArray &) {}
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
+#include <QVector>
 
 KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
     : QObject(parent), m_modelDir(modelDir), m_wakeWord(wakeWord)
@@ -163,7 +164,12 @@ void KwsWorker::processAudio(const QByteArray &pcm)
     const auto *samples = reinterpret_cast<const int16_t *>(pcm.constData());
     int count = pcm.size() / 2;
 
-    SherpaOnnxAcceptWaveformInt16(m_stream, 16000, samples, count);
+    // sherpa-onnx 只接受 float，int16 转换后传入
+    QVector<float> floatSamples(count);
+    for (int i = 0; i < count; ++i)
+        floatSamples[i] = samples[i] / 32768.0f;
+
+    SherpaOnnxOnlineStreamAcceptWaveform(m_stream, 16000, floatSamples.data(), count);
     SherpaOnnxDecodeKeywordStream(m_spotter, m_stream);
 
     const auto *result = SherpaOnnxGetKeywordResult(m_spotter, m_stream);
