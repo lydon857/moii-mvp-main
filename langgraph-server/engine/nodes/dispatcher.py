@@ -236,7 +236,12 @@ async def _try_start_guidance(
     没命中 / room 起失败 → 返回 None，让 dispatcher 走原 fault skill 兜底。
 
     任何异常都吞掉只打日志：guidance 是增强能力，挂了不能阻塞 fault skill。
+    F1 (#96)：GUIDANCE_ENABLED=false 时整段跳过，走原 fault skill。
     """
+    from core.config import GUIDANCE_ENABLED
+    if not GUIDANCE_ENABLED:
+        return None
+
     try:
         from engine import fault_router
         from engine.fault_yaml_loader import (

@@ -57,6 +57,7 @@ async def _ensure_database() -> None:
             await _ensure_unresolved_table(db_conn)
             await _ensure_room_columns(db_conn)
             await _ensure_escalate_events_table(db_conn)
+            await _ensure_user_tickets_table(db_conn)
         finally:
             await db_conn.close()
     except Exception as e:
@@ -275,6 +276,60 @@ async def _ensure_escalate_events_table(conn: asyncpg.Connection) -> None:
             END IF;
         END $$
     """)
+
+
+async def _ensure_user_tickets_table(conn: asyncpg.Connection) -> None:
+    """W4 F2 (#96) — 工单系统：guidance/action_script 落地的用户报修单。
+
+    与 escalate_events 区别：
+    - escalate_events = 事件流水（自动事件，pending → dispatched）
+    - user_tickets    = 工单 (一个 ticket 可能合并多个 escalate_events，或人工创建)
+
+    新建库带出；老部署 ALTER 补 W4 字段（fault_id/step_ids/session_id/
+    execution_mode/script_result）。
+    """
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS user_tickets (
+            id               BIGSERIAL PRIMARY KEY,
+            ticket_no        VARCHAR(64)  UNIQUE,
+            paper_id         VARCHAR(64),
+            site_id          VARCHAR(64)  NOT NULL,
+            machine_no       VARCHAR(64),
+            reason           TEXT         NOT NULL,
+            status           VARCHAR(16)  NOT NULL DEFAULT 'pending',
+            assigned_to      VARCHAR(64),
+            -- W4 F2 扩展字段
+            session_id       BIGINT,
+            fault_id         VARCHAR(64),
+            step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+            execution_mode   VARCHAR(16),
+            script_result    JSONB,
+            -- 时间戳
+            created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            updated_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            resolved_at      TIMESTAMPTZ
+        )
+    """)
+    # 已有部署补 W4 列（CREATE TABLE IF NOT EXISTS 不会自动 ALTER）
+    await conn.execute("""
+        ALTER TABLE user_tickets
+            ADD COLUMN IF NOT EXISTS session_id     BIGINT,
+            ADD COLUMN IF NOT EXISTS fault_id       VARCHAR(64),
+            ADD COLUMN IF NOT EXISTS step_ids       JSONB NOT NULL DEFAULT '[]'::jsonb,
+            ADD COLUMN IF NOT EXISTS execution_mode VARCHAR(16),
+            ADD COLUMN IF NOT EXISTS script_result  JSONB
+    """)
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_tickets_status_created "
+        "ON user_tickets(status, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_tickets_site "
+        "ON user_tickets(site_id, status)",
+        "CREATE INDEX IF NOT EXISTS idx_tickets_session "
+        "ON user_tickets(session_id) WHERE session_id IS NOT NULL",
+        "CREATE INDEX IF NOT EXISTS idx_tickets_fault "
+        "ON user_tickets(fault_id) WHERE fault_id IS NOT NULL",
+    ]:
+        await conn.execute(stmt)
 
 
 async def get_pool() -> asyncpg.Pool:

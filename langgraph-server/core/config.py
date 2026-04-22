@@ -160,6 +160,18 @@ LIVEKIT_DEFAULT_ROOM_PREFIX = os.getenv("LIVEKIT_DEFAULT_ROOM_PREFIX", "moii")
 # 单 token 有效期（秒）；默认 1 小时，桌宠端 reconnect 自动续签
 LIVEKIT_TOKEN_TTL_SEC = int(os.getenv("LIVEKIT_TOKEN_TTL_SEC", "3600"))
 
+# ── W4 F1 (#96) Feature flags ───────────────────────────
+# Guidance FSM 总开关；关闭时 dispatcher fault 走原 skill，不挂 room/起 FSM
+GUIDANCE_ENABLED = os.getenv("GUIDANCE_ENABLED", "true").lower() == "true"
+
+# action_script（auto 型故障）总开关；关闭时 auto YAML 降级 guided 走人工 ack
+ACTION_SCRIPT_ENABLED = os.getenv("ACTION_SCRIPT_ENABLED", "true").lower() == "true"
+
+# F3 孤儿 session GC 阈值（秒）— guidance.last_ack_at 超过此值未推进 → abandoned
+GUIDANCE_ORPHAN_TIMEOUT_SEC = int(os.getenv("GUIDANCE_ORPHAN_TIMEOUT_SEC", "300"))
+# RAG_BACKEND 已在文件前面定义（完整 dify|lightrag|dual 校验 + _RAG_USES_DIFY 派生量），
+# 不在此处重复定义。
+
 
 # ── 业务常量 ────────────────────────────────────────────
 PERSONA_NAME = "小墨"

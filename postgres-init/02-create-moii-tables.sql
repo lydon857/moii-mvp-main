@@ -183,3 +183,32 @@ BEGIN
         END;
     END IF;
 END $$;
+
+-- W4 F2 (#96): user_tickets 工单表（含 guidance/action_script 上下文）
+CREATE TABLE IF NOT EXISTS user_tickets (
+    id               BIGSERIAL PRIMARY KEY,
+    ticket_no        VARCHAR(64)  UNIQUE,
+    paper_id         VARCHAR(64),
+    site_id          VARCHAR(64)  NOT NULL,
+    machine_no       VARCHAR(64),
+    reason           TEXT         NOT NULL,
+    status           VARCHAR(16)  NOT NULL DEFAULT 'pending',
+    assigned_to      VARCHAR(64),
+    session_id       BIGINT,
+    fault_id         VARCHAR(64),
+    step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    execution_mode   VARCHAR(16),
+    script_result    JSONB,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    resolved_at      TIMESTAMPTZ
+);
+ALTER TABLE user_tickets ADD COLUMN IF NOT EXISTS session_id     BIGINT;
+ALTER TABLE user_tickets ADD COLUMN IF NOT EXISTS fault_id       VARCHAR(64);
+ALTER TABLE user_tickets ADD COLUMN IF NOT EXISTS step_ids       JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE user_tickets ADD COLUMN IF NOT EXISTS execution_mode VARCHAR(16);
+ALTER TABLE user_tickets ADD COLUMN IF NOT EXISTS script_result  JSONB;
+CREATE INDEX IF NOT EXISTS idx_tickets_status_created ON user_tickets(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_tickets_site ON user_tickets(site_id, status);
+CREATE INDEX IF NOT EXISTS idx_tickets_session ON user_tickets(session_id) WHERE session_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_tickets_fault ON user_tickets(fault_id) WHERE fault_id IS NOT NULL;
