@@ -13,26 +13,29 @@ class KwsWorker : public QObject
 {
     Q_OBJECT
 public:
-    explicit KwsWorker(const QString &modelDir, QObject *parent = nullptr);
+    explicit KwsWorker(const QString &modelDir,
+                       const QString &wakeWord = QStringLiteral("小八"),
+                       QObject *parent = nullptr);
     ~KwsWorker();
 
 public slots:
-    void startListening();   // 开始监听唤醒词
-    void stopListening();    // 停止监听（让出麦克风给 Vue）
+    void startListening();
+    void stopListening();
 
 signals:
-    void keywordDetected();  // 检测到"小八"
+    void keywordDetected();
 
 private:
     void processAudio(const QByteArray &pcm);
 
     QString       m_modelDir;
+    QString       m_wakeWord;
     QAudioSource *m_source  = nullptr;
     QIODevice    *m_device  = nullptr;
     bool          m_running = false;
 #ifdef SHERPA_ONNX_ENABLED
-    SherpaOnnxKeywordSpotter *m_spotter = nullptr;
-    SherpaOnnxOnlineStream   *m_stream  = nullptr;
+    SherpaOnnxOnlineRecognizer *m_recognizer = nullptr;
+    SherpaOnnxOnlineStream     *m_stream     = nullptr;
 #endif
 };
 
