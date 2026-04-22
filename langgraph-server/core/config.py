@@ -82,9 +82,10 @@ if PLATFORM_SYNC_ENABLED and (not PLATFORM_SYNC_URL or not PLATFORM_SIGN_KEY):
         "PLATFORM_SYNC_ENABLED=true 但 PLATFORM_SYNC_URL/PLATFORM_SIGN_KEY 未配置，同步将跳过"
     )
 
-# ── 语音代理（W3 2026-04-14：云端优先） ──────────────────
+# ── 语音代理（W4 2026-04-22：Whisper 升为默认 STT） ──────────────────
 # STT/TTS provider 选择；实现见 providers/*.py
-STT_PROVIDER = os.getenv("STT_PROVIDER", "aliyun").lower()   # aliyun | tencent | whisper(dev)
+# W4: 默认 whisper（faster-whisper small int8 ~466MB），开箱即用免凭证；aliyun/tencent 留作流式备选
+STT_PROVIDER = os.getenv("STT_PROVIDER", "whisper").lower()  # whisper(默认) | aliyun | tencent
 TTS_PROVIDER = os.getenv("TTS_PROVIDER", "edge").lower()     # edge | aliyun
 
 # 阿里云 ASR/TTS（NLS）
@@ -97,8 +98,8 @@ TENCENT_ASR_APPID = os.getenv("TENCENT_ASR_APPID", "")
 TENCENT_ASR_SECRET_ID = os.getenv("TENCENT_ASR_SECRET_ID", "")
 TENCENT_ASR_SECRET_KEY = os.getenv("TENCENT_ASR_SECRET_KEY", "")
 
-# 本地 Whisper（faster-whisper）— dev 环境验证完整闭环用，生产走云端
-WHISPER_MODEL = os.getenv("WHISPER_MODEL", "base")              # tiny/base/small/medium
+# 本地 Whisper（faster-whisper）— W4 升为默认；small int8 ≈ 466MB，CPU 跑得动
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")             # tiny/base/small/medium
 WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")             # cpu / cuda
 WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
 WHISPER_LANGUAGE = os.getenv("WHISPER_LANGUAGE", "zh")

@@ -1788,11 +1788,11 @@ services:
       # OpenTelemetry 资源标签 — 让 Langfuse 里能按 service 过滤区分 dify / langgraph
       OTEL_SERVICE_NAME: langgraph-moii
       OTEL_RESOURCE_ATTRIBUTES: service.name=langgraph-moii,service.version=1.0,deployment.environment=${DEPLOY_ENV:-production}
-      # 语音代理 — STT/TTS provider 切换（whisper 仅 dev 验证用）
-      STT_PROVIDER: ${STT_PROVIDER:-aliyun}
+      # 语音代理 — STT/TTS provider 切换（W4 默认 whisper，免凭证开箱即用）
+      STT_PROVIDER: ${STT_PROVIDER:-whisper}
       TTS_PROVIDER: ${TTS_PROVIDER:-edge}
-      # Whisper dev provider
-      WHISPER_MODEL: ${WHISPER_MODEL:-base}
+      # Whisper provider（W4 默认）
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
       WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
       WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
       WHISPER_LANGUAGE: ${WHISPER_LANGUAGE:-zh}
