@@ -56,6 +56,7 @@ async def _ensure_database() -> None:
             await _ensure_memory_tables(db_conn)
             await _ensure_unresolved_table(db_conn)
             await _ensure_room_columns(db_conn)
+            await _ensure_escalate_events_table(db_conn)
         finally:
             await db_conn.close()
     except Exception as e:
@@ -211,6 +212,36 @@ async def _ensure_unresolved_table(conn: asyncpg.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_unresolved_sync "
         "ON unresolved_questions(synced_to_platform, created_at) "
         "WHERE synced_to_platform = false",
+    ]:
+        await conn.execute(stmt)
+
+
+async def _ensure_escalate_events_table(conn: asyncpg.Connection) -> None:
+    """W4 E1 (#93) — guidance 转人工事件表（管理后台轮询；F2 接外部派单）"""
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS escalate_events (
+            id                     BIGSERIAL PRIMARY KEY,
+            session_id             BIGINT,
+            room_id                TEXT         NOT NULL,
+            fault_id               VARCHAR(64)  NOT NULL,
+            machine_no             VARCHAR(64),
+            game                   VARCHAR(64),
+            error                  TEXT,
+            tried_step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+            duration_sec           INT          NOT NULL DEFAULT 0,
+            suggested_action       TEXT,
+            status                 VARCHAR(16)  NOT NULL DEFAULT 'pending',
+            external_dispatched_at TIMESTAMPTZ,
+            created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        )
+    """)
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_escalate_status_created "
+        "ON escalate_events(status, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_escalate_room "
+        "ON escalate_events(room_id)",
+        "CREATE INDEX IF NOT EXISTS idx_escalate_session "
+        "ON escalate_events(session_id) WHERE session_id IS NOT NULL",
     ]:
         await conn.execute(stmt)
 

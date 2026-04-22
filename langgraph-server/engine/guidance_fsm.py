@@ -97,6 +97,19 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _calc_duration_sec(started_at: str | None) -> int:
+    """从 ISO8601 'YYYY-MM-DDTHH:MM:SSZ' 算到现在的秒数；失败返回 0。"""
+    if not started_at:
+        return 0
+    try:
+        t0 = datetime.strptime(started_at, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=timezone.utc,
+        )
+        return max(0, int(time.time() - t0.timestamp()))
+    except (ValueError, TypeError):
+        return 0
+
+
 def _gen_guidance_session_id(fault_id: str) -> str:
     return f"guidance-{fault_id}-{secrets.token_hex(3)}"
 
@@ -437,15 +450,18 @@ async def handle_ack(
     """收 ack → 算下一步/终态/升级 → 写 state → 返回 A1 payload
 
     幂等：同 (step_id, attempt_id) 重发命中 state.last_attempt_id 直接回放 last_payload。
-    escalate_events 写表不在本函数里（E1 做），payload.escalate_event_id=0 占位。
+    escalate 分支由 E1 (#93) 写 escalate_events，写失败 payload.escalate_event_id=0 不阻塞。
 
     Raises:
         GuidanceFSMError: room 未起 guidance / step_mismatch / invalid result
     """
+    from memory import escalate_store  # 避开循环 import（store 也读 db_pool）
+
     row = await room_store.get_room_by_id(room_id)
     if row is None or not row.get("guidance_state"):
         raise GuidanceFSMError("no_active_guidance")
     state = row["guidance_state"]
+    inner_session_id_db = row.get("session_id")  # user_sessions.id
 
     # ── 幂等：同 attempt 重发 ──
     last_attempt = state.get("last_attempt_id")
@@ -474,9 +490,22 @@ async def handle_ack(
             intent=intent, outer_session_id=outer_session_id,
         )
     elif kind == "escalate":
+        # 先写 escalate_events 拿 id，再渲染 payload（id=0 表示写表失败/降级）
+        escalate_yaml = fault_yaml.get("escalate") or {}
+        duration_sec = _calc_duration_sec(new_state.get("started_at"))
+        event_id = await escalate_store.create_event(
+            session_id=inner_session_id_db,
+            room_id=room_id,
+            fault_id=new_state.get("fault_id") or "",
+            machine_no=machine_no or None,
+            tried_step_ids=list(new_state.get("tried_step_ids") or []),
+            duration_sec=duration_sec,
+            suggested_action=escalate_yaml.get("suggested_action") or "",
+        ) or 0
         payload = build_escalate_payload(
             new_state, fault_yaml,
             room_id=room_id, machine_no=machine_no,
+            escalate_event_id=event_id,
             intent=intent, outer_session_id=outer_session_id,
         )
     else:

@@ -135,3 +135,23 @@ CREATE TABLE IF NOT EXISTS stores (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
+
+-- W4 E1 (#93): escalate_events 转人工事件表
+CREATE TABLE IF NOT EXISTS escalate_events (
+    id                     BIGSERIAL PRIMARY KEY,
+    session_id             BIGINT,
+    room_id                TEXT         NOT NULL,
+    fault_id               VARCHAR(64)  NOT NULL,
+    machine_no             VARCHAR(64),
+    game                   VARCHAR(64),
+    error                  TEXT,
+    tried_step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    duration_sec           INT          NOT NULL DEFAULT 0,
+    suggested_action       TEXT,
+    status                 VARCHAR(16)  NOT NULL DEFAULT 'pending',
+    external_dispatched_at TIMESTAMPTZ,
+    created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_escalate_status_created ON escalate_events(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_escalate_room ON escalate_events(room_id);
+CREATE INDEX IF NOT EXISTS idx_escalate_session ON escalate_events(session_id) WHERE session_id IS NOT NULL;
