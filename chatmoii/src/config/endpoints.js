@@ -19,7 +19,7 @@ const STORAGE_KEY = 'chatmoii_server_config'
 // ── 构建时默认值（来自 .env.local）────────────────────────────────
 const ENV_DEFAULTS = {
   baseUrl: '',
-  token:   '49467e64ac00630253f4688726502955b628d5164202cfbf65f797f809276126',
+  token:   '',
 }
 
 // ── 从 localStorage 读取运行时覆盖 ───────────────────────────────

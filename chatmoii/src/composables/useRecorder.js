@@ -7,6 +7,10 @@
  *   Android       → 调用注入的 window.Android Java 桥，原生录音后回传文件
  */
 
+// ── 全局配置 ──────────────────────────────────────────────
+/** 最长录音秒数，修改此处即可全局生效 */
+export const MAX_RECORD_SECONDS = 30
+
 // ── 平台检测 ──────────────────────────────────────────────
 const ua = navigator.userAgent
 
@@ -18,7 +22,7 @@ export const platform = (() => {
 })()
 
 // ── Qt / Web：MediaRecorder 录音 ─────────────────────────
-function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
+function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECORD_SECONDS }) {
   let mediaRecorder = null
   let audioChunks = []
   let timer = null
@@ -28,6 +32,12 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
     audioChunks = []
     seconds = 0
     try {
+      // 通知 Qt 用户主动发起录音，开启一次性授权窗口
+      try {
+        if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
+          window.qtBridge.sendData(JSON.stringify({ type: 4 }))
+        }
+      } catch {}
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
@@ -40,6 +50,12 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach(t => t.stop())
         clearInterval(timer)
+        // 通知 Qt 释放麦克风权限
+        try {
+          if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
+            window.qtBridge.sendData(JSON.stringify({ type: 3 }))
+          }
+        } catch {}
         const blob = new Blob(audioChunks, { type: mimeType })
         onStop(seconds || 1, blob)
       }
@@ -52,6 +68,7 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = 60 }) {
         if (seconds >= maxSeconds) stop()
       }, 1000)
     } catch (err) {
+      console.error('[useRecorder] getUserMedia error:', err.name, err.message)
       const msg = err.name === 'NotAllowedError' ? '麦克风权限被拒绝' : `录音失败: ${err.message}`
       onError?.(msg)
     }

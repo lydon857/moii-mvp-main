@@ -29,9 +29,7 @@ const emit = defineEmits(['clear', 'open-config'])
         <span class="agent-status">自主守护中</span>
       </div>
       <div class="header-actions">
-        <!-- 服务配置入口 -->
         <button class="icon-btn" title="服务配置" @click="emit('open-config')">⚙</button>
-        <!-- 点击触发 clear 事件，由父组件清空 messages -->
         <button class="close-btn" @click="emit('clear')">×</button>
       </div>
     </div>

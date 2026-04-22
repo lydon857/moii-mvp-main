@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/">
+        <file>moii_logo.png</file>
+        <file>sprites/blink_000.png</file>
+        <file>sprites/blink_001.png</file>
+        <file>sprites/blink_002.png</file>
+        <file>sprites/blink_003.png</file>
+        <file>sprites/blink_004.png</file>
+        <file>sprites/blink_005.png</file>
+    </qresource>
+</RCC>

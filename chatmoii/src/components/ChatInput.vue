@@ -15,6 +15,10 @@
 import { ref, computed, nextTick } from 'vue'
 import { useRecorder } from '@/composables/useRecorder'
 
+const props = defineProps({
+  disabled: { type: Boolean, default: false },
+})
+
 const emit = defineEmits(['send', 'voice-start', 'voice-end'])
 
 // ── 文字输入状态 ──────────────────────────────────────
@@ -42,7 +46,7 @@ const recorder = useRecorder({
   },
 })
 
-const canSend = computed(() => inputText.value.trim().length > 0)
+const canSend = computed(() => inputText.value.trim().length > 0 && !props.disabled)
 
 // ── 文字发送 ─────────────────────────────────────────
 
@@ -60,6 +64,7 @@ function clearInput() {
 }
 
 function send() {
+  if (props.disabled) return
   const content = inputText.value.trim()
   if (!content) return
   emit('send', content)
@@ -75,12 +80,14 @@ function handleKeydown(e) {
 }
 
 function quickAction(text) {
+  if (props.disabled) return
   emit('send', text)
 }
 
 // ── 语音模式切换 ──────────────────────────────────────
 
 function switchToVoice() {
+  if (props.disabled) return
   isVoiceMode.value = true
 }
 
@@ -92,6 +99,7 @@ function switchToText() {
 // ── 录音控制 ─────────────────────────────────────────
 
 function toggleRecord() {
+  if (props.disabled) return
   if (isRecording.value) {
     recorder.stop()
   } else {
@@ -105,9 +113,9 @@ function toggleRecord() {
   <footer class="chat-footer">
 
     <!-- ── 文字输入模式 ── -->
-    <div v-if="!isVoiceMode" class="input-row">
+    <div v-if="!isVoiceMode" class="input-row" :class="{ 'is-disabled': disabled }">
       <!-- 麦克风按钮：切换到语音模式 -->
-      <button class="mic-btn" @click="switchToVoice">
+      <button class="mic-btn" :disabled="disabled" @click="switchToVoice">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm-1-9c0-.55.45-1 1-1s1 .45 1 1v6c0 .55-.45 1-1 1s-1-.45-1-1V5zm6 6c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z"/>
         </svg>
@@ -117,14 +125,15 @@ function toggleRecord() {
         <textarea
           ref="inputRef"
           v-model="inputText"
-          placeholder="输入消息..."
+          :placeholder="disabled ? '正在回复中...' : '输入消息...'"
+          :disabled="disabled"
           rows="1"
           @keydown="handleKeydown"
           @compositionstart="isComposing = true"
           @compositionend="isComposing = false"
           @input="autoResize"
         />
-        <button v-if="inputText" class="clear-btn" @click="clearInput">
+        <button v-if="inputText && !disabled" class="clear-btn" @click="clearInput">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
             <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
           </svg>
@@ -132,7 +141,7 @@ function toggleRecord() {
       </div>
 
       <!-- 发送按钮：有内容时变紫色激活 -->
-      <button class="send-btn" :class="{ active: canSend }" @click="send">
+      <button class="send-btn" :class="{ active: canSend }" :disabled="disabled || !canSend" @click="send">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
           <path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/>
         </svg>
@@ -140,12 +149,13 @@ function toggleRecord() {
     </div>
 
     <!-- ── 语音输入模式 ── -->
-    <div v-else class="voice-input-row">
+    <div v-else class="voice-input-row" :class="{ 'is-disabled': disabled }">
       <div class="voice-center">
         <!-- 大麦克风按钮：录音中变红并脉冲 -->
         <button
           class="big-mic-btn"
           :class="{ recording: isRecording }"
+          :disabled="disabled"
           @click="toggleRecord"
         >
           <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
@@ -167,20 +177,20 @@ function toggleRecord() {
     </div>
 
     <!-- ── 快捷操作栏 ── -->
-    <div class="quick-actions">
-      <button class="quick-btn" @click="quickAction('锁屏')">
+    <div class="quick-actions" :class="{ 'is-disabled': disabled }">
+      <button class="quick-btn" :disabled="disabled" @click="quickAction('锁屏')">
         <span class="quick-icon">🔒</span><span>锁屏</span>
       </button>
-      <button class="quick-btn" @click="quickAction('充值')">
+      <button class="quick-btn" :disabled="disabled" @click="quickAction('充值')">
         <span class="quick-icon">⚡</span><span>充值</span>
       </button>
-      <button class="quick-btn" @click="quickAction('启动游戏')">
+      <button class="quick-btn" :disabled="disabled" @click="quickAction('启动游戏')">
         <span class="quick-icon">🎮</span><span>游戏</span>
       </button>
-      <button class="quick-btn" @click="quickAction('点餐')">
+      <button class="quick-btn" :disabled="disabled" @click="quickAction('点餐')">
         <span class="quick-icon">🍜</span><span>点餐</span>
       </button>
-      <button class="quick-btn" @click="quickAction('查询状态')">
+      <button class="quick-btn" :disabled="disabled" @click="quickAction('查询状态')">
         <span class="quick-icon">📊</span><span>状态</span>
       </button>
     </div>
@@ -411,4 +421,14 @@ textarea::placeholder { color: #bbb; }
 }
 
 .quick-btn:hover span:last-child { color: #6c63ff; }
+
+/* ── 流式加载中：整体禁用状态 ── */
+.is-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.is-disabled textarea {
+  cursor: not-allowed;
+}
 </style>
