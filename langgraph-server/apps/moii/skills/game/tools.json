@@ -1,0 +1,9 @@
+[
+  {
+    "name": "rag.game",
+    "params": ["query"],
+    "required_context": [],
+    "idempotent": true,
+    "description": "搜索游戏推荐知识库，传入用户的描述关键词"
+  }
+]

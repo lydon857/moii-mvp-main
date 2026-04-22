@@ -1,0 +1,14 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MOII 用户画像服务",
+    "description": "独立 pclaw 数据库，跨店用户画像+行为记录+会话管理",
+    "version": "v2.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://mock-api-memory:8004",
+      "description": "Docker 内网"
+    }
+  ]
+}

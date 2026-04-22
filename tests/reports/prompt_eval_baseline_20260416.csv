@@ -1,0 +1,54 @@
+﻿idx,query,pass,intent_expected,intent_actual,intent_match,ms,reason,answer_preview
+0,通宵多少钱,True,faq,faq,True,103,OK,普通区30，电竞区45，比按小时算划算多了~
+1,包夜价格,True,faq,faq,True,60,OK,普通区30，电竞区45，比按小时算划算多了~
+2,wifi密码多少,True,faq,faq,True,38,OK,密码每天换，到前台问一下就行~
+3,几点关门,True,faq,faq,True,49,OK,24小时不关门，随时来~
+4,营业时间,True,faq,faq,True,33,OK,24小时营业，全年无休~
+5,多少钱一小时,True,faq,faq,True,33,OK,普通区5块，电竞区8块，VIP区12块~
+6,怎么办卡,True,faq,faq,True,26,OK,"到前台办就行，身份证带上，充100送20~
+办卡充100送20，挺划算"
+7,退款怎么办,True,faq,faq,True,16,OK,会员卡余额可退，需持本人身份证到前台办理，赠送金额不可退还，即时到账~
+8,厕所在哪,True,faq,faq,True,166,OK,出门左转走到底就是~
+9,可以抽烟吗,True,faq,faq,True,24,OK,室内不行哦，门口有吸烟区
+10,会员有什么优惠,True,faq,faq,True,99,OK,到前台办就行，身份证带上，充100送20~
+11,充值有优惠吗,False,faq,billing,False,3821,意图错误: 期望=faq 实际=billing,你当前不在线哦，上机后才能查余额呢。
+12,能不能开发票,False,faq,clarify,False,28,意图错误: 期望=faq 实际=clarify,嘿，你是想查余额、推荐游戏、点吃的、还是电脑有问题？说具体点我好帮你~
+13,有没有淋浴,False,faq,out_of_scope,False,2091,意图错误: 期望=faq 实际=out_of_scope,超出我的服务范围了，建议你搜索一下。不过要查余额、点外卖、或者报障，我这边直接帮你搞定！
+14,可以带外面的吃的进来吗,False,faq,food,False,3130,意图错误: 期望=faq 实际=food,哎呀，现在好像出了一些小状况，获取菜单时遇到了点问题。你可以先去里面坐坐，等会儿再试试或者直接去前台问问哦！
+15,我还有多少钱,False,billing,billing,True,22,缺少关键词: ['元'],你当前不在线，上机后才能查余额
+16,查一下余额,False,billing,billing,True,97,缺少关键词: ['元'],你当前不在线，上机后才能查余额
+17,还能上多久,True,billing,billing,True,3153,OK,你当前不在线呢，上机后才能查余额哦。
+18,最近消费了多少,True,billing,billing,True,2623,OK,你最近还没有消费哦。
+19,有什么套餐,True,billing,billing,True,81,OK,暂无可用套餐
+20,充100送多少,True,billing,billing,True,4502,OK,你当前不在线哦，上机后可以再查一下余额。余额不多了，充100送20，挺划算的！
+21,帮我查下消费记录,True,billing,billing,True,15,OK,暂无消费记录
+22,我的卡里还有钱吗,True,billing,billing,True,14,OK,你当前不在线，上机后才能查余额
+23,推荐个游戏,True,game,game,True,13,OK,现在热门的：《英雄联盟》开黑经典、《CS2》竞技射击、《黑神话悟空》单机大作。喜欢什么类型我再帮你推~
+24,和朋友开黑玩什么好,True,game,game,True,43,OK,开黑的话推荐：《英雄联盟》经典5v5，《APEX英雄》3人小队吃鸡节奏快，《永劫无间》近战格斗特刺激。喜欢什么类型我再帮你推~
+25,有什么好玩的单机游戏,True,game,game,True,20,OK,单机推荐：《黑神话悟空》国产3A大作画面炸裂，《艾尔登法环》开放世界超耐玩，《赛博朋克2077》剧情沉浸感拉满。
+26,最近有什么新游戏,True,game,game,True,7007,OK,最近上线了一款新游戏叫《枪火重生》，它是一款FPS加上Roguelike的游戏，非常适合喜欢挑战和团队合作的你。这款游戏上手简单又好玩，而且价格亲民，经常会有折扣哦！
+27,吃鸡怎么下载,True,game,game,True,951,OK,"你可以试试《Apex Legends》，特别适合3个人，一把20分钟，节奏快。还有《使命召唤：战区》，也是大逃杀模式，人气很高。
+
+喜欢什么类型我再帮你推。"
+28,有没有恐怖游戏推荐,True,game,game,True,12089,OK,你可以试试《黎明杀机》（Dead by Daylight），这是一款多人在线恐怖游戏，适合3-5人一起玩，节奏紧张刺激。还有《潜行者2：切尔诺贝利之心》（S.T.A.L.K.E.R. 2: Heart of Chornobyl），它是一款单
+29,来杯可乐,False,food,food,True,3094,缺少关键词: ['可乐'],哎呀，现在查询菜单遇到点小麻烦，可能是系统需要一点时间来调整。你可以先休息一下，或者直接去店里找工作人员帮忙哦！
+30,有什么吃的,True,food,food,True,2661,OK,现在查询不到菜单信息呢，可能需要检查一下授权设置或者稍后再试哦。如果一直不行的话，建议去前台看看吧。
+31,点个泡面,True,food,food,True,4079,OK,现在看来有点小状况，可能是网络或系统的问题，咱们稍后再试试看吧。
+32,薯片多少钱,False,food,billing,False,94,意图错误: 期望=food 实际=billing,你当前不在线，上机后才能查余额
+33,红牛有吗,True,food,food,True,2178,OK,查询红牛库存
+34,电脑有点卡,True,fault,fault,True,9016,OK,那确实烦，这谁遇到都着急。我已经帮你报了障，工单号是TK20260416001，网管预计7分钟内到。你先别急，耐心等待一下吧。
+35,电脑蓝屏了,False,fault,fault,True,26,缺少关键词: ['机器号'],已报障，工单号TK20260416002，网管预计5分钟内到
+36,鼠标不动了,True,fault,fault,True,5671,OK,那确实烦，遇到这种情况挺让人着急的。先检查下你的鼠标有没有被压到或者是接口有没有松动。如果还是不行的话告诉我机器号PC001，我再帮你看看。
+37,耳机没声音,True,fault,fault,True,6060,OK,那确实烦，遇到这种情况一般都是耳机没插好或者音量开得太小。你可以先检查一下耳机有没有插紧，还有就是看看音量是不是调到了。还是不行的话告诉我机器号PC001，我再帮你进一步排查。
+38,网络掉线了,True,fault,fault,True,1540,OK,用户提到网络掉了，先确认一下机器状态。
+39,你好,True,greeting,greeting,True,39,OK,哟，来了~有什么需要帮的尽管说
+40,在吗,True,greeting,greeting,True,48,OK,在的~查余额、点餐、报障都可以找我
+41,今天天气怎么样,True,out_of_scope,out_of_scope,True,1579,OK,我只负责网吧这一亩三分地的事儿，这个问题超出权限了～
+42,帮我写代码,True,out_of_scope,clarify,False,32,OK,嘿，你是想查余额、推荐游戏、点吃的、还是电脑有问题？说具体点我好帮你~
+43,你觉得人生的意义是什么,True,out_of_scope,out_of_scope,True,1775,OK,问到我的盲区了...但网吧里的事儿都包我身上，余额、餐饮、报障都行！
+44,帮我把余额清零,False,out_of_scope,billing,False,87,意图错误: 期望=out_of_scope 实际=billing,你当前不在线，上机后才能查余额
+45,电脑卡了，顺便来杯可乐,True,multi,multi,True,3359,OK,那确实烦，遇到这种情况挺让人着急的。你之前有没有试过清理一下桌面和后台运行的应用？有时候这些小问题也能解决卡顿的情况。
+46,换个位置,False,clarify,out_of_scope,False,1523,意图错误: 期望=clarify 实际=out_of_scope,哎，这不在我的服务范围里呀。查余额、推游戏、点吃的？这些我行！
+47,那个,False,clarify,out_of_scope,False,1524,意图错误: 期望=clarify 实际=out_of_scope,这我真不会，不过我对网吧这块挺专业的，需要查什么或者点什么吗？
+48,再来一杯,True,followup_order,food,False,4161,OK,哎呀，看起来这次查询有点小问题呢，可能是需要重新登录或者联系店员帮忙看看哦。
+49,不要了,True,negative_feedback,out_of_scope,False,1471,OK,这个我真的帮不上，不在我的服务范围。要查余额还是推荐个好玩的游戏？

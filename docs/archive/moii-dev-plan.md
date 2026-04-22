@@ -173,7 +173,7 @@ services:
       - AUTH_CASDOOR_ISSUER=http://casdoor:8000
       # Dify Provider (via adapter)
       - OPENAI_PROXY_URL=http://dify2openai:3000/v1
-      - OPENAI_API_KEY=app-Xq9v8iDKvO2VHBYaI3yHhUIk
+      - OPENAI_API_KEY=${DIFY_APP_API_KEY}
       # Ollama 直连
       - OLLAMA_PROXY_URL=http://host.docker.internal:11434
     extra_hosts:

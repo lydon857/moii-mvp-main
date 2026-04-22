@@ -1,0 +1,4 @@
+{
+  "max_iterations": 3,
+  "fallback_message": "余额系统卡了一下，你稍等几秒再问我，或者直接去前台让人帮你瞄一眼~"
+}

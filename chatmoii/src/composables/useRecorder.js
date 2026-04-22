@@ -32,7 +32,7 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
     audioChunks = []
     seconds = 0
     try {
-      // P2: 通知 Qt 用户主动发起录音，开启一次性授权窗口
+      // 通知 Qt 用户主动发起录音，开启一次性授权窗口
       try {
         if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
           window.qtBridge.sendData(JSON.stringify({ type: 4 }))
@@ -50,7 +50,7 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
       mediaRecorder.onstop = () => {
         stream.getTracks().forEach(t => t.stop())
         clearInterval(timer)
-        // P2: 通知 Qt 释放麦克风权限（type=3）
+        // 通知 Qt 释放麦克风权限
         try {
           if (window.qtBridge && typeof window.qtBridge.sendData === 'function') {
             window.qtBridge.sendData(JSON.stringify({ type: 3 }))

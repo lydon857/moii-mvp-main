@@ -1,0 +1,84 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "8圈用户信息 Adapter",
+    "description": "代理真实8圈 queryClientUser 接口，对 LangGraph Agent 暴露友好格式",
+    "version": "v1.0.0"
+  },
+  "paths": {
+    "/api/client-user/{client_id}": {
+      "get": {
+        "operationId": "query_client_user",
+        "summary": "根据客户机ID查询当前上机用户信息",
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "客户机ID，如 PC017"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "summary": { "type": "string", "description": "自然语言摘要" },
+                    "client_id": { "type": "string" },
+                    "client_name": { "type": "string" },
+                    "online": { "type": "boolean" },
+                    "paper_id": { "type": "string", "description": "会员ID" },
+                    "real_name": { "type": "string" },
+                    "gender": { "type": "string" },
+                    "age": { "type": "integer" },
+                    "birthday": { "type": "string" },
+                    "account_level": { "type": "integer" },
+                    "level_name": { "type": "string" },
+                    "area_name": { "type": "string" },
+                    "online_status": { "type": "integer" },
+                    "status_name": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/queryClientUser": {
+      "post": {
+        "operationId": "raw_query_client_user",
+        "summary": "透传 8 圈 queryClientUser 原始接口",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": { "type": "string" }
+                },
+                "required": ["client_id"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "8圈原始响应" }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "健康检查",
+        "responses": {
+          "200": { "description": "服务状态" }
+        }
+      }
+    }
+  }
+}

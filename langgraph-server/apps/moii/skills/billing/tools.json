@@ -1,0 +1,30 @@
+[
+  {
+    "name": "billing.balance",
+    "params": ["paper_id"],
+    "required_context": ["paper_id"],
+    "idempotent": true,
+    "description": "查询会员卡余额（真实8圈接口，金额为元）"
+  },
+  {
+    "name": "billing.consume",
+    "params": ["paper_id", "limit"],
+    "required_context": ["paper_id"],
+    "idempotent": true,
+    "description": "查询消费流水（真实8圈接口，金额为元）"
+  },
+  {
+    "name": "billing.package",
+    "params": ["paper_id"],
+    "required_context": ["paper_id"],
+    "idempotent": true,
+    "description": "查询套餐列表（真实8圈接口，传 paper_id 或 'default'）"
+  },
+  {
+    "name": "billing.session",
+    "params": ["client_id"],
+    "required_context": ["machine_id"],
+    "idempotent": true,
+    "description": "根据客户机ID查询当前上机用户信息（姓名、会员等级、区域、在线状态）"
+  }
+]

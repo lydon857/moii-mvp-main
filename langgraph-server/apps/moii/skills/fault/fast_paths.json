@@ -1,0 +1,9 @@
+[
+  {
+    "keywords": ["蓝屏", "黑屏", "死机", "蓝屏死机"],
+    "required_context": ["machine_id"],
+    "tool": "fault.report",
+    "result_type": "ticket",
+    "args": {"machine_id": "$machine_id", "reason": "$msg"}
+  }
+]

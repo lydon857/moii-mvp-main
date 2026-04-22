@@ -14,7 +14,7 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['clear'])
+const emit = defineEmits(['clear', 'open-config'])
 </script>
 
 <template>
@@ -29,6 +29,7 @@ const emit = defineEmits(['clear'])
         <span class="agent-status">自主守护中</span>
       </div>
       <div class="header-actions">
+        <button class="icon-btn" title="服务配置" @click="emit('open-config')">⚙</button>
         <button class="close-btn" @click="emit('clear')">×</button>
       </div>
     </div>

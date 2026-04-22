@@ -1,0 +1,120 @@
+-- 首次初始化时在 moii 库内建表。
+-- 若 PGDATA 已有旧数据卷而此前未建表（旧部署绕过 init 脚本），
+-- 可手动执行: docker exec -i <pg_container> psql -U postgres -d moii < 02-create-moii-tables.sql
+
+\c moii
+
+-- users: 跨店用户主表
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    paper_id VARCHAR(128) UNIQUE NOT NULL,
+    user_name VARCHAR(64) DEFAULT '',
+    phone VARCHAR(20) DEFAULT '',
+    sex INT DEFAULT 0,
+    account_level INT DEFAULT 0,
+    total_visits INT DEFAULT 0,
+    total_hours FLOAT DEFAULT 0,
+    first_seen_at TIMESTAMP DEFAULT NOW(),
+    last_seen_at TIMESTAMP DEFAULT NOW(),
+    last_store_id VARCHAR(64) DEFAULT '',
+    last_store_name VARCHAR(128) DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_users_paper_id ON users(paper_id);
+
+-- user_profiles: 跨店画像
+CREATE TABLE IF NOT EXISTS user_profiles (
+    id SERIAL PRIMARY KEY,
+    paper_id VARCHAR(128) NOT NULL REFERENCES users(paper_id),
+    favorite_games TEXT[] DEFAULT '{}',
+    preferred_genres TEXT[] DEFAULT '{}',
+    skill_level VARCHAR(16) DEFAULT '',
+    favorite_food TEXT[] DEFAULT '{}',
+    avg_spend_per_visit FLOAT DEFAULT 0,
+    preferred_recharge INT DEFAULT 0,
+    avg_group_size INT DEFAULT 1,
+    preferred_zone VARCHAR(32) DEFAULT '',
+    preferred_time VARCHAR(16) DEFAULT '',
+    communication_style VARCHAR(16) DEFAULT 'normal',
+    sync_version INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_profiles_paper_id ON user_profiles(paper_id);
+
+-- user_sessions: 每次对话一条
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id SERIAL PRIMARY KEY,
+    paper_id VARCHAR(128) NOT NULL,
+    store_id VARCHAR(64) DEFAULT '',
+    store_name VARCHAR(128) DEFAULT '',
+    machine_id TEXT DEFAULT '',
+    conversation_id VARCHAR(64) DEFAULT '',
+    started_at TIMESTAMP DEFAULT NOW(),
+    ended_at TIMESTAMP,
+    message_count INT DEFAULT 0,
+    summary TEXT DEFAULT '',
+    key_topics TEXT[] DEFAULT '{}',
+    learned_preferences JSONB DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_paper_id ON user_sessions(paper_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_conv ON user_sessions(conversation_id);
+
+-- user_actions: 用户行为流水
+CREATE TABLE IF NOT EXISTS user_actions (
+    id SERIAL PRIMARY KEY,
+    paper_id VARCHAR(128) NOT NULL,
+    store_id VARCHAR(64) DEFAULT '',
+    session_id INT REFERENCES user_sessions(id),
+    action_type VARCHAR(32) NOT NULL,
+    content JSONB DEFAULT '{}',
+    text_content TEXT DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_actions_paper ON user_actions(paper_id);
+CREATE INDEX IF NOT EXISTS idx_actions_type ON user_actions(action_type);
+CREATE INDEX IF NOT EXISTS idx_actions_time ON user_actions(created_at DESC);
+
+-- conversation_messages: 对话消息
+CREATE TABLE IF NOT EXISTS conversation_messages (
+    id SERIAL PRIMARY KEY,
+    session_id INT REFERENCES user_sessions(id),
+    paper_id VARCHAR(128) NOT NULL,
+    role VARCHAR(16) NOT NULL,
+    content TEXT NOT NULL,
+    intent VARCHAR(32) DEFAULT '',
+    tools_called TEXT[] DEFAULT '{}',
+    metadata JSONB DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_messages_session ON conversation_messages(session_id);
+CREATE INDEX IF NOT EXISTS idx_messages_paper ON conversation_messages(paper_id);
+
+-- profile_learn_log: 画像学习日志
+CREATE TABLE IF NOT EXISTS profile_learn_log (
+    id SERIAL PRIMARY KEY,
+    paper_id VARCHAR(128) NOT NULL,
+    session_id INT REFERENCES user_sessions(id),
+    field_name VARCHAR(64) NOT NULL,
+    new_value TEXT NOT NULL,
+    confidence FLOAT DEFAULT 0.5,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- 迁移：已有部署补 sync_version 列（新建库走 CREATE TABLE 已包含）
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS sync_version INT DEFAULT 0;
+
+-- stores: 门店元数据
+CREATE TABLE IF NOT EXISTS stores (
+    store_id VARCHAR(64) PRIMARY KEY,
+    store_name VARCHAR(128) NOT NULL,
+    address TEXT DEFAULT '',
+    wifi_name VARCHAR(64) DEFAULT '',
+    business_hours VARCHAR(32) DEFAULT '24小时',
+    fee_api_host VARCHAR(128) DEFAULT '',
+    site_id VARCHAR(32) DEFAULT '',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
