@@ -12,8 +12,7 @@ void KwsWorker::processAudio(const QByteArray &) {}
 #include <QDebug>
 #include <QDir>
 #include <QFile>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include <QMessageBox>
 #include <QTimer>
 #include <QVector>
 
@@ -34,12 +33,19 @@ void KwsWorker::startListening()
 {
     if (m_running) return;
 
-    // ── 把唤醒词写入 keywords.txt（每次启动刷新，支持运行时更改）──────
+    // ── 把唤醒词写入 keywords.txt，中文字符间加空格（sherpa-onnx 要求）──
     {
+        // "小八" → "小 八"
+        QString spaced;
+        for (const QChar &ch : m_wakeWord) {
+            if (!spaced.isEmpty()) spaced += ' ';
+            spaced += ch;
+        }
         QFile kwsFile(m_modelDir + "/keywords.txt");
         if (kwsFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            kwsFile.write(m_wakeWord.toUtf8());
+            kwsFile.write(spaced.toUtf8());
             kwsFile.close();
+            qDebug() << "[KWS] keywords.txt 写入：" << spaced;
         } else {
             qWarning() << "[KWS] 无法写入 keywords.txt：" << kwsFile.errorString();
         }
@@ -47,30 +53,29 @@ void KwsWorker::startListening()
 
     // ── 初始化 sherpa-onnx keyword spotter（首次调用才创建）──────────
     if (!m_spotter) {
-        // 从模型自带的 configuration.json 读取实际文件名
-        QString enc, dec, jou;
-        {
-            QFile cfgFile(m_modelDir + "/configuration.json");
-            if (cfgFile.open(QIODevice::ReadOnly)) {
-                QJsonObject root = QJsonDocument::fromJson(cfgFile.readAll()).object();
-                QJsonObject transducer = root.value("model").toObject()
-                                             .value("transducer").toObject();
-                // 优先用 int8 量化版本（更小更快），没有才用 float
-                auto pickFile = [&](const QString &key) -> QString {
-                    QString f = transducer.value(key).toString();
-                    // 去掉开头的 "./"
-                    if (f.startsWith("./")) f = f.mid(2);
-                    return m_modelDir + "/" + f;
-                };
-                enc = pickFile("encoder");
-                dec = pickFile("decoder");
-                jou = pickFile("joiner");
-                qDebug() << "[KWS] 模型文件：" << enc << dec << jou;
-            }
-        }
-        // 如果 configuration.json 没读到，给个明确提示
-        if (enc.isEmpty()) {
-            qWarning() << "[KWS] 无法读取 configuration.json，请检查 kws/ 目录";
+        // 扫描 kws/ 目录自动找 encoder / decoder / joiner，优先 int8 版本
+        auto findOnnx = [&](const QString &prefix) -> QString {
+            QDir dir(m_modelDir);
+            // 优先 int8
+            QStringList int8s = dir.entryList({prefix + "*.int8.onnx"}, QDir::Files);
+            if (!int8s.isEmpty()) return m_modelDir + "/" + int8s.first();
+            // 再找普通 float
+            QStringList all = dir.entryList({prefix + "*.onnx"}, QDir::Files);
+            if (!all.isEmpty()) return m_modelDir + "/" + all.first();
+            return {};
+        };
+
+        QString enc = findOnnx("encoder");
+        QString dec = findOnnx("decoder");
+        QString jou = findOnnx("joiner");
+
+        qDebug() << "[KWS] encoder:" << enc;
+        qDebug() << "[KWS] decoder:" << dec;
+        qDebug() << "[KWS] joiner :" << jou;
+
+        if (enc.isEmpty() || dec.isEmpty() || jou.isEmpty()) {
+            QMessageBox::warning(nullptr, "KWS 初始化失败",
+                QString("kws/ 目录下找不到模型文件\n目录：%1").arg(m_modelDir));
             return;
         }
 
