@@ -108,7 +108,7 @@ PetWidget::PetWidget(QWidget *parent)
 
     // ── 唤醒词监听（sherpa-onnx，后台线程）─────────────────────────
     QString modelDir = QCoreApplication::applicationDirPath() + QStringLiteral("/kws");
-    m_kwsWorker = new KwsWorker(modelDir);
+    m_kwsWorker = new KwsWorker(modelDir, QStringLiteral("小八"));
     m_kwsThread = new QThread(this);
     m_kwsWorker->moveToThread(m_kwsThread);
 

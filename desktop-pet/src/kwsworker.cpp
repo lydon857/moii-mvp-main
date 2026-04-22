@@ -1,8 +1,8 @@
 #include "kwsworker.h"
 
 #ifndef SHERPA_ONNX_ENABLED
-// sherpa-onnx 未接入时，提供空实现，不影响编译
-KwsWorker::KwsWorker(const QString &modelDir, QObject *parent) : QObject(parent), m_modelDir(modelDir) {}
+KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
+    : QObject(parent), m_modelDir(modelDir), m_wakeWord(wakeWord) {}
 KwsWorker::~KwsWorker() {}
 void KwsWorker::startListening() { qDebug() << "[KWS] sherpa-onnx 未启用"; }
 void KwsWorker::stopListening()  {}
@@ -11,21 +11,20 @@ void KwsWorker::processAudio(const QByteArray &) {}
 
 #include <QDebug>
 #include <QDir>
-#include <QFile>
 #include <QMessageBox>
 #include <QTimer>
 #include <QVector>
 
-KwsWorker::KwsWorker(const QString &modelDir, QObject *parent)
-    : QObject(parent), m_modelDir(modelDir)
+KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
+    : QObject(parent), m_modelDir(modelDir), m_wakeWord(wakeWord)
 {}
 
 KwsWorker::~KwsWorker()
 {
     stopListening();
-    if (m_spotter) {
-        SherpaOnnxDestroyKeywordSpotter(m_spotter);
-        m_spotter = nullptr;
+    if (m_recognizer) {
+        SherpaOnnxDestroyOnlineRecognizer(m_recognizer);
+        m_recognizer = nullptr;
     }
 }
 
@@ -33,17 +32,12 @@ void KwsWorker::startListening()
 {
     if (m_running) return;
 
-    // keywords.txt 手动维护，直接用 kws/ 目录里的文件
-
-    // ── 初始化 sherpa-onnx keyword spotter（首次调用才创建）──────────
-    if (!m_spotter) {
-        // 扫描 kws/ 目录自动找 encoder / decoder / joiner，优先 int8 版本
+    // ── 初始化流式 ASR（首次调用才创建）─────────────────────────────
+    if (!m_recognizer) {
         auto findOnnx = [&](const QString &prefix) -> QString {
             QDir dir(m_modelDir);
-            // 优先 int8
             QStringList int8s = dir.entryList({prefix + "*.int8.onnx"}, QDir::Files);
             if (!int8s.isEmpty()) return m_modelDir + "/" + int8s.first();
-            // 再找普通 float
             QStringList all = dir.entryList({prefix + "*.onnx"}, QDir::Files);
             if (!all.isEmpty()) return m_modelDir + "/" + all.first();
             return {};
@@ -66,35 +60,35 @@ void KwsWorker::startListening()
         auto encS = enc.toStdString();
         auto decS = dec.toStdString();
         auto jouS = jou.toStdString();
-        auto tok  = (m_modelDir + "/tokens.txt").toStdString();
-        auto kws  = (m_modelDir + "/keywords.txt").toStdString();
+        auto tokS = (m_modelDir + "/tokens.txt").toStdString();
 
-        SherpaOnnxKeywordSpotterConfig cfg = {};
-        cfg.model_config.transducer.encoder  = encS.c_str();
-        cfg.model_config.transducer.decoder  = decS.c_str();
-        cfg.model_config.transducer.joiner   = jouS.c_str();
-        cfg.model_config.tokens              = tok.c_str();
-        cfg.keywords_file                    = kws.c_str();
-        cfg.model_config.num_threads         = 1;
-        cfg.max_active_paths                 = 4;
-        cfg.keywords_threshold               = 0.25f;
-        cfg.keywords_score                   = 1.5f;
+        SherpaOnnxOnlineRecognizerConfig cfg = {};
+        cfg.model_config.transducer.encoder = encS.c_str();
+        cfg.model_config.transducer.decoder = decS.c_str();
+        cfg.model_config.transducer.joiner  = jouS.c_str();
+        cfg.model_config.tokens             = tokS.c_str();
+        cfg.model_config.num_threads        = 1;
+        cfg.decoding_method                 = "greedy_search";
+        cfg.enable_endpoint                 = 1;
+        cfg.rule1_min_trailing_silence      = 2.4f;
+        cfg.rule2_min_trailing_silence      = 1.2f;
+        cfg.rule3_min_utterance_length      = 20.0f;
 
-        m_spotter = SherpaOnnxCreateKeywordSpotter(&cfg);
-        if (!m_spotter) {
-            qWarning() << "[KWS] 创建 keyword spotter 失败，检查模型路径:" << m_modelDir;
+        m_recognizer = SherpaOnnxCreateOnlineRecognizer(&cfg);
+        if (!m_recognizer) {
+            QMessageBox::warning(nullptr, "KWS 初始化失败", "创建 ASR 识别器失败");
             return;
         }
-        qDebug() << "[KWS] keyword spotter 初始化成功";
+        qDebug() << "[KWS] 流式 ASR 初始化成功，监听唤醒词：" << m_wakeWord;
     }
 
-    // 每次监听前创建新的 stream
+    // 每次开始监听都创建新的 stream
     if (m_stream) {
         SherpaOnnxDestroyOnlineStream(m_stream);
     }
-    m_stream = SherpaOnnxCreateKeywordStream(m_spotter);
+    m_stream = SherpaOnnxCreateOnlineStream(m_recognizer);
 
-    // ── 启动麦克风（16kHz / 单声道 / Int16）───────────────────────────
+    // ── 启动麦克风 ───────────────────────────────────────────────────
     QAudioFormat fmt;
     fmt.setSampleRate(16000);
     fmt.setChannelCount(1);
@@ -108,15 +102,13 @@ void KwsWorker::startListening()
         m_source->deleteLater();
         m_source = nullptr;
         m_device = nullptr;
-        // 5 秒后自动重试（应对独占模式冲突或设备切换）
         QTimer::singleShot(5000, this, &KwsWorker::startListening);
         return;
     }
 
-    // 监听麦克风状态变化，设备断开时自动重试
     connect(m_source, &QAudioSource::stateChanged, this, [this](QAudio::State state) {
         if (state == QAudio::StoppedState && m_running && m_source->error() != QAudio::NoError) {
-            qWarning() << "[KWS] 麦克风中断，5s 后重试，error=" << m_source->error();
+            qWarning() << "[KWS] 麦克风中断，5s 后重试";
             stopListening();
             QTimer::singleShot(5000, this, &KwsWorker::startListening);
         }
@@ -128,7 +120,7 @@ void KwsWorker::startListening()
     });
 
     m_running = true;
-    qDebug() << "[KWS] 开始监听唤醒词";
+    qDebug() << "[KWS] 开始监听";
 }
 
 void KwsWorker::stopListening()
@@ -148,27 +140,40 @@ void KwsWorker::stopListening()
 
 void KwsWorker::processAudio(const QByteArray &pcm)
 {
-    if (!m_spotter || !m_stream || pcm.isEmpty()) return;
+    if (!m_recognizer || !m_stream || pcm.isEmpty()) return;
 
     const auto *samples = reinterpret_cast<const int16_t *>(pcm.constData());
     int count = pcm.size() / 2;
 
-    // sherpa-onnx 只接受 float，int16 转换后传入
     QVector<float> floatSamples(count);
     for (int i = 0; i < count; ++i)
         floatSamples[i] = samples[i] / 32768.0f;
 
     SherpaOnnxOnlineStreamAcceptWaveform(m_stream, 16000, floatSamples.data(), count);
-    SherpaOnnxDecodeKeywordStream(m_spotter, m_stream);
 
-    const auto *result = SherpaOnnxGetKeywordResult(m_spotter, m_stream);
-    bool hit = result && result->keyword && strlen(result->keyword) > 0;
-    SherpaOnnxDestroyKeywordResult(result);
+    while (SherpaOnnxIsOnlineStreamReady(m_recognizer, m_stream)) {
+        SherpaOnnxDecodeOnlineStream(m_recognizer, m_stream);
+    }
 
-    if (hit) {
-        qDebug() << "[KWS] 检测到唤醒词：小八";
-        stopListening();   // 立即释放麦克风
-        emit keywordDetected();
+    const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
+    if (result && result->text) {
+        QString text = QString::fromUtf8(result->text);
+        if (!text.isEmpty())
+            qDebug() << "[KWS] 识别：" << text;
+
+        if (text.contains(m_wakeWord)) {
+            qDebug() << "[KWS] 检测到唤醒词：" << m_wakeWord;
+            SherpaOnnxDestroyOnlineRecognizerResult(result);
+            stopListening();
+            emit keywordDetected();
+            return;
+        }
+    }
+    if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
+
+    // endpoint 触发后重置 stream，避免越来越长
+    if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
+        SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }
 }
 
