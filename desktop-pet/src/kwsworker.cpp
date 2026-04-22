@@ -11,6 +11,9 @@ void KwsWorker::processAudio(const QByteArray &) {}
 
 #include <QDebug>
 #include <QDir>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTimer>
 
 KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
@@ -43,16 +46,43 @@ void KwsWorker::startListening()
 
     // ── 初始化 sherpa-onnx keyword spotter（首次调用才创建）──────────
     if (!m_spotter) {
-        auto enc = (m_modelDir + "/encoder.onnx").toStdString();
-        auto dec = (m_modelDir + "/decoder.onnx").toStdString();
-        auto jou = (m_modelDir + "/joiner.onnx").toStdString();
-        auto tok = (m_modelDir + "/tokens.txt").toStdString();
-        auto kws = (m_modelDir + "/keywords.txt").toStdString();
+        // 从模型自带的 configuration.json 读取实际文件名
+        QString enc, dec, jou;
+        {
+            QFile cfgFile(m_modelDir + "/configuration.json");
+            if (cfgFile.open(QIODevice::ReadOnly)) {
+                QJsonObject root = QJsonDocument::fromJson(cfgFile.readAll()).object();
+                QJsonObject transducer = root.value("model").toObject()
+                                             .value("transducer").toObject();
+                // 优先用 int8 量化版本（更小更快），没有才用 float
+                auto pickFile = [&](const QString &key) -> QString {
+                    QString f = transducer.value(key).toString();
+                    // 去掉开头的 "./"
+                    if (f.startsWith("./")) f = f.mid(2);
+                    return m_modelDir + "/" + f;
+                };
+                enc = pickFile("encoder");
+                dec = pickFile("decoder");
+                jou = pickFile("joiner");
+                qDebug() << "[KWS] 模型文件：" << enc << dec << jou;
+            }
+        }
+        // 如果 configuration.json 没读到，给个明确提示
+        if (enc.isEmpty()) {
+            qWarning() << "[KWS] 无法读取 configuration.json，请检查 kws/ 目录";
+            return;
+        }
+
+        auto encS = enc.toStdString();
+        auto decS = dec.toStdString();
+        auto jouS = jou.toStdString();
+        auto tok  = (m_modelDir + "/tokens.txt").toStdString();
+        auto kws  = (m_modelDir + "/keywords.txt").toStdString();
 
         SherpaOnnxKeywordSpotterConfig cfg = {};
-        cfg.model_config.transducer.encoder  = enc.c_str();
-        cfg.model_config.transducer.decoder  = dec.c_str();
-        cfg.model_config.transducer.joiner   = jou.c_str();
+        cfg.model_config.transducer.encoder  = encS.c_str();
+        cfg.model_config.transducer.decoder  = decS.c_str();
+        cfg.model_config.transducer.joiner   = jouS.c_str();
         cfg.model_config.tokens              = tok.c_str();
         cfg.keywords_file                    = kws.c_str();
         cfg.model_config.num_threads         = 1;

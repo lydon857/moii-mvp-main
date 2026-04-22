@@ -20,6 +20,8 @@ qt_add_executable(DesktopPet
     src/chathttpserver.h
     src/applauncher.cpp
     src/applauncher.h
+    src/kwsworker.cpp
+    src/kwsworker.h
     resources/resources.qrc
 )
 
