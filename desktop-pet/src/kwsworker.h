@@ -13,7 +13,7 @@ class KwsWorker : public QObject
 {
     Q_OBJECT
 public:
-    explicit KwsWorker(const QString &modelDir, const QString &wakeWord = QStringLiteral("小八"), QObject *parent = nullptr);
+    explicit KwsWorker(const QString &modelDir, QObject *parent = nullptr);
     ~KwsWorker();
 
 public slots:
@@ -27,7 +27,6 @@ private:
     void processAudio(const QByteArray &pcm);
 
     QString       m_modelDir;
-    QString       m_wakeWord;
     QAudioSource *m_source  = nullptr;
     QIODevice    *m_device  = nullptr;
     bool          m_running = false;

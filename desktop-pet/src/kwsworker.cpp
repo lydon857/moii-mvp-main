@@ -16,8 +16,8 @@ void KwsWorker::processAudio(const QByteArray &) {}
 #include <QTimer>
 #include <QVector>
 
-KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
-    : QObject(parent), m_modelDir(modelDir), m_wakeWord(wakeWord)
+KwsWorker::KwsWorker(const QString &modelDir, QObject *parent)
+    : QObject(parent), m_modelDir(modelDir)
 {}
 
 KwsWorker::~KwsWorker()
@@ -33,26 +33,7 @@ void KwsWorker::startListening()
 {
     if (m_running) return;
 
-    // ── 把唤醒词写入 keywords.txt，中文字符间加空格（sherpa-onnx 要求）──
-    // "小八" → "小 八"，必须 UTF-8 无 BOM 编码，不能用 Text 模式（会加 \r）
-    {
-        QString spaced;
-        for (const QChar &ch : m_wakeWord) {
-            if (!spaced.isEmpty()) spaced += ' ';
-            spaced += ch;
-        }
-        QFile kwsFile(m_modelDir + "/keywords.txt");
-        if (kwsFile.open(QIODevice::WriteOnly)) {
-            QTextStream ts(&kwsFile);
-            ts.setEncoding(QStringConverter::Utf8);
-            ts << spaced;
-            ts.flush();
-            kwsFile.close();
-            qDebug() << "[KWS] keywords.txt 写入：" << spaced;
-        } else {
-            qWarning() << "[KWS] 无法写入 keywords.txt：" << kwsFile.errorString();
-        }
-    }
+    // keywords.txt 手动维护，直接用 kws/ 目录里的文件
 
     // ── 初始化 sherpa-onnx keyword spotter（首次调用才创建）──────────
     if (!m_spotter) {
