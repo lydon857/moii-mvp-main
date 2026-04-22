@@ -6,8 +6,10 @@
 #include <QTimer>
 #include <QMenu>
 #include <QShortcut>
+#include <QThread>
 
 class WebChatWindow;
+class KwsWorker;
 
 // ============================================================
 //  PetWidget — 桌面宠物图标
@@ -55,6 +57,10 @@ private:
     QPoint m_dragOffset;
 
     QMenu *m_menu = nullptr;
+
+    // 唤醒词监听
+    KwsWorker *m_kwsWorker = nullptr;
+    QThread   *m_kwsThread = nullptr;
 };
 
 #endif // PETWIDGET_H

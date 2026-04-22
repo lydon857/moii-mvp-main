@@ -1,5 +1,6 @@
 #include "petwidget.h"
 #include "webchatwindow.h"
+#include "kwsworker.h"
 
 #include <QPainter>
 #include <QPainterPath>
@@ -9,6 +10,10 @@
 #include <QApplication>
 #include <QtMath>
 #include <QShortcut>
+#include <QCoreApplication>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -103,6 +108,50 @@ PetWidget::PetWidget(QWidget *parent)
             m_textChatVisible = false;
         }
     });
+
+    // ── 唤醒词监听（sherpa-onnx，后台线程）─────────────────────────
+    // 从 config.json 读取唤醒词，默认"小八"
+    QString wakeWord = QStringLiteral("小八");
+    {
+        QFile cfgFile(QCoreApplication::applicationDirPath() + QStringLiteral("/config.json"));
+        if (cfgFile.open(QIODevice::ReadOnly)) {
+            QJsonObject cfg = QJsonDocument::fromJson(cfgFile.readAll()).object();
+            QString w = cfg.value(QStringLiteral("wakeWord")).toString();
+            if (!w.isEmpty()) wakeWord = w;
+            cfgFile.close();
+        }
+        qDebug() << "[PetWidget] 唤醒词：" << wakeWord;
+    }
+
+    QString modelDir = QCoreApplication::applicationDirPath() + QStringLiteral("/kws");
+    m_kwsWorker = new KwsWorker(modelDir, wakeWord);
+    m_kwsThread = new QThread(this);
+    m_kwsWorker->moveToThread(m_kwsThread);
+
+    // 线程启动 → 开始监听
+    connect(m_kwsThread, &QThread::started, m_kwsWorker, &KwsWorker::startListening);
+
+    // 检测到"小八" → 弹出聊天窗口，并通知 Vue 自动开始录音
+    connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this]() {
+        qDebug() << "[PetWidget] 唤醒词触发，弹出聊天窗口";
+        if (!m_chatVisible) {
+            QRect sg = QApplication::primaryScreen()->availableGeometry();
+            int webX = sg.right()  - m_chat->width()  - 24;
+            int webY = sg.bottom() - m_chat->height() - 24;
+            m_chat->showAt(QPoint(webX, webY));
+            m_chatVisible = true;
+        }
+        // 通知 Vue 自动触发录音
+        emit m_chat->bridge()->pushToJS(QStringLiteral("wakeword"), QStringLiteral("小八"));
+    });
+
+    // Vue 录音结束（type:3）→ 重新开始监听唤醒词
+    connect(m_chat->bridge(), &ChatBridge::recordingEnded, this, [this]() {
+        qDebug() << "[PetWidget] 录音结束，重新监听唤醒词";
+        QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
+    });
+
+    m_kwsThread->start();
 }
 
 void PetWidget::paintEvent(QPaintEvent *)
