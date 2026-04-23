@@ -273,6 +273,7 @@ async def test_update_status_writes_when_valid():
     from memory import escalate_store
 
     conn = MagicMock()
+    conn.fetchrow = AsyncMock(return_value={"status": "pending"})
     conn.execute = AsyncMock(return_value="UPDATE 1")
     pool = _make_pool_mock(conn)
 
@@ -281,4 +282,38 @@ async def test_update_status_writes_when_valid():
 
     assert ok is True
     args = conn.execute.await_args.args
-    assert args[1] == 7 and args[2] == "closed"
+    # WHERE id=$1 AND status=$3
+    assert args[1] == 7 and args[2] == "closed" and args[3] == "pending"
+
+
+@pytest.mark.asyncio
+async def test_update_status_rejects_backward_transition():
+    """closed → pending 非法转移，不写 DB 返 False"""
+    from memory import escalate_store
+
+    conn = MagicMock()
+    conn.fetchrow = AsyncMock(return_value={"status": "closed"})
+    conn.execute = AsyncMock(return_value="UPDATE 1")  # 不应被调用
+    pool = _make_pool_mock(conn)
+
+    with patch("memory.escalate_store.get_pool", new=AsyncMock(return_value=pool)):
+        ok = await escalate_store.update_status(9, "pending")
+
+    assert ok is False
+    conn.execute.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_update_status_returns_false_when_row_missing():
+    from memory import escalate_store
+
+    conn = MagicMock()
+    conn.fetchrow = AsyncMock(return_value=None)
+    conn.execute = AsyncMock(return_value="UPDATE 1")
+    pool = _make_pool_mock(conn)
+
+    with patch("memory.escalate_store.get_pool", new=AsyncMock(return_value=pool)):
+        ok = await escalate_store.update_status(999, "closed")
+
+    assert ok is False
+    conn.execute.assert_not_awaited()

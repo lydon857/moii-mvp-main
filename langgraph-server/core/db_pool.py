@@ -230,7 +230,8 @@ async def _ensure_escalate_events_table(conn: asyncpg.Connection) -> None:
             tried_step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
             duration_sec           INT          NOT NULL DEFAULT 0,
             suggested_action       TEXT,
-            status                 VARCHAR(16)  NOT NULL DEFAULT 'pending',
+            status                 VARCHAR(16)  NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','dispatched','closed','cancelled')),
             external_dispatched_at TIMESTAMPTZ,
             created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW()
         )
@@ -244,6 +245,27 @@ async def _ensure_escalate_events_table(conn: asyncpg.Connection) -> None:
         "ON escalate_events(session_id) WHERE session_id IS NOT NULL",
     ]:
         await conn.execute(stmt)
+
+    # CHECK 约束对已部署（table 已存在）的实例补加。
+    # CREATE TABLE IF NOT EXISTS 撞到老表整块跳过，CHECK 永远不生效。
+    # NOT VALID 先快速加约束挡新写入，再尝试 VALIDATE；老数据有脏值时 WARN 不 raise。
+    await conn.execute("""
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'escalate_events_status_check'
+            ) THEN
+                ALTER TABLE escalate_events
+                    ADD CONSTRAINT escalate_events_status_check
+                    CHECK (status IN ('pending','dispatched','closed','cancelled')) NOT VALID;
+                BEGIN
+                    ALTER TABLE escalate_events VALIDATE CONSTRAINT escalate_events_status_check;
+                EXCEPTION WHEN check_violation THEN
+                    RAISE WARNING '[escalate_events] CHECK 已加但 VALIDATE 失败：老数据 status 脏值。约束挡得住新写入；请人工清理后重跑 VALIDATE CONSTRAINT。';
+                END;
+            END IF;
+        END $$
+    """)
 
 
 async def get_pool() -> asyncpg.Pool:

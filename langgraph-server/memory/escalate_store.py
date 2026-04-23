@@ -29,6 +29,16 @@ logger = logging.getLogger(__name__)
 
 VALID_STATUS = {"pending", "dispatched", "closed", "cancelled"}
 
+# 合法状态转移矩阵：from → { allowed_to }
+# 防止 closed/cancelled 被错误改回 pending/dispatched（已处理工单被重开 = 脏数据）。
+# pending 是新建默认态，任何活动状态都可进入；终态只能保持 idempotent（= 自己）。
+VALID_TRANSITIONS: dict[str, set[str]] = {
+    "pending":    {"dispatched", "closed", "cancelled", "pending"},
+    "dispatched": {"closed", "cancelled", "dispatched"},
+    "closed":     {"closed"},     # 终态
+    "cancelled":  {"cancelled"},  # 终态
+}
+
 
 async def create_event(
     *,
@@ -139,14 +149,33 @@ async def mark_dispatched(event_id: int) -> bool:
 
 
 async def update_status(event_id: int, status: str) -> bool:
-    """通用状态机推进（pending → dispatched → closed / cancelled）。"""
+    """通用状态机推进（pending → dispatched → closed / cancelled）。
+
+    用 VALID_TRANSITIONS 校验转移合法性；SQL WHERE 子句里也带 from_status 条件，
+    保证同一行被并发更新时只有第一个生效（第二个 rowcount=0 返回 False）。
+    若起始状态是终态或转移不合法，返回 False，不抛异常。
+    """
     if status not in VALID_STATUS:
         raise ValueError(f"invalid status: {status!r}")
     pool = await get_pool()
     async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            "SELECT status FROM escalate_events WHERE id = $1",
+            event_id,
+        )
+        if row is None:
+            return False
+        cur_status: str = row["status"]
+        if status not in VALID_TRANSITIONS.get(cur_status, set()):
+            logger.warning(
+                "escalate update_status refused: id=%s %s→%s not allowed",
+                event_id, cur_status, status,
+            )
+            return False
+        # 带 from_status 防并发
         result = await conn.execute(
-            "UPDATE escalate_events SET status = $2 WHERE id = $1",
-            event_id, status,
+            "UPDATE escalate_events SET status = $2 WHERE id = $1 AND status = $3",
+            event_id, status, cur_status,
         )
     return _rowcount(result) > 0
 
