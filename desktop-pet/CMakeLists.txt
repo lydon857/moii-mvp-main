@@ -6,6 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
+# MSVC 默认用系统本地编码(GBK)解析源文件，导致中文字符串乱码
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 find_package(Qt6 6.10.0 REQUIRED COMPONENTS
     Core Gui Widgets Network WebEngineWidgets WebChannel Multimedia)
 
