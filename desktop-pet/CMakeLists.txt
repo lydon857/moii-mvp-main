@@ -10,7 +10,7 @@ find_package(Qt6 6.10.0 REQUIRED COMPONENTS
     Core Gui Widgets Network WebEngineWidgets WebChannel Multimedia)
 
 qt_add_executable(DesktopPet
-    WIN32
+#    WIN32
     src/main.cpp
     src/petwidget.cpp
     src/petwidget.h
