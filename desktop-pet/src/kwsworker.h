@@ -24,6 +24,7 @@ public slots:
 
 signals:
     void keywordDetected();
+    void textRecognized(const QString &text);
 
 private:
     void processAudio(const QByteArray &pcm);

@@ -152,8 +152,10 @@ void KwsWorker::processAudio(const QByteArray &pcm)
     const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
     if (result && result->text) {
         QString text = QString::fromUtf8(result->text);
-        if (!text.isEmpty())
+        if (!text.isEmpty()) {
             qDebug() << "[KWS] 识别：" << text;
+            emit textRecognized(text);
+        }
 
         bool matched = text.contains(m_wakeWord);
         if (matched) {

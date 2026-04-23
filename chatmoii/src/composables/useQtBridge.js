@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 // 模块级单例：整个 Vue 应用只创建一个 QWebChannel 实例
 const qtBridge = ref(null)
 const computerName = ref('')
+const asrTexts = ref([])   // 实时 ASR 识别文本列表
 let _initialized = false
 
 export function useQtBridge() {
@@ -23,6 +24,9 @@ export function useQtBridge() {
         if (event === 'computerName') {
           computerName.value = data
           console.log('[Qt Bridge] computerName =', data)
+        } else if (event === 'asrText') {
+          asrTexts.value.push(data)
+          if (asrTexts.value.length > 20) asrTexts.value.shift()  // 最多保留 20 条
         }
       })
     })
@@ -37,5 +41,5 @@ export function useQtBridge() {
     }
   }
 
-  return { qtBridge, computerName, sendDataToQt }
+  return { qtBridge, computerName, asrTexts, sendDataToQt }
 }

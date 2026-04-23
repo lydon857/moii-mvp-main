@@ -7,6 +7,8 @@
 #include "petwidget.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
+#include <io.h>
+#include <fcntl.h>
 #endif
 
 static QFile *g_logFile = nullptr;
@@ -30,14 +32,18 @@ static void messageHandler(QtMsgType type, const QMessageLogContext &ctx, const 
         QTextStream(g_logFile) << line;
         g_logFile->flush();
     }
-    // 同时保留控制台输出
+    // 同时保留控制台输出（Windows 用宽字符避免乱码）
+#ifdef Q_OS_WIN
+    fwprintf(stderr, L"%s", line.toStdWString().c_str());
+#else
     fprintf(stderr, "%s", line.toUtf8().constData());
+#endif
 }
 
 int main(int argc, char *argv[])
 {
 #ifdef Q_OS_WIN
-    SetConsoleOutputCP(65001);  // UTF-8，让控制台正常显示中文
+    _setmode(_fileno(stderr), _O_U16TEXT);  // 宽字符模式，正确显示中文
 #endif
     QApplication app(argc, argv);
     app.setApplicationName("DesktopPet");

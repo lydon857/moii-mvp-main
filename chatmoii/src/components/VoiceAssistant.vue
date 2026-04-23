@@ -12,7 +12,7 @@ import { useRecorder } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { transcribeAudio, streamChat } from '@/api/langgraph'
 
-const { sendDataToQt } = useQtBridge()
+const { sendDataToQt, asrTexts } = useQtBridge()
 
 const isThinking   = ref(false)
 const isRecording  = ref(false)
@@ -126,6 +126,11 @@ function goToChat() {
     <div class="status-pill">
       <span class="pill-dot" :class="{ active: isRecording || isThinking }"></span>
       <span class="pill-text">就绪 · 说句话就行</span>
+    </div>
+
+    <!-- 实时 ASR 文本列表 -->
+    <div v-if="asrTexts.length" class="asr-list">
+      <div v-for="(t, i) in asrTexts" :key="i" class="asr-item">{{ t }}</div>
     </div>
 
     <!-- 消息列表 -->
@@ -448,5 +453,35 @@ function goToChat() {
 .keyboard-btn:hover {
   background: rgba(75, 70, 100, 0.85);
   color: #fff;
+}
+
+/* ── 实时 ASR 文本列表 ── */
+.asr-list {
+  width: 100%;
+  max-height: 80px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: rgba(15, 12, 35, 0.7);
+  border: 1px solid rgba(108, 99, 255, 0.2);
+  border-radius: 8px;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(108, 99, 255, 0.2) transparent;
+}
+
+.asr-item {
+  font-size: 11px;
+  color: rgba(180, 175, 220, 0.7);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asr-item:last-child {
+  color: rgba(200, 195, 240, 0.95);
 }
 </style>
