@@ -55,6 +55,7 @@ async def _ensure_database() -> None:
             await db_conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
             await _ensure_memory_tables(db_conn)
             await _ensure_unresolved_table(db_conn)
+            await _ensure_room_columns(db_conn)
         finally:
             await db_conn.close()
     except Exception as e:
@@ -151,6 +152,29 @@ async def _ensure_memory_tables(conn: asyncpg.Connection) -> None:
             ADD COLUMN IF NOT EXISTS synced_at          TIMESTAMPTZ,
             ADD COLUMN IF NOT EXISTS sync_error         TEXT
     """)
+
+
+async def _ensure_room_columns(conn: asyncpg.Connection) -> None:
+    """W4 B1 — 给 user_sessions 补 Room 字段（guidance/livekit 状态共用）。
+
+    新建库由 postgres-init/02-create-moii-tables.sql 的 CREATE TABLE 带出；
+    已有部署（W3 起来过的 pg 容器）CREATE TABLE IF NOT EXISTS 不会重跑，
+    这里显式 ALTER TABLE 补列 + 建索引，幂等。
+    """
+    await conn.execute("""
+        ALTER TABLE user_sessions
+            ADD COLUMN IF NOT EXISTS room_id         TEXT,
+            ADD COLUMN IF NOT EXISTS participants    JSONB DEFAULT '[]'::jsonb,
+            ADD COLUMN IF NOT EXISTS guidance_state  JSONB,
+            ADD COLUMN IF NOT EXISTS livekit_state   JSONB,
+            ADD COLUMN IF NOT EXISTS room_updated_at TIMESTAMP
+    """)
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_sessions_room_id ON user_sessions(room_id)",
+        "CREATE INDEX IF NOT EXISTS idx_sessions_room_updated_at "
+        "ON user_sessions(room_updated_at)",
+    ]:
+        await conn.execute(stmt)
 
 
 async def _ensure_unresolved_table(conn: asyncpg.Connection) -> None:

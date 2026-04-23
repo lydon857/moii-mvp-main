@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS user_profiles (
 );
 CREATE INDEX IF NOT EXISTS idx_profiles_paper_id ON user_profiles(paper_id);
 
--- user_sessions: 每次对话一条
+-- user_sessions: 每次对话一条（W4 扩 Room 字段 — guidance FSM + LiveKit 共用）
 CREATE TABLE IF NOT EXISTS user_sessions (
     id SERIAL PRIMARY KEY,
     paper_id VARCHAR(128) NOT NULL,
@@ -57,10 +57,18 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     summary TEXT DEFAULT '',
     key_topics TEXT[] DEFAULT '{}',
     learned_preferences JSONB DEFAULT '{}',
+    -- W4 Room 字段：room_id = `room-<machine>-<conv>`；guidance/livekit_state NULL 表无活跃会话
+    room_id TEXT,
+    participants JSONB DEFAULT '[]'::jsonb,
+    guidance_state JSONB,
+    livekit_state JSONB,
+    room_updated_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_paper_id ON user_sessions(paper_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_conv ON user_sessions(conversation_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_room_id ON user_sessions(room_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_room_updated_at ON user_sessions(room_updated_at);
 
 -- user_actions: 用户行为流水
 CREATE TABLE IF NOT EXISTS user_actions (
@@ -105,6 +113,15 @@ CREATE TABLE IF NOT EXISTS profile_learn_log (
 
 -- 迁移：已有部署补 sync_version 列（新建库走 CREATE TABLE 已包含）
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS sync_version INT DEFAULT 0;
+
+-- 迁移：已有部署补 W4 Room 字段（新建库走 CREATE TABLE 已包含）
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS room_id TEXT;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS participants JSONB DEFAULT '[]'::jsonb;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS guidance_state JSONB;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS livekit_state JSONB;
+ALTER TABLE user_sessions ADD COLUMN IF NOT EXISTS room_updated_at TIMESTAMP;
+CREATE INDEX IF NOT EXISTS idx_sessions_room_id ON user_sessions(room_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_room_updated_at ON user_sessions(room_updated_at);
 
 -- stores: 门店元数据
 CREATE TABLE IF NOT EXISTS stores (
