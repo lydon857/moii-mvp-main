@@ -60,6 +60,16 @@ void ChatBridge::sendData(const QString &jsonStr)
         emit recordingEnded();
         break;
     }
+    case 4: {
+        // 前端录音数据（base64 PCM Int16 16kHz）→ 交给 sherpa-onnx 识别
+        QString audioBase64 = data.value("audio").toString();
+        if (!audioBase64.isEmpty()) {
+            QByteArray pcm = QByteArray::fromBase64(audioBase64.toUtf8());
+            qDebug() << "[sendData] type=4 audio PCM size:" << pcm.size();
+            emit audioDataReceived(pcm);
+        }
+        break;
+    }
     default:
         qDebug() << "[sendData] unknown type:" << type;
         break;

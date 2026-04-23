@@ -5,9 +5,10 @@
 import { ref, nextTick, onUnmounted } from 'vue'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { streamChat, transcribeAudio } from '@/api/langgraph'
-import { useRecorder } from '@/composables/useRecorder'
+import { useRecorder, platform } from '@/composables/useRecorder'
+import { config } from '@/config/endpoints'
 
-const { sendDataToQt, computerName } = useQtBridge()
+const { sendDataToQt, computerName, transcribeViaQt } = useQtBridge()
 
 // ── 输入 ───────────────────────────────────────────────
 const inputText = ref('')
@@ -23,12 +24,19 @@ const recorder = useRecorder({
     isRecording.value = true
     recordError.value = ''
   },
-  async onStop(duration, blob) {
+  async onStop(duration, blob, pcmBase64) {
     isRecording.value    = false
     isTranscribing.value = true
     try {
-      const result = await transcribeAudio(blob)
-      const text   = result?.text?.trim() || result?.transcript?.trim() || ''
+      let text = ''
+      if (config.asrMode === 1 && platform === 'qt' && pcmBase64) {
+        // 本地 sherpa-onnx ASR
+        text = (await transcribeViaQt(pcmBase64) || '').trim()
+      } else {
+        // 云端 ASR
+        const result = await transcribeAudio(blob)
+        text = result?.text?.trim() || result?.transcript?.trim() || ''
+      }
       if (text) {
         inputText.value = text
         await nextTick()
@@ -47,7 +55,7 @@ const recorder = useRecorder({
     isRecording.value = false
     recordError.value = msg
   },
-})
+}, { getAsrMode: () => config.asrMode })
 
 function toggleRecord() {
   if (isRecording.value) {

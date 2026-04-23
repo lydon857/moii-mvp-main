@@ -8,11 +8,12 @@
 -->
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
-import { useRecorder } from '@/composables/useRecorder'
+import { useRecorder, platform } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { transcribeAudio, streamChat } from '@/api/langgraph'
+import { config } from '@/config/endpoints'
 
-const { sendDataToQt, asrTexts } = useQtBridge()
+const { sendDataToQt, asrTexts, transcribeViaQt } = useQtBridge()
 
 const isThinking   = ref(false)
 const isRecording  = ref(false)
@@ -39,15 +40,21 @@ const recorder = useRecorder({
   onStart() {
     isRecording.value = true
   },
-  async onStop(duration, blob) {
+  async onStop(duration, blob, pcmBase64) {
     isRecording.value = false
     isThinking.value  = true
 
     // ── 1. 转录音频 ──────────────────────────────────
     let query = ''
     try {
-      const res = await transcribeAudio(blob)
-      query = res?.text || res?.transcript || ''
+      if (config.asrMode === 1 && platform === 'qt' && pcmBase64) {
+        // 本地 sherpa-onnx ASR
+        query = await transcribeViaQt(pcmBase64) || ''
+      } else {
+        // 云端 ASR
+        const res = await transcribeAudio(blob)
+        query = res?.text || res?.transcript || ''
+      }
     } catch (err) {
       console.error('[transcribeAudio]', err)
       recordError.value = '转录失败，请重试'
@@ -97,7 +104,7 @@ const recorder = useRecorder({
     recordError.value = msg
     setTimeout(() => { recordError.value = '' }, 3000)
   },
-})
+}, { getAsrMode: () => config.asrMode })
 
 const statusText = computed(() => {
   if (recordError.value)  return recordError.value
