@@ -63,8 +63,9 @@ async def test_guidance_enabled_runs_normal_flow():
 def test_config_flags_default_values():
     """sanity check：默认值是否符合预期（避免不小心把默认改翻）"""
     import core.config as cfg
-    assert cfg.GUIDANCE_ENABLED is True
-    assert cfg.ACTION_SCRIPT_ENABLED is True
+    # 首次部署默认关闭，部署侧显式打开做灰度
+    assert cfg.GUIDANCE_ENABLED is False
+    assert cfg.ACTION_SCRIPT_ENABLED is False
     assert cfg.LIVEKIT_ENABLED is False  # H0 上之前默认关
     assert cfg.RAG_BACKEND in {"dify", "local", "none"}
     assert cfg.GUIDANCE_ORPHAN_TIMEOUT_SEC >= 60

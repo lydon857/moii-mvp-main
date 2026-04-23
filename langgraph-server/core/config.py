@@ -161,11 +161,27 @@ LIVEKIT_DEFAULT_ROOM_PREFIX = os.getenv("LIVEKIT_DEFAULT_ROOM_PREFIX", "moii")
 LIVEKIT_TOKEN_TTL_SEC = int(os.getenv("LIVEKIT_TOKEN_TTL_SEC", "3600"))
 
 # ── W4 F1 (#96) Feature flags ───────────────────────────
-# Guidance FSM 总开关；关闭时 dispatcher fault 走原 skill，不挂 room/起 FSM
-GUIDANCE_ENABLED = os.getenv("GUIDANCE_ENABLED", "true").lower() == "true"
+# Guidance FSM 总开关；关闭时 dispatcher fault 走原 skill，不挂 room/起 FSM。
+# 默认 false：生产上线需部署侧显式 `GUIDANCE_ENABLED=true` 灰度开启，避免首次部署直接全量暴露未验证逻辑。
+GUIDANCE_ENABLED = os.getenv("GUIDANCE_ENABLED", "false").lower() == "true"
 
-# action_script（auto 型故障）总开关；关闭时 auto YAML 降级 guided 走人工 ack
-ACTION_SCRIPT_ENABLED = os.getenv("ACTION_SCRIPT_ENABLED", "true").lower() == "true"
+# action_script（auto 型故障）总开关；关闭时 auto YAML 降级 guided 走人工 ack。
+# 默认 false，同 GUIDANCE_ENABLED：灰度开启，不全量默认。
+ACTION_SCRIPT_ENABLED = os.getenv("ACTION_SCRIPT_ENABLED", "false").lower() == "true"
+
+# 启动时把 flag 状态 WARN 出来，避免 demo 日 / dev 本地忘配 .env 还以为是 bug
+# 只在 flag=false 时打（on 是正常生产路径无噪音）
+# LIVEKIT_ENABLED 的 INFO 日志已在文件前面 LiveKit 块输出，此处不重复。
+if not GUIDANCE_ENABLED:
+    _logger.warning(
+        "GUIDANCE_ENABLED=false，fault 走旧 skill 不起 FSM；"
+        "若你在本地 dev / demo 期望走新流程，请 export GUIDANCE_ENABLED=true 后重启"
+    )
+if not ACTION_SCRIPT_ENABLED:
+    _logger.warning(
+        "ACTION_SCRIPT_ENABLED=false，auto YAML 降级 guided；"
+        "export ACTION_SCRIPT_ENABLED=true 开启自动执行"
+    )
 
 # F3 孤儿 session GC 阈值（秒）— guidance.last_ack_at 超过此值未推进 → abandoned
 GUIDANCE_ORPHAN_TIMEOUT_SEC = int(os.getenv("GUIDANCE_ORPHAN_TIMEOUT_SEC", "300"))

@@ -120,10 +120,14 @@ def record_step_duration(fault_id: str, step_id: str, duration_sec: float) -> No
 
 
 def record_livekit_session_duration(room_id: str, duration_sec: float) -> None:
+    """room_id 是高基数标签（每个 session 唯一），Prometheus 等外部系统会被打爆
+    → 这里从一开始就不带 label 入 histogram。room_id 只做日志追踪用。
+    （全局 mean/count 足够看 W4 语音对话时长分布；需要单 session 追踪查日志即可）
+    """
     if duration_sec < 0:
         return
-    # room_id 高基数；实际接 Prometheus 时去掉这个 label，W4 admin JSON 用
-    livekit_session_duration.observe(duration_sec, room_id=room_id or "unknown")
+    logger.debug("livekit_session_duration room_id=%s duration=%.2fs", room_id, duration_sec)
+    livekit_session_duration.observe(duration_sec)
 
 
 def snapshot_all() -> dict:

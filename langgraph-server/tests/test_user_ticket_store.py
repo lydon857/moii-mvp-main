@@ -27,13 +27,24 @@ def _make_pool_mock(conn: MagicMock) -> MagicMock:
 def test_gen_ticket_no_format():
     from memory.user_ticket_store import gen_ticket_no
     no = gen_ticket_no(datetime(2026, 4, 22, 14, 5, 33))
-    assert no == "TK20260422140533"
+    # 前 16 位 = TK + YYYYMMDDHHMMSS；后 4 位为随机后缀（0000-9999）
+    assert no.startswith("TK20260422140533")
+    assert len(no) == 20
+    assert no[16:].isdigit()
 
 
 def test_gen_ticket_no_uses_now_when_omitted():
     from memory.user_ticket_store import gen_ticket_no
     no = gen_ticket_no()
-    assert no.startswith("TK") and len(no) == 16
+    assert no.startswith("TK") and len(no) == 20
+
+
+def test_gen_ticket_no_has_random_suffix_for_collision_resistance():
+    from memory.user_ticket_store import gen_ticket_no
+    fixed = datetime(2026, 4, 22, 14, 5, 33)
+    seen = {gen_ticket_no(fixed) for _ in range(100)}
+    # 同秒 100 次调用，随机后缀应产出多个不同值（概率性，≥50 近乎必然）
+    assert len(seen) >= 50, f"同秒 100 次只生成 {len(seen)} 个唯一号，碰撞严重"
 
 
 # ── _row_to_dict / _rowcount ───────────────────────

@@ -40,9 +40,15 @@ VALID_MODES = {"guided", "auto", "hybrid"}
 
 
 def gen_ticket_no(now: datetime | None = None) -> str:
-    """生成业务工单号 TK + YYYYMMDD + HHMMSS（精度到秒；同秒并发由 ticket_no UNIQUE 兜底重试）"""
+    """生成业务工单号 TK + YYYYMMDD + HHMMSS + 4 位随机后缀。
+
+    原始精度到秒，同秒并发会撞 ticket_no UNIQUE 约束 → create_ticket 吞异常返 None
+    → 工单静默丢。加 4 位随机后缀把碰撞概率降到 1/10000，同秒即便多并发也够用。
+    """
+    import secrets
     t = now or datetime.now(timezone.utc)
-    return f"TK{t.strftime('%Y%m%d%H%M%S')}"
+    suffix = secrets.randbelow(10000)
+    return f"TK{t.strftime('%Y%m%d%H%M%S')}{suffix:04d}"
 
 
 async def create_ticket(
