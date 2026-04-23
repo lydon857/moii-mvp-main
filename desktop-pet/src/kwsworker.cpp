@@ -34,45 +34,39 @@ void KwsWorker::startListening()
 
     // ── 初始化流式 ASR（首次调用才创建）─────────────────────────────
     if (!m_recognizer) {
-        auto findOnnx = [&](const QString &prefix) -> QString {
+        auto findOnnx = [&]() -> QString {
             QDir dir(m_modelDir);
-            QStringList int8s = dir.entryList({prefix + "*.int8.onnx"}, QDir::Files);
+            QStringList int8s = dir.entryList({"model*.int8.onnx"}, QDir::Files);
             if (!int8s.isEmpty()) return m_modelDir + "/" + int8s.first();
-            QStringList all = dir.entryList({prefix + "*.onnx"}, QDir::Files);
+            QStringList all = dir.entryList({"model*.onnx"}, QDir::Files);
             if (!all.isEmpty()) return m_modelDir + "/" + all.first();
             return {};
         };
 
-        QString enc = findOnnx("encoder");
-        QString dec = findOnnx("decoder");
-        QString jou = findOnnx("joiner");
+        QString mdl = findOnnx();
+        qDebug() << "[KWS] model:" << mdl;
 
-        qDebug() << "[KWS] encoder:" << enc;
-        qDebug() << "[KWS] decoder:" << dec;
-        qDebug() << "[KWS] joiner :" << jou;
-
-        if (enc.isEmpty() || dec.isEmpty() || jou.isEmpty()) {
+        if (mdl.isEmpty()) {
             QMessageBox::warning(nullptr, "KWS 初始化失败",
-                QString("kws/ 目录下找不到模型文件\n目录：%1").arg(m_modelDir));
+                QString("kws/ 目录下找不到 model*.onnx\n目录：%1").arg(m_modelDir));
             return;
         }
 
-        auto encS = enc.toStdString();
-        auto decS = dec.toStdString();
-        auto jouS = jou.toStdString();
+        auto mdlS = mdl.toStdString();
         auto tokS = (m_modelDir + "/tokens.txt").toStdString();
+        auto bpeS = (m_modelDir + "/bbpe.model").toStdString();
 
         SherpaOnnxOnlineRecognizerConfig cfg = {};
-        cfg.model_config.transducer.encoder = encS.c_str();
-        cfg.model_config.transducer.decoder = decS.c_str();
-        cfg.model_config.transducer.joiner  = jouS.c_str();
-        cfg.model_config.tokens             = tokS.c_str();
-        cfg.model_config.num_threads        = 1;
-        cfg.decoding_method                 = "greedy_search";
-        cfg.enable_endpoint                 = 1;
-        cfg.rule1_min_trailing_silence      = 2.4f;
-        cfg.rule2_min_trailing_silence      = 1.2f;
-        cfg.rule3_min_utterance_length      = 20.0f;
+        cfg.model_config.zipformer2_ctc.model = mdlS.c_str();
+        cfg.model_config.tokens               = tokS.c_str();
+        cfg.model_config.modeling_unit        = "bpe";
+        cfg.model_config.bpe_vocab            = bpeS.c_str();
+        cfg.model_config.num_threads          = 1;
+        cfg.decoding_method                   = "greedy_search";
+        cfg.enable_endpoint                   = 1;
+        cfg.rule1_min_trailing_silence        = 2.4f;
+        cfg.rule2_min_trailing_silence        = 1.2f;
+        cfg.rule3_min_utterance_length        = 20.0f;
 
         m_recognizer = SherpaOnnxCreateOnlineRecognizer(&cfg);
         if (!m_recognizer) {
@@ -161,13 +155,7 @@ void KwsWorker::processAudio(const QByteArray &pcm)
         if (!text.isEmpty())
             qDebug() << "[KWS] 识别：" << text;
 
-        // 同时匹配中文原词和拼音形式（模型可能输出带声调拼音）
-        // 小八 → xiǎobā / xiǎo bā / xiao ba
-        bool matched = text.contains(m_wakeWord)
-                    || text.contains(QStringLiteral("xiǎobā"))
-                    || text.contains(QStringLiteral("xiǎo bā"))
-                    || text.contains(QStringLiteral("xiao ba"))
-                    || text.contains(QStringLiteral("xiaoba"));
+        bool matched = text.contains(m_wakeWord);
         if (matched) {
             qDebug() << "[KWS] 检测到唤醒词：" << text;
             SherpaOnnxDestroyOnlineRecognizerResult(result);
