@@ -62,11 +62,17 @@ void KwsWorker::startListening()
         auto jouS = jou.toStdString();
         auto tokS = (m_modelDir + "/tokens.txt").toStdString();
 
+        // BPE 模型（如果存在则启用，解码后直接输出汉字）
+        QString bpePath = m_modelDir + "/bpe.model";
+        auto bpeS = bpePath.toStdString();
+        bool hasBpe = QFile::exists(bpePath);
+
         SherpaOnnxOnlineRecognizerConfig cfg = {};
         cfg.model_config.transducer.encoder = encS.c_str();
         cfg.model_config.transducer.decoder = decS.c_str();
         cfg.model_config.transducer.joiner  = jouS.c_str();
         cfg.model_config.tokens             = tokS.c_str();
+        if (hasBpe) cfg.model_config.bpe_vocab = bpeS.c_str();
         cfg.model_config.num_threads        = 1;
         cfg.decoding_method                 = "greedy_search";
         cfg.enable_endpoint                 = 1;
@@ -163,12 +169,7 @@ void KwsWorker::processAudio(const QByteArray &pcm)
             emit textRecognized(text);
         }
 
-        // 同时匹配中文原词和拼音形式（模型可能输出带声调拼音）
-        bool matched = text.contains(m_wakeWord)
-                    || text.contains(QStringLiteral("xiǎobā"))
-                    || text.contains(QStringLiteral("xiǎo bā"))
-                    || text.contains(QStringLiteral("xiao ba"))
-                    || text.contains(QStringLiteral("xiaoba"));
+        bool matched = text.contains(m_wakeWord);
         if (matched) {
             qDebug() << "[KWS] 检测到唤醒词：" << text;
             SherpaOnnxDestroyOnlineRecognizerResult(result);
