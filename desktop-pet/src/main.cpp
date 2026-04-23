@@ -40,13 +40,8 @@ int main(int argc, char *argv[])
     app.setOrganizationName("8claw");
     app.setQuitOnLastWindowClosed(false);
 
-    // 日志写到项目目录下的 log/ 文件夹（由 CMake 注入 LOG_DIR 宏）
-    // 用户不需要日志时直接删除 log/ 文件夹即可，不存在则不写日志
-#ifdef LOG_DIR
-    QString logDir = QStringLiteral(LOG_DIR);
-#else
+    // 日志始终写在可执行文件旁边的 log/ 目录
     QString logDir = QCoreApplication::applicationDirPath() + "/log";
-#endif
     QDir dir(logDir);
     if (dir.exists() || dir.mkpath(".")) {
         QString logPath = logDir + "/DesktopPet_"
