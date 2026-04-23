@@ -24,13 +24,15 @@ public slots:
 
 signals:
     void keywordDetected();
-    void textRecognized(const QString &text);
+    void textRecognized(const QString &text);       // 最终结果（endpoint 触发）
+    void partialTextRecognized(const QString &text); // 中间结果（实时）
 
 private:
     void processAudio(const QByteArray &pcm);
 
     QString       m_modelDir;
     QString       m_wakeWord;
+    QString       m_lastText;   // 去重：上次识别文本
     QAudioSource *m_source  = nullptr;
     QIODevice    *m_device  = nullptr;
     bool          m_running = false;
