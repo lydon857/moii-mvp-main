@@ -33,7 +33,7 @@ W4 显式**不**做的类型：`action_script`（OS 自动操作整块下沉 W5+
 | `type` | ✓ | 三选一：`text` / `guidance` / `escalate` |
 | `intent` | ✓ | 路由命中的意图（用于端侧埋点） |
 | `session_id` | ✓ | 会话 id（= Dify `conversation_id`） |
-| `room_id` | △ | 仅 `guidance` 必填（与 `/v1/room/{id}/ack` 对应）；`text` 可省 |
+| `room_id` | △ | `guidance` 和 `escalate` 必填（与 `/v1/room/{id}/ack` 对应）；`text` 可省 |
 | `payload` | ✓ | 类型特定字段，见下 |
 
 ## 2. `type: "text"`
@@ -231,7 +231,9 @@ type GuidanceStep = {
 };
 
 type GuidanceEnd = {
-  session_id: string; ended: true;
+  session_id: string;
+  fault_id?: string;    // 命中 fault 时必带，对齐 GuidanceStep
+  ended: true;
   ended_reason: "resolved" | "escalated" | "abandoned";
   summary?: string;
 };
