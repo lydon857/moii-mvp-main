@@ -7,7 +7,7 @@
     thinking  — 处理中（录音结束到 AI 回复完成）
 -->
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { useRecorder } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { transcribeAudio, streamChat } from '@/api/langgraph'
@@ -26,6 +26,14 @@ function scrollToBottom() {
     if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
   })
 }
+
+// ASR 实时文本 → 插入 messages 列表作为特殊类型
+watch(asrTexts, (list) => {
+  if (!list.length) return
+  const text = list[list.length - 1]
+  messages.value.push({ role: 'asr', content: text })
+  scrollToBottom()
+}, { deep: true })
 
 const recorder = useRecorder({
   onStart() {
@@ -128,11 +136,6 @@ function goToChat() {
       <span class="pill-text">就绪 · 说句话就行</span>
     </div>
 
-    <!-- 实时 ASR 文本列表 -->
-    <div v-if="asrTexts.length" class="asr-list">
-      <div v-for="(t, i) in asrTexts" :key="i" class="asr-item">{{ t }}</div>
-    </div>
-
     <!-- 消息列表 -->
     <div v-if="messages.length" class="msg-list" ref="listRef">
       <div
@@ -141,7 +144,10 @@ function goToChat() {
         class="msg-item"
         :class="msg.role"
       >
-        <template v-if="msg.role === 'user'">
+        <template v-if="msg.role === 'asr'">
+          <div class="msg-bubble asr-bubble">🎙 {{ msg.content }}</div>
+        </template>
+        <template v-else-if="msg.role === 'user'">
           <div class="msg-bubble user-bubble">{{ msg.content }}</div>
         </template>
         <template v-else>
@@ -455,33 +461,16 @@ function goToChat() {
   color: #fff;
 }
 
-/* ── 实时 ASR 文本列表 ── */
-.asr-list {
-  width: 100%;
-  max-height: 80px;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 6px 10px;
-  background: rgba(15, 12, 35, 0.7);
-  border: 1px solid rgba(108, 99, 255, 0.2);
-  border-radius: 8px;
-  flex-shrink: 0;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(108, 99, 255, 0.2) transparent;
-}
-
-.asr-item {
-  font-size: 11px;
-  color: rgba(180, 175, 220, 0.7);
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.asr-item:last-child {
-  color: rgba(200, 195, 240, 0.95);
+/* ── ASR 实时识别气泡 ── */
+.asr-bubble {
+  max-width: 80%;
+  align-self: center;
+  background: rgba(108, 99, 255, 0.08);
+  border: 1px dashed rgba(108, 99, 255, 0.3);
+  color: rgba(180, 175, 220, 0.6);
+  font-size: 12px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-style: italic;
 }
 </style>
