@@ -69,30 +69,37 @@ CREATE INDEX idx_user_sessions_room_updated_at ON user_sessions (room_updated_at
                   ┌──────────┐    ack(success)/ack(skipped)
                   │ waiting_ │ ───────────────────────────→  ┌──────────┐
                   │   user   │                                │ advancing│
-                  └────┬─────┘                                └────┬─────┘
-                       │ ack(failed)                              │
-                       │ retry < 2                                ▼
-                       │                                    next step? 
-                       ▼                                          │
-                  ┌──────────┐  ack(escalate) / retry≥2          │
-                  │escalating│ ←────────────────────────────┐    │
-                  └────┬─────┘                              │ N  │ Y
-                       │ 写 escalate_events + 推 escalate    │    │
-                       ▼                                    └────┴──→ push step
-                  ┌──────────┐                                          ↑
-                  │   ended  │ ←────────── all steps done ──────────────┘
-                  └──────────┘                  (resolved)
+                  └──┬───┬───┘                                └────┬─────┘
+                     │   │ ack(failed)                             │
+                     │   │ retry+1 < 2 → 同步追问                  ▼
+                     │   └────── 回 waiting_user              next step?
+                     │                                             │
+                     │   ack(escalate) / ack(failed) retry+1 ≥ 2   │ Y → push step
+                     ▼                                             │     ↑
+                  ┌──────────┐                                     │ N   │
+                  │escalating│ ←──────────────────────┐            │     │
+                  └────┬─────┘                        └────────────┴─────┘
+                       │ 写 escalate_events + 推 escalate
+                       ▼
+                  ┌──────────┐
+                  │   ended  │ ←────────── all steps done ──────── (resolved)
+                  └──────────┘
 ```
+
+**retry 计数约定**：`retry_count_current_step` 从 `0` 开始，每次 `ack(failed)` 或 `ack(timeout, on_timeout=prompt_again)` 先 `+1` 再判断阈值；`+1 后 ≥ MAX_RETRY_PER_STEP (= 2)` 即转 `escalating`。
+换句话说每个 step 最多 **2 次真正的用户尝试**（第 1 次 failed 时 retry→1 允许继续，第 2 次 failed 时 retry→2 触发升级），advance 或换步后 retry 归 0。
 
 5 状态：
 
 | 状态 | 触发 | 转出 |
 |---|---|---|
 | `start` | fault skill 命中 + YAML 加载成功 | push step 1 → `waiting_user` |
-| `waiting_user` | 等用户 ack 或倒计时归零 | ack `success/skipped` → `advancing`；ack `failed` retry<2 → `waiting_user` 同步追问；ack `escalate` 或 retry≥2 → `escalating`；ack `timeout` 按 YAML `on_timeout`（`auto_advance` → `advancing`；`prompt_again` → `waiting_user` 重启计时） |
+| `waiting_user` | 等用户 ack 或倒计时归零 | ack `success/skipped` → `advancing`；ack `failed` retry+1<2 → `waiting_user` 同步追问；ack `escalate` 或 retry+1≥2 → `escalating`；ack `timeout` 按 YAML `on_timeout`（`auto_advance` → `advancing`；`prompt_again` 与 failed 同路径走 retry） |
 | `advancing` | 算下一步 | 还有下一步 → push next step → `waiting_user`；最后一步 → `ended (resolved)` |
 | `escalating` | 写 `escalate_events` 表 + emit `type: escalate` 响应 | → `ended (escalated)` |
 | `ended` | 终态 | 不可转出；端侧收到 `{ended: true}` 收起 UI |
+
+> ⚠️ 实现提示：代码 `guidance_fsm.py` 把 `advancing` / `escalating` 当**概念中间态**，runtime 永远不会写入 `fsm_state="advancing"` 或 `"escalating"`（advance 直接转 `waiting_user` 或 `ended`，escalate 直接转 `ended`）。只有 `start` / `waiting_user` / `ended` 真正写入 DB。
 
 **孤儿 GC**：扫 `guidance_state` 非空且 `room_updated_at < now() - 5min` 的 session → 自动转 `ended (abandoned)`，不写 escalate（详见 W4 §F3）。
 
