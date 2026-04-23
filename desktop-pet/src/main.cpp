@@ -5,6 +5,9 @@
 #include <QTextStream>
 #include <QtMessageHandler>
 #include "petwidget.h"
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 static QFile *g_logFile = nullptr;
 
