@@ -28,11 +28,14 @@ static void messageHandler(QtMsgType type, const QMessageLogContext &ctx, const 
         g_logFile->flush();
     }
     // 同时保留控制台输出
-    fprintf(stderr, "%s", line.toLocal8Bit().constData());
+    fprintf(stderr, "%s", line.toUtf8().constData());
 }
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+    SetConsoleOutputCP(65001);  // UTF-8，让控制台正常显示中文
+#endif
     QApplication app(argc, argv);
     app.setApplicationName("DesktopPet");
     app.setOrganizationName("8claw");
