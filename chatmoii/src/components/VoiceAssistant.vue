@@ -7,12 +7,12 @@
     thinking  — 处理中（录音结束到 AI 回复完成）
 -->
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import { useRecorder } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { transcribeAudio, streamChat } from '@/api/langgraph'
 
-const { sendDataToQt, asrTexts } = useQtBridge()
+const { sendDataToQt } = useQtBridge()
 
 const isThinking   = ref(false)
 const isRecording  = ref(false)
@@ -26,14 +26,6 @@ function scrollToBottom() {
     if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
   })
 }
-
-// ASR 实时文本 → 插入 messages 列表作为特殊类型
-watch(asrTexts, (list) => {
-  if (!list.length) return
-  const text = list[list.length - 1]
-  messages.value.push({ role: 'asr', content: text })
-  scrollToBottom()
-}, { deep: true })
 
 const recorder = useRecorder({
   onStart() {
@@ -144,10 +136,7 @@ function goToChat() {
         class="msg-item"
         :class="msg.role"
       >
-        <template v-if="msg.role === 'asr'">
-          <div class="msg-bubble asr-bubble">🎙 {{ msg.content }}</div>
-        </template>
-        <template v-else-if="msg.role === 'user'">
+        <template v-if="msg.role === 'user'">
           <div class="msg-bubble user-bubble">{{ msg.content }}</div>
         </template>
         <template v-else>
@@ -461,16 +450,4 @@ function goToChat() {
   color: #fff;
 }
 
-/* ── ASR 实时识别气泡 ── */
-.asr-bubble {
-  max-width: 80%;
-  align-self: center;
-  background: rgba(108, 99, 255, 0.08);
-  border: 1px dashed rgba(108, 99, 255, 0.3);
-  color: rgba(180, 175, 220, 0.6);
-  font-size: 12px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  font-style: italic;
-}
 </style>

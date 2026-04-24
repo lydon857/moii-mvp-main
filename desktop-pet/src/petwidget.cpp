@@ -137,11 +137,6 @@ PetWidget::PetWidget(QWidget *parent)
         QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
     });
 
-    // KWS 实时识别文本 → 推送到 Vue 前端展示
-    connect(m_kwsWorker, &KwsWorker::textRecognized, this, [this](const QString &text) {
-        emit m_chat->bridge()->pushToJS(QStringLiteral("asrText"), text);
-    });
-
     m_kwsThread->start();
 }
 

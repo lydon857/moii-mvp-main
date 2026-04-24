@@ -168,7 +168,7 @@ void KwsWorker::processAudio(const QByteArray &pcm)
     if (result && result->text) {
         QString text = QString::fromUtf8(result->text).trimmed();
 
-        // ── 唤醒词检测（用中间结果，保持实时性）───────────────
+        // ── 唤醒词检测 ───────────────────────────────────
         if (!text.isEmpty() && text.contains(m_wakeWord)) {
             qDebug() << "[KWS] 检测到唤醒词：" << text;
             SherpaOnnxDestroyOnlineRecognizerResult(result);
@@ -177,22 +177,14 @@ void KwsWorker::processAudio(const QByteArray &pcm)
             return;
         }
 
-        // ── 中间结果去重：文本变化时才发 partialTextRecognized ──
-        if (!text.isEmpty() && text != m_lastText) {
-            m_lastText = text;
-            qDebug() << "[KWS] 识别中：" << text;
-            emit partialTextRecognized(text);
+        if (!text.isEmpty()) {
+            qDebug() << "[KWS] 识别：" << text;
         }
     }
     if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
 
-    // ── endpoint 触发 → 一句话说完，发最终结果给后台 ────────────
+    // ── endpoint 触发 → 重置 stream 开始下一句 ────────────
     if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
-        if (!m_lastText.isEmpty()) {
-            qDebug() << "[KWS] 最终识别：" << m_lastText;
-            emit textRecognized(m_lastText);
-            m_lastText.clear();
-        }
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }
 }
