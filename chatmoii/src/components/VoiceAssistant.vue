@@ -12,7 +12,7 @@ import { useRecorder } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { transcribeAudio, streamChat } from '@/api/langgraph'
 
-const { sendDataToQt, asrTexts } = useQtBridge()
+const { sendDataToQt, asrTexts, asrPartial } = useQtBridge()
 
 const isThinking   = ref(false)
 const isRecording  = ref(false)
@@ -27,11 +27,29 @@ function scrollToBottom() {
   })
 }
 
-// ASR 实时文本 → 插入 messages 列表作为特殊类型
+// ASR 中间结果 → 实时更新同一条气泡（不新增）
+watch(asrPartial, (text) => {
+  if (!text) return
+  const last = messages.value[messages.value.length - 1]
+  if (last && last.role === 'asr-partial') {
+    last.content = text
+  } else {
+    messages.value.push({ role: 'asr-partial', content: text })
+  }
+  scrollToBottom()
+})
+
+// ASR 最终结果 → 替换中间气泡为确定文本
 watch(asrTexts, (list) => {
   if (!list.length) return
   const text = list[list.length - 1]
-  messages.value.push({ role: 'asr', content: text })
+  // 把最后一条 asr-partial 替换为 asr 最终结果
+  const lastIdx = messages.value.length - 1
+  if (lastIdx >= 0 && messages.value[lastIdx].role === 'asr-partial') {
+    messages.value[lastIdx] = { role: 'asr', content: text }
+  } else {
+    messages.value.push({ role: 'asr', content: text })
+  }
   scrollToBottom()
 }, { deep: true })
 
@@ -144,7 +162,10 @@ function goToChat() {
         class="msg-item"
         :class="msg.role"
       >
-        <template v-if="msg.role === 'asr'">
+        <template v-if="msg.role === 'asr-partial'">
+          <div class="msg-bubble asr-bubble partial">🎙 {{ msg.content }}</div>
+        </template>
+        <template v-else-if="msg.role === 'asr'">
           <div class="msg-bubble asr-bubble">🎙 {{ msg.content }}</div>
         </template>
         <template v-else-if="msg.role === 'user'">
@@ -472,5 +493,10 @@ function goToChat() {
   padding: 6px 12px;
   border-radius: 10px;
   font-style: italic;
+}
+
+.asr-bubble.partial {
+  opacity: 0.6;
+  border-style: dotted;
 }
 </style>
