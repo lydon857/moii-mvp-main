@@ -72,10 +72,7 @@ void KwsWorker::startListening()
         cfg.model_config.transducer.decoder = decS.c_str();
         cfg.model_config.transducer.joiner  = jouS.c_str();
         cfg.model_config.tokens             = tokS.c_str();
-        if (hasBpe) {
-            cfg.model_config.bpe_vocab     = bpeS.c_str();
-            cfg.model_config.modeling_unit = "bpe";
-        }
+        if (hasBpe) cfg.model_config.bpe_vocab = bpeS.c_str();
         cfg.model_config.num_threads        = 1;
         cfg.decoding_method                 = "greedy_search";
         cfg.enable_endpoint                 = 1;
@@ -166,24 +163,23 @@ void KwsWorker::processAudio(const QByteArray &pcm)
 
     const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
     if (result && result->text) {
-        QString text = QString::fromUtf8(result->text).trimmed();
+        QString text = QString::fromUtf8(result->text);
+        if (!text.isEmpty()) {
+            qDebug() << "[KWS] 识别：" << text;
+        }
 
-        // ── 唤醒词检测 ───────────────────────────────────
-        if (!text.isEmpty() && text.contains(m_wakeWord)) {
+        bool matched = text.contains(m_wakeWord);
+        if (matched) {
             qDebug() << "[KWS] 检测到唤醒词：" << text;
             SherpaOnnxDestroyOnlineRecognizerResult(result);
             stopListening();
             emit keywordDetected();
             return;
         }
-
-        if (!text.isEmpty()) {
-            qDebug() << "[KWS] 识别：" << text;
-        }
     }
     if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
 
-    // ── endpoint 触发 → 重置 stream 开始下一句 ────────────
+    // endpoint 触发后重置 stream，避免越来越长
     if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }
