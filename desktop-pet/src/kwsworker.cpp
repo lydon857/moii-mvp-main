@@ -9,6 +9,11 @@ void KwsWorker::stopListening()  {}
 void KwsWorker::processAudio(const QByteArray &) {}
 #else
 
+// ── ASR 配置参数（修改这里即可）──────────────────────────
+constexpr float KWS_RULE1_TRAILING_SILENCE = 2.4f;   // 说完一句后静默多少秒触发 endpoint
+constexpr float KWS_RULE2_TRAILING_SILENCE = 1.2f;   // 已有较长文本时，静默多少秒触发
+constexpr float KWS_RULE3_MIN_UTTERANCE    = 20.0f;  // 连续说话超过多少秒强制触发
+
 #include <QDebug>
 #include <QDir>
 #include <QMessageBox>
@@ -79,9 +84,9 @@ void KwsWorker::startListening()
         cfg.model_config.num_threads        = 1;
         cfg.decoding_method                 = "greedy_search";
         cfg.enable_endpoint                 = 1;
-        cfg.rule1_min_trailing_silence      = 2.4f;
-        cfg.rule2_min_trailing_silence      = 1.2f;
-        cfg.rule3_min_utterance_length      = 20.0f;
+        cfg.rule1_min_trailing_silence      = KWS_RULE1_TRAILING_SILENCE;
+        cfg.rule2_min_trailing_silence      = KWS_RULE2_TRAILING_SILENCE;
+        cfg.rule3_min_utterance_length      = KWS_RULE3_MIN_UTTERANCE;
 
         m_recognizer = SherpaOnnxCreateOnlineRecognizer(&cfg);
         if (!m_recognizer) {
@@ -176,7 +181,9 @@ void KwsWorker::processAudio(const QByteArray &pcm)
             return;
         }
 
-        if (!text.isEmpty() && text != m_lastText) {
+        if (text.isEmpty()) {
+            m_lastText.clear();
+        } else if (text != m_lastText) {
             m_lastText = text;
             qDebug() << "[KWS] 识别：" << text;
         }

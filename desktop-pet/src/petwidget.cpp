@@ -12,6 +12,9 @@
 #include <QShortcut>
 #include <QCoreApplication>
 
+// ── 唤醒词配置（修改这里即可）──────────────────────────
+static const QString KWS_WAKE_WORD = QStringLiteral("小八");
+
 #ifdef Q_OS_WIN
 #include <windows.h>
 #endif
@@ -108,7 +111,7 @@ PetWidget::PetWidget(QWidget *parent)
 
     // ── 唤醒词监听（sherpa-onnx，后台线程）─────────────────────────
     QString modelDir = QCoreApplication::applicationDirPath() + QStringLiteral("/kws");
-    m_kwsWorker = new KwsWorker(modelDir, QStringLiteral("小八"));
+    m_kwsWorker = new KwsWorker(modelDir, KWS_WAKE_WORD);
     m_kwsThread = new QThread(this);
     m_kwsWorker->moveToThread(m_kwsThread);
 
@@ -127,7 +130,7 @@ PetWidget::PetWidget(QWidget *parent)
         }
         // 在 WebView 里弹 alert，方便验证唤醒词是否生效
         m_chat->page()->runJavaScript(
-            QStringLiteral("alert('唤醒词触发：小八')")
+            QStringLiteral("alert('唤醒词触发：") + KWS_WAKE_WORD + QStringLiteral("')")
         );
     });
 
