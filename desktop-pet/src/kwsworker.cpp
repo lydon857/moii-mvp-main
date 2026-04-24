@@ -166,24 +166,26 @@ void KwsWorker::processAudio(const QByteArray &pcm)
 
     const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
     if (result && result->text) {
-        QString text = QString::fromUtf8(result->text);
-        if (!text.isEmpty()) {
-            qDebug() << "[KWS] 识别：" << text;
-        }
+        QString text = QString::fromUtf8(result->text).trimmed();
 
-        bool matched = text.contains(m_wakeWord);
-        if (matched) {
+        if (!text.isEmpty() && text.contains(m_wakeWord)) {
             qDebug() << "[KWS] 检测到唤醒词：" << text;
             SherpaOnnxDestroyOnlineRecognizerResult(result);
             stopListening();
             emit keywordDetected();
             return;
         }
+
+        if (!text.isEmpty() && text != m_lastText) {
+            m_lastText = text;
+            qDebug() << "[KWS] 识别：" << text;
+        }
     }
     if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
 
     // endpoint 触发后重置 stream，避免越来越长
     if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
+        m_lastText.clear();
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }
 }

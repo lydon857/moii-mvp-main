@@ -30,6 +30,7 @@ private:
 
     QString       m_modelDir;
     QString       m_wakeWord;
+    QString       m_lastText;
     QAudioSource *m_source  = nullptr;
     QIODevice    *m_device  = nullptr;
     bool          m_running = false;
