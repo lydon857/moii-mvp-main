@@ -63,8 +63,6 @@ signals:
     void modeSwitched(const QString &status, int height);
     // type=3：录音结束，通知 WebChatWindow reset 麦克风权限
     void recordingEnded();
-    // type=4：前端录音数据，交给 sherpa-onnx 识别
-    void audioDataReceived(const QByteArray &pcm);
 
 public slots:
     // Vue 调用

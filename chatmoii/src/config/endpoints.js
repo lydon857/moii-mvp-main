@@ -20,7 +20,6 @@ const STORAGE_KEY = 'chatmoii_server_config'
 const ENV_DEFAULTS = {
   baseUrl: '',
   token:   '',
-  asrMode: 1,   // 1 = Qt 本地 sherpa-onnx 识别, 2 = 云端 ASR
 }
 
 // ── 从 localStorage 读取运行时覆盖 ───────────────────────────────

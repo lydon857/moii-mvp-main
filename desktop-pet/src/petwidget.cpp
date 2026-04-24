@@ -142,23 +142,6 @@ PetWidget::PetWidget(QWidget *parent)
         emit m_chat->bridge()->pushToJS(QStringLiteral("asrText"), text);
     });
 
-    // ── 前端录音 → sherpa-onnx 识别 → 返回文字给前端 ──────────────
-    // 语音窗口发来的录音
-    connect(m_chat->bridge(), &ChatBridge::audioDataReceived, this, [this](const QByteArray &pcm) {
-        QMetaObject::invokeMethod(m_kwsWorker, "recognizeAudio", Qt::QueuedConnection,
-                                  Q_ARG(QByteArray, pcm));
-    });
-    // 文字窗口发来的录音
-    connect(m_textChat->bridge(), &ChatBridge::audioDataReceived, this, [this](const QByteArray &pcm) {
-        QMetaObject::invokeMethod(m_kwsWorker, "recognizeAudio", Qt::QueuedConnection,
-                                  Q_ARG(QByteArray, pcm));
-    });
-    // 识别结果返回给前端
-    connect(m_kwsWorker, &KwsWorker::audioRecognized, this, [this](const QString &text) {
-        emit m_chat->bridge()->pushToJS(QStringLiteral("asrResult"), text);
-        emit m_textChat->bridge()->pushToJS(QStringLiteral("asrResult"), text);
-    });
-
     m_kwsThread->start();
 }
 

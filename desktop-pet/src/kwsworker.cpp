@@ -7,7 +7,6 @@ KwsWorker::~KwsWorker() {}
 void KwsWorker::startListening() { qDebug() << "[KWS] sherpa-onnx 未启用"; }
 void KwsWorker::stopListening()  {}
 void KwsWorker::processAudio(const QByteArray &) {}
-void KwsWorker::recognizeAudio(const QByteArray &) {}
 #else
 
 #include <QDebug>
@@ -196,50 +195,6 @@ void KwsWorker::processAudio(const QByteArray &pcm)
         }
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }
-}
-
-void KwsWorker::recognizeAudio(const QByteArray &pcm)
-{
-    if (!m_recognizer || pcm.isEmpty()) {
-        emit audioRecognized(QString());
-        return;
-    }
-
-    qDebug() << "[KWS] 开始一次性识别，PCM 大小：" << pcm.size() << "bytes";
-
-    // 创建临时 stream，不影响 KWS 的持续监听
-    const SherpaOnnxOnlineStream *tmpStream = SherpaOnnxCreateOnlineStream(m_recognizer);
-    if (!tmpStream) {
-        emit audioRecognized(QString());
-        return;
-    }
-
-    // PCM Int16 → float32
-    const auto *samples = reinterpret_cast<const int16_t *>(pcm.constData());
-    int count = pcm.size() / 2;
-
-    QVector<float> floatSamples(count);
-    for (int i = 0; i < count; ++i)
-        floatSamples[i] = samples[i] / 32768.0f;
-
-    // 喂入音频并解码
-    SherpaOnnxOnlineStreamAcceptWaveform(tmpStream, 16000, floatSamples.data(), count);
-    SherpaOnnxOnlineStreamInputFinished(tmpStream);
-
-    while (SherpaOnnxIsOnlineStreamReady(m_recognizer, tmpStream)) {
-        SherpaOnnxDecodeOnlineStream(m_recognizer, tmpStream);
-    }
-
-    const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, tmpStream);
-    QString text;
-    if (result && result->text) {
-        text = QString::fromUtf8(result->text).trimmed();
-    }
-    if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
-    SherpaOnnxDestroyOnlineStream(tmpStream);
-
-    qDebug() << "[KWS] 一次性识别结果：" << text;
-    emit audioRecognized(text);
 }
 
 #endif // SHERPA_ONNX_ENABLED

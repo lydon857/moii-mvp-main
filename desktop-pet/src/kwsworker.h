@@ -21,13 +21,11 @@ public:
 public slots:
     void startListening();
     void stopListening();
-    void recognizeAudio(const QByteArray &pcm);     // 一次性识别完整录音
 
 signals:
     void keywordDetected();
-    void textRecognized(const QString &text);        // KWS 最终结果（endpoint 触发）
-    void partialTextRecognized(const QString &text); // KWS 中间结果（实时）
-    void audioRecognized(const QString &text);       // 一次性识别结果
+    void textRecognized(const QString &text);       // 最终结果（endpoint 触发）
+    void partialTextRecognized(const QString &text); // 中间结果（实时）
 
 private:
     void processAudio(const QByteArray &pcm);
