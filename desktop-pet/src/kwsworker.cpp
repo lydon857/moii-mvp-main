@@ -72,7 +72,10 @@ void KwsWorker::startListening()
         cfg.model_config.transducer.decoder = decS.c_str();
         cfg.model_config.transducer.joiner  = jouS.c_str();
         cfg.model_config.tokens             = tokS.c_str();
-        if (hasBpe) cfg.model_config.bpe_vocab = bpeS.c_str();
+        if (hasBpe) {
+            cfg.model_config.bpe_vocab     = bpeS.c_str();
+            cfg.model_config.modeling_unit = "bpe";
+        }
         cfg.model_config.num_threads        = 1;
         cfg.decoding_method                 = "greedy_search";
         cfg.enable_endpoint                 = 1;
