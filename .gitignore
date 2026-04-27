@@ -79,3 +79,9 @@ qq-adapter/data/
 mooi-promo-video/*.mp4
 knowledge-base/dota2/*.json
 knowledge-base/dota2/*.py
+
+# LightRAG 接入临时/输出文件
+.env.bak.*
+.env.bak2
+tests/rag_eval/reports/
+tests/rag_eval/__pycache__/
