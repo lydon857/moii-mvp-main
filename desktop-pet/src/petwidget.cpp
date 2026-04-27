@@ -118,9 +118,9 @@ PetWidget::PetWidget(QWidget *parent)
     // 线程启动 → 开始监听
     connect(m_kwsThread, &QThread::started, m_kwsWorker, &KwsWorker::startListening);
 
-    // 检测到唤醒词 → 弹出聊天窗口 + alert 提示
+    // 检测到唤醒词 → 弹出聊天窗口，KWS 自动进入对话模式
     connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this]() {
-        qDebug() << "[PetWidget] 唤醒词触发";
+        qDebug() << "[PetWidget] 唤醒词触发，进入对话模式";
         if (!m_chatVisible) {
             QRect sg = QApplication::primaryScreen()->availableGeometry();
             int webX = sg.right()  - m_chat->width()  - 24;
@@ -128,16 +128,20 @@ PetWidget::PetWidget(QWidget *parent)
             m_chat->showAt(QPoint(webX, webY));
             m_chatVisible = true;
         }
-        // 在 WebView 里弹 alert，方便验证唤醒词是否生效
-        m_chat->page()->runJavaScript(
-            QStringLiteral("alert('唤醒词触发：") + KWS_WAKE_WORD + QStringLiteral("')")
-        );
+        // 通知 Vue 进入对话模式
+        m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), KWS_WAKE_WORD);
     });
 
-    // Vue 录音结束（type:3）→ 重新开始监听唤醒词
+    // 对话模式下识别完一句话 → 推送给 Vue
+    connect(m_kwsWorker, &KwsWorker::asrTextReady, this, [this](const QString &text) {
+        qDebug() << "[PetWidget] ASR 文本 →" << text;
+        m_chat->bridge()->pushToJS(QStringLiteral("asrText"), text);
+    });
+
+    // Vue 录音结束（type:3）→ 退出对话模式，回到唤醒词监听
     connect(m_chat->bridge(), &ChatBridge::recordingEnded, this, [this]() {
-        qDebug() << "[PetWidget] 录音结束，重新监听唤醒词";
-        QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
+        qDebug() << "[PetWidget] 对话结束，回到唤醒词监听";
+        QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
     });
 
     m_kwsThread->start();

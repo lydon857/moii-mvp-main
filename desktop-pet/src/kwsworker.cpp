@@ -6,6 +6,8 @@ KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *
 KwsWorker::~KwsWorker() {}
 void KwsWorker::startListening() { qDebug() << "[KWS] sherpa-onnx 未启用"; }
 void KwsWorker::stopListening()  {}
+void KwsWorker::startDialogue()  {}
+void KwsWorker::stopDialogue()   {}
 void KwsWorker::processAudio(const QByteArray &) {}
 #else
 
@@ -152,6 +154,26 @@ void KwsWorker::stopListening()
     qDebug() << "[KWS] 停止监听，麦克风已释放";
 }
 
+void KwsWorker::startDialogue()
+{
+    if (!m_running) return;
+    m_dialogueMode = true;
+    m_lastText.clear();
+    // 重置 stream，清掉唤醒词残余
+    if (m_recognizer && m_stream)
+        SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
+    qDebug() << "[KWS] 进入对话模式";
+}
+
+void KwsWorker::stopDialogue()
+{
+    m_dialogueMode = false;
+    m_lastText.clear();
+    if (m_recognizer && m_stream)
+        SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
+    qDebug() << "[KWS] 退出对话模式，回到唤醒词监听";
+}
+
 void KwsWorker::processAudio(const QByteArray &pcm)
 {
     if (!m_recognizer || !m_stream || pcm.isEmpty()) return;
@@ -173,25 +195,38 @@ void KwsWorker::processAudio(const QByteArray &pcm)
     if (result && result->text) {
         QString text = QString::fromUtf8(result->text).trimmed();
 
-        if (!text.isEmpty() && text.contains(m_wakeWord)) {
-            qDebug() << "[KWS] 检测到唤醒词：" << text;
-            SherpaOnnxDestroyOnlineRecognizerResult(result);
-            stopListening();
-            emit keywordDetected();
-            return;
-        }
-
-        if (text.isEmpty()) {
-            m_lastText.clear();
-        } else if (text != m_lastText) {
-            m_lastText = text;
-            qDebug() << "[KWS] 识别：" << text;
+        if (m_dialogueMode) {
+            // ── 对话模式：endpoint 触发时把整句发给 web ──
+            if (!text.isEmpty() && text != m_lastText) {
+                m_lastText = text;
+                qDebug() << "[KWS][对话] 识别中：" << text;
+            }
+        } else {
+            // ── 唤醒词模式 ──
+            if (!text.isEmpty() && text.contains(m_wakeWord)) {
+                qDebug() << "[KWS] 检测到唤醒词：" << text;
+                SherpaOnnxDestroyOnlineRecognizerResult(result);
+                emit keywordDetected();
+                // 立即切换到对话模式
+                startDialogue();
+                return;
+            }
+            if (text.isEmpty()) {
+                m_lastText.clear();
+            } else if (text != m_lastText) {
+                m_lastText = text;
+                qDebug() << "[KWS] 识别：" << text;
+            }
         }
     }
     if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
 
-    // endpoint 触发后重置 stream，避免越来越长
+    // endpoint 触发
     if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
+        if (m_dialogueMode && !m_lastText.isEmpty()) {
+            qDebug() << "[KWS][对话] 一句话结束：" << m_lastText;
+            emit asrTextReady(m_lastText);
+        }
         m_lastText.clear();
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }

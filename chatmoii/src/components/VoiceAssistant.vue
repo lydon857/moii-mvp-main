@@ -7,12 +7,12 @@
     thinking  — 处理中（录音结束到 AI 回复完成）
 -->
 <script setup>
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRecorder } from '@/composables/useRecorder'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { transcribeAudio, streamChat } from '@/api/langgraph'
 
-const { sendDataToQt } = useQtBridge()
+const { sendDataToQt, onAsrEvent } = useQtBridge()
 
 const isThinking   = ref(false)
 const isRecording  = ref(false)
@@ -26,6 +26,61 @@ function scrollToBottom() {
     if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
   })
 }
+
+// ── 共用：拿到文本后走流式对话 ──────────────────────────
+async function handleQuery(query) {
+  if (!query.trim()) {
+    isThinking.value = false
+    return
+  }
+  isThinking.value = true
+
+  messages.value.push({ role: 'user', content: query })
+  scrollToBottom()
+
+  const assistantMsg = { role: 'assistant', content: '', loading: true }
+  messages.value.push(assistantMsg)
+  scrollToBottom()
+
+  await streamChat({
+    query,
+    conversationId: conversationId.value,
+    inputModality: 'voice',
+    onChunk(chunk, convId) {
+      assistantMsg.content += chunk
+      if (convId) conversationId.value = convId
+      scrollToBottom()
+    },
+    onEnd() {
+      assistantMsg.loading = false
+      isThinking.value = false
+      scrollToBottom()
+    },
+    onError(err) {
+      assistantMsg.content = assistantMsg.content || '请求失败，请重试'
+      assistantMsg.loading = false
+      assistantMsg.error   = true
+      isThinking.value     = false
+      console.error('[streamChat]', err)
+    },
+  })
+}
+
+// ── Qt ASR 对话模式：唤醒后直接接收识别文本 ────────────────
+let _unsubAsr = null
+onMounted(() => {
+  _unsubAsr = onAsrEvent(({ event, text }) => {
+    if (event === 'wakeUp') {
+      isRecording.value = true   // 显示"正在听"状态
+    } else if (event === 'asrText') {
+      isRecording.value = false
+      handleQuery(text)
+    }
+  })
+})
+onUnmounted(() => {
+  _unsubAsr?.()
+})
 
 const recorder = useRecorder({
   onStart() {
@@ -48,41 +103,7 @@ const recorder = useRecorder({
       return
     }
 
-    if (!query.trim()) {
-      isThinking.value = false
-      return
-    }
-
-    // ── 2. 展示用户消息 ───────────────────────────────
-    messages.value.push({ role: 'user', content: query })
-    scrollToBottom()
-
-    // ── 3. 流式发送 ──────────────────────────────────
-    const assistantMsg = { role: 'assistant', content: '', loading: true }
-    messages.value.push(assistantMsg)
-    scrollToBottom()
-
-    await streamChat({
-      query,
-      conversationId: conversationId.value,
-      onChunk(chunk, convId) {
-        assistantMsg.content += chunk
-        if (convId) conversationId.value = convId
-        scrollToBottom()
-      },
-      onEnd() {
-        assistantMsg.loading = false
-        isThinking.value = false
-        scrollToBottom()
-      },
-      onError(err) {
-        assistantMsg.content = assistantMsg.content || '请求失败，请重试'
-        assistantMsg.loading = false
-        assistantMsg.error   = true
-        isThinking.value     = false
-        console.error('[streamChat]', err)
-      },
-    })
+    await handleQuery(query)
   },
   onError(msg) {
     isRecording.value = false
