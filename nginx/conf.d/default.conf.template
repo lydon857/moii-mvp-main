@@ -1,61 +1,23 @@
 # Please do not directly edit this file. Instead, modify the .env variables related to NGINX configuration.
+# 已下线：Dify 路由（/console、/api、/files、/explore、/e/、/mcp、/triggers、/）
+# 见 docs/deployment/lightrag-integration-guide.md「下 Dify 化」
 
 server {
     listen ${NGINX_PORT};
     server_name ${NGINX_SERVER_NAME};
 
-    location /console/api {
-      proxy_pass http://api:5001;
-      include proxy.conf;
-    }
-
-    # 画像学习（api-server-memory:8004）— 必须放在 /api 前面
+    # 画像学习（api-server-memory:8004）— 桌宠关窗时触发
     location /api/learn/ {
       proxy_pass http://api-server-memory:8004;
       include proxy.conf;
     }
 
-    location /api {
-      proxy_pass http://api:5001;
-      include proxy.conf;
-    }
-
+    # 用户对话主入口：桌宠 / robot / curl 都走这里
     location /v1 {
-      proxy_pass http://api:5001;
+      proxy_pass http://langgraph-moii:8100;
       include proxy.conf;
     }
 
-    location /files {
-      proxy_pass http://api:5001;
-      include proxy.conf;
-    }
-
-    location /explore {
-      proxy_pass http://web:3000;
-      include proxy.conf;
-    }
-
-    location /e/ {
-      proxy_pass http://plugin_daemon:5002;
-      proxy_set_header Dify-Hook-Url $scheme://$host$request_uri;
-      include proxy.conf;
-    }
-
-    location / {
-      proxy_pass http://web:3000;
-      include proxy.conf;
-    }
-
-    location /mcp {
-      proxy_pass http://api:5001;
-      include proxy.conf;
-    }
-
-    location /triggers {
-      proxy_pass http://api:5001;
-      include proxy.conf;
-    }
-    
     # placeholder for acme challenge location
     ${ACME_CHALLENGE_LOCATION}
 
