@@ -40,6 +40,19 @@ DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
 # 经济模式知识库只能用 keyword_search,否则上游 400 "Default model not found for text-embedding"
 DIFY_RAG_SEARCH_METHOD = os.getenv("DIFY_RAG_SEARCH_METHOD", "keyword_search")
 
+# ── LightRAG naive 模式（替代 Dify 知识库，见 docs/architecture/lightrag_naive_integration.md）
+# RAG_BACKEND: dify(默认兜底) | lightrag(生产主路径) | dual(灰度双跑)
+# 生产切换节奏：W1-W2 dify → W2 dual → W3+ lightrag
+RAG_BACKEND = os.getenv("RAG_BACKEND", "dify").lower()
+if RAG_BACKEND not in ("dify", "lightrag", "dual"):
+    _logger.warning("RAG_BACKEND=%s 非法，fallback 为 dify", RAG_BACKEND)
+    RAG_BACKEND = "dify"
+LIGHTRAG_BASE_URL = os.getenv("LIGHTRAG_BASE_URL", "http://lightrag:9621")
+LIGHTRAG_MODE = os.getenv("LIGHTRAG_MODE", "naive")      # 当前固定 naive，图谱能力留未来
+LIGHTRAG_TOP_K = int(os.getenv("LIGHTRAG_TOP_K", "5"))   # 与 DIFY_RAG_TOP_K 对齐，便于对比
+LIGHTRAG_TIMEOUT = float(os.getenv("LIGHTRAG_TIMEOUT", "8"))
+LIGHTRAG_API_KEY = os.getenv("LIGHTRAG_API_KEY", "")
+
 # ── Redis（意图关键词缓存） ─────────────────────────────
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
