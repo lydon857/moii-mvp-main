@@ -19,7 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from core.config import AUDIO_MAX_UPLOAD_BYTES, SERVER_HOST, SERVER_PORT, STT_PROVIDER
+from core.config import AUDIO_MAX_UPLOAD_BYTES, GUIDANCE_ENABLED, SERVER_HOST, SERVER_PORT, STT_PROVIDER
 from apps.moii.dify_compat import handle_chat_blocking, handle_chat_streaming, validate_site_id
 from memory.conversation_store import learn_from_session, get_conversation_history
 from core.db_pool import close_pool as close_db_pool
@@ -50,9 +50,16 @@ async def lifespan(app: FastAPI):
     refresh_task = asyncio.create_task(_periodic_food_refresh())
     # 后台定时生成用户画像（每 10 分钟）
     profile_task = asyncio.create_task(_periodic_profile_generation())
+    # F3：guidance 孤儿 session GC（GUIDANCE_ENABLED=true 才启动）
+    gc_task = None
+    if GUIDANCE_ENABLED:
+        from engine import guidance_gc
+        gc_task = asyncio.create_task(guidance_gc.run_forever())
     yield
     refresh_task.cancel()
     profile_task.cancel()
+    if gc_task is not None:
+        gc_task.cancel()
     from core.tracing import flush as flush_tracing
     await flush_tracing()
     await close_client()
