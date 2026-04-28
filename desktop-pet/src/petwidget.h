@@ -34,7 +34,6 @@ protected:
 
 private:
     void toggleChat();
-    void toggleTextChat();
 
     QPixmap m_frames[6];
 
@@ -43,13 +42,9 @@ private:
     qreal  m_ringPhase = 0.0;   // 光圈呼吸动画相位
     QTimer m_frameTimer;
 
-    // 语音聊天窗口（主窗口，logo 下方）
+    // 聊天窗口
     WebChatWindow *m_chat        = nullptr;
     bool           m_chatVisible = false;
-
-    // 文字输入窗口（键盘按钮弹出）
-    WebChatWindow *m_textChat        = nullptr;
-    bool           m_textChatVisible = false;
 
     // 拖拽
     bool   m_dragging   = false;
