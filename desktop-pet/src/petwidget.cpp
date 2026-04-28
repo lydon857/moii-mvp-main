@@ -61,13 +61,7 @@ PetWidget::PetWidget(QWidget *parent)
         if (action == QStringLiteral("quit")) { QApplication::quit(); return; }
     });
 
-    // 启动时直接展示聊天窗口（居中）
-    {
-        int chatX = sg.left() + (sg.width()  - m_chat->width())  / 2;
-        int chatY = sg.top()  + (sg.height() - m_chat->height()) / 2;
-        m_chat->showAt(QPoint(chatX, chatY));
-        m_chatVisible = true;
-    }
+    // 启动时不展示聊天窗口，点击 logo 后再弹出
 
 #ifdef Q_OS_WIN
     // 定时重置 HWND_TOPMOST，并在窗口被隐藏时重新显示
