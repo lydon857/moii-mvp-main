@@ -256,6 +256,7 @@ function close() {
   height: 100%;
   display: flex;
   flex-direction: column;
+  background: var(--moii-bg0);
 }
 
 /* 主卡片撑满高度 */
@@ -263,27 +264,31 @@ function close() {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: rgba(13, 11, 30, 0.96);
-  border-radius: 16px;
+  background: var(--moii-bg0);
+  border-radius: 14px;
   overflow: hidden;
+  border: 1px solid var(--moii-line);
 }
 
 /* ── 顶部栏 ── */
 .top-bar {
   display: flex;
   align-items: center;
-  padding: 10px 20px 0;
+  padding: 10px 16px;
   flex-shrink: 0;
+  border-bottom: 1px solid var(--moii-line);
+  background: var(--moii-bg1);
 }
 
 .device-name {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 11px;
-  font-weight: 500;
-  color: rgba(160, 155, 200, 0.6);
-  letter-spacing: 0.3px;
+  font-family: var(--moii-font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--moii-text2);
+  letter-spacing: 0.1em;
   user-select: none;
 }
 
@@ -291,27 +296,18 @@ function close() {
 .msg-list {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 20px 8px;
+  padding: 14px 16px 8px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(108, 99, 255, 0.3) transparent;
-}
-
-.msg-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.msg-list::-webkit-scrollbar-thumb {
-  background: rgba(108, 99, 255, 0.3);
-  border-radius: 2px;
+  scrollbar-color: rgba(255,255,255,0.08) transparent;
 }
 
 .msg-item {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .msg-item.user {
@@ -323,13 +319,15 @@ function close() {
 }
 
 .msg-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #7c6dff, #5b4de0);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--moii-accent) 40%, var(--moii-bg0)), var(--moii-bg0));
+  border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
+  color: var(--moii-accent);
+  font-family: var(--moii-font-mono);
+  font-size: 10px;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -338,32 +336,30 @@ function close() {
 }
 
 .msg-bubble {
-  max-width: 72%;
-  padding: 10px 14px;
-  border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.6;
+  max-width: 80%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .user-bubble {
-  background: rgba(108, 99, 255, 0.22);
-  border: 1px solid rgba(108, 99, 255, 0.35);
-  color: rgba(220, 215, 255, 0.92);
-  border-bottom-right-radius: 4px;
+  background: color-mix(in oklch, var(--moii-accent) 14%, transparent);
+  border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
+  color: var(--moii-text0);
 }
 
 .ai-bubble {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: rgba(210, 205, 240, 0.88);
-  border-bottom-left-radius: 4px;
+  background: var(--moii-bg2);
+  border: 1px solid var(--moii-line);
+  color: var(--moii-text0);
 }
 
 .ai-bubble.error {
-  border-color: rgba(255, 90, 90, 0.3);
-  color: rgba(255, 140, 140, 0.85);
+  border-color: color-mix(in oklch, var(--moii-danger) 40%, transparent);
+  color: var(--moii-danger);
 }
 
 @keyframes blink {
@@ -374,7 +370,7 @@ function close() {
 .cursor-blink {
   display: inline-block;
   animation: blink 0.8s step-start infinite;
-  color: #7c6dff;
+  color: var(--moii-accent);
   margin-left: 1px;
 }
 
@@ -382,27 +378,41 @@ function close() {
 .input-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px 20px;
+  gap: 8px;
+  padding: 10px 12px 12px;
   flex-shrink: 0;
+  border-top: 1px solid var(--moii-line);
+  background: var(--moii-bg1);
 }
 
 .cmd-icon {
-  font-size: 22px;
-  color: #7c6dff;
+  font-family: var(--moii-font-mono);
+  font-size: 16px;
+  color: var(--moii-accent);
   flex-shrink: 0;
   line-height: 1;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--moii-bg2);
+  border: 1px solid var(--moii-line);
+  border-radius: 8px;
 }
 
 .cmd-input {
   flex: 1;
-  background: transparent;
-  border: none;
+  height: 34px;
+  background: var(--moii-bg2);
+  border: 1px solid var(--moii-line);
+  border-radius: 8px;
   outline: none;
-  font-size: 18px;
-  color: rgba(220, 215, 255, 0.85);
-  font-family: inherit;
-  caret-color: #7c6dff;
+  font-size: 12px;
+  color: var(--moii-text0);
+  font-family: var(--moii-font-ui);
+  caret-color: var(--moii-accent);
+  padding: 0 12px;
 }
 
 .cmd-input:disabled {
@@ -410,17 +420,21 @@ function close() {
 }
 
 .cmd-input::placeholder {
-  color: rgba(180, 175, 220, 0.35);
+  color: var(--moii-text2);
 }
 
-/* 麦克风圆形按钮 */
+.cmd-input:focus {
+  border-color: var(--moii-line-strong);
+}
+
+/* 麦克风按钮 */
 .mic-btn {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  border: 2px solid rgba(108, 99, 255, 0.55);
-  background: rgba(108, 99, 255, 0.12);
-  color: #7c6dff;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--moii-line);
+  background: var(--moii-bg2);
+  color: var(--moii-text1);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -430,28 +444,29 @@ function close() {
 }
 
 .mic-btn:hover {
-  background: rgba(108, 99, 255, 0.25);
-  border-color: #7c6dff;
+  background: var(--moii-bg3);
+  color: var(--moii-accent);
+  border-color: color-mix(in oklch, var(--moii-accent) 40%, transparent);
 }
 
 /* 麦克风录音状态 */
 .mic-btn.recording {
-  background: rgba(255, 70, 70, 0.18);
-  border-color: rgba(255, 70, 70, 0.7);
-  color: #ff4646;
+  background: color-mix(in oklch, var(--moii-danger) 16%, transparent);
+  border-color: color-mix(in oklch, var(--moii-danger) 50%, transparent);
+  color: var(--moii-danger);
   animation: pulse-ring 1.2s ease-out infinite;
 }
 
 .mic-btn.transcribing {
-  background: rgba(108, 99, 255, 0.2);
-  border-color: rgba(108, 99, 255, 0.6);
-  color: #7c6dff;
+  background: color-mix(in oklch, var(--moii-accent) 16%, transparent);
+  border-color: color-mix(in oklch, var(--moii-accent) 40%, transparent);
+  color: var(--moii-accent);
 }
 
 @keyframes pulse-ring {
-  0%   { box-shadow: 0 0 0 0   rgba(255, 70, 70, 0.35); }
-  70%  { box-shadow: 0 0 0 8px rgba(255, 70, 70, 0);    }
-  100% { box-shadow: 0 0 0 0   rgba(255, 70, 70, 0);    }
+  0%   { box-shadow: 0 0 0 0   color-mix(in oklch, var(--moii-danger) 35%, transparent); }
+  70%  { box-shadow: 0 0 0 6px transparent; }
+  100% { box-shadow: 0 0 0 0   transparent; }
 }
 
 @keyframes spin {
@@ -463,21 +478,24 @@ function close() {
 }
 
 .record-error {
-  font-size: 12px;
-  color: rgba(255, 100, 100, 0.85);
+  font-family: var(--moii-font-mono);
+  font-size: 10px;
+  color: var(--moii-danger);
   white-space: nowrap;
   flex-shrink: 0;
+  letter-spacing: 0.04em;
 }
 
-/* Esc 关闭胶囊 */
+/* Esc 关闭按钮 */
 .esc-btn {
-  padding: 7px 14px;
+  padding: 7px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(200, 195, 230, 0.6);
-  font-size: 13px;
-  font-family: inherit;
+  border: 1px solid var(--moii-line);
+  background: var(--moii-bg2);
+  color: var(--moii-text2);
+  font-family: var(--moii-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
   cursor: pointer;
   flex-shrink: 0;
   transition: all 0.2s;
@@ -485,15 +503,16 @@ function close() {
 }
 
 .esc-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(220, 215, 255, 0.85);
+  background: var(--moii-bg3);
+  color: var(--moii-text1);
+  border-color: var(--moii-line-strong);
 }
 
 /* ── 分隔线 ── */
 .divider {
   height: 1px;
-  background: rgba(255, 255, 255, 0.06);
-  margin: 0 20px;
+  background: var(--moii-line);
+  margin: 0 16px;
   flex-shrink: 0;
 }
 
@@ -501,40 +520,40 @@ function close() {
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 16px 20px;
+  gap: 6px;
+  padding: 12px 16px;
   flex-shrink: 0;
 }
 
 .action-btn {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 10px 18px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(210, 205, 240, 0.8);
-  font-size: 15px;
-  font-family: inherit;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--moii-line);
+  background: rgba(255,255,255,0.03);
+  color: var(--moii-text0);
+  font-size: 12px;
+  font-family: var(--moii-font-ui);
   cursor: pointer;
   transition: all 0.18s;
 }
 
 .action-btn:hover {
-  background: rgba(108, 99, 255, 0.12);
-  border-color: rgba(108, 99, 255, 0.25);
-  color: rgba(220, 215, 255, 0.95);
+  background: color-mix(in oklch, var(--moii-accent) 10%, transparent);
+  border-color: color-mix(in oklch, var(--moii-accent) 25%, transparent);
+  color: var(--moii-text0);
 }
 
 .action-btn.active {
-  background: rgba(108, 99, 255, 0.22);
-  border-color: rgba(108, 99, 255, 0.5);
-  color: #fff;
+  background: color-mix(in oklch, var(--moii-accent) 14%, transparent);
+  border-color: color-mix(in oklch, var(--moii-accent) 40%, transparent);
+  color: var(--moii-accent);
 }
 
 .action-icon {
-  font-size: 17px;
+  font-size: 14px;
   line-height: 1;
 }
 

@@ -46,9 +46,9 @@ const emit = defineEmits(['clear', 'open-config'])
 
 <style scoped>
 .chat-header {
-  padding: 12px 14px 8px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fff;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--moii-line);
+  background: linear-gradient(180deg, var(--moii-bg1), var(--moii-bg0));
   flex-shrink: 0;
 }
 
@@ -65,40 +65,45 @@ const emit = defineEmits(['clear', 'open-config'])
   gap: 6px;
 }
 
-/* 在线状态绿点 */
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #4caf50;
-  box-shadow: 0 0 0 2px rgba(76, 175, 80, 0.25);
+  background: var(--moii-accent);
+  box-shadow: 0 0 6px var(--moii-accent);
   flex-shrink: 0;
 }
 
 .agent-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: #1a1a1a;
-  letter-spacing: -0.2px;
+  font-family: var(--moii-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--moii-text0);
+  letter-spacing: 0.16em;
 }
 
 .version-badge {
-  font-size: 11px;
-  font-weight: 600;
-  color: #666;
-  background: #f0f0f0;
-  border-radius: 6px;
-  padding: 1px 6px;
+  font-family: var(--moii-font-mono);
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--moii-accent);
+  background: color-mix(in oklch, var(--moii-accent) 10%, transparent);
+  border: 1px solid color-mix(in oklch, var(--moii-accent) 25%, transparent);
+  border-radius: 3px;
+  padding: 2px 6px;
+  letter-spacing: 0.08em;
 }
 
 .header-sep {
-  color: #bbb;
+  color: var(--moii-text2);
   font-size: 13px;
 }
 
 .agent-status {
-  font-size: 12px;
-  color: #555;
+  font-family: var(--moii-font-mono);
+  font-size: 9px;
+  color: var(--moii-text2);
+  letter-spacing: 0.1em;
 }
 
 .header-actions {
@@ -111,45 +116,47 @@ const emit = defineEmits(['clear', 'open-config'])
   width: 26px;
   height: 26px;
   border: none;
-  background: none;
-  font-size: 15px;
-  color: #bbb;
+  background: transparent;
+  font-size: 14px;
+  color: var(--moii-text1);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 4px;
   transition: background 0.15s, color 0.15s;
 }
 .icon-btn:hover {
-  background: #f5f5f5;
-  color: #6c63ff;
+  background: var(--moii-bg2);
+  color: var(--moii-accent);
 }
 
 .close-btn {
   width: 26px;
   height: 26px;
   border: none;
-  background: none;
-  font-size: 18px;
-  color: #999;
+  background: transparent;
+  font-size: 16px;
+  color: var(--moii-text1);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: 4px;
   transition: background 0.15s;
 }
 
 .close-btn:hover {
-  background: #f5f5f5;
-  color: #555;
+  background: var(--moii-bg2);
+  color: var(--moii-text0);
 }
 
 .stats-bar {
   display: flex;
   gap: 12px;
-  font-size: 11px;
-  color: #999;
+  font-family: var(--moii-font-mono);
+  font-size: 9px;
+  color: var(--moii-text2);
+  letter-spacing: 0.06em;
 }
 </style>
