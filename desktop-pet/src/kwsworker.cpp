@@ -6,7 +6,7 @@ KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *
 KwsWorker::~KwsWorker() {}
 void KwsWorker::startListening() { qDebug() << "[KWS] sherpa-onnx 未启用"; }
 void KwsWorker::stopListening()  {}
-void KwsWorker::startDialogue()  {}
+void KwsWorker::startDialogue(bool)  {}
 void KwsWorker::stopDialogue()   {}
 void KwsWorker::processAudio(const QByteArray &) {}
 bool KwsWorker::matchWakeWord(const QString &) const { return false; }
@@ -166,7 +166,7 @@ void KwsWorker::stopListening()
     qDebug() << "[KWS] 停止监听，麦克风已释放";
 }
 
-void KwsWorker::startDialogue()
+void KwsWorker::startDialogue(bool withTimeout)
 {
     if (!m_running) return;
     m_dialogueMode = true;
@@ -190,8 +190,13 @@ void KwsWorker::startDialogue()
             }
         });
     }
-    m_dialogueTimer->start(DIALOGUE_TIMEOUT_MS);
-    qDebug() << "[KWS] 进入对话模式，" << DIALOGUE_TIMEOUT_MS << "ms 超时";
+    if (withTimeout) {
+        m_dialogueTimer->start(DIALOGUE_TIMEOUT_MS);
+        qDebug() << "[KWS] 进入对话模式，" << DIALOGUE_TIMEOUT_MS << "ms 超时";
+    } else {
+        m_dialogueTimer->stop();
+        qDebug() << "[KWS] 进入对话模式，无超时（手动打开）";
+    }
 }
 
 void KwsWorker::stopDialogue()

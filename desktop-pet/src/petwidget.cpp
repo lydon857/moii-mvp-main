@@ -234,6 +234,9 @@ void PetWidget::toggleChat()
     int chatY = sg.top()  + (sg.height() - m_chat->height()) / 2;
     m_chat->showAt(QPoint(chatX, chatY));
     m_chatVisible = true;
-    // 通知 Vue 建立 WS 连接（手动打开不进入录音模式，用户自行关闭）
+    // 通知 Vue 建立 WS 连接 + 开始录音（手动打开不自动关闭）
     m_chat->bridge()->pushToJS(QStringLiteral("chatOpen"), QString());
+    m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), QStringLiteral("click"));
+    QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                              Qt::QueuedConnection, Q_ARG(bool, false));
 }

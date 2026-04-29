@@ -22,7 +22,7 @@ public:
 public slots:
     void startListening();
     void stopListening();
-    void startDialogue();   // 进入对话模式（唤醒后持续识别）
+    void startDialogue(bool withTimeout = true);   // 进入对话模式（唤醒后持续识别）
     void stopDialogue();    // 退出对话模式，回到唤醒词监听
 
 signals:
