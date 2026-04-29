@@ -99,6 +99,7 @@ PetWidget::PetWidget(QWidget *parent)
     // 检测到唤醒词 → 弹出聊天窗口
     connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this]() {
         qDebug() << "[PetWidget] 唤醒词触发，进入对话模式";
+        m_manualOpen = false;
         if (!m_chatVisible) {
             QRect sg = QApplication::primaryScreen()->availableGeometry();
             int chatX = sg.left() + (sg.width()  - m_chat->width())  / 2;
@@ -117,10 +118,19 @@ PetWidget::PetWidget(QWidget *parent)
         m_chat->bridge()->pushToJS(QStringLiteral("asrText"), text);
     });
 
-    // Vue 录音结束（type:3）→ 退出对话模式，回到唤醒词监听
+    // Vue 录音结束（type:3）
     connect(m_chat->bridge(), &ChatBridge::recordingEnded, this, [this]() {
-        qDebug() << "[PetWidget] 对话结束，回到唤醒词监听";
-        QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
+        if (m_manualOpen && m_chatVisible) {
+            // 手动打开：一句话说完后重新进入对话模式继续监听
+            qDebug() << "[PetWidget] 手动模式，重新进入对话监听";
+            m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), QStringLiteral("continue"));
+            QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                                      Qt::QueuedConnection, Q_ARG(bool, false));
+        } else {
+            // 唤醒词打开：退出对话模式，回到唤醒词监听
+            qDebug() << "[PetWidget] 对话结束，回到唤醒词监听";
+            QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
+        }
     });
 
     // 对话模式超时无语音 → 关闭聊天窗口，回到唤醒词监听
@@ -234,6 +244,7 @@ void PetWidget::toggleChat()
     int chatY = sg.top()  + (sg.height() - m_chat->height()) / 2;
     m_chat->showAt(QPoint(chatX, chatY));
     m_chatVisible = true;
+    m_manualOpen  = true;
     // 通知 Vue 建立 WS 连接 + 开始录音（手动打开不自动关闭）
     m_chat->bridge()->pushToJS(QStringLiteral("chatOpen"), QString());
     m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), QStringLiteral("click"));

@@ -45,6 +45,7 @@ private:
     // 聊天窗口
     WebChatWindow *m_chat        = nullptr;
     bool           m_chatVisible = false;
+    bool           m_manualOpen  = false;   // true=手动点击打开，false=唤醒词打开
 
     // 拖拽
     bool   m_dragging   = false;
