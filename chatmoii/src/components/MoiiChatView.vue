@@ -14,6 +14,7 @@ const recordError = ref('')
 const listRef = ref(null)
 const isOffline = ref(!navigator.onLine)
 const micShake = ref(false)
+const openMode = ref('')         // 'click' = 手动打开, '小墨' = 唤醒词打开
 let pendingAssistantMsg = null   // 当前等待回复的 assistant 消息
 
 const quickActions = ['今晚的机位状态', '续杯黑咖 · 冷萃', '昨晚战绩复盘']
@@ -142,13 +143,19 @@ onMounted(() => {
       isStreaming.value = false
       voiceWs.close()
     } else if (event === 'wakeUp') {
+      openMode.value = text || 'click'   // text = 'click' | '小墨' | 'continue'
       isRecording.value = true
     } else if (event === 'asrText') {
-      isRecording.value = false
-      // 通知 Qt 退出对话模式，回到唤醒词监听
-      sendDataToQt({ type: 3 })
-      // 通过 WS 发送识别到的文本
+      // 发送识别到的文本
       sendQuery(text)
+      if (openMode.value === 'click' || openMode.value === 'continue') {
+        // 手动打开：保持录音状态，不退出对话模式，KWS 继续监听下一句
+        isRecording.value = true
+      } else {
+        // 唤醒词打开：退出对话模式，回到唤醒词监听
+        isRecording.value = false
+        sendDataToQt({ type: 3 })
+      }
     }
   })
 })
