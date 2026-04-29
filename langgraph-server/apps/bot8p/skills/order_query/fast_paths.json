@@ -1,0 +1,16 @@
+[
+  {
+    "keywords": ["最近订单", "订单流水", "最近10单", "最近 10 单", "最近五单", "最新订单"],
+    "tool": "order.list",
+    "args": {"limit": 10},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["未完成订单", "异常订单", "未完成的订单", "没完成的单"],
+    "tool": "order.list",
+    "args": {"limit": 20, "order_status": 1},
+    "result_type": "inject",
+    "single_turn": true
+  }
+]

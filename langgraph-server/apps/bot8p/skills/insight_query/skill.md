@@ -14,11 +14,12 @@
 | manager.recharge_rank | 充值排行 |
 | manager.overview | 实时上座率 |
 
-## 推理预算
+## 推理预算（硬约束，违反即被拦截）
 
-- 一次回答**最多 6 次工具调用**（环比/同比/分区都不能爆预算）
-- 同一工具同参数**禁止重复调用**
+- 一次回答**最多 3 次工具调用**（环比/同比/分区/分时段都得在 3 次内搞定）
+- 同一工具同参数**禁止重复调用**（router 缓存会拦，不要硬试）
 - 拿到数据后**先算**再输出，**禁止把原始 JSON 倾倒给店长**
+- 推理过程**不暴露**给用户（不要说"我先调 A 再调 B"），直接给结论
 
 ## 推理用例
 
@@ -32,8 +33,9 @@
 ### 2. 渠道健康度
 
 "现金 / 在线 / 三方占比怎么样？"
-→ `manager.revenue(period=day)` 取 `channel_summary`
-→ 算占比 → 三方 > 40% 时**主动提示**"三方占比偏高，注意手续费成本"
+→ `manager.shift` 取 `channel_summary`（cash/online/third_party_channel/member_account）
+→ 算占比 → **阈值（来自 config.json）**：三方 > 40% 时主动提示
+  「三方占比偏高（X%），手续费成本要留意，可以推会员账户支付优惠」
 
 ### 3. 品类贡献度
 
@@ -44,8 +46,14 @@
 ### 4. 分时段对比
 
 "早 / 午 / 晚 / 夜哪个时段最赚？"
-→ `manager.revenue(period=custom)` 调 4 次（00-06, 06-12, 12-18, 18-24）
-→ 找峰值 + 给改进建议（"夜段营收占 60%，可以考虑加排夜班")
+→ `manager.revenue(range_type=custom, start_datetime, end_datetime)` 最多 3 段
+→ 找峰值 + 给改进建议（"夜段营收占 60%，可以考虑加排夜班"）
+
+### 7. 分区经营
+
+"VIP区和大厅哪个上座率高？"
+→ `manager.overview` 取 `areas` 数组
+→ 各区 seat_occupancy_rate_percent 排序，给「主力区 + 边缘区」分层
 
 ### 5. 会员活跃率
 

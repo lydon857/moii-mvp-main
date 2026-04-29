@@ -280,10 +280,17 @@ async def run_skill_agent(
     """
     from apps.moii.agents.base import run_react_agent  # 延迟导入，避免循环
 
-    # 未知意图兜底到 faq
-    effective_intent = intent if intent in list_skills() else "faq"
-    if effective_intent != intent:
-        logger.warning(f"unknown skill '{intent}', fallback to faq")
+    # 未知意图兜底：优先 faq → knowledge → chitchat → list_skills 第一个
+    skills = list_skills()
+    effective_intent = intent
+    if effective_intent not in skills:
+        for fallback in ("faq", "knowledge", "chitchat"):
+            if fallback in skills:
+                effective_intent = fallback
+                break
+        else:
+            effective_intent = skills[0] if skills else intent
+        logger.warning(f"unknown skill '{intent}', fallback to {effective_intent}")
 
     return await run_react_agent(
         system_prompt=load_skill(effective_intent),
