@@ -39,6 +39,7 @@ let reconnectArgs = null   // 保存连接参数，断线重连用
 // ── 回调列表 ──────────────────────────────────────────────
 let _cbs = {
   agentText: [],
+  agentAudio: [],
   agentDone: [],
   stateChange: [],
   error: [],
@@ -172,31 +173,18 @@ export function useVoiceWs() {
     }
   }
 
-  // ── 音频播放（累积全部 BIN → agent_done 后一次性播）─────
+  // ── 音频（累积全部 BIN → agent_done 后生成 Blob URL 推给 UI）─────
   function flushAudio() {
     if (audioBuf.length === 0) return
     const blob = new Blob(audioBuf, { type: audioMime })
     const url = URL.createObjectURL(blob)
-    const a = new Audio(url)
-    a.onended = () => {
-      URL.revokeObjectURL(url)
-      currentAudio = null
-    }
-    a.onerror = () => {
-      console.warn('[VoiceWS] audio decode error')
-      URL.revokeObjectURL(url)
-      currentAudio = null
-    }
-    currentAudio = a
-    a.play().catch(e => console.warn('[VoiceWS] autoplay blocked:', e.message))
     audioBuf = []
+    // 推给 UI 层展示播放器 + 自动播放
+    fire('agentAudio', url)
   }
 
   function stopCurrentAudio() {
-    if (currentAudio) {
-      try { currentAudio.pause() } catch {}
-      currentAudio = null
-    }
+    // 音频播放已移至 UI 层管理
   }
 
   // ── 上行 ───────────────────────────────────────────────

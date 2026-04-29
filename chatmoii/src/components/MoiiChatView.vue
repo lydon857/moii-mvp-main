@@ -16,8 +16,25 @@ const isOffline = ref(!navigator.onLine)
 const micShake = ref(false)
 const openMode = ref('')         // 'click' = 手动打开, '小墨' = 唤醒词打开
 let pendingAssistantMsg = null   // 当前等待回复的 assistant 消息
+let currentAudioEl = null        // 当前正在播放的 Audio 元素
 
 const quickActions = ['今晚的机位状态', '续杯黑咖 · 冷萃', '昨晚战绩复盘']
+
+function stopAllAudio() {
+  if (currentAudioEl) {
+    try { currentAudioEl.pause() } catch {}
+    currentAudioEl = null
+  }
+}
+
+function playAudio(url) {
+  stopAllAudio()
+  const a = new Audio(url)
+  a.onended = () => { currentAudioEl = null }
+  a.onerror = () => { currentAudioEl = null }
+  currentAudioEl = a
+  a.play().catch(e => console.warn('[Audio] play failed:', e.message))
+}
 
 function scrollToBottom() {
   nextTick(() => {
@@ -39,8 +56,9 @@ function sendQuery(query) {
     if (!pendingAssistantMsg.content) pendingAssistantMsg.content = '（已跳过）'
   }
 
-  // 如果 agent 正在 speaking → 先打断
+  // 如果 agent 正在 speaking → 先打断 + 停播
   if (agentState.value === 'speaking') {
+    stopAllAudio()
     voiceWs.interrupt()
   }
 
@@ -109,7 +127,22 @@ onMounted(() => {
     scrollToBottom()
   }))
 
-  // agent_done → 音频已自动播放，标记流结束
+  // agent_audio → mp3 就绪，挂到 assistant 气泡 + 自动播放
+  _unsubs.push(voiceWs.on('agentAudio', (blobUrl) => {
+    if (pendingAssistantMsg) {
+      pendingAssistantMsg.audioUrl = blobUrl
+    }
+    // 自动播放最新的音频
+    stopAllAudio()
+    const a = new Audio(blobUrl)
+    a.onended = () => { currentAudioEl = null }
+    a.onerror = () => { currentAudioEl = null }
+    currentAudioEl = a
+    a.play().catch(e => console.warn('[Audio] autoplay blocked:', e.message))
+    scrollToBottom()
+  }))
+
+  // agent_done → 标记流结束
   _unsubs.push(voiceWs.on('agentDone', () => {
     isStreaming.value = false
     scrollToBottom()
@@ -222,6 +255,9 @@ function toggleMic() {
             <span v-if="m.content">{{ m.content }}</span>
             <span v-if="m.loading" class="cursor-blink">▋</span>
           </div>
+          <button v-if="m.audioUrl" class="audio-btn" @click="playAudio(m.audioUrl)" title="播放语音">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          </button>
           <div class="msg-time">{{ m.time }}</div>
         </div>
       </div>
@@ -409,6 +445,30 @@ function toggleMic() {
 .bubble.error {
   border-color: color-mix(in oklch, var(--moii-danger) 40%, transparent);
   color: var(--moii-danger);
+}
+
+.audio-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: color-mix(in oklch, var(--moii-accent) 12%, transparent);
+  border: 1px solid color-mix(in oklch, var(--moii-accent) 25%, transparent);
+  border-radius: 6px;
+  color: var(--moii-accent);
+  padding: 3px 8px;
+  font-family: var(--moii-font-mono);
+  font-size: 10px;
+  cursor: pointer;
+  margin-top: 2px;
+}
+
+.audio-btn:hover {
+  background: color-mix(in oklch, var(--moii-accent) 20%, transparent);
+  border-color: color-mix(in oklch, var(--moii-accent) 40%, transparent);
+}
+
+.audio-btn:active {
+  transform: scale(0.95);
 }
 
 .msg-time {

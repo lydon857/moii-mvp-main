@@ -141,6 +141,9 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     // 允许页面访问远端接口
     m_view->settings()->setAttribute(
         QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
+    // 允许音频自动播放（TTS mp3 回放）
+    m_view->settings()->setAttribute(
+        QWebEngineSettings::PlaybackRequiresUserGesture, false);
 
     // 麦克风权限：全部放行
     connect(m_view->page(), &QWebEnginePage::permissionRequested,
