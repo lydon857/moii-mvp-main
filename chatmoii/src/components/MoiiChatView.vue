@@ -32,6 +32,18 @@ function nowTime() {
 // ── 发送查询（语音 / 键盘统一入口）──────────────────────
 function sendQuery(query) {
   if (!query.trim()) return
+
+  // 如果上一轮还在等回复，先结束上一轮的 loading 状态
+  if (pendingAssistantMsg && pendingAssistantMsg.loading) {
+    pendingAssistantMsg.loading = false
+    if (!pendingAssistantMsg.content) pendingAssistantMsg.content = '（已跳过）'
+  }
+
+  // 如果 agent 正在 speaking → 先打断
+  if (agentState.value === 'speaking') {
+    voiceWs.interrupt()
+  }
+
   isStreaming.value = true
   recordError.value = ''
 
@@ -48,11 +60,6 @@ function sendQuery(query) {
   }
   messages.value.push(pendingAssistantMsg)
   scrollToBottom()
-
-  // 如果 agent 正在 speaking → 先打断
-  if (agentState.value === 'speaking') {
-    voiceWs.interrupt()
-  }
 
   // 通过 WS 发送文本
   voiceWs.sendUserText(query)
@@ -171,7 +178,7 @@ onUnmounted(() => {
 // ── 键盘输入 ──────────────────────────────────────────────
 function send(text) {
   const t = (text || input.value).trim()
-  if (!t || isStreaming.value || isOffline.value) return
+  if (!t || isOffline.value) return
   input.value = ''
   sendQuery(t)
 }
@@ -258,12 +265,12 @@ function toggleMic() {
       <input
         v-model="input"
         class="text-input"
-        :placeholder="isRecording ? '正在聆听…' : agentState === 'thinking' ? '思考中…' : '告诉管家您需要什么'"
-        :disabled="isStreaming || isRecording || isOffline"
+        :placeholder="isStreaming ? '回复中…' : isRecording ? '聆听中，也可输入文字…' : '告诉管家您需要什么'"
+        :disabled="isOffline"
         @keydown="onKeydown"
       />
       <span v-if="recordError" class="record-error">{{ recordError }}</span>
-      <button class="send-btn" :class="{ ready: input.trim() }" @click="send()" :disabled="isStreaming || isOffline">
+      <button class="send-btn" :class="{ ready: input.trim() }" @click="send()" :disabled="isOffline">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 12l16-8-6 16-3-7-7-1z" />
         </svg>
