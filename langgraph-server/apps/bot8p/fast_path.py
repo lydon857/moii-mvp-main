@@ -83,11 +83,16 @@ def _render_template(template: str, data: dict, args: dict) -> str:
     return re.sub(r"\{([^{}]+)\}", lambda m: _lookup(m.group(1).strip()), template)
 
 
-def _summarize_default(tool_name: str, data: object) -> str:
-    """没配置 reply_template 时的兜底简报：用工具返回里最显著的字段拼一句。"""
+def _summarize_default(tool_name: str, data: object, label: str = "") -> str:
+    """没配置 reply_template 时的兜底简报：用工具返回里最显著的字段拼一句。
+
+    label：可选语义标签（如「未完成」），拼到订单/班次/营收等概述前面，
+    让店长一眼看清这是哪个过滤维度的结果。
+    """
+    prefix = f"{label}订单：" if (label and tool_name.startswith("order.")) else (f"{label}：" if label else "")
     # 订单列表：data 直接是 list
     if isinstance(data, list):
-        return f"已查到 {len(data)} 条订单，详细见列表。"
+        return f"{prefix}已查到 {len(data)} 条订单，详细见列表。"
 
     if not isinstance(data, dict):
         return f"已查到 {tool_name} 数据。"
@@ -187,7 +192,7 @@ async def try_fast_path(
                 payload = data
                 if isinstance(payload, dict) and "data" in payload and "code" in payload:
                     payload = payload.get("data")
-                reply = _summarize_default(tool_name, payload)
+                reply = _summarize_default(tool_name, payload, label=rule.get("summary_label", ""))
 
             logger.info(
                 "fast_path 命中 intent=%s tool=%s latency=%dms",

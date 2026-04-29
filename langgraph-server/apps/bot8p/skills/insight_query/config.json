@@ -1,5 +1,6 @@
 {
-  "max_iterations": 3,
+  "max_iterations": 2,
+  "max_tool_calls": 3,
   "fallback_message": "推理用的数据没全部拿到，刚才那条可以稍后再问。",
   "alert_thresholds": {
     "third_party_channel_pct_warn": 40,

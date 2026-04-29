@@ -11,6 +11,7 @@
     "tool": "order.list",
     "args": {"limit": 20, "order_status": 1},
     "result_type": "inject",
-    "single_turn": true
+    "single_turn": true,
+    "summary_label": "未完成"
   }
 ]
