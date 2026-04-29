@@ -56,6 +56,9 @@ PetWidget::PetWidget(QWidget *parent)
     m_chat = new WebChatWindow(this, 800, chatH);
     connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
         m_chatVisible = false;
+        // 通知 Vue 断开 WS
+        m_chat->bridge()->pushToJS(QStringLiteral("chatClose"), QString());
+        qDebug() << "[PetWidget] chatClose → Vue 断开 WS";
     });
     connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
         if (action == QStringLiteral("quit")) { QApplication::quit(); return; }
@@ -102,6 +105,8 @@ PetWidget::PetWidget(QWidget *parent)
             int chatY = sg.top()  + (sg.height() - m_chat->height()) / 2;
             m_chat->showAt(QPoint(chatX, chatY));
             m_chatVisible = true;
+            // 通知 Vue 建立 WS 连接
+            m_chat->bridge()->pushToJS(QStringLiteral("chatOpen"), QString());
         }
         m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), KWS_WAKE_WORD);
     });
@@ -229,4 +234,6 @@ void PetWidget::toggleChat()
     int chatY = sg.top()  + (sg.height() - m_chat->height()) / 2;
     m_chat->showAt(QPoint(chatX, chatY));
     m_chatVisible = true;
+    // 通知 Vue 建立 WS 连接
+    m_chat->bridge()->pushToJS(QStringLiteral("chatOpen"), QString());
 }

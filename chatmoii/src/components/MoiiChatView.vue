@@ -1,26 +1,20 @@
 <script setup>
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useQtBridge } from '@/composables/useQtBridge'
-import { streamChat, transcribeAudio, synthesizeAudio } from '@/api/langgraph'
-import { useRecorder } from '@/composables/useRecorder'
+import { useVoiceWs, agentState, wsState } from '@/composables/useVoiceWs'
 
 const { onAsrEvent, sendDataToQt } = useQtBridge()
+const voiceWs = useVoiceWs()
 
 const messages = ref([])
 const input = ref('')
 const isRecording = ref(false)
-const isTranscribing = ref(false)
 const isStreaming = ref(false)
 const recordError = ref('')
 const listRef = ref(null)
-const conversationId = ref('')
-const isPlaying = ref(false)
 const isOffline = ref(!navigator.onLine)
-const sttDegraded = ref(false)       // STT 501 降级：允许手打字
-const micShake = ref(false)          // 麦克风抖动动画
-const canRetry = ref(false)          // 是否可重试 STT
-let currentAudio = null
-let _lastVoiceBlob = null            // 缓存最近一次录音，用于重试
+const micShake = ref(false)
+let pendingAssistantMsg = null   // 当前等待回复的 assistant 消息
 
 const quickActions = ['今晚的机位状态', '续杯黑咖 · 冷萃', '昨晚战绩复盘']
 
@@ -30,88 +24,37 @@ function scrollToBottom() {
   })
 }
 
-async function handleQuery(query, modality = 'text') {
+function nowTime() {
+  return new Date().toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' })
+}
+
+// ── 发送查询（语音 / 键盘统一入口）──────────────────────
+function sendQuery(query) {
   if (!query.trim()) return
   isStreaming.value = true
-  messages.value.push({ id: Date.now(), role: 'user', time: new Date().toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' }), content: query })
-  scrollToBottom()
+  recordError.value = ''
 
-  const assistantMsg = { id: Date.now() + 1, role: 'assistant', time: new Date().toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' }), content: '', loading: true }
-  messages.value.push(assistantMsg)
-  scrollToBottom()
-
-  const doChat = (retry = false) => streamChat({
-    query,
-    conversationId: conversationId.value,
-    inputModality: modality,
-    onChunk(chunk, convId) {
-      assistantMsg.content += chunk
-      if (convId) conversationId.value = convId
-      scrollToBottom()
-    },
-    onEnd() {
-      assistantMsg.loading = false
-      isStreaming.value = false
-      scrollToBottom()
-      // 语音输入时自动合成并播放回复语音
-      if (modality === 'voice' && assistantMsg.content) {
-        playTTS(assistantMsg.content)
-      }
-    },
-    onError(err) {
-      const status = err?.response?.status || 0
-      console.error('[streamChat]', status, err)
-
-      // 5xx 且未重试过 → 500ms 后重试 1 次
-      if (status >= 500 && !retry) {
-        assistantMsg.content = ''
-        setTimeout(() => doChat(true), 500)
-        return
-      }
-
-      assistantMsg.loading = false
-      assistantMsg.error = true
-      isStreaming.value = false
-      assistantMsg.content = assistantMsg.content || '系统开小差了，你去前台问一下吧'
-    },
+  // 用户气泡
+  messages.value.push({
+    id: Date.now(), role: 'user', time: nowTime(), content: query,
   })
+  scrollToBottom()
 
-  await doChat()
-}
-
-async function playTTS(text) {
-  try {
-    stopTTS()
-    isPlaying.value = true
-    const mp3Blob = await synthesizeAudio(text)
-    const url = URL.createObjectURL(mp3Blob)
-    currentAudio = new Audio(url)
-    currentAudio.onended = () => {
-      URL.revokeObjectURL(url)
-      isPlaying.value = false
-      currentAudio = null
-    }
-    currentAudio.onerror = () => {
-      URL.revokeObjectURL(url)
-      isPlaying.value = false
-      currentAudio = null
-      console.error('[playTTS] 播放失败')
-    }
-    await currentAudio.play()
-  } catch (err) {
-    isPlaying.value = false
-    console.error('[playTTS]', err)
+  // 占位 assistant 气泡
+  pendingAssistantMsg = {
+    id: Date.now() + 1, role: 'assistant', time: nowTime(),
+    content: '', loading: true,
   }
-}
+  messages.value.push(pendingAssistantMsg)
+  scrollToBottom()
 
-function stopTTS() {
-  if (currentAudio) {
-    currentAudio.pause()
-    currentAudio.onended = null
-    currentAudio.onerror = null
-    currentAudio = null
-    isPlaying.value = false
+  // 如果 agent 正在 speaking → 先打断
+  if (agentState.value === 'speaking') {
+    voiceWs.interrupt()
   }
+
+  // 通过 WS 发送文本
+  voiceWs.sendUserText(query)
 }
 
 function shakeMic() {
@@ -124,113 +67,117 @@ function showError(msg, duration = 3000) {
   setTimeout(() => { recordError.value = '' }, duration)
 }
 
-// 网络状态监听
+// 网络状态
 function onOnline()  { isOffline.value = false }
 function onOffline() { isOffline.value = true }
 
-// Qt ASR
+// ── 生命周期 ──────────────────────────────────────────────
 let _unsubAsr = null
+let _unsubs = []     // voiceWs 事件取消函数
+
 onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
+
+  // 建立 WS 连接
+  voiceWs.connect()
+
+  // ── WS 下行事件 ────────────────────────────────────────
+
+  // agent_text → 填充 assistant 气泡
+  _unsubs.push(voiceWs.on('agentText', (text) => {
+    if (!text) {
+      // 空回复 → 不显示
+      if (pendingAssistantMsg) {
+        pendingAssistantMsg.loading = false
+        pendingAssistantMsg.content = ''
+      }
+      isStreaming.value = false
+      return
+    }
+    if (pendingAssistantMsg) {
+      pendingAssistantMsg.content = text
+      pendingAssistantMsg.loading = false
+    }
+    scrollToBottom()
+  }))
+
+  // agent_done → 音频已自动播放，标记流结束
+  _unsubs.push(voiceWs.on('agentDone', () => {
+    isStreaming.value = false
+    scrollToBottom()
+  }))
+
+  // error → 显示在气泡
+  _unsubs.push(voiceWs.on('error', (reason) => {
+    if (reason === 'chat_failed') {
+      if (pendingAssistantMsg) {
+        pendingAssistantMsg.loading = false
+        pendingAssistantMsg.error = true
+        pendingAssistantMsg.content = '我没听清，再说一遍呗'
+      }
+    } else if (reason === 'tts_failed') {
+      // 文字照常显示，无声
+      if (pendingAssistantMsg) pendingAssistantMsg.loading = false
+    } else {
+      showError(`语音服务错误: ${reason}`)
+      if (pendingAssistantMsg) pendingAssistantMsg.loading = false
+    }
+    isStreaming.value = false
+    scrollToBottom()
+  }))
+
+  // ── Qt ASR 事件 ────────────────────────────────────────
   _unsubAsr = onAsrEvent(({ event, text }) => {
-    if (event === 'wakeUp') isRecording.value = true
-    else if (event === 'asrText') {
+    if (event === 'chatOpen') {
+      // Qt 窗口重新打开 → 重新建立 WS 连接
+      console.log('[MoiiChatView] chatOpen → reconnect WS')
+      voiceWs.connect()
+    } else if (event === 'chatClose') {
+      // Qt 窗口关闭（ESC / 超时 / 点击关闭）→ 断开 WS
+      console.log('[MoiiChatView] chatClose → disconnect WS')
+      voiceWs.close()
+    } else if (event === 'wakeUp') {
+      isRecording.value = true
+    } else if (event === 'asrText') {
       isRecording.value = false
       // 通知 Qt 退出对话模式，回到唤醒词监听
       sendDataToQt({ type: 3 })
-      handleQuery(text, 'voice')
+      // 通过 WS 发送识别到的文本
+      sendQuery(text)
     }
   })
 })
+
 onUnmounted(() => {
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', onOffline)
   _unsubAsr?.()
-  if (isRecording.value) recorder.stop()
-  stopTTS()
+  _unsubs.forEach(fn => fn())
+  voiceWs.close()
 })
 
-// STT 重试
-async function retryTranscribe() {
-  if (!_lastVoiceBlob) return
-  recordError.value = ''
-  await doTranscribe(_lastVoiceBlob)
-}
-
-async function doTranscribe(blob) {
-  _lastVoiceBlob = blob
-  canRetry.value = false
-  isTranscribing.value = true
-  try {
-    const res = await transcribeAudio(blob)
-    const text = res?.text?.trim() || res?.transcript?.trim() || ''
-    if (text) {
-      _lastVoiceBlob = null
-      await handleQuery(text, 'voice')
-    } else {
-      // 识别空 text → 麦克风抖动 + 提示
-      shakeMic()
-      showError('没听清，再说一次')
-    }
-  } catch (err) {
-    const status = err?.response?.status || 0
-    console.error('[transcribeAudio]', status, err)
-
-    if (status === 504) {
-      canRetry.value = true
-      showError('网络慢了，重试一下？', 5000)
-    } else if (status === 501) {
-      sttDegraded.value = true
-      showError('语音暂不可用，请手动输入', 5000)
-    } else if (status === 413) {
-      showError('录太长了，最多 15 秒哦')
-    } else {
-      canRetry.value = true
-      showError('语音识别失败，请重试')
-    }
-  } finally {
-    isTranscribing.value = false
-  }
-}
-
-// Recorder
-const recorder = useRecorder({
-  onStart() {
-    isRecording.value = true
-    recordError.value = ''
-  },
-  async onStop(duration, blob) {
-    isRecording.value = false
-    // VAD 静默停止且没说过话 → 静默回到空闲，不上传
-    if (!blob) return
-    await doTranscribe(blob)
-  },
-  onError(msg) {
-    isRecording.value = false
-    showError(msg || '录音失败')
-  },
-})
-
-function toggleMic() {
-  if (isStreaming.value || isTranscribing.value || isOffline.value || sttDegraded.value) return
-  if (isRecording.value) {
-    recorder.stop()
-  } else {
-    recordError.value = ''
-    recorder.start()
-  }
-}
-
+// ── 键盘输入 ──────────────────────────────────────────────
 function send(text) {
   const t = (text || input.value).trim()
   if (!t || isStreaming.value || isOffline.value) return
   input.value = ''
-  handleQuery(t)
+  sendQuery(t)
 }
 
 function onKeydown(e) {
   if (e.key === 'Enter') { e.preventDefault(); send() }
+}
+
+// ── 手动麦克风按钮（桌宠场景下主要靠唤醒词，此按钮备用）──
+function toggleMic() {
+  if (isStreaming.value || isOffline.value) return
+  if (isRecording.value) {
+    // 正在录音 → 无操作（等 ASR 自然结束）
+  } else {
+    shakeMic()
+    showError('请用唤醒词"小墨"开始对话')
+  }
 }
 </script>
 
@@ -271,17 +218,17 @@ function onKeydown(e) {
     <div class="input-bar">
       <button
         class="icon-btn"
-        :class="{ recording: isRecording, transcribing: isTranscribing, shake: micShake }"
-        :disabled="isStreaming || isTranscribing || isOffline || sttDegraded"
+        :class="{ recording: isRecording, shake: micShake, thinking: agentState === 'thinking', speaking: agentState === 'speaking' }"
+        :disabled="isStreaming || isOffline"
         @click="toggleMic"
-        :title="sttDegraded ? '语音暂不可用' : isRecording ? '点击停止录音' : '语音输入'"
+        :title="isRecording ? '正在聆听…' : '语音输入（唤醒词：小墨）'"
       >
-        <!-- 转写中：旋转加载圈 -->
-        <svg v-if="isTranscribing" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin">
+        <!-- thinking：旋转加载圈 -->
+        <svg v-if="agentState === 'thinking'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin">
           <circle cx="12" cy="12" r="10" stroke-opacity="0.25"/>
           <path d="M12 2a10 10 0 0 1 10 10" stroke-linecap="round"/>
         </svg>
-        <!-- 录音中：停止方块 -->
+        <!-- 录音中 / listening：脉动麦克风 -->
         <svg v-else-if="isRecording" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
           <rect x="6" y="6" width="12" height="12" rx="2"/>
         </svg>
@@ -300,14 +247,11 @@ function onKeydown(e) {
       <input
         v-model="input"
         class="text-input"
-        :placeholder="isRecording ? '正在聆听…' : isTranscribing ? '识别中…' : '告诉管家您需要什么'"
-        :disabled="isStreaming || isRecording || isTranscribing || isOffline"
+        :placeholder="isRecording ? '正在聆听…' : agentState === 'thinking' ? '思考中…' : '告诉管家您需要什么'"
+        :disabled="isStreaming || isRecording || isOffline"
         @keydown="onKeydown"
       />
-      <span v-if="recordError" class="record-error">
-        {{ recordError }}
-        <button v-if="canRetry && !isTranscribing" class="retry-btn" @click="retryTranscribe">重试</button>
-      </span>
+      <span v-if="recordError" class="record-error">{{ recordError }}</span>
       <button class="send-btn" :class="{ ready: input.trim() }" @click="send()" :disabled="isStreaming || isOffline">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 12l16-8-6 16-3-7-7-1z" />
@@ -530,10 +474,17 @@ function onKeydown(e) {
   animation: pulse-ring 1.2s ease-out infinite;
 }
 
-.icon-btn.transcribing {
+.icon-btn.thinking {
   background: color-mix(in oklch, var(--moii-accent) 16%, transparent);
   border-color: color-mix(in oklch, var(--moii-accent) 40%, transparent);
   color: var(--moii-accent);
+}
+
+.icon-btn.speaking {
+  background: color-mix(in oklch, #3b82f6 16%, transparent);
+  border-color: color-mix(in oklch, #3b82f6 40%, transparent);
+  color: #3b82f6;
+  animation: pulse-ring 1.2s ease-out infinite;
 }
 
 @keyframes pulse-ring {
