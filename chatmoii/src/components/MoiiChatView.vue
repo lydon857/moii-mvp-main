@@ -1,7 +1,7 @@
 <script setup>
 import { ref, nextTick, onMounted, onUnmounted } from 'vue'
 import { useQtBridge } from '@/composables/useQtBridge'
-import { streamChat, transcribeAudio } from '@/api/langgraph'
+import { streamChat, transcribeAudio, synthesizeAudio } from '@/api/langgraph'
 import { useRecorder } from '@/composables/useRecorder'
 
 const { onAsrEvent } = useQtBridge()
@@ -14,6 +14,13 @@ const isStreaming = ref(false)
 const recordError = ref('')
 const listRef = ref(null)
 const conversationId = ref('')
+const isPlaying = ref(false)
+const isOffline = ref(!navigator.onLine)
+const sttDegraded = ref(false)       // STT 501 降级：允许手打字
+const micShake = ref(false)          // 麦克风抖动动画
+const canRetry = ref(false)          // 是否可重试 STT
+let currentAudio = null
+let _lastVoiceBlob = null            // 缓存最近一次录音，用于重试
 
 const quickActions = ['今晚的机位状态', '续杯黑咖 · 冷萃', '昨晚战绩复盘']
 
@@ -23,7 +30,7 @@ function scrollToBottom() {
   })
 }
 
-async function handleQuery(query) {
+async function handleQuery(query, modality = 'text') {
   if (!query.trim()) return
   isStreaming.value = true
   messages.value.push({ id: Date.now(), role: 'user', time: new Date().toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' }), content: query })
@@ -33,9 +40,10 @@ async function handleQuery(query) {
   messages.value.push(assistantMsg)
   scrollToBottom()
 
-  await streamChat({
+  const doChat = (retry = false) => streamChat({
     query,
     conversationId: conversationId.value,
+    inputModality: modality,
     onChunk(chunk, convId) {
       assistantMsg.content += chunk
       if (convId) conversationId.value = convId
@@ -45,32 +53,144 @@ async function handleQuery(query) {
       assistantMsg.loading = false
       isStreaming.value = false
       scrollToBottom()
+      // 语音输入时自动合成并播放回复语音
+      if (modality === 'voice' && assistantMsg.content) {
+        playTTS(assistantMsg.content)
+      }
     },
     onError(err) {
-      assistantMsg.content = assistantMsg.content || '请求失败，请重试'
+      const status = err?.response?.status || 0
+      console.error('[streamChat]', status, err)
+
+      // 5xx 且未重试过 → 500ms 后重试 1 次
+      if (status >= 500 && !retry) {
+        assistantMsg.content = ''
+        setTimeout(() => doChat(true), 500)
+        return
+      }
+
       assistantMsg.loading = false
       assistantMsg.error = true
       isStreaming.value = false
-      console.error('[streamChat]', err)
+      assistantMsg.content = assistantMsg.content || '系统开小差了，你去前台问一下吧'
     },
   })
+
+  await doChat()
 }
+
+async function playTTS(text) {
+  try {
+    stopTTS()
+    isPlaying.value = true
+    const mp3Blob = await synthesizeAudio(text)
+    const url = URL.createObjectURL(mp3Blob)
+    currentAudio = new Audio(url)
+    currentAudio.onended = () => {
+      URL.revokeObjectURL(url)
+      isPlaying.value = false
+      currentAudio = null
+    }
+    currentAudio.onerror = () => {
+      URL.revokeObjectURL(url)
+      isPlaying.value = false
+      currentAudio = null
+      console.error('[playTTS] 播放失败')
+    }
+    await currentAudio.play()
+  } catch (err) {
+    isPlaying.value = false
+    console.error('[playTTS]', err)
+  }
+}
+
+function stopTTS() {
+  if (currentAudio) {
+    currentAudio.pause()
+    currentAudio.onended = null
+    currentAudio.onerror = null
+    currentAudio = null
+    isPlaying.value = false
+  }
+}
+
+function shakeMic() {
+  micShake.value = true
+  setTimeout(() => { micShake.value = false }, 600)
+}
+
+function showError(msg, duration = 3000) {
+  recordError.value = msg
+  setTimeout(() => { recordError.value = '' }, duration)
+}
+
+// 网络状态监听
+function onOnline()  { isOffline.value = false }
+function onOffline() { isOffline.value = true }
 
 // Qt ASR
 let _unsubAsr = null
 onMounted(() => {
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
   _unsubAsr = onAsrEvent(({ event, text }) => {
     if (event === 'wakeUp') isRecording.value = true
     else if (event === 'asrText') {
       isRecording.value = false
-      handleQuery(text)
+      handleQuery(text, 'voice')
     }
   })
 })
 onUnmounted(() => {
+  window.removeEventListener('online', onOnline)
+  window.removeEventListener('offline', onOffline)
   _unsubAsr?.()
   if (isRecording.value) recorder.stop()
+  stopTTS()
 })
+
+// STT 重试
+async function retryTranscribe() {
+  if (!_lastVoiceBlob) return
+  recordError.value = ''
+  await doTranscribe(_lastVoiceBlob)
+}
+
+async function doTranscribe(blob) {
+  _lastVoiceBlob = blob
+  canRetry.value = false
+  isTranscribing.value = true
+  try {
+    const res = await transcribeAudio(blob)
+    const text = res?.text?.trim() || res?.transcript?.trim() || ''
+    if (text) {
+      _lastVoiceBlob = null
+      await handleQuery(text, 'voice')
+    } else {
+      // 识别空 text → 麦克风抖动 + 提示
+      shakeMic()
+      showError('没听清，再说一次')
+    }
+  } catch (err) {
+    const status = err?.response?.status || 0
+    console.error('[transcribeAudio]', status, err)
+
+    if (status === 504) {
+      canRetry.value = true
+      showError('网络慢了，重试一下？', 5000)
+    } else if (status === 501) {
+      sttDegraded.value = true
+      showError('语音暂不可用，请手动输入', 5000)
+    } else if (status === 413) {
+      showError('录太长了，最多 15 秒哦')
+    } else {
+      canRetry.value = true
+      showError('语音识别失败，请重试')
+    }
+  } finally {
+    isTranscribing.value = false
+  }
+}
 
 // Recorder
 const recorder = useRecorder({
@@ -80,33 +200,16 @@ const recorder = useRecorder({
   },
   async onStop(duration, blob) {
     isRecording.value = false
-    isTranscribing.value = true
-    try {
-      const res = await transcribeAudio(blob)
-      const text = res?.text?.trim() || res?.transcript?.trim() || ''
-      if (text) {
-        await handleQuery(text)
-      } else {
-        recordError.value = '未识别到语音，请重试'
-        setTimeout(() => { recordError.value = '' }, 3000)
-      }
-    } catch (err) {
-      console.error('[transcribeAudio]', err)
-      recordError.value = '语音识别失败，请重试'
-      setTimeout(() => { recordError.value = '' }, 3000)
-    } finally {
-      isTranscribing.value = false
-    }
+    await doTranscribe(blob)
   },
   onError(msg) {
     isRecording.value = false
-    recordError.value = msg || '录音失败'
-    setTimeout(() => { recordError.value = '' }, 3000)
+    showError(msg || '录音失败')
   },
 })
 
 function toggleMic() {
-  if (isStreaming.value || isTranscribing.value) return
+  if (isStreaming.value || isTranscribing.value || isOffline.value || sttDegraded.value) return
   if (isRecording.value) {
     recorder.stop()
   } else {
@@ -117,7 +220,7 @@ function toggleMic() {
 
 function send(text) {
   const t = (text || input.value).trim()
-  if (!t || isStreaming.value) return
+  if (!t || isStreaming.value || isOffline.value) return
   input.value = ''
   handleQuery(t)
 }
@@ -137,6 +240,9 @@ function onKeydown(e) {
       </div>
       <button class="history-btn">⌛ 历史</button>
     </div>
+
+    <!-- 离线 banner -->
+    <div v-if="isOffline" class="offline-banner">已离线</div>
 
     <!-- Messages -->
     <div class="msg-area" ref="listRef">
@@ -161,10 +267,10 @@ function onKeydown(e) {
     <div class="input-bar">
       <button
         class="icon-btn"
-        :class="{ recording: isRecording, transcribing: isTranscribing }"
-        :disabled="isStreaming || isTranscribing"
+        :class="{ recording: isRecording, transcribing: isTranscribing, shake: micShake }"
+        :disabled="isStreaming || isTranscribing || isOffline || sttDegraded"
         @click="toggleMic"
-        :title="isRecording ? '点击停止录音' : '语音输入'"
+        :title="sttDegraded ? '语音暂不可用' : isRecording ? '点击停止录音' : '语音输入'"
       >
         <!-- 转写中：旋转加载圈 -->
         <svg v-if="isTranscribing" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin">
@@ -191,11 +297,14 @@ function onKeydown(e) {
         v-model="input"
         class="text-input"
         :placeholder="isRecording ? '正在聆听…' : isTranscribing ? '识别中…' : '告诉管家您需要什么'"
-        :disabled="isStreaming || isRecording || isTranscribing"
+        :disabled="isStreaming || isRecording || isTranscribing || isOffline"
         @keydown="onKeydown"
       />
-      <span v-if="recordError" class="record-error">{{ recordError }}</span>
-      <button class="send-btn" :class="{ ready: input.trim() }" @click="send()" :disabled="isStreaming">
+      <span v-if="recordError" class="record-error">
+        {{ recordError }}
+        <button v-if="canRetry && !isTranscribing" class="retry-btn" @click="retryTranscribe">重试</button>
+      </span>
+      <button class="send-btn" :class="{ ready: input.trim() }" @click="send()" :disabled="isStreaming || isOffline">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 12l16-8-6 16-3-7-7-1z" />
         </svg>
@@ -437,13 +546,58 @@ function onKeydown(e) {
   animation: spin 0.8s linear infinite;
 }
 
+/* 离线 banner */
+.offline-banner {
+  padding: 4px 0;
+  text-align: center;
+  font-family: var(--moii-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--moii-danger);
+  background: color-mix(in oklch, var(--moii-danger) 10%, var(--moii-bg1));
+  border-bottom: 1px solid color-mix(in oklch, var(--moii-danger) 30%, transparent);
+  flex-shrink: 0;
+}
+
+/* 麦克风抖动 */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%  { transform: translateX(-3px); }
+  40%  { transform: translateX(3px); }
+  60%  { transform: translateX(-2px); }
+  80%  { transform: translateX(2px); }
+}
+
+.icon-btn.shake {
+  animation: shake 0.5s ease;
+}
+
 .record-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--moii-font-mono);
   font-size: 10px;
   color: var(--moii-danger);
   white-space: nowrap;
   flex-shrink: 0;
   letter-spacing: 0.04em;
+}
+
+.retry-btn {
+  background: transparent;
+  border: 1px solid color-mix(in oklch, var(--moii-danger) 50%, transparent);
+  color: var(--moii-danger);
+  font-family: var(--moii-font-mono);
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+}
+
+.retry-btn:hover {
+  background: color-mix(in oklch, var(--moii-danger) 12%, transparent);
 }
 
 .text-input {
