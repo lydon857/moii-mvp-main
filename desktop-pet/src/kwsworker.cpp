@@ -16,7 +16,7 @@ bool KwsWorker::matchWakeWord(const QString &) const { return false; }
 constexpr float KWS_RULE1_TRAILING_SILENCE = 2.4f;   // 说完一句后静默多少秒触发 endpoint
 constexpr float KWS_RULE2_TRAILING_SILENCE = 1.2f;   // 已有较长文本时，静默多少秒触发
 constexpr float KWS_RULE3_MIN_UTTERANCE    = 20.0f;  // 连续说话超过多少秒强制触发
-constexpr int   DIALOGUE_TIMEOUT_MS        = 2000;    // 唤醒后无语音超时（ms）
+constexpr int   DIALOGUE_TIMEOUT_MS        = 6000;    // 唤醒后无语音超时（ms）
 
 // ── 唤醒词模糊匹配变体（同音字 / ASR 常见错误输出）──────────
 static const QStringList WAKE_VARIANTS = {

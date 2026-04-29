@@ -79,8 +79,7 @@ onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
 
-  // 建立 WS 连接
-  voiceWs.connect()
+  // WS 连接由 Qt chatOpen 事件驱动，不在 mount 时自动连接
 
   // ── WS 下行事件 ────────────────────────────────────────
 
@@ -130,12 +129,17 @@ onMounted(() => {
   // ── Qt ASR 事件 ────────────────────────────────────────
   _unsubAsr = onAsrEvent(({ event, text }) => {
     if (event === 'chatOpen') {
-      // Qt 窗口重新打开 → 重新建立 WS 连接
-      console.log('[MoiiChatView] chatOpen → reconnect WS')
+      // Qt 窗口打开 → 建立 WS 连接，重置 UI 状态
+      console.log('[MoiiChatView] chatOpen → connect WS')
+      isRecording.value = false
+      isStreaming.value = false
+      recordError.value = ''
       voiceWs.connect()
     } else if (event === 'chatClose') {
-      // Qt 窗口关闭（ESC / 超时 / 点击关闭）→ 断开 WS
+      // Qt 窗口关闭（ESC / 超时 / 点击关闭）→ 断开 WS，重置 UI
       console.log('[MoiiChatView] chatClose → disconnect WS')
+      isRecording.value = false
+      isStreaming.value = false
       voiceWs.close()
     } else if (event === 'wakeUp') {
       isRecording.value = true
