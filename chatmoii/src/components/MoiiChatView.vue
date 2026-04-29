@@ -4,7 +4,7 @@ import { useQtBridge } from '@/composables/useQtBridge'
 import { streamChat, transcribeAudio, synthesizeAudio } from '@/api/langgraph'
 import { useRecorder } from '@/composables/useRecorder'
 
-const { onAsrEvent } = useQtBridge()
+const { onAsrEvent, sendDataToQt } = useQtBridge()
 
 const messages = ref([])
 const input = ref('')
@@ -137,6 +137,8 @@ onMounted(() => {
     if (event === 'wakeUp') isRecording.value = true
     else if (event === 'asrText') {
       isRecording.value = false
+      // 通知 Qt 退出对话模式，回到唤醒词监听
+      sendDataToQt({ type: 3 })
       handleQuery(text, 'voice')
     }
   })
