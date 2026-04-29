@@ -200,6 +200,8 @@ const recorder = useRecorder({
   },
   async onStop(duration, blob) {
     isRecording.value = false
+    // VAD 静默停止且没说过话 → 静默回到空闲，不上传
+    if (!blob) return
     await doTranscribe(blob)
   },
   onError(msg) {

@@ -13,7 +13,7 @@
 #include <QCoreApplication>
 
 // ── 唤醒词配置（修改这里即可）──────────────────────────
-static const QString KWS_WAKE_WORD = QStringLiteral("小八");
+static const QString KWS_WAKE_WORD = QStringLiteral("小墨");
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -116,6 +116,15 @@ PetWidget::PetWidget(QWidget *parent)
     connect(m_chat->bridge(), &ChatBridge::recordingEnded, this, [this]() {
         qDebug() << "[PetWidget] 对话结束，回到唤醒词监听";
         QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
+    });
+
+    // 对话模式超时无语音 → 关闭聊天窗口，回到唤醒词监听
+    connect(m_kwsWorker, &KwsWorker::dialogueTimeout, this, [this]() {
+        qDebug() << "[PetWidget] 对话超时，自动关闭聊天窗口";
+        if (m_chatVisible && m_chat) {
+            m_chat->hideWithAnimation();
+            m_chatVisible = false;
+        }
     });
 
     m_kwsThread->start();

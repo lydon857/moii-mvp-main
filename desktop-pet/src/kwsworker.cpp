@@ -9,12 +9,24 @@ void KwsWorker::stopListening()  {}
 void KwsWorker::startDialogue()  {}
 void KwsWorker::stopDialogue()   {}
 void KwsWorker::processAudio(const QByteArray &) {}
+bool KwsWorker::matchWakeWord(const QString &) const { return false; }
 #else
 
 // ── ASR 配置参数（修改这里即可）──────────────────────────
 constexpr float KWS_RULE1_TRAILING_SILENCE = 2.4f;   // 说完一句后静默多少秒触发 endpoint
 constexpr float KWS_RULE2_TRAILING_SILENCE = 1.2f;   // 已有较长文本时，静默多少秒触发
 constexpr float KWS_RULE3_MIN_UTTERANCE    = 20.0f;  // 连续说话超过多少秒强制触发
+constexpr int   DIALOGUE_TIMEOUT_MS        = 2000;    // 唤醒后无语音超时（ms）
+
+// ── 唤醒词模糊匹配变体（同音字 / ASR 常见错误输出）──────────
+static const QStringList WAKE_VARIANTS = {
+    QStringLiteral("小墨"), QStringLiteral("小莫"), QStringLiteral("小摩"),
+    QStringLiteral("小磨"), QStringLiteral("小陌"), QStringLiteral("小末"),
+    QStringLiteral("小默"), QStringLiteral("小沫"),
+    QStringLiteral("肖墨"), QStringLiteral("肖莫"),
+    QStringLiteral("晓墨"), QStringLiteral("晓莫"),
+    QStringLiteral("笑墨"), QStringLiteral("笑莫"),
+};
 
 #include <QDebug>
 #include <QDir>
@@ -162,16 +174,46 @@ void KwsWorker::startDialogue()
     // 重置 stream，清掉唤醒词残余
     if (m_recognizer && m_stream)
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
-    qDebug() << "[KWS] 进入对话模式";
+
+    // 启动超时计时器：如果 DIALOGUE_TIMEOUT_MS 内没有语音，自动退出
+    if (!m_dialogueTimer) {
+        m_dialogueTimer = new QTimer(this);
+        m_dialogueTimer->setSingleShot(true);
+        connect(m_dialogueTimer, &QTimer::timeout, this, [this]() {
+            if (m_dialogueMode) {
+                qDebug() << "[KWS] 对话超时，无语音输入，自动关闭";
+                m_dialogueMode = false;
+                m_lastText.clear();
+                if (m_recognizer && m_stream)
+                    SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
+                emit dialogueTimeout();
+            }
+        });
+    }
+    m_dialogueTimer->start(DIALOGUE_TIMEOUT_MS);
+    qDebug() << "[KWS] 进入对话模式，" << DIALOGUE_TIMEOUT_MS << "ms 超时";
 }
 
 void KwsWorker::stopDialogue()
 {
     m_dialogueMode = false;
     m_lastText.clear();
+    if (m_dialogueTimer) m_dialogueTimer->stop();
     if (m_recognizer && m_stream)
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     qDebug() << "[KWS] 退出对话模式，回到唤醒词监听";
+}
+
+bool KwsWorker::matchWakeWord(const QString &text) const
+{
+    // 去掉所有空格再匹配（ASR 可能输出 "小 墨"）
+    QString normalized = text;
+    normalized.remove(' ');
+    for (const QString &variant : WAKE_VARIANTS) {
+        if (normalized.contains(variant))
+            return true;
+    }
+    return false;
 }
 
 void KwsWorker::processAudio(const QByteArray &pcm)
@@ -199,11 +241,13 @@ void KwsWorker::processAudio(const QByteArray &pcm)
             // ── 对话模式：endpoint 触发时把整句发给 web ──
             if (!text.isEmpty() && text != m_lastText) {
                 m_lastText = text;
+                // 有语音输入，取消超时计时器
+                if (m_dialogueTimer) m_dialogueTimer->stop();
                 qDebug() << "[KWS][对话] 识别中：" << text;
             }
         } else {
-            // ── 唤醒词模式 ──
-            if (!text.isEmpty() && text.contains(m_wakeWord)) {
+            // ── 唤醒词模式（模糊匹配）──
+            if (!text.isEmpty() && matchWakeWord(text)) {
                 qDebug() << "[KWS] 检测到唤醒词：" << text;
                 SherpaOnnxDestroyOnlineRecognizerResult(result);
                 emit keywordDetected();

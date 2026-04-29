@@ -152,12 +152,6 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
     // 关闭 AudioContext
     audioCtx?.close().catch(() => {})
 
-    // 时长检查
-    if (seconds < MIN_RECORD_SECONDS) {
-      onError?.('录音太短，请至少录制 1 秒')
-      return
-    }
-
     // 合并 PCM 数据
     const totalLength = pcmChunks.reduce((sum, c) => sum + c.length, 0)
     const merged = new Float32Array(totalLength)
@@ -165,6 +159,20 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
     for (const chunk of pcmChunks) {
       merged.set(chunk, offset)
       offset += chunk.length
+    }
+
+    // 用实际采样数计算真实时长（比 setInterval 的 seconds 更准确）
+    const realDuration = totalLength / SAMPLE_RATE
+
+    // 时长检查：不足 1s 的录音识别率差，跳过上传
+    if (realDuration < MIN_RECORD_SECONDS) {
+      // VAD 静默触发且没说过话 → 不算错误，静默回到空闲
+      if (!hasSpoken) {
+        onStop(0, null)
+        return
+      }
+      onError?.('录音太短，请至少说 1 秒')
+      return
     }
 
     // 编码裸 PCM
@@ -176,7 +184,7 @@ function createBrowserRecorder({ onStart, onStop, onError, maxSeconds = MAX_RECO
       return
     }
 
-    onStop(seconds || 1, pcmBlob)
+    onStop(Math.round(realDuration), pcmBlob)
   }
 
   return { start, stop }
