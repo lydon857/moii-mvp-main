@@ -6,8 +6,22 @@ import MoiiMapView from './MoiiMapView.vue'
 import MoiiConciergeView from './MoiiConciergeView.vue'
 import MoiiOrderView from './MoiiOrderView.vue'
 import MoiiProfileView from './MoiiProfileView.vue'
+import { useQtBridge } from '../composables/useQtBridge.js'
 
+const { qtBridge } = useQtBridge()
 const tab = ref('chat')
+
+function onMaximize() {
+  if (qtBridge.value?.triggerAction) {
+    qtBridge.value.triggerAction('maximize')
+  }
+}
+
+function onClose() {
+  if (qtBridge.value?.triggerAction) {
+    qtBridge.value.triggerAction('close')
+  }
+}
 
 const TABS = [
   { k: 'chat', l: '对话', icon: 'chat' },
@@ -54,12 +68,12 @@ const icons2 = {
         </span>
       </div>
       <div class="title-actions">
-        <button class="title-btn" title="放大">
+        <button class="title-btn" title="放大" @click="onMaximize">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 4h7v2H6v5H4V4zm16 0v7h-2V6h-5V4h7zM4 20v-7h2v5h5v2H4zm16 0h-7v-2h5v-5h2v7z" />
           </svg>
         </button>
-        <button class="title-btn" title="关闭">
+        <button class="title-btn" title="关闭" @click="onClose">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>

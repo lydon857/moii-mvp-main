@@ -113,7 +113,7 @@ QString ChatBridge::getComputerName()
 WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString &distHint, const QString &hashRoute, bool transparent, QWidget *parent)
     : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute), m_transparent(transparent)
 {
-    setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     if (m_transparent)
         setAttribute(Qt::WA_TranslucentBackground);
@@ -168,9 +168,10 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     });
     // JS console 输出由 ChatWebPage::javaScriptConsoleMessage 处理
 
-    // 关闭 / 自定义操作
+    // 关闭 / 最大化 / 自定义操作
     connect(m_bridge, &ChatBridge::actionFromJS, this, [this](const QString &action) {
         if (action == QStringLiteral("close")) { hideWithAnimation(); return; }
+        if (action == QStringLiteral("maximize")) { toggleMaximize(); return; }
         emit actionTriggered(action);
     });
 
@@ -251,6 +252,41 @@ void WebChatWindow::resizeHeight(int h)
     mp.setPen(Qt::NoPen);
     mp.drawRoundedRect(0, 0, w, h, 15, 15);
     setMask(mask);
+}
+
+void WebChatWindow::toggleMaximize()
+{
+    if (m_maximized) {
+        // 还原
+        setFixedSize(m_normalGeometry.size());
+        move(m_normalGeometry.topLeft());
+        m_view->setGeometry(2, 2, m_normalGeometry.width() - 4, m_normalGeometry.height() - 4);
+
+        // 重建圆角遮罩
+        int w = m_normalGeometry.width(), h = m_normalGeometry.height();
+        QBitmap mask(w, h);
+        mask.fill(Qt::color0);
+        QPainter mp(&mask);
+        mp.setRenderHint(QPainter::Antialiasing);
+        mp.setBrush(Qt::color1);
+        mp.setPen(Qt::NoPen);
+        mp.drawRoundedRect(0, 0, w, h, 15, 15);
+        setMask(mask);
+    } else {
+        // 保存当前几何信息
+        m_normalGeometry = geometry();
+
+        // 获取当前屏幕可用区域
+        QScreen *screen = QApplication::screenAt(geometry().center());
+        if (!screen) screen = QApplication::primaryScreen();
+        QRect avail = screen->availableGeometry();
+
+        setFixedSize(avail.size());
+        move(avail.topLeft());
+        m_view->setGeometry(0, 0, avail.width(), avail.height());
+        clearMask();
+    }
+    m_maximized = !m_maximized;
 }
 
 void WebChatWindow::showAt(const QPoint &pos)

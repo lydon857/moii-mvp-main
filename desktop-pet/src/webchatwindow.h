@@ -111,6 +111,8 @@ public:
     void loadDirectUrl(const QString &url);
     // 动态调整窗口高度（宽度不变）
     void resizeHeight(int h);
+    // 最大化 / 还原切换
+    void toggleMaximize();
 
     // 供外部连接，向 Vue 推送自定义事件
     ChatBridge    *bridge() const { return m_bridge; }
@@ -134,6 +136,8 @@ private:
     QPropertyAnimation *m_popupAnim     = nullptr;
     qreal               m_popupProgress = 0.0;
     bool                m_transparent   = false;
+    bool                m_maximized     = false;
+    QRect               m_normalGeometry;      // 最大化前的几何信息
 };
 
 #endif // WEBCHATWINDOW_H
