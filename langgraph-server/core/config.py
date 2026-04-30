@@ -59,12 +59,23 @@ DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
 # "Default model not found for text-embedding"
 DIFY_RAG_SEARCH_METHOD = os.getenv("DIFY_RAG_SEARCH_METHOD", "keyword_search")
 
-# ── LightRAG naive 模式 ────────────────────────────────
+# ── LightRAG (moii naive 模式) ─────────────────────────────
 LIGHTRAG_BASE_URL = os.getenv("LIGHTRAG_BASE_URL", "http://lightrag:9621")
 LIGHTRAG_MODE = os.getenv("LIGHTRAG_MODE", "naive")      # 当前固定 naive，图谱能力留未来
 LIGHTRAG_TOP_K = int(os.getenv("LIGHTRAG_TOP_K", "5"))   # 与 DIFY_RAG_TOP_K 对齐，便于对比
 LIGHTRAG_TIMEOUT = float(os.getenv("LIGHTRAG_TIMEOUT", "8"))
 LIGHTRAG_API_KEY = os.getenv("LIGHTRAG_API_KEY", "")
+
+# ── LightRAG (bot8p 店长知识库 RAG) ────────────────────────
+# 部署见 langgraph-server/lightrag/README.md。LightRAG 跑在独立容器里，
+# bot8p 通过 HTTP 调用 /query。集群内由 docker network 透出 lightrag-bot8p:9621。
+# 与上方 moii 用的 LIGHTRAG_* 独立命名，避免共享 config 时默认值互相覆盖。
+LIGHTRAG_BOT8P_BASE_URL = os.getenv("LIGHTRAG_BOT8P_BASE_URL", "http://host.docker.internal:9621")
+LIGHTRAG_BOT8P_API_KEY = os.getenv("LIGHTRAG_BOT8P_API_KEY", "")  # 可选；服务端开启鉴权时必填
+# LightRAG 查询模式：naive(纯向量) / local(实体邻域) / global(社区) / hybrid(local+global) / mix(默认)
+LIGHTRAG_BOT8P_QUERY_MODE = os.getenv("LIGHTRAG_BOT8P_QUERY_MODE", "mix")
+LIGHTRAG_BOT8P_TOP_K = int(os.getenv("LIGHTRAG_BOT8P_TOP_K", "5"))
+LIGHTRAG_BOT8P_TIMEOUT = float(os.getenv("LIGHTRAG_BOT8P_TIMEOUT", "20"))
 
 # ── Redis（意图关键词缓存） ─────────────────────────────
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")

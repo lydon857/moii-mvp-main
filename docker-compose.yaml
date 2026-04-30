@@ -1938,6 +1938,11 @@ services:
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       OTEL_SERVICE_NAME: langgraph-bot8p
       OTEL_RESOURCE_ATTRIBUTES: service.name=langgraph-bot8p,service.version=1.0,deployment.environment=${DEPLOY_ENV:-production}
+      # ── LightRAG（店长知识库 RAG）─────────────────────
+      LIGHTRAG_BASE_URL: http://lightrag-bot8p:9621
+      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
+      LIGHTRAG_QUERY_MODE: ${LIGHTRAG_QUERY_MODE:-mix}
+      LIGHTRAG_TOP_K: ${LIGHTRAG_TOP_K:-5}
     depends_on:
       - db_postgres
       - redis
@@ -1946,6 +1951,49 @@ services:
       - api-server-menu
       - api-server-memory
       - api-server-user
+      - lightrag-bot8p
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - default
+
+  # ── LightRAG Server（bot8p 店长知识库 RAG 后端）──────────
+  # 详见 langgraph-server/lightrag/README.md。
+  # 默认走本地 Ollama（与 langgraph 一致）做 LLM + Embedding。
+  lightrag-bot8p:
+    image: ghcr.io/hkuds/lightrag:latest
+    container_name: moii-lightrag-bot8p
+    restart: unless-stopped
+    ports:
+      - "${LIGHTRAG_PORT:-9621}:9621"
+    environment:
+      # ── LLM ───────────────────────────────────────────
+      LLM_BINDING: ${LIGHTRAG_LLM_BINDING:-ollama}
+      LLM_MODEL: ${LIGHTRAG_LLM_MODEL:-qwen2.5:7b}
+      LLM_BINDING_HOST: ${LIGHTRAG_LLM_HOST:-http://host.docker.internal:11434}
+      LLM_BINDING_API_KEY: ${LIGHTRAG_LLM_API_KEY:-}
+      MAX_TOKENS: ${LIGHTRAG_MAX_TOKENS:-32768}
+      MAX_ASYNC: ${LIGHTRAG_MAX_ASYNC:-4}
+      # 本地 qwen2.5:7b 抽实体/关系慢，默认 180s 不够，给到 100 min
+      LLM_TIMEOUT: ${LIGHTRAG_LLM_TIMEOUT:-6000}
+      EMBEDDING_TIMEOUT: ${LIGHTRAG_EMBEDDING_TIMEOUT:-120}
+      # 知识库是中文，默认 English 会把实体描述英化，召回掉点
+      SUMMARY_LANGUAGE: ${LIGHTRAG_SUMMARY_LANGUAGE:-Chinese}
+      # ── Embedding ─────────────────────────────────────
+      EMBEDDING_BINDING: ${LIGHTRAG_EMBEDDING_BINDING:-ollama}
+      EMBEDDING_MODEL: ${LIGHTRAG_EMBEDDING_MODEL:-bge-m3:latest}
+      EMBEDDING_BINDING_HOST: ${LIGHTRAG_EMBEDDING_HOST:-http://host.docker.internal:11434}
+      EMBEDDING_BINDING_API_KEY: ${LIGHTRAG_EMBEDDING_API_KEY:-}
+      EMBEDDING_DIM: ${LIGHTRAG_EMBEDDING_DIM:-1024}
+      # ── 鉴权（可选；置空则不开启）──────────────────────
+      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
+      # ── 存储位置 ──────────────────────────────────────
+      WORKING_DIR: /app/data/rag_storage
+      INPUT_DIR: /app/data/inputs
+    volumes:
+      - lightrag_bot8p_data:/app/data
+      # 4 份 .md 源文档只读挂载，import_docs.sh 推送时引用
+      - ./langgraph-server/docs:/app/data/docs_source:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
@@ -2182,3 +2230,4 @@ volumes:
   langfuse-clickhouse-data:
   langfuse-clickhouse-logs:
   langgraph_model_cache:
+  lightrag_bot8p_data:
