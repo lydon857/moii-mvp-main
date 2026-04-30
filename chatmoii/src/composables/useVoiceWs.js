@@ -36,6 +36,7 @@ let pingTimer = null
 let pongTimeout = null
 let reconnectArgs = null   // 保存连接参数，断线重连用
 let closedByUser = false   // 用户主动关闭，阻止自动重连
+let reconnectTimer = null  // 自动重连定时器
 
 // ── 回调列表 ──────────────────────────────────────────────
 let _cbs = {
@@ -121,7 +122,7 @@ export function useVoiceWs() {
       stopPing()
       // 用户主动关闭 / 1000 正常关闭 / 1008 鉴权失败 → 不重连
       if (!closedByUser && ev.code !== 1008 && ev.code !== 1000) {
-        setTimeout(() => connect(), 2000)
+        reconnectTimer = setTimeout(() => { reconnectTimer = null; connect() }, 2000)
       }
     }
 
@@ -210,6 +211,8 @@ export function useVoiceWs() {
 
   function close() {
     closedByUser = true
+    clearTimeout(reconnectTimer)   // 清除挂起的重连定时器
+    reconnectTimer = null
     stopPing()
     stopCurrentAudio()
     if (ws) {
