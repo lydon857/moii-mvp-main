@@ -92,7 +92,7 @@ const happeningIcons = {
 
 .eyebrow {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--moii-text1);
@@ -107,7 +107,7 @@ const happeningIcons = {
 }
 
 .location {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--moii-text0);
   margin-top: 4px;
   font-weight: 500;
@@ -123,7 +123,7 @@ const happeningIcons = {
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.04em;
   color: var(--moii-danger);
   background: color-mix(in oklch, var(--moii-danger) 14%, transparent);
@@ -150,7 +150,7 @@ const happeningIcons = {
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--moii-text1);
-  font-size: 12px;
+  font-size: 15px;
   font-family: var(--moii-font-ui);
   padding: 8px 12px;
   margin-bottom: -1px;
@@ -179,7 +179,7 @@ const happeningIcons = {
 
 .hint {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.08em;
 }
@@ -210,22 +210,22 @@ const happeningIcons = {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .event-icon.live { background: color-mix(in oklch, var(--moii-danger) 16%, transparent); }
 .event-icon.squad { background: color-mix(in oklch, var(--moii-accent) 14%, transparent); }
 .event-icon.pro { background: color-mix(in oklch, oklch(82% 0.17 75) 14%, transparent); }
 
-.event-title { font-size: 12px; color: var(--moii-text0); margin-bottom: 3px; }
-.event-sub { font-family: var(--moii-font-mono); font-size: 10px; color: var(--moii-text1); letter-spacing: 0.04em; }
+.event-title { font-size: 15px; color: var(--moii-text0); margin-bottom: 3px; }
+.event-sub { font-family: var(--moii-font-mono); font-size: 15px; color: var(--moii-text1); letter-spacing: 0.04em; }
 
 .cta-btn {
   background: transparent;
   border: 1px solid color-mix(in oklch, var(--moii-accent) 40%, transparent);
   color: var(--moii-accent);
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   padding: 8px 14px;
   border-radius: 8px;
   cursor: pointer;
@@ -255,7 +255,7 @@ const happeningIcons = {
 
 .zone-id {
   font-family: var(--moii-font-mono);
-  font-size: 11px;
+  font-size: 15px;
   color: var(--moii-text2);
 }
 
@@ -268,14 +268,14 @@ const happeningIcons = {
   margin-bottom: 3px;
 }
 
-.zone-name { font-size: 11px; color: var(--moii-text0); }
+.zone-name { font-size: 15px; color: var(--moii-text0); }
 
 .pill.accent {
   display: inline-flex;
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   background: color-mix(in oklch, var(--moii-accent) 12%, transparent);
   color: var(--moii-accent);
   border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
@@ -303,7 +303,7 @@ const happeningIcons = {
 
 .zone-pct {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.08em;
   min-width: 34px;
@@ -321,6 +321,6 @@ const happeningIcons = {
   gap: 8px;
 }
 
-.placeholder-text { font-size: 14px; color: var(--moii-text1); }
-.placeholder-sub { font-family: var(--moii-font-mono); font-size: 10px; color: var(--moii-text2); letter-spacing: 0.1em; }
+.placeholder-text { font-size: 15px; color: var(--moii-text1); }
+.placeholder-sub { font-family: var(--moii-font-mono); font-size: 15px; color: var(--moii-text2); letter-spacing: 0.1em; }
 </style>

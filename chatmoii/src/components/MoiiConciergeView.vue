@@ -97,7 +97,7 @@ function callService(id) {
 
 .eyebrow {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--moii-text1);
@@ -129,7 +129,7 @@ function callService(id) {
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   background: color-mix(in oklch, var(--moii-accent) 12%, transparent);
   color: var(--moii-accent);
   border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
@@ -137,7 +137,7 @@ function callService(id) {
 
 .balance-sub {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text2);
   margin-top: 4px;
   letter-spacing: 0.06em;
@@ -158,7 +158,7 @@ function callService(id) {
   padding: 8px 14px;
   border-radius: 8px;
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   border: none;
@@ -187,7 +187,7 @@ function callService(id) {
   border: 1px solid var(--moii-line);
   color: var(--moii-text0);
   font-family: var(--moii-font-mono);
-  font-size: 12px;
+  font-size: 15px;
   padding: 8px 0;
   border-radius: 6px;
   cursor: pointer;
@@ -218,7 +218,7 @@ function callService(id) {
 
 .perks-count {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-accent);
   letter-spacing: 0.08em;
 }
@@ -231,7 +231,7 @@ function callService(id) {
 }
 
 .perk-item {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--moii-text0);
   padding: 6px 8px;
   background: rgba(255,255,255,0.02);
@@ -256,7 +256,7 @@ function callService(id) {
 
 .seat-hint {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
@@ -285,12 +285,12 @@ function callService(id) {
   margin-bottom: 3px;
 }
 
-.service-name { font-size: 12px; color: var(--moii-text0); }
-.service-desc { font-size: 10px; color: var(--moii-text1); margin-bottom: 3px; }
+.service-name { font-size: 15px; color: var(--moii-text0); }
+.service-desc { font-size: 15px; color: var(--moii-text1); margin-bottom: 3px; }
 
 .service-meta {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.06em;
 }
@@ -300,7 +300,7 @@ function callService(id) {
   border: 1px solid color-mix(in oklch, var(--moii-accent) 40%, transparent);
   color: var(--moii-accent);
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   padding: 8px 14px;
   border-radius: 8px;
   cursor: pointer;
@@ -313,7 +313,7 @@ function callService(id) {
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   background: color-mix(in oklch, var(--moii-accent) 12%, transparent);
   color: var(--moii-accent);
   border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);

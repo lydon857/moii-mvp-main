@@ -35,6 +35,7 @@ let currentAudio = null
 let pingTimer = null
 let pongTimeout = null
 let reconnectArgs = null   // 保存连接参数，断线重连用
+let closedByUser = false   // 用户主动关闭，阻止自动重连
 
 // ── 回调列表 ──────────────────────────────────────────────
 let _cbs = {
@@ -91,6 +92,7 @@ export function useVoiceWs() {
     })
 
     reconnectArgs = null // 重连时重新走 connect()
+    closedByUser = false
 
     wsState.value = 'connecting'
     ws = new WebSocket(`${wsBase}/v1/voice/stream?${params}`)
@@ -117,8 +119,8 @@ export function useVoiceWs() {
       console.log('[VoiceWS] closed', ev.code, ev.reason)
       wsState.value = 'disconnected'
       stopPing()
-      // 1006 网络断 → 自动重连；1008 鉴权失败 → 停手
-      if (ev.code !== 1008 && ev.code !== 1000) {
+      // 用户主动关闭 / 1000 正常关闭 / 1008 鉴权失败 → 不重连
+      if (!closedByUser && ev.code !== 1008 && ev.code !== 1000) {
         setTimeout(() => connect(), 2000)
       }
     }
@@ -207,14 +209,14 @@ export function useVoiceWs() {
   }
 
   function close() {
+    closedByUser = true
     stopPing()
     stopCurrentAudio()
     if (ws) {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'close' }))
       }
-      ws.onclose = null // 阻止自动重连
-      ws.close()
+      ws.close()  // 正常发起 close 握手，onclose 回调仍在但不会重连
       ws = null
     }
     wsState.value = 'disconnected'

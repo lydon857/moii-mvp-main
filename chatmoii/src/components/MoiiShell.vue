@@ -172,14 +172,14 @@ const icons2 = {
 
 .title-name {
   font-family: var(--moii-font-mono);
-  font-size: 12px;
+  font-size: 15px;
   letter-spacing: 0.16em;
   color: var(--moii-text0);
 }
 
 .title-mode {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.12em;
 }
@@ -189,7 +189,7 @@ const icons2 = {
   align-items: center;
   gap: 4px;
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-accent);
   padding: 2px 6px;
   margin-left: 6px;
@@ -273,7 +273,7 @@ const icons2 = {
 }
 
 .tab-label {
-  font-size: 9px;
+  font-size: 15px;
   letter-spacing: 0.08em;
 }
 
@@ -282,7 +282,7 @@ const icons2 = {
   top: 6px;
   right: 6px;
   font-family: var(--moii-font-mono);
-  font-size: 7px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.06em;
   padding: 1px 3px;
@@ -306,7 +306,7 @@ const icons2 = {
   justify-content: space-between;
   align-items: center;
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.08em;
   background: var(--moii-bg1);

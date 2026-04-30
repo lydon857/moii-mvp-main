@@ -123,7 +123,7 @@ const pts = sparkPoints(sparkData)
 
 .eyebrow {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--moii-text1);
@@ -156,12 +156,12 @@ const pts = sparkPoints(sparkData)
 
 .delta {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-accent);
 }
 
 .sub-label {
-  font-size: 11px;
+  font-size: 15px;
   color: var(--moii-text1);
   margin-top: 2px;
 }
@@ -186,7 +186,7 @@ const pts = sparkPoints(sparkData)
 
 .stat-label {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
@@ -206,7 +206,7 @@ const pts = sparkPoints(sparkData)
 
 .stat-delta {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
 }
 
@@ -228,7 +228,7 @@ const pts = sparkPoints(sparkData)
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--moii-text1);
-  font-size: 12px;
+  font-size: 15px;
   font-family: var(--moii-font-ui);
   padding: 6px 10px;
   margin-bottom: -1px;
@@ -246,7 +246,7 @@ const pts = sparkPoints(sparkData)
   gap: 6px;
   flex-wrap: wrap;
   padding: 6px 0 2px;
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text2);
   align-items: center;
 }
@@ -258,7 +258,7 @@ const pts = sparkPoints(sparkData)
   padding: 1px 5px;
   border-radius: 3px;
   font-family: var(--moii-font-mono);
-  font-size: 8px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   line-height: 1;
   white-space: nowrap;
@@ -307,8 +307,8 @@ const pts = sparkPoints(sparkData)
   flex-wrap: wrap;
 }
 
-.match-game { font-size: 12px; color: var(--moii-text0); }
-.match-map { font-family: var(--moii-font-mono); font-size: 9px; color: var(--moii-text2); letter-spacing: 0.06em; }
+.match-game { font-size: 15px; color: var(--moii-text0); }
+.match-map { font-family: var(--moii-font-mono); font-size: 15px; color: var(--moii-text2); letter-spacing: 0.06em; }
 
 .pill {
   display: inline-flex;
@@ -317,7 +317,7 @@ const pts = sparkPoints(sparkData)
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
@@ -330,7 +330,7 @@ const pts = sparkPoints(sparkData)
 
 .match-detail {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.04em;
 }
@@ -340,7 +340,7 @@ const pts = sparkPoints(sparkData)
   border: 1px solid color-mix(in oklch, var(--moii-accent) 40%, transparent);
   color: var(--moii-accent);
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   padding: 8px 14px;
   border-radius: 8px;
   cursor: pointer;
@@ -370,14 +370,14 @@ const pts = sparkPoints(sparkData)
 
 .mono-small {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
 
 .replay-body {
   padding: 12px;
-  font-size: 12px;
+  font-size: 15px;
   color: var(--moii-text0);
   line-height: 1.7;
 }
@@ -386,7 +386,7 @@ const pts = sparkPoints(sparkData)
 
 .replay-tag {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   margin-bottom: 4px;
   letter-spacing: 0.08em;
@@ -407,7 +407,7 @@ const pts = sparkPoints(sparkData)
 }
 
 .sources-desc {
-  font-size: 12px;
+  font-size: 15px;
   color: var(--moii-text0);
   margin-top: 4px;
   line-height: 1.6;

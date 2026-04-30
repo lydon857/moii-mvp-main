@@ -348,7 +348,7 @@ function toggleMic() {
 
 .session-text {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.1em;
 }
@@ -361,7 +361,7 @@ function toggleMic() {
   border: 1px solid var(--moii-line);
   color: var(--moii-text1);
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   padding: 4px 8px;
   border-radius: 4px;
@@ -401,7 +401,7 @@ function toggleMic() {
   border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
   color: var(--moii-accent);
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -423,7 +423,7 @@ function toggleMic() {
 .bubble {
   padding: 10px 12px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
   letter-spacing: 0.01em;
   white-space: pre-wrap;
@@ -457,7 +457,7 @@ function toggleMic() {
   color: var(--moii-accent);
   padding: 3px 8px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   cursor: pointer;
   margin-top: 2px;
 }
@@ -473,7 +473,7 @@ function toggleMic() {
 
 .msg-time {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.06em;
 }
@@ -503,7 +503,7 @@ function toggleMic() {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid var(--moii-line);
   color: var(--moii-text0);
-  font-size: 11px;
+  font-size: 15px;
   font-family: var(--moii-font-ui);
   padding: 6px 10px;
   border-radius: 999px;
@@ -584,7 +584,7 @@ function toggleMic() {
   padding: 4px 0;
   text-align: center;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.08em;
   color: var(--moii-danger);
   background: color-mix(in oklch, var(--moii-danger) 10%, var(--moii-bg1));
@@ -610,7 +610,7 @@ function toggleMic() {
   align-items: center;
   gap: 6px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-danger);
   white-space: nowrap;
   flex-shrink: 0;
@@ -622,7 +622,7 @@ function toggleMic() {
   border: 1px solid color-mix(in oklch, var(--moii-danger) 50%, transparent);
   color: var(--moii-danger);
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   padding: 1px 6px;
   border-radius: 4px;
   cursor: pointer;
@@ -641,7 +641,7 @@ function toggleMic() {
   border-radius: 8px;
   color: var(--moii-text0);
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   padding: 0 12px;
   outline: none;
   box-sizing: border-box;

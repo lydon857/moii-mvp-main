@@ -158,7 +158,7 @@ const menuItems = [
 
 .eyebrow {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--moii-text1);
@@ -216,7 +216,7 @@ const menuItems = [
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   background: color-mix(in oklch, var(--moii-accent) 12%, transparent);
   color: var(--moii-accent);
   border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
@@ -224,7 +224,7 @@ const menuItems = [
 
 .user-sub {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   margin-top: 3px;
   letter-spacing: 0.06em;
@@ -240,7 +240,7 @@ const menuItems = [
 
 .account-note {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.06em;
 }
@@ -260,21 +260,21 @@ const menuItems = [
 
 .stat-label {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
 
 .stat-val {
   font-family: var(--moii-font-mono);
-  font-size: 14px;
+  font-size: 15px;
   color: var(--moii-text0);
   margin-top: 3px;
 }
 
 .stat-cta {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-accent);
   margin-top: 4px;
   cursor: pointer;
@@ -304,7 +304,7 @@ const menuItems = [
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-danger);
   background: color-mix(in oklch, var(--moii-danger) 14%, transparent);
   border: 1px solid color-mix(in oklch, var(--moii-danger) 30%, transparent);
@@ -320,7 +320,7 @@ const menuItems = [
 
 .session-body {
   padding: 10px 12px;
-  font-size: 11px;
+  font-size: 15px;
   color: var(--moii-text1);
   line-height: 1.6;
   font-family: var(--moii-font-mono);
@@ -340,7 +340,7 @@ const menuItems = [
   border: none;
   border-bottom: 2px solid transparent;
   color: var(--moii-text1);
-  font-size: 12px;
+  font-size: 15px;
   font-family: var(--moii-font-ui);
   padding: 6px 10px;
   margin-bottom: -1px;
@@ -382,19 +382,19 @@ const menuItems = [
   align-items: center;
   justify-content: center;
   color: var(--moii-accent);
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.memory-title { font-size: 12px; color: var(--moii-text0); margin-bottom: 2px; }
+.memory-title { font-size: 15px; color: var(--moii-text0); margin-bottom: 2px; }
 
 .memory-sub {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.02em;
 }
 
-.arrow { color: var(--moii-accent); font-size: 12px; }
+.arrow { color: var(--moii-accent); font-size: 15px; }
 
 /* Menu rows */
 .menu-row {
@@ -416,11 +416,11 @@ const menuItems = [
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 15px;
 }
 
-.menu-label { flex: 1; font-size: 12px; color: var(--moii-text0); }
-.menu-val { font-family: var(--moii-font-mono); font-size: 10px; color: var(--moii-text1); }
+.menu-label { flex: 1; font-size: 15px; color: var(--moii-text0); }
+.menu-val { font-family: var(--moii-font-mono); font-size: 15px; color: var(--moii-text1); }
 
 /* ── 找队友 Tab ── */
 .teammate-card {
@@ -444,7 +444,7 @@ const menuItems = [
   align-items: center;
   justify-content: center;
   font-family: var(--moii-font-mono);
-  font-size: 12px;
+  font-size: 15px;
   color: var(--moii-accent);
 }
 
@@ -455,11 +455,11 @@ const menuItems = [
   margin-bottom: 3px;
 }
 
-.teammate-name { font-size: 13px; color: var(--moii-text0); }
+.teammate-name { font-size: 15px; color: var(--moii-text0); }
 
 .teammate-detail {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   margin-top: 3px;
   letter-spacing: 0.04em;
@@ -479,11 +479,11 @@ const menuItems = [
   align-items: flex-start;
 }
 
-.tournament-name { font-size: 13px; color: var(--moii-text0); margin-bottom: 4px; }
+.tournament-name { font-size: 15px; color: var(--moii-text0); margin-bottom: 4px; }
 
 .tournament-meta {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.04em;
 }
@@ -515,7 +515,7 @@ const menuItems = [
 
 .tournament-slots {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text2);
   margin-top: 4px;
   letter-spacing: 0.06em;
@@ -539,18 +539,18 @@ const menuItems = [
   margin-bottom: 4px;
 }
 
-.coach-name { font-size: 13px; color: var(--moii-text0); }
+.coach-name { font-size: 15px; color: var(--moii-text0); }
 
 .coach-tag {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.04em;
 }
 
 .coach-avail {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text2);
   margin-top: 6px;
   letter-spacing: 0.06em;
@@ -572,7 +572,7 @@ const menuItems = [
 
 .coach-unit {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
@@ -584,7 +584,7 @@ const menuItems = [
   border: none;
   border-radius: 8px;
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 500;
   padding: 8px 14px;
   cursor: pointer;
@@ -609,7 +609,7 @@ const menuItems = [
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   background: transparent;
   color: var(--moii-text2);
   border: 1px solid var(--moii-line);

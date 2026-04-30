@@ -84,7 +84,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
 
 .eyebrow {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--moii-text1);
@@ -111,7 +111,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
   padding: 4px 10px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   border: 1px solid var(--moii-line);
 }
@@ -129,14 +129,14 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
 
 .powered-label {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
 
 .powered-tag {
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text1);
   letter-spacing: 0.08em;
   padding: 1px 6px;
@@ -145,7 +145,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
 }
 
 .powered-desc {
-  font-size: 10px;
+  font-size: 15px;
   color: var(--moii-text2);
   margin-left: auto;
 }
@@ -170,7 +170,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
   border: none;
   border-left: 2px solid transparent;
   color: var(--moii-text1);
-  font-size: 12px;
+  font-size: 15px;
   font-family: var(--moii-font-ui);
   padding: 12px 0;
   cursor: pointer;
@@ -211,15 +211,15 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
   margin-bottom: 4px;
 }
 
-.item-name { font-size: 13px; color: var(--moii-text0); }
-.item-price { font-family: var(--moii-font-mono); font-size: 11px; color: var(--moii-text1); }
+.item-name { font-size: 15px; color: var(--moii-text0); }
+.item-price { font-family: var(--moii-font-mono); font-size: 15px; color: var(--moii-text1); }
 
 .pill.accent {
   display: inline-flex;
   padding: 2px 8px;
   border-radius: 999px;
   font-family: var(--moii-font-mono);
-  font-size: 10px;
+  font-size: 15px;
   background: color-mix(in oklch, var(--moii-accent) 12%, transparent);
   color: var(--moii-accent);
   border: 1px solid color-mix(in oklch, var(--moii-accent) 30%, transparent);
@@ -253,7 +253,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .qty-btn.minus {
@@ -270,7 +270,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
 
 .qty-num {
   font-family: var(--moii-font-mono);
-  font-size: 13px;
+  font-size: 15px;
   color: var(--moii-text0);
   min-width: 14px;
   text-align: center;
@@ -290,7 +290,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
 
 .checkout-count {
   font-family: var(--moii-font-mono);
-  font-size: 9px;
+  font-size: 15px;
   color: var(--moii-text2);
   letter-spacing: 0.1em;
 }
@@ -307,7 +307,7 @@ const count = computed(() => Object.values(cart).reduce((a, b) => a + b, 0))
   border: none;
   border-radius: 8px;
   font-family: var(--moii-font-ui);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 500;
   padding: 8px 14px;
   cursor: pointer;
