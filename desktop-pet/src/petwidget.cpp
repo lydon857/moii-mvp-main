@@ -58,7 +58,9 @@ PetWidget::PetWidget(QWidget *parent)
         m_chatVisible = false;
         // 通知 Vue 断开 WS
         m_chat->bridge()->pushToJS(QStringLiteral("chatClose"), QString());
-        qDebug() << "[PetWidget] chatClose → Vue 断开 WS";
+        // 退出对话模式，回到唤醒词监听
+        QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
+        qDebug() << "[PetWidget] chatClose → Vue 断开 WS，KWS 回到唤醒词监听";
     });
     connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
         if (action == QStringLiteral("quit")) { QApplication::quit(); return; }

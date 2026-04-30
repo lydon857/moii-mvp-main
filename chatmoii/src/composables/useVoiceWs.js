@@ -182,7 +182,7 @@ export function useVoiceWs() {
     const blob = new Blob(audioBuf, { type: audioMime })
     const url = URL.createObjectURL(blob)
     audioBuf = []
-    // 推给 UI 层展示播放器 + 自动播放
+    // 推给 UI 层展示播放器 + 自动播放（UI 层负责 revokeObjectURL）
     fire('agentAudio', url)
   }
 

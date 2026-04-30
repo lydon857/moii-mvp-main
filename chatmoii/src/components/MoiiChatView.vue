@@ -23,6 +23,7 @@ const quickActions = ['今晚的机位状态', '续杯黑咖 · 冷萃', '昨晚
 function stopAllAudio() {
   if (currentAudioEl) {
     try { currentAudioEl.pause() } catch {}
+    currentAudioEl.src = ''       // 释放底层音频资源
     currentAudioEl = null
   }
 }
@@ -129,14 +130,24 @@ onMounted(() => {
 
   // agent_audio → mp3 就绪，挂到 assistant 气泡 + 自动播放
   _unsubs.push(voiceWs.on('agentAudio', (blobUrl) => {
+    // 释放旧消息的 Blob URL，防止内存泄漏
+    if (pendingAssistantMsg?.audioUrl) {
+      URL.revokeObjectURL(pendingAssistantMsg.audioUrl)
+    }
     if (pendingAssistantMsg) {
       pendingAssistantMsg.audioUrl = blobUrl
     }
     // 自动播放最新的音频
     stopAllAudio()
     const a = new Audio(blobUrl)
-    a.onended = () => { currentAudioEl = null }
-    a.onerror = () => { currentAudioEl = null }
+    a.onended = () => {
+      currentAudioEl = null
+      URL.revokeObjectURL(blobUrl)  // 播放完毕释放 Blob URL
+    }
+    a.onerror = () => {
+      currentAudioEl = null
+      URL.revokeObjectURL(blobUrl)
+    }
     currentAudioEl = a
     a.play().catch(e => console.warn('[Audio] autoplay blocked:', e.message))
     scrollToBottom()
@@ -181,6 +192,13 @@ onMounted(() => {
       console.log('[MoiiChatView] chatClose → disconnect WS')
       isRecording.value = false
       isStreaming.value = false
+      stopAllAudio()
+      // 释放所有消息中的 Blob URL
+      messages.value.forEach(m => {
+        if (m.audioUrl) URL.revokeObjectURL(m.audioUrl)
+      })
+      messages.value = []
+      pendingAssistantMsg = null
       voiceWs.close()
     } else if (event === 'wakeUp') {
       openMode.value = text || 'click'   // text = 'click' | '小墨' | 'continue'
@@ -205,6 +223,12 @@ onUnmounted(() => {
   window.removeEventListener('offline', onOffline)
   _unsubAsr?.()
   _unsubs.forEach(fn => fn())
+  stopAllAudio()
+  messages.value.forEach(m => {
+    if (m.audioUrl) URL.revokeObjectURL(m.audioUrl)
+  })
+  messages.value = []
+  pendingAssistantMsg = null
   voiceWs.close()
 })
 
@@ -255,18 +279,13 @@ function toggleMic() {
             <span v-if="m.content">{{ m.content }}</span>
             <span v-if="m.loading" class="cursor-blink">▋</span>
           </div>
-          <button v-if="m.audioUrl" class="audio-btn" @click="playAudio(m.audioUrl)" title="播放语音">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-          </button>
+          <!-- 音频已自动播放，暂不显示手动播放按钮 -->
           <div class="msg-time">{{ m.time }}</div>
         </div>
       </div>
     </div>
 
-    <!-- Quick actions -->
-    <div class="quick-bar">
-      <button v-for="q in quickActions" :key="q" class="quick-btn" @click="send(q)">{{ q }}</button>
-    </div>
+    <!-- Quick actions（暂时屏蔽） -->
 
     <!-- Input -->
     <div class="input-bar">

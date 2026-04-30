@@ -4,6 +4,9 @@
 #include <QFile>
 #include <QTextStream>
 #include <QtMessageHandler>
+#include <QLockFile>
+#include <QStandardPaths>
+#include <QMessageBox>
 #include "petwidget.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -39,6 +42,18 @@ int main(int argc, char *argv[])
     app.setApplicationName("DesktopPet");
     app.setOrganizationName("8claw");
     app.setQuitOnLastWindowClosed(false);
+
+    // ── 单实例保护 ─────────────────────────────────────────
+    QString lockPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
+                       + "/DesktopPet_8claw.lock";
+    QLockFile lockFile(lockPath);
+    lockFile.setStaleLockTime(0);   // 不自动清除，进程存活期间一直持有
+    if (!lockFile.tryLock(100)) {
+        QMessageBox::information(nullptr,
+            QStringLiteral("提示"),
+            QStringLiteral("MOII 已在运行中，请勿重复打开。"));
+        return 0;
+    }
 
     // 日志始终写在可执行文件旁边的 log/ 目录
     QString logDir = QCoreApplication::applicationDirPath() + "/log";
