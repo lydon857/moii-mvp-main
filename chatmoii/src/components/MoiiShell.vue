@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, shallowRef, markRaw } from 'vue'
 import MoiiChatView from './MoiiChatView.vue'
 import MoiiStatsView from './MoiiStatsView.vue'
 import MoiiMapView from './MoiiMapView.vue'
@@ -10,6 +10,16 @@ import { useQtBridge } from '../composables/useQtBridge.js'
 
 const { qtBridge } = useQtBridge()
 const tab = ref('chat')
+
+const TAB_COMPONENTS = {
+  chat: markRaw(MoiiChatView),
+  stats: markRaw(MoiiStatsView),
+  map: markRaw(MoiiMapView),
+  concierge: markRaw(MoiiConciergeView),
+  order: markRaw(MoiiOrderView),
+  me: markRaw(MoiiProfileView),
+}
+const currentComponent = computed(() => TAB_COMPONENTS[tab.value])
 
 function onMaximize() {
   if (qtBridge.value?.triggerAction) {
@@ -26,11 +36,11 @@ function onClose() {
 const TABS = [
   { k: 'chat', l: '对话', icon: 'chat' },
   // 以下 tab 暂时屏蔽，数据为假数据
-  // { k: 'stats', l: '战绩', icon: 'stats' },
-  // { k: 'map', l: '场内', icon: 'map' },
-  // { k: 'concierge', l: '管家', icon: 'bell' },
-  // { k: 'order', l: '点单', icon: 'order', ext: '8+' },
-  // { k: 'me', l: '我的', icon: 'user', ext: '8+' },
+  { k: 'stats', l: '战绩', icon: 'stats' },
+  { k: 'map', l: '场内', icon: 'map' },
+  { k: 'concierge', l: '管家', icon: 'bell' },
+  { k: 'order', l: '点单', icon: 'order', ext: '8+' },
+  { k: 'me', l: '我的', icon: 'user', ext: '8+' },
 ]
 
 // SVG icon paths
@@ -105,12 +115,9 @@ const icons2 = {
 
       <!-- Content -->
       <div class="content">
-        <MoiiChatView v-if="tab === 'chat'" />
-        <MoiiStatsView v-else-if="tab === 'stats'" />
-        <MoiiMapView v-else-if="tab === 'map'" />
-        <MoiiConciergeView v-else-if="tab === 'concierge'" />
-        <MoiiOrderView v-else-if="tab === 'order'" />
-        <MoiiProfileView v-else-if="tab === 'me'" />
+        <KeepAlive>
+          <component :is="currentComponent" :key="tab" />
+        </KeepAlive>
       </div>
     </div>
 
