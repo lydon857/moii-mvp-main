@@ -45,8 +45,8 @@ def _is_correction_or_multi(query: str) -> bool:
     """命中纠正语气或多意图标记 → 让 router/LLM 处理。"""
     if any(kw in query for kw in _CORRECTION_KW) and len(query) > 6:
         return True
-    if sum(1 for kw in _MULTI_KW if kw in query) >= 1 and len(query) > 12:
-        # 单纯有"再"/"顺便"且消息长 — 可能是多意图
+    if sum(1 for kw in _MULTI_KW if kw in query) >= 2 and len(query) > 12:
+        # 至少两个多意图关键词且消息长 — 才跳过 fast_path
         return True
     return False
 

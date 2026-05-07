@@ -10,30 +10,14 @@ from __future__ import annotations
 
 import httpx
 
-from core.config import MENU_API_URL, UPSTREAM_AUTH_USERNAME
+from core.config import MENU_API_URL
 from apps.bot8p.tools.auth import auth_request
-from engine.tool_registry import register_tool, BusinessError
-
-
-def _site_id() -> str:
-    sid = (UPSTREAM_AUTH_USERNAME or "").strip()
-    if not sid:
-        raise BusinessError(
-            "部署未配置 UPSTREAM_AUTH_USERNAME (= site_id)，无法调用上游管理接口",
-            tool_name="manager",
-        )
-    return sid
+from apps.bot8p.tools.utils import site_id as _site_id, fen_to_yuan as _fen_to_yuan
+from engine.tool_registry import register_tool
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: dict | None = None) -> dict:
     return await auth_request(client, "GET", MENU_API_URL, path, params=params or {})
-
-
-def _fen_to_yuan(v) -> str:
-    try:
-        return f"{int(v) / 100:.2f}元"
-    except (TypeError, ValueError):
-        return str(v)
 
 
 # 上游 schema 里"单位分"但不带 _amount/_fen 后缀的特殊字段

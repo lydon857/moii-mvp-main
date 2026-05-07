@@ -16,19 +16,10 @@ from __future__ import annotations
 
 import httpx
 
-from core.config import MENU_API_URL, UPSTREAM_AUTH_USERNAME
+from core.config import MENU_API_URL
 from apps.bot8p.tools.auth import auth_request
+from apps.bot8p.tools.utils import site_id as _site_id, fen_to_yuan as _fen_to_yuan
 from engine.tool_registry import register_tool, BusinessError
-
-
-def _site_id() -> str:
-    sid = (UPSTREAM_AUTH_USERNAME or "").strip()
-    if not sid:
-        raise BusinessError(
-            "部署未配置 UPSTREAM_AUTH_USERNAME (= site_id)，无法调用订单接口",
-            tool_name="order",
-        )
-    return sid
 
 
 def _require(args: dict, *keys: str) -> None:
@@ -43,13 +34,6 @@ async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
 
 async def _post(client: httpx.AsyncClient, path: str, body: dict) -> dict:
     return await auth_request(client, "POST", MENU_API_URL, path, json=body)
-
-
-def _fen_to_yuan(v) -> str:
-    try:
-        return f"{int(v) / 100:.2f}元"
-    except (TypeError, ValueError):
-        return str(v)
 
 
 def _format_prices(obj):

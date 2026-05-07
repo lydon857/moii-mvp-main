@@ -224,8 +224,8 @@ async def api_chat(req: ChatRequest, request: Request):
         final_state = await compiled_graph.ainvoke(initial_state)
     except httpx.TimeoutException as e:
         # 区分 LLM 超时（Ollama/host.docker.internal）和上游超时（api-server-*）
-        req = getattr(e, "request", None)
-        host = (req.url.host if req else "") or ""
+        http_req = getattr(e, "request", None)
+        host = (http_req.url.host if http_req else "") or ""
         if "ollama" in host or host.startswith("host.docker.internal"):
             _logger.warning("graph invoke LLM 超时 session=%s host=%s", session_id, host)
             reply = "大脑转得慢了点，刚才那条再说一次？"
@@ -326,7 +326,16 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
     if fast_hit is not None:
         yield _sse_event("intent", {"intent": fast_hit.intent, "confidence": 1.0, "fast_path": True})
         yield _sse_event("tool_call_start", {"tool": fast_hit.tool_name, "args": fast_hit.args})
-        yield _sse_event("tool_call_result", {"tool": fast_hit.tool_name, "success": True})
+        # 把上游真实 data 推给前端，方便 widget 直接渲染（不依赖 LLM 文本解析）
+        _fast_data = (
+            fast_hit.result.get("data")
+            if isinstance(fast_hit.result, dict)
+            else fast_hit.result
+        )
+        yield _sse_event(
+            "tool_call_result",
+            {"tool": fast_hit.tool_name, "success": True, "data": _fast_data},
+        )
         for ch in fast_hit.reply:
             yield _sse_event("token", {"token": ch})
         elapsed = int((time.monotonic() - t0) * 1000)
@@ -393,12 +402,15 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
                 continue
             yield _sse_event("tool_call_start", {"tool": tool, "args": tc.get("args") or {}})
             result = tc.get("result") or {}
+            # 把上游真实 data 推给前端，方便 widget 直接渲染
+            _payload = result.get("data") if isinstance(result, dict) else None
             yield _sse_event(
                 "tool_call_result",
                 {
                     "tool": tool,
                     "success": bool(result.get("success", True)),
                     "error": result.get("error", ""),
+                    "data": _payload,
                 },
             )
 

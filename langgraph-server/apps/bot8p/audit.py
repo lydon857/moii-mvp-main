@@ -139,6 +139,10 @@ def schedule_audit(operator_id: str, intent: str, final_state: dict) -> None:
             log_tool_calls(operator_id, intent, final_state)
         )
         # 避免 "Task was destroyed but it is pending" 警告
-        task.add_done_callback(lambda _t: None)
+        def _on_audit_done(t: asyncio.Task) -> None:
+            if t.exception():
+                logger.error("bot8p 审计任务异常: %s", t.exception())
+
+        task.add_done_callback(_on_audit_done)
     except RuntimeError:
         logger.debug("schedule_audit: 当前不在 event loop，跳过")

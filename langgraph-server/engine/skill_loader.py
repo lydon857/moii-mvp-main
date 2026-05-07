@@ -77,7 +77,7 @@ def _load_with_cache(
             if path.stat().st_mtime == cached_mtime:
                 cache[intent] = (cached_val, cached_mtime, now)
                 return cached_val
-            logger.info(f"skill reloaded: {intent}/{filename}")
+            logger.info("skill reloaded: %s/%s", intent, filename)
         except FileNotFoundError:
             return cached_val
 
@@ -88,10 +88,10 @@ def _load_with_cache(
         cache[intent] = (val, mtime, now)
         return val
     except FileNotFoundError:
-        logger.debug(f"skill file not found (optional): {intent}/{filename}")
+        logger.debug("skill file not found (optional): %s/%s", intent, filename)
         return fallback(intent)
     except Exception as e:
-        logger.error(f"skill file load error {intent}/{filename}: {e}")
+        logger.error("skill file load error %s/%s: %s", intent, filename, e)
         return fallback(intent)
 
 
@@ -290,7 +290,7 @@ async def run_skill_agent(
                 break
         else:
             effective_intent = skills[0] if skills else intent
-        logger.warning(f"unknown skill '{intent}', fallback to {effective_intent}")
+        logger.warning("unknown skill '%s', fallback to %s", intent, effective_intent)
 
     return await run_react_agent(
         system_prompt=load_skill(effective_intent),
