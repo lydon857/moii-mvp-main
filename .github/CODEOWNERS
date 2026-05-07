@@ -1,1 +1,5 @@
-* @feiyu9090
+# MOII 仓库审核规则
+# 默认审核：陈洪印 (@feiyu9090)
+# 兜底审核：Mia (@MouXiaoJun) —— 仅审 @feiyu9090 自己提交的 PR（GitHub 不支持按作者条件路由）
+# 流程约定：普通 PR 默认 request review @feiyu9090；feiyu9090 自己的 PR request review @MouXiaoJun
+* @feiyu9090 @MouXiaoJun
