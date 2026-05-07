@@ -1,3 +1,13 @@
+---
+title: 新手入门
+domain: newbie
+keywords: [第一次, 新手, 流程, 身份证, 怎么上网, 新人]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 自维护
+---
+
 ## 第一次来电竞馆需要带什么
 
 - **身份证是必须的**，没有身份证无法上网（国家法律规定实名制上网）

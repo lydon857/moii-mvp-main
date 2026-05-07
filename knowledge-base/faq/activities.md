@@ -1,3 +1,13 @@
+---
+title: 活动与优惠
+domain: promotions
+keywords: [活动, 会员日, 优惠, 比赛, 充值送, 积分, 打折]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 各门店自维护
+---
+
 ## 周二会员日
 - 时间：每周二全天（00:00-24:00）
 - 内容：所有区域半价（普通区2.5元/时，电竞区4元/时，VIP包间7.5元/时）

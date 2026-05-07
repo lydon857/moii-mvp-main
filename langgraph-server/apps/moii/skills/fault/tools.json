@@ -1,5 +1,12 @@
 [
   {
+    "name": "rag.trouble",
+    "params": ["query"],
+    "required_context": [],
+    "idempotent": true,
+    "description": "从故障排查知识库检索自查步骤（蓝屏/卡顿/网络/外设等）。先调这个引导用户自助；自助无效或硬件坏才走 fault.report 报障"
+  },
+  {
     "name": "fault.status",
     "params": ["machine_id"],
     "required_context": ["machine_id"],

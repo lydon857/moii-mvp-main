@@ -1,3 +1,13 @@
+---
+title: 餐饮点单
+domain: menu
+keywords: [饮品, 菜单, 价格, 点单, 外卖, 饮料, 零食]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 各门店自维护
+---
+
 ## 饮品
 
 | 商品 | 价格 | 备注 |

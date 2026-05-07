@@ -1,3 +1,13 @@
+---
+title: 场地设施
+domain: facility
+keywords: [普通区, 电竞区, VIP, 包间, 机器配置, 区域, 楼层]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 各门店自维护
+---
+
 ## 普通区（1楼）
 - 80台机器，编号PC001-PC080，开放式大厅
 - 氛围轻松舒适，适合日常休闲上网、看剧、浏览网页、轻度游戏

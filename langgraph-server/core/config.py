@@ -34,6 +34,14 @@ if not DIFY_GAME_KB_ID:
 DIFY_FAQ_KB_ID = os.getenv("DIFY_FAQ_KB_ID", "")
 if not DIFY_FAQ_KB_ID:
     _logger.warning("DIFY_FAQ_KB_ID 未设置，FAQ-RAG 知识库查询将不可用")
+# 计费/会员规则 KB（运营建好后填）
+DIFY_BILLING_KB_ID = os.getenv("DIFY_BILLING_KB_ID", "")
+if not DIFY_BILLING_KB_ID:
+    _logger.info("DIFY_BILLING_KB_ID 未设置，rag.billing 工具将无内容返回（暂用 skill prompt 兜底）")
+# 故障排查 KB（运营建好后填）
+DIFY_TROUBLE_KB_ID = os.getenv("DIFY_TROUBLE_KB_ID", "")
+if not DIFY_TROUBLE_KB_ID:
+    _logger.info("DIFY_TROUBLE_KB_ID 未设置，rag.trouble 工具将无内容返回（暂用 skill prompt 兜底）")
 DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
 DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
 # Dify 检索方式: keyword_search(经济索引,默认) / semantic_search / hybrid_search / full_text_search

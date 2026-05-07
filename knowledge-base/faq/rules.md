@@ -1,3 +1,13 @@
+---
+title: 上网规则
+domain: rules
+keywords: [实名, 身份证, 未成年, 禁止, 须知, 规定, 管理]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 国家规定+电竞馆制度
+---
+
 ## 上网须知
 - 需年满18周岁，持本人身份证实名上网
 - 未带身份证可通过人脸识别验证（需提前在前台注册人脸信息）

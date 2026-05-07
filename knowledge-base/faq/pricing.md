@@ -1,3 +1,13 @@
+---
+title: 收费与价格
+domain: pricing
+keywords: [多少钱, 收费, 价格, 上网费, 时费, 包时, 包夜]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 8圈+各电竞馆
+---
+
 ## 上网收费标准
 - 普通区：5元/小时
 - 电竞区：8元/小时

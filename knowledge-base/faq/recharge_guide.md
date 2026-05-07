@@ -1,3 +1,13 @@
+---
+title: 充值指南
+domain: recharge
+keywords: [充值, 充钱, 余额, 包时, 通宵包, 金卡, VIP, 送]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 8圈+各电竞馆
+---
+
 ## 用户想充值/余额不够了
 
 ## 用户常见问法

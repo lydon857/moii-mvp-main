@@ -1,3 +1,13 @@
+---
+title: 2026 Q1 热门游戏排行
+category: game/ranking
+keywords: [热门, 排行榜, 销量, 市场, Q1, 2026]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 数据汇编
+---
+
 ## 市场概况
 
 - 2026年2月中国游戏市场实际销售收入332.31亿元，同比增长18.96%，同比增速创近10个月新高

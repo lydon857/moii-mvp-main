@@ -1,3 +1,13 @@
+---
+title: 网络问题
+domain: network
+keywords: [WiFi, 密码, 网速, 断网, 上网, 网络]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 自维护
+---
+
 ## WiFi密码是多少
 
 - WiFi密码请到**前台咨询**，工作人员会告知当日密码

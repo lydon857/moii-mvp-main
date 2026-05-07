@@ -1,3 +1,13 @@
+---
+title: 场景化游戏推荐
+category: game/scene
+keywords: [推荐, 开黑, 单人, 一个人, 女朋友, 通宵, 碎片时间, 画面好, 场景]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 自维护
+---
+
 ## 和朋友开黑（3-5人组队）
 
 来电竞馆最爽的就是和朋友面对面开黑！推荐这些：
