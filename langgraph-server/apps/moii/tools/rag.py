@@ -16,6 +16,7 @@ import re
 from core.config import (
     DIFY_API_BASE, DIFY_DATASET_API_KEY,
     DIFY_GAME_KB_ID, DIFY_FAQ_KB_ID,
+    DIFY_BILLING_KB_ID, DIFY_TROUBLE_KB_ID,
     DIFY_RAG_TOP_K, DIFY_RAG_SCORE_THRESHOLD, DIFY_RAG_SEARCH_METHOD,
     RAG_BACKEND, LIGHTRAG_BASE_URL, LIGHTRAG_MODE, LIGHTRAG_TOP_K,
     LIGHTRAG_TIMEOUT, LIGHTRAG_API_KEY,
@@ -32,8 +33,11 @@ logger = logging.getLogger(__name__)
 
 async def _dify_retrieve(dataset_id: str, query: str, client) -> dict:
     """调用 Dify Knowledge Base Retrieval API"""
-    if not dataset_id or not DIFY_DATASET_API_KEY:
-        raise UpstreamError("Dify KB 未配置 (dataset_id 或 api_key 为空)", tool_name="rag")
+    if not dataset_id:
+        # KB 未配置时返空 chunks 不抛错，让上层走 skill prompt 兜底
+        return {"chunks": [], "total": 0, "_kb_unset": True}
+    if not DIFY_DATASET_API_KEY:
+        raise UpstreamError("Dify KB 未配置 (api_key 为空)", tool_name="rag")
 
     # Dify 后端无论 search_method 是什么都强制要 score_threshold_enabled / score_threshold，
     # keyword_search 时阈值无意义但字段必须存在，否则 Dify 抛 KeyError 500
@@ -231,3 +235,23 @@ async def rag_game(args: dict, client) -> dict:
 )
 async def rag_faq(args: dict, client) -> dict:
     return await _retrieve("faq", DIFY_FAQ_KB_ID, args["query"], client)
+
+
+@register_tool(
+    "rag.billing",
+    description="从计费/会员规则知识库检索（金卡升级/充值套餐/退款规则等）",
+    required_args=["query"],
+    retries=1,
+)
+async def rag_billing(args: dict, client) -> dict:
+    return await _retrieve("billing", DIFY_BILLING_KB_ID, args["query"], client)
+
+
+@register_tool(
+    "rag.trouble",
+    description="从故障排查知识库检索（蓝屏/卡顿/网络/外设等问题诊断步骤）",
+    required_args=["query"],
+    retries=1,
+)
+async def rag_trouble(args: dict, client) -> dict:
+    return await _retrieve("trouble", DIFY_TROUBLE_KB_ID, args["query"], client)

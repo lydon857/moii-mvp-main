@@ -1,3 +1,13 @@
+---
+title: 游戏使用 FAQ
+domain: game-usage
+keywords: [Steam登录, 启动器, 游戏崩溃, 客户端, 无法启动, 游戏问题]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 自维护
+---
+
 ## Steam 怎么登录
 
 **问题：** 第一次在电竞馆用Steam，不知道怎么登录。

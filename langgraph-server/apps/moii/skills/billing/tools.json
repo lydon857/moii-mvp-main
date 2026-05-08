@@ -1,5 +1,12 @@
 [
   {
+    "name": "rag.billing",
+    "params": ["query"],
+    "required_context": [],
+    "idempotent": true,
+    "description": "从计费/会员规则知识库检索（金卡升级条件/充值套餐/退款规则/会员权益）。规则类问题先查这个；交易类（查余额/查流水）走 billing.* 工具"
+  },
+  {
     "name": "billing.balance",
     "params": ["paper_id"],
     "required_context": ["paper_id"],
@@ -26,5 +33,12 @@
     "required_context": ["machine_id"],
     "idempotent": true,
     "description": "根据客户机ID查询当前上机用户信息（姓名、会员等级、区域、在线状态）"
+  },
+  {
+    "name": "rag.faq",
+    "params": ["query"],
+    "required_context": [],
+    "idempotent": true,
+    "description": "搜索网吧 FAQ 知识库（办卡规则 / 充值赠送 / 活动 / 规章等各店可能不同的政策）"
   }
 ]

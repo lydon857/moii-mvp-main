@@ -1,3 +1,13 @@
+---
+title: 外设问题
+domain: peripheral
+keywords: [鼠标, 键盘, 耳机, 自带外设, 周边, 手柄]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 自维护
+---
+
 ## 能自带鼠标键盘吗
 
 - **完全可以**，欢迎自带外设

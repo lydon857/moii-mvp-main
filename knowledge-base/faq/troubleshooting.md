@@ -1,3 +1,13 @@
+---
+title: 故障排查
+domain: trouble
+keywords: [卡顿, 蓝屏, 死机, 黑屏, 报障, 故障, 电脑问题]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 8圈+网管
+---
+
 ## 电脑卡顿/运行慢
 
 **问题描述：** 电脑打开程序很慢、游戏帧数低、操作有明显延迟。

@@ -26,7 +26,7 @@ async def machine_status(args: dict, client) -> dict:
 
 @register_tool(
     "fault.report",
-    description="报告机器故障，返回工单号",
+    description="报告机器故障，返回报障编号",
     required_args=["machine_id", "reason"],
     retries=0,  # 副作用 POST：避免 5xx 后 commit 重复开单
 )

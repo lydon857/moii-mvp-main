@@ -49,7 +49,7 @@
                   "properties": {
                     "answer": {
                       "type": "string",
-                      "description": "小八的回复内容"
+                      "description": "小墨的回复内容"
                     }
                   }
                 }

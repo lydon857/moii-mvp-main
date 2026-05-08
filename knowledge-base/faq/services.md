@@ -1,3 +1,13 @@
+---
+title: 服务介绍
+domain: services
+keywords: [餐饮, 服务, 助手, 帮忙, AI助手]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 自维护
+---
+
 ## 餐饮服务
 - 前台提供饮料、零食、泡面等
 - 可通过AI助手查看菜单和热销商品

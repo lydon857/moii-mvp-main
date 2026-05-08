@@ -1,6 +1,6 @@
 # DEPRECATED: v8.0 遗留代码，v8.1 不再使用。保留供参考，后续可删除。
 """
-responder 节点 — 综合工具结果生成自然语言回复（小八人设）
+responder 节点 — 综合工具结果生成自然语言回复（小墨人设）
 同时负责：更新 last_intent、触发 memory.save_action（静默）
 """
 

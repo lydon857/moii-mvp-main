@@ -4,6 +4,6 @@
     "params": ["query"],
     "required_context": [],
     "idempotent": true,
-    "description": "搜索电竞馆FAQ知识库（价格/规则/设施/服务等）"
+    "description": "搜索网吧 FAQ 知识库（价格/规则/设施/服务/会员卡办理等）"
   }
 ]

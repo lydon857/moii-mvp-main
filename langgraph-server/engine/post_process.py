@@ -21,7 +21,7 @@ from core.cost_tracker import track_suggestions
 logger = logging.getLogger("post_process")
 
 # ── LLM 润色 Prompt ──
-_RENDER_PROMPT = """你是小八，墨一(MOOI)网吧的搭子。用下面的信息回复用户。
+_RENDER_PROMPT = """你是小墨，网吧的搭子。用下面的信息回复用户。
 
 1. 先回答 core_answer（这是用户问的）
 2. facts 自然融入（比如"还能玩到明早6点"）

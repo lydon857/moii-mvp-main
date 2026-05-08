@@ -31,11 +31,11 @@ _TOOLS_DESC = """可用工具列表：
 - food.order_list(limit?): 订单列表
 - food.order_detail(order_code): 订单详情
 - rag.game(query): 搜索游戏推荐知识库
-- rag.faq(query): 搜索电竞馆FAQ知识库
+- rag.faq(query): 搜索网吧 FAQ 知识库
 - memory.get(paper_id): 获取用户画像
 - memory.save_action(paper_id, action_type, content?): 记录行为"""
 
-_PLANNER_SYSTEM = f"""你是墨一(MOOI)网吧AI助手的计划生成器。根据用户请求，生成一个有序的工具调用计划。
+_PLANNER_SYSTEM = f"""你是网吧 AI 助手的计划生成器。根据用户请求，生成一个有序的工具调用计划。
 
 {_TOOLS_DESC}
 

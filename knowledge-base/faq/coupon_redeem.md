@@ -1,3 +1,13 @@
+---
+title: 团购券核销
+domain: coupon
+keywords: [抖音券, 团购, 核销, 美团, 大众点评, 去哒, 券码]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 8圈
+---
+
 ## 用户常见问法
 - "我有个抖音的券怎么用"
 - "团购券怎么核销"

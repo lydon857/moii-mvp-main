@@ -301,10 +301,11 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                         return None
 
                     elif result_type == "ticket":
-                        # 工单类结果：优先用 summary，没有则用 ticket_no 拼接
+                        # 报障类结果：优先用 summary，没有则用 ticket_no 拼接
+                        # 注意：用户口径为"报障编号"，不出现"工单"二字（responder.txt 全局禁止词）
                         summary = data.get("summary", "")
                         ticket = data.get("ticket_no", "")
-                        answer = summary or f"已帮你报障，工单号 {ticket}，网管马上到"
+                        answer = summary or f"已帮你报障，编号 {ticket}，网管马上到"
                         logger.info(f"快速路径命中: {tool_name}")
                         return {
                             "answer": answer,

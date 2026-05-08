@@ -1,3 +1,13 @@
+---
+title: 账号安全
+domain: account
+keywords: [账号, 退出登录, 安全, Steam, QQ, 微信, 下机]
+priority: detail
+status: active
+last_updated: 2026-04-27
+source: 8圈+各电竞馆
+---
+
 ## 下机前必做的事
 
 - **退出所有已登录的账号**，包括但不限于：
