@@ -100,12 +100,18 @@ PetWidget::PetWidget(QWidget *parent)
     // 启动时不展示聊天窗口，点击 logo 后再弹出
 
 #ifdef Q_OS_WIN
-    // 定时重置 HWND_TOPMOST，并在窗口被隐藏时重新显示
+    // 定时维护窗口层级：全屏应用时降级，否则置顶
     auto *topmostTimer = new QTimer(this);
     connect(topmostTimer, &QTimer::timeout, this, [this]() {
         if (!isVisible()) show();
-        SetWindowPos(reinterpret_cast<HWND>(winId()), HWND_TOPMOST,
+        HWND insertAfter = isForegroundFullscreen() ? HWND_NOTOPMOST : HWND_TOPMOST;
+        SetWindowPos(reinterpret_cast<HWND>(winId()), insertAfter,
                      0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        // 聊天窗口也同步调整层级
+        if (m_chatVisible && m_chat) {
+            SetWindowPos(reinterpret_cast<HWND>(m_chat->winId()), insertAfter,
+                         0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
     });
     topmostTimer->start(1000);
 #endif
@@ -129,12 +135,8 @@ PetWidget::PetWidget(QWidget *parent)
     // 线程启动 → 开始监听
     connect(m_kwsThread, &QThread::started, m_kwsWorker, &KwsWorker::startListening);
 
-    // 检测到唤醒词 → 弹出聊天窗口（全屏应用时不弹出）
+    // 检测到唤醒词 → 弹出聊天窗口（全屏应用时不置顶）
     connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this]() {
-        if (isForegroundFullscreen()) {
-            qDebug() << "[PetWidget] 唤醒词触发，但前台有全屏应用，跳过弹窗";
-            return;
-        }
         qDebug() << "[PetWidget] 唤醒词触发，进入对话模式";
         m_manualOpen = false;
         if (!m_chatVisible) {
