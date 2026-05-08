@@ -44,11 +44,11 @@ function onClose() {
 const TABS = [
   { k: 'chat', l: '对话', icon: 'chat' },
   // 以下 tab 暂时屏蔽，数据为假数据
-  { k: 'stats', l: '战绩', icon: 'stats' },
-  { k: 'map', l: '场内', icon: 'map' },
-  { k: 'concierge', l: '管家', icon: 'bell' },
-  { k: 'order', l: '点单', icon: 'order', ext: '8+' },
-  { k: 'me', l: '我的', icon: 'user', ext: '8+' },
+  // { k: 'stats', l: '战绩', icon: 'stats' },
+  // { k: 'map', l: '场内', icon: 'map' },
+  // { k: 'concierge', l: '管家', icon: 'bell' },
+  // { k: 'order', l: '点单', icon: 'order', ext: '8+' },
+  // { k: 'me', l: '我的', icon: 'user', ext: '8+' },
 ]
 
 // SVG icon paths

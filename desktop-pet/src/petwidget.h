@@ -7,6 +7,7 @@
 #include <QMenu>
 #include <QShortcut>
 #include <QThread>
+#include <QSystemTrayIcon>
 
 class WebChatWindow;
 class KwsWorker;
@@ -53,6 +54,9 @@ private:
     QPoint m_dragOffset;
 
     QMenu *m_menu = nullptr;
+
+    // 系统托盘
+    QSystemTrayIcon *m_tray = nullptr;
 
     // 唤醒词监听
     KwsWorker *m_kwsWorker = nullptr;

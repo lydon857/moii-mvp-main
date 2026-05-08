@@ -15,6 +15,7 @@ const listRef = ref(null)
 const isOffline = ref(!navigator.onLine)
 const micShake = ref(false)
 const openMode = ref('')         // 'click' = 手动打开, '小墨' = 唤醒词打开
+const sessionTime = ref(nowTime())
 let pendingAssistantMsg = null   // 当前等待回复的 assistant 消息
 let currentAudioEl = null        // 当前正在播放的 Audio 元素
 
@@ -183,6 +184,7 @@ onMounted(() => {
   _unsubAsr = onAsrEvent(({ event, text }) => {
     if (event === 'wakeUp') {
       openMode.value = text || 'click'   // text = 'click' | '小墨' | 'continue'
+      sessionTime.value = nowTime()
       isRecording.value = true
     } else if (event === 'asrText') {
       // 发送识别到的文本
@@ -243,7 +245,7 @@ function toggleMic() {
     <div class="top-bar">
       <div class="session-info">
         <span class="session-dot" />
-        <span class="session-text">本次会话 · {{ new Date().toLocaleTimeString('zh', { hour: '2-digit', minute: '2-digit' }) }} 起</span>
+        <span class="session-text">本次会话 · {{ sessionTime }} 起</span>
       </div>
       <button class="history-btn">⌛ 历史</button>
     </div>
@@ -292,16 +294,16 @@ function toggleMic() {
           <path d="M5 11a7 7 0 0014 0M12 18v3" />
         </svg>
       </button>
-      <button class="icon-btn" title="拍照">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 8h3l2-2h6l2 2h3v12H4V8z" />
-          <circle cx="12" cy="14" r="4" />
-        </svg>
-      </button>
+<!--      <button class="icon-btn" title="拍照">-->
+<!--        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">-->
+<!--          <path d="M4 8h3l2-2h6l2 2h3v12H4V8z" />-->
+<!--          <circle cx="12" cy="14" r="4" />-->
+<!--        </svg>-->
+<!--      </button>-->
       <input
         v-model="input"
         class="text-input"
-        :placeholder="isStreaming ? '回复中…' : isRecording ? '聆听中，也可输入文字…' : '告诉管家您需要什么'"
+        :placeholder="isStreaming ? '回复中…' : isRecording ? '聆听中，也可输入文字…' : '告诉小墨您需要什么'"
         :disabled="isOffline"
         @keydown="onKeydown"
       />

@@ -10,6 +10,7 @@
 #include <QApplication>
 #include <QtMath>
 #include <QShortcut>
+#include <QIcon>
 #include <QCoreApplication>
 
 // ── 唤醒词配置（修改这里即可）──────────────────────────
@@ -42,9 +43,13 @@ PetWidget::PetWidget(QWidget *parent)
     });
     m_frameTimer.start(50);
 
-    // 右键菜单
+    // ── 系统托盘图标（右键退出）──────────────────────────────
+    m_tray = new QSystemTrayIcon(QIcon(QStringLiteral(":/moii_logo.png")), this);
     m_menu = new QMenu(this);
     m_menu->addAction(QStringLiteral("退出"), qApp, &QApplication::quit);
+    m_tray->setContextMenu(m_menu);
+    m_tray->setToolTip(QStringLiteral("小墨"));
+    m_tray->show();
 
     // 初始位置：右下角
     QRect sg = QApplication::primaryScreen()->availableGeometry();
@@ -220,7 +225,8 @@ void PetWidget::mouseReleaseEvent(QMouseEvent *event)
 
 void PetWidget::contextMenuEvent(QContextMenuEvent *event)
 {
-    m_menu->exec(event->globalPos());
+    Q_UNUSED(event);
+    // 右键菜单已移至系统托盘，桌面宠物不再弹出菜单
 }
 
 void PetWidget::toggleChat()
