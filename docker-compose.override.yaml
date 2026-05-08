@@ -1,0 +1,29 @@
+# Override：Dify 相关服务划入 'dify' profile，默认不启动
+# 用户对话流量已通过 nginx /v1 直连 langgraph-moii，Dify 不再被需要
+# 见 docs/deployment/lightrag-integration-guide.md「下 Dify 化」
+#
+# 如要恢复 Dify（运营后台 /console 等），改用：
+#   docker compose --profile dify up -d
+# 或者删除此 override 文件再 up。
+
+services:
+  api:
+    profiles: [dify]
+  worker:
+    profiles: [dify]
+  worker_beat:
+    profiles: [dify]
+  web:
+    profiles: [dify]
+  sandbox:
+    profiles: [dify]
+  plugin_daemon:
+    profiles: [dify]
+  weaviate:
+    profiles: [dify]
+  ssrf_proxy:
+    profiles: [dify]
+  qq-adapter:
+    profiles: [dify]
+  init_permissions:
+    profiles: [dify]

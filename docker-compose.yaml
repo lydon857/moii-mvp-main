@@ -1138,8 +1138,8 @@ services:
       NGINX_ENABLE_CERTBOT_CHALLENGE: ${NGINX_ENABLE_CERTBOT_CHALLENGE:-false}
       CERTBOT_DOMAIN: ${CERTBOT_DOMAIN:-}
     depends_on:
-      - api
-      - web
+      - langgraph-moii
+      - api-server-memory
     ports:
       - "${EXPOSE_NGINX_PORT:-80}:${NGINX_PORT:-80}"
       - "${EXPOSE_NGINX_SSL_PORT:-443}:${NGINX_SSL_PORT:-443}"
@@ -1761,6 +1761,15 @@ services:
       DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
       DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-}
       DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
+      # LightRAG (naive 模式替换 Dify KB)。默认 lightrag — 跟 docker-compose.override.yaml
+      # 把 Dify 服务划入 `dify` profile 默认不启动的部署意图对齐；本地无 docker 跑时
+      # 走 core/config.py 的 dify 兜底默认值
+      RAG_BACKEND: ${RAG_BACKEND:-lightrag}
+      LIGHTRAG_BASE_URL: ${LIGHTRAG_BASE_URL:-http://lightrag:9621}
+      LIGHTRAG_MODE: ${LIGHTRAG_MODE:-naive}
+      LIGHTRAG_TOP_K: ${LIGHTRAG_TOP_K:-5}
+      LIGHTRAG_TIMEOUT: ${LIGHTRAG_TIMEOUT:-8}
+      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
       BILLING_API_URL: http://api-server-billing:8001
       MAINTENANCE_API_URL: http://api-server-maintenance:8002
       MENU_API_URL: ${MENU_API_URL:?MENU_API_URL is required}
@@ -2029,6 +2038,49 @@ services:
       <<: *langfuse-env
       NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-please-change-me-langfuse-secret}
       NEXTAUTH_URL: ${LANGFUSE_PUBLIC_URL:-http://localhost:3010}
+    networks:
+      - default
+
+  # ── LightRAG naive 模式（替换 Dify 知识库）
+  # 镜像版本 pin 到 1.4.15 — scripts/lightrag-patch-naive.sh 用正则 hack
+  # _process_extract_entities 私有方法，跨版本可能改名/签名变更导致 patch 失效
+  lightrag:
+    image: ${LIGHTRAG_IMAGE:-ghcr.io/hkuds/lightrag:1.4.15}
+    container_name: moii-lightrag
+    restart: unless-stopped
+    depends_on:
+      db_postgres:
+        condition: service_healthy
+    environment:
+      # LLM（naive 模式不参与构建，但 LightRAG 启动要求声明一个最小可用的）
+      LLM_BINDING: ollama
+      LLM_BINDING_HOST: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LIGHTRAG_LLM_MODEL:-qwen2.5:7b}
+      # Embedding — 用 bge-m3（1024 维，中英混合）
+      EMBEDDING_BINDING: ollama
+      EMBEDDING_BINDING_HOST: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      EMBEDDING_MODEL: ${LIGHTRAG_EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_DIM: ${LIGHTRAG_EMBEDDING_DIM:-1024}
+      # 存储：复用 db_postgres（pgvector/pgvector:pg15），独立 database
+      POSTGRES_HOST: db_postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DATABASE: ${LIGHTRAG_DB_NAME:-moii_rag}
+      VECTOR_STORAGE: PGVectorStorage
+      KV_STORAGE: PGKVStorage
+      DOC_STATUS_STORAGE: PGDocStatusStorage
+      # naive 模式虽不用图，但 LightRAG 启动要求声明；用 NetworkX 文件占位
+      GRAPH_STORAGE: NetworkXStorage
+      HOST: 0.0.0.0
+      PORT: 9621
+      # API 鉴权（本地内网用，生产按需收紧）
+      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
+    volumes:
+      - ./volumes/lightrag/data:/app/data
+      - ./volumes/lightrag/inputs:/app/inputs
+    ports:
+      - "${LIGHTRAG_PORT:-9621}:9621"
     networks:
       - default
 

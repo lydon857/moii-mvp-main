@@ -1,0 +1,378 @@
+# RAG 评估集 v2
+#
+# 用途：对比 Dify keyword_search vs LightRAG naive 的召回质量
+# 方案文档：docs/architecture/lightrag_naive_integration.md
+#
+# v2 相对 v1 的变化（2026-04-27）：
+#   - 26 → 100 条
+#   - 移除 KB 不覆盖的 case（CSGO 独立章节、stores/ 目录空）
+#   - 关键词与 KB 实际词汇对齐（基于 knowledge-base/ 真实内容采样）
+#   - 按真实问询频率分配：faq 25 / game 22 / troubleshooting 15 / billing 12 /
+#     lol 10 / valorant 8 / coupon 4 / operations 2 / genshin 1 / dota2 1
+#
+# ────────────────────────────────────────────────────────────────
+# 标注规范（同 v1）
+# ────────────────────────────────────────────────────────────────
+# 必填：query / expected_keywords / tags
+# 可选：expected_doc / note
+# 命中判定（run_eval.py 实现）：
+#   - Top-1: top_k[0] 包含任一 expected_keyword
+#   - Recall@5: top_k[:5] 任一条包含 expected_keyword
+#   - MRR@5: 第一个命中位置的倒数
+# tags 第一项 = namespace（faq / game / billing / ...）
+#         第二项 = 类型（synonym/slang/literal/multi_entity/subjective/abbreviation/typo）
+
+cases:
+
+  # ════════════════════════════════════════════════════════════
+  # FAQ — 25 条（最常见用户问题，同义词/口语化密集）
+  # ════════════════════════════════════════════════════════════
+
+  - query: "怎么加钱"
+    expected_keywords: ["充值", "扫码", "微信", "支付宝"]
+    expected_doc: "faq/recharge_guide.md"
+    tags: [faq, synonym]
+  - query: "余额不够了怎么办"
+    expected_keywords: ["充值", "余额"]
+    tags: [faq, synonym]
+  - query: "怎么退钱"
+    expected_keywords: ["退款", "退费"]
+    tags: [faq, synonym]
+  - query: "扫码付不了"
+    expected_keywords: ["支付", "扫码", "失败"]
+    tags: [faq, synonym]
+  - query: "充值多久到账"
+    expected_keywords: ["到账", "即时", "充值"]
+    tags: [faq, literal]
+  - query: "网速卡"
+    expected_keywords: ["网络", "延迟", "掉线", "丢包"]
+    expected_doc: "faq/network_faq.md"
+    tags: [faq, synonym]
+  - query: "上号慢"
+    expected_keywords: ["账号", "登录", "加载"]
+    tags: [faq, slang]
+  - query: "登不上去"
+    expected_keywords: ["账号", "登录", "失败"]
+    tags: [faq, synonym]
+  - query: "通宵多少钱"
+    expected_keywords: ["通宵", "包夜"]
+    expected_doc: "faq/pricing.md"
+    tags: [faq, literal]
+  - query: "包月怎么算"
+    expected_keywords: ["包月", "套餐", "月卡"]
+    tags: [faq, literal]
+  - query: "可以带宠物吗"
+    expected_keywords: ["宠物", "禁止", "不允许"]
+    expected_doc: "faq/rules.md"
+    tags: [faq, literal]
+  - query: "几岁能上网"
+    expected_keywords: ["未成年", "身份证", "18"]
+    tags: [faq, synonym]
+  - query: "没带身份证"
+    expected_keywords: ["身份证", "登记", "实名"]
+    tags: [faq, literal]
+  - query: "优惠券怎么用"
+    expected_keywords: ["优惠券", "兑换", "使用"]
+    expected_doc: "faq/coupon_redeem.md"
+    tags: [faq, literal]
+  - query: "团购的怎么核销"
+    expected_keywords: ["团购", "核销", "前台"]
+    tags: [faq, slang]
+  - query: "新人有什么福利"
+    expected_keywords: ["新客", "首充", "活动"]
+    tags: [faq, subjective]
+  - query: "会员卡怎么办"
+    expected_keywords: ["会员", "办卡", "前台"]
+    tags: [faq, literal]
+  - query: "VIP 包间贵不贵"
+    expected_keywords: ["VIP", "包间", "价格"]
+    tags: [faq, abbreviation]
+  - query: "上机最低消费"
+    expected_keywords: ["最低消费", "起步", "1 小时"]
+    tags: [faq, literal]
+  - query: "可以临时离开吗"
+    expected_keywords: ["暂停", "离开", "保留"]
+    tags: [faq, literal]
+  - query: "下机怎么操作"
+    expected_keywords: ["下机", "结账", "前台"]
+    tags: [faq, literal]
+  - query: "卡丢了怎么补办"
+    expected_keywords: ["挂失", "补办", "会员"]
+    tags: [faq, literal]
+  - query: "WIFI 密码多少"
+    expected_keywords: ["WIFI", "密码", "前台"]
+    tags: [faq, abbreviation]
+  - query: "可以带饮料进去吗"
+    expected_keywords: ["饮料", "外带", "禁止"]
+    tags: [faq, literal]
+  - query: "几点开门"
+    expected_keywords: ["营业", "时间", "24 小时"]
+    tags: [faq, slang]
+
+  # ════════════════════════════════════════════════════════════
+  # GAME — 22 条（游戏库，黑话/缩写/多实体密集）
+  # ════════════════════════════════════════════════════════════
+
+  - query: "LOL 要什么配置"
+    expected_keywords: ["英雄联盟", "LOL", "配置"]
+    expected_doc: "lol"
+    tags: [game, abbreviation]
+  - query: "CS2 配置要求"
+    expected_keywords: ["CS2", "反恐精英", "配置"]
+    tags: [game, abbreviation]
+  - query: "吃鸡现在还有人玩吗"
+    expected_keywords: ["PUBG", "绝地求生", "吃鸡"]
+    tags: [game, slang]
+  - query: "瓦罗兰特怎么玩"
+    expected_keywords: ["VALORANT", "特工", "FPS"]
+    tags: [game, slang]
+  - query: "DOTA2 难学吗"
+    expected_keywords: ["DOTA2", "MOBA", "英雄"]
+    tags: [game, abbreviation]
+  - query: "原神在哪里下"
+    expected_keywords: ["原神", "下载", "客户端"]
+    tags: [game, literal]
+  - query: "原神怎么抽角色"
+    expected_keywords: ["原神", "抽卡", "祈愿"]
+    expected_doc: "genshin"
+    tags: [game, literal]
+  - query: "适合新手的游戏"
+    expected_keywords: ["新手", "入门", "上手"]
+    tags: [game, subjective]
+  - query: "五个人一起玩的"
+    expected_keywords: ["5", "五人", "组队", "团队"]
+    tags: [game, multi_entity]
+  - query: "两个人玩什么好"
+    expected_keywords: ["双人", "2 人", "联机"]
+    tags: [game, multi_entity]
+  - query: "高配置机器能玩什么 3A"
+    expected_keywords: ["3A", "大作", "开放世界"]
+    tags: [game, multi_entity]
+  - query: "推荐几款 FPS"
+    expected_keywords: ["FPS", "射击", "CS"]
+    tags: [game, abbreviation]
+  - query: "MOBA 类有哪些"
+    expected_keywords: ["MOBA", "英雄联盟", "DOTA"]
+    tags: [game, abbreviation]
+  - query: "电竞区能玩什么"
+    expected_keywords: ["电竞区", "RTX4070", "i7"]
+    tags: [game, multi_entity]
+  - query: "卡牌类游戏"
+    expected_keywords: ["卡牌", "炉石", "万智牌"]
+    tags: [game, literal]
+  - query: "竞速类游戏"
+    expected_keywords: ["竞速", "赛车", "极品飞车"]
+    tags: [game, literal]
+  - query: "生存沙盒有什么"
+    expected_keywords: ["生存", "沙盒", "我的世界"]
+    tags: [game, literal]
+  - query: "塔科夫吃配置吗"
+    expected_keywords: ["塔科夫", "Tarkov", "配置"]
+    tags: [game, slang]
+  - query: "永劫无间多少人玩"
+    expected_keywords: ["永劫无间", "大逃杀", "动作"]
+    tags: [game, literal]
+  - query: "Apex 现在还火吗"
+    expected_keywords: ["Apex", "Legends", "大逃杀"]
+    tags: [game, abbreviation]
+  - query: "守望先锋是不是 OW2"
+    expected_keywords: ["守望先锋", "OW2", "Overwatch"]
+    tags: [game, typo]
+  - query: "新手适合 LOL 还是 DOTA"
+    expected_keywords: ["LOL", "DOTA", "新手"]
+    tags: [game, multi_entity]
+
+  # ════════════════════════════════════════════════════════════
+  # TROUBLESHOOTING — 15 条（故障排查，literal 为主，含错别字）
+  # ════════════════════════════════════════════════════════════
+
+  - query: "客户端闪退"
+    expected_keywords: ["闪退", "客户端", "重启"]
+    tags: [troubleshooting, literal]
+  - query: "客户端闪推怎么办"
+    expected_keywords: ["闪退", "客户端"]
+    tags: [troubleshooting, typo]
+  - query: "电脑黑屏了"
+    expected_keywords: ["黑屏", "重启", "前台"]
+    tags: [troubleshooting, literal]
+  - query: "屏幕卡死动不了"
+    expected_keywords: ["卡死", "卡顿", "任务管理器"]
+    tags: [troubleshooting, slang]
+  - query: "耳机没声音"
+    expected_keywords: ["耳机", "声音", "音频"]
+    expected_doc: "faq/peripheral_faq.md"
+    tags: [troubleshooting, literal]
+  - query: "麦克风用不了"
+    expected_keywords: ["麦克风", "权限", "设置"]
+    tags: [troubleshooting, literal]
+  - query: "键盘按键失灵"
+    expected_keywords: ["键盘", "失灵", "更换"]
+    tags: [troubleshooting, literal]
+  - query: "鼠标不动了"
+    expected_keywords: ["鼠标", "故障", "更换"]
+    tags: [troubleshooting, literal]
+  - query: "网络断了"
+    expected_keywords: ["断网", "网络", "重连"]
+    tags: [troubleshooting, synonym]
+  - query: "游戏延迟很高"
+    expected_keywords: ["延迟", "ping", "卡顿"]
+    tags: [troubleshooting, synonym]
+  - query: "下载游戏很慢"
+    expected_keywords: ["下载", "速度", "限速"]
+    tags: [troubleshooting, literal]
+  - query: "电脑蓝屏怎么办"
+    expected_keywords: ["蓝屏", "重启", "前台"]
+    tags: [troubleshooting, literal]
+  - query: "显示器不亮"
+    expected_keywords: ["显示器", "黑屏", "电源"]
+    tags: [troubleshooting, literal]
+  - query: "椅子坏了找谁"
+    expected_keywords: ["前台", "更换", "故障"]
+    tags: [troubleshooting, literal]
+  - query: "空调太冷"
+    expected_keywords: ["空调", "前台", "调节"]
+    tags: [troubleshooting, literal]
+
+  # ════════════════════════════════════════════════════════════
+  # BILLING — 12 条（计费规则，literal 为主）
+  # ════════════════════════════════════════════════════════════
+
+  - query: "普通区一小时多少钱"
+    expected_keywords: ["普通区", "5 元", "小时"]
+    tags: [billing, literal]
+  - query: "电竞区收费标准"
+    expected_keywords: ["电竞区", "8 元", "小时"]
+    tags: [billing, literal]
+  - query: "VIP 包间多少钱"
+    expected_keywords: ["VIP", "包间", "15 元"]
+    tags: [billing, abbreviation]
+  - query: "通宵场几点开始"
+    expected_keywords: ["通宵", "22:00", "08:00"]
+    tags: [billing, literal]
+  - query: "通宵套餐多少钱"
+    expected_keywords: ["通宵", "30 元", "45 元"]
+    tags: [billing, literal]
+  - query: "包夜好还是按时算"
+    expected_keywords: ["通宵", "包夜", "按时"]
+    tags: [billing, synonym]
+  - query: "会员价比散客便宜多少"
+    expected_keywords: ["会员价", "散客", "折扣"]
+    tags: [billing, synonym]
+  - query: "金卡有什么优惠"
+    expected_keywords: ["VIP", "金卡", "升级"]
+    tags: [billing, slang]
+  - query: "蓝卡和金卡什么区别"
+    expected_keywords: ["普通", "VIP", "会员卡"]
+    tags: [billing, multi_entity]
+  - query: "充 500 送多少"
+    expected_keywords: ["充值", "500", "赠送"]
+    tags: [billing, literal]
+  - query: "套餐怎么选最划算"
+    expected_keywords: ["套餐", "性价比", "推荐"]
+    tags: [billing, subjective]
+  - query: "暂停机位会扣费吗"
+    expected_keywords: ["暂停", "30 分钟", "保留"]
+    tags: [billing, literal]
+
+  # ════════════════════════════════════════════════════════════
+  # LOL — 10 条（英雄/装备/符文，多实体多缩写）
+  # ════════════════════════════════════════════════════════════
+
+  - query: "亚索是什么定位"
+    expected_keywords: ["亚索", "刺客", "战士"]
+    tags: [lol, literal]
+  - query: "盲僧 R 怎么放"
+    expected_keywords: ["盲僧", "李青", "R"]
+    tags: [lol, abbreviation]
+  - query: "AD 装备推荐"
+    expected_keywords: ["AD", "攻击", "装备"]
+    tags: [lol, abbreviation]
+  - query: "辅助怎么出装"
+    expected_keywords: ["辅助", "装备", "金币"]
+    tags: [lol, literal]
+  - query: "上单选什么强"
+    expected_keywords: ["上单", "战士", "坦克"]
+    tags: [lol, multi_entity]
+  - query: "ADC 推荐"
+    expected_keywords: ["ADC", "射手", "下路"]
+    tags: [lol, abbreviation]
+  - query: "符文怎么配"
+    expected_keywords: ["符文", "天赋", "搭配"]
+    tags: [lol, literal]
+  - query: "打野位置选什么"
+    expected_keywords: ["打野", "刷野", "Gank"]
+    tags: [lol, slang]
+  - query: "新手英雄推荐"
+    expected_keywords: ["新手", "简单", "上手"]
+    tags: [lol, subjective]
+  - query: "中单和上单哪个好上手"
+    expected_keywords: ["中单", "上单", "新手"]
+    tags: [lol, multi_entity]
+
+  # ════════════════════════════════════════════════════════════
+  # VALORANT — 8 条（特工/武器，缩写+黑话密集）
+  # ════════════════════════════════════════════════════════════
+
+  - query: "捷风怎么用"
+    expected_keywords: ["捷风", "决斗者", "突进"]
+    tags: [valorant, literal]
+  - query: "贤者大招是什么"
+    expected_keywords: ["贤者", "复活", "哨卫"]
+    tags: [valorant, literal]
+  - query: "盖可的技能"
+    expected_keywords: ["盖可", "皮蛋", "丢丢"]
+    tags: [valorant, literal]
+  - query: "新手用哪个特工好"
+    expected_keywords: ["新手", "推荐", "特工"]
+    tags: [valorant, subjective]
+  - query: "幻影和暴徒哪个好"
+    expected_keywords: ["幻影", "暴徒", "步枪"]
+    tags: [valorant, multi_entity]
+  - query: "VAL 里的狙击枪"
+    expected_keywords: ["狙击枪", "歌剧", "幽灵"]
+    tags: [valorant, abbreviation]
+  - query: "决斗者有哪些"
+    expected_keywords: ["决斗者", "突击", "捷风"]
+    tags: [valorant, literal]
+  - query: "铁臂的大招叫啥"
+    expected_keywords: ["铁臂", "惊雷", "X技能"]
+    tags: [valorant, literal]
+
+  # ════════════════════════════════════════════════════════════
+  # COUPON — 4 条
+  # ════════════════════════════════════════════════════════════
+
+  - query: "去哒优惠券怎么核销"
+    expected_keywords: ["去哒", "团购", "核销"]
+    tags: [coupon, literal]
+  - query: "抖音买的券怎么用"
+    expected_keywords: ["抖音", "团购", "兑换"]
+    tags: [coupon, literal]
+  - query: "美团核销时间"
+    expected_keywords: ["美团", "核销", "时段"]
+    tags: [coupon, literal]
+  - query: "团购可以叠加吗"
+    expected_keywords: ["团购", "叠加", "活动"]
+    tags: [coupon, synonym]
+
+  # ════════════════════════════════════════════════════════════
+  # OPERATIONS — 2 条
+  # ════════════════════════════════════════════════════════════
+
+  - query: "客户端怎么换座"
+    expected_keywords: ["换座", "选座", "客户端"]
+    tags: [operations, literal]
+  - query: "怎么开包间"
+    expected_keywords: ["开房", "包间", "前台"]
+    tags: [operations, slang]
+
+  # ════════════════════════════════════════════════════════════
+  # GENSHIN / DOTA2 — 各 1 条
+  # ════════════════════════════════════════════════════════════
+
+  - query: "阿贝多是什么属性"
+    expected_keywords: ["阿贝多", "岩", "5星"]
+    tags: [genshin, literal]
+  - query: "DOTA2 力量英雄推荐"
+    expected_keywords: ["DOTA2", "力量", "英雄"]
+    tags: [dota2, literal]

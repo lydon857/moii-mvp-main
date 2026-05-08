@@ -23,24 +23,33 @@ DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
 DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
 DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
 
+# ── RAG 后端选择 ────────────────────────────────────────
+# RAG_BACKEND: dify(本地无 docker 兜底) | lightrag(生产主路径) | dual(灰度双跑)
+# 生产切换节奏：W1-W2 dify → W2 dual → W3+ lightrag
+RAG_BACKEND = os.getenv("RAG_BACKEND", "dify").lower()
+if RAG_BACKEND not in ("dify", "lightrag", "dual"):
+    _logger.warning("RAG_BACKEND=%s 非法，fallback 为 dify", RAG_BACKEND)
+    RAG_BACKEND = "dify"
+_RAG_USES_DIFY = RAG_BACKEND in ("dify", "dual")
+
 # ── Dify RAG ────────────────────────────────────────────
 DIFY_API_BASE = os.getenv("DIFY_API_BASE", "http://nginx/v1")
 DIFY_DATASET_API_KEY = os.getenv("DIFY_DATASET_API_KEY", "")
-if not DIFY_DATASET_API_KEY:
+if _RAG_USES_DIFY and not DIFY_DATASET_API_KEY:
     _logger.warning("DIFY_DATASET_API_KEY 未设置，RAG 功能将不可用")
 DIFY_GAME_KB_ID = os.getenv("DIFY_GAME_KB_ID", "")
-if not DIFY_GAME_KB_ID:
+if _RAG_USES_DIFY and not DIFY_GAME_KB_ID:
     _logger.warning("DIFY_GAME_KB_ID 未设置，Game-RAG 知识库查询将不可用")
 DIFY_FAQ_KB_ID = os.getenv("DIFY_FAQ_KB_ID", "")
-if not DIFY_FAQ_KB_ID:
+if _RAG_USES_DIFY and not DIFY_FAQ_KB_ID:
     _logger.warning("DIFY_FAQ_KB_ID 未设置，FAQ-RAG 知识库查询将不可用")
 # 计费/会员规则 KB（运营建好后填）
 DIFY_BILLING_KB_ID = os.getenv("DIFY_BILLING_KB_ID", "")
-if not DIFY_BILLING_KB_ID:
+if _RAG_USES_DIFY and not DIFY_BILLING_KB_ID:
     _logger.info("DIFY_BILLING_KB_ID 未设置，rag.billing 工具将无内容返回（暂用 skill prompt 兜底）")
 # 故障排查 KB（运营建好后填）
 DIFY_TROUBLE_KB_ID = os.getenv("DIFY_TROUBLE_KB_ID", "")
-if not DIFY_TROUBLE_KB_ID:
+if _RAG_USES_DIFY and not DIFY_TROUBLE_KB_ID:
     _logger.info("DIFY_TROUBLE_KB_ID 未设置，rag.trouble 工具将无内容返回（暂用 skill prompt 兜底）")
 DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
 DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
@@ -49,6 +58,13 @@ DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
 # FAQ / game KB 都配好 embedding 模型，否则上游会返 400
 # "Default model not found for text-embedding"
 DIFY_RAG_SEARCH_METHOD = os.getenv("DIFY_RAG_SEARCH_METHOD", "keyword_search")
+
+# ── LightRAG naive 模式 ────────────────────────────────
+LIGHTRAG_BASE_URL = os.getenv("LIGHTRAG_BASE_URL", "http://lightrag:9621")
+LIGHTRAG_MODE = os.getenv("LIGHTRAG_MODE", "naive")      # 当前固定 naive，图谱能力留未来
+LIGHTRAG_TOP_K = int(os.getenv("LIGHTRAG_TOP_K", "5"))   # 与 DIFY_RAG_TOP_K 对齐，便于对比
+LIGHTRAG_TIMEOUT = float(os.getenv("LIGHTRAG_TIMEOUT", "8"))
+LIGHTRAG_API_KEY = os.getenv("LIGHTRAG_API_KEY", "")
 
 # ── Redis（意图关键词缓存） ─────────────────────────────
 REDIS_HOST = os.getenv("REDIS_HOST", "redis")
