@@ -1761,8 +1761,10 @@ services:
       DIFY_DATASET_API_KEY: ${DIFY_DATASET_API_KEY:-}
       DIFY_GAME_KB_ID: ${DIFY_GAME_KB_ID:-}
       DIFY_FAQ_KB_ID: ${DIFY_FAQ_KB_ID:-}
-      # LightRAG (naive 模式替换 Dify KB) — 见 docs/architecture/lightrag_naive_integration.md
-      RAG_BACKEND: ${RAG_BACKEND:-dify}
+      # LightRAG (naive 模式替换 Dify KB)。默认 lightrag — 跟 docker-compose.override.yaml
+      # 把 Dify 服务划入 `dify` profile 默认不启动的部署意图对齐；本地无 docker 跑时
+      # 走 core/config.py 的 dify 兜底默认值
+      RAG_BACKEND: ${RAG_BACKEND:-lightrag}
       LIGHTRAG_BASE_URL: ${LIGHTRAG_BASE_URL:-http://lightrag:9621}
       LIGHTRAG_MODE: ${LIGHTRAG_MODE:-naive}
       LIGHTRAG_TOP_K: ${LIGHTRAG_TOP_K:-5}
@@ -2039,9 +2041,11 @@ services:
     networks:
       - default
 
-  # ── LightRAG naive 模式（替换 Dify 知识库，见 docs/architecture/lightrag_naive_integration.md）
+  # ── LightRAG naive 模式（替换 Dify 知识库）
+  # 镜像版本 pin 到 1.4.15 — scripts/lightrag-patch-naive.sh 用正则 hack
+  # _process_extract_entities 私有方法，跨版本可能改名/签名变更导致 patch 失效
   lightrag:
-    image: ${LIGHTRAG_IMAGE:-ghcr.io/hkuds/lightrag:latest}
+    image: ${LIGHTRAG_IMAGE:-ghcr.io/hkuds/lightrag:1.4.15}
     container_name: moii-lightrag
     restart: unless-stopped
     depends_on:

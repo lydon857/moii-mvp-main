@@ -146,7 +146,12 @@ def _normalize_lightrag_chunks(data: dict, namespace: str) -> list[dict]:
             if chunks:
                 return chunks[:LIGHTRAG_TOP_K]
         # fallback：没有识别到 json 代码块，按空行切当作单段上下文
-        parts = [p.strip() for p in resp.split("\n\n") if p.strip()]
+        # 字符数下限剔除 "Reference Document List" / 单行标题 / 分隔符等噪音段落，
+        # 避免把错误消息或 prompt 残留当 chunk 喂给 LLM
+        parts = [
+            p.strip() for p in resp.split("\n\n")
+            if p.strip() and len(p.strip()) > 20
+        ]
         return [
             {"content": p, "score": 0.0, "source": namespace}
             for p in parts[:LIGHTRAG_TOP_K]

@@ -209,7 +209,9 @@ async def main_async(args: argparse.Namespace) -> int:
     sem = asyncio.Semaphore(CONCURRENCY)
     total_ok = total_fail = 0
 
-    async with httpx.AsyncClient() as client:
+    # client 级 timeout 兜底：单 chunk 推送默认无 timeout 可能阻塞 ~2 分钟，
+    # 给一个比 REQUEST_TIMEOUT 略宽的全局上限（read=connect=write=pool 都覆盖）
+    async with httpx.AsyncClient(timeout=httpx.Timeout(REQUEST_TIMEOUT * 2)) as client:
         # 健康检查（非 dry-run 时）
         if not args.dry_run:
             try:
