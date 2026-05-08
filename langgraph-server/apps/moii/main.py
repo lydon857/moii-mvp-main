@@ -25,6 +25,7 @@ from memory.conversation_store import learn_from_session, get_conversation_histo
 from core.db_pool import close_pool as close_db_pool
 from apps.moii.mcp_server import router as mcp_router
 from apps.moii.mcp_sse import router as mcp_sse_router
+from apps.moii.api_room import router as room_router
 from engine.tool_registry import close_client
 from engine.skill_loader import preload_all as preload_skills, set_skills_dir
 import apps.moii.tools  # noqa: F401  触发所有 @register_tool 装饰器（billing/user/fault/food/rag/memory_tool）
@@ -253,6 +254,7 @@ async def auth_and_rate_limit_middleware(request: Request, call_next):
 # ── MCP 路由 ──────────────────────────────────────────────
 app.include_router(mcp_router)       # REST 风格 MCP (/mcp/tools, /mcp/tools/call)
 app.include_router(mcp_sse_router)   # 标准 MCP SSE 协议 (/sse, /messages)
+app.include_router(room_router)      # W4 D1 — POST /v1/room/{id}/ack
 
 
 # ── 请求模型 ─────────────────────────────────────────────

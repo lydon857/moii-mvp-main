@@ -22,6 +22,7 @@ def classify_bucket(path: str, *, chat: int, admin: int, mcp: int, audio: int, d
         or path.startswith("/v1/agent/chat")
         or path.startswith("/v1/conversation")
         or path.startswith("/v1/session")
+        or path.startswith("/v1/room")
     ):
         return "chat", chat
     return "default", default
