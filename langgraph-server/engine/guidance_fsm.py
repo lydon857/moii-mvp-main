@@ -491,6 +491,9 @@ async def handle_ack(
         )
     elif kind == "escalate":
         # 先写 escalate_events 拿 id，再渲染 payload（id=0 表示写表失败/降级）
+        # 传 client_attempt_id 做幂等去重：同 (room_id, attempt_id) 重试不会重复派单。
+        # 即便后续 update_guidance_state / clear_guidance_state 失败，DB UNIQUE 兜底；
+        # 重试拿到的是同一个 escalate_event_id，不会产生第二条 pending event。
         escalate_yaml = fault_yaml.get("escalate") or {}
         duration_sec = _calc_duration_sec(new_state.get("started_at"))
         event_id = await escalate_store.create_event(
@@ -501,6 +504,7 @@ async def handle_ack(
             tried_step_ids=list(new_state.get("tried_step_ids") or []),
             duration_sec=duration_sec,
             suggested_action=escalate_yaml.get("suggested_action") or "",
+            client_attempt_id=attempt_id,
         ) or 0
         payload = build_escalate_payload(
             new_state, fault_yaml,
@@ -519,7 +523,11 @@ async def handle_ack(
 
     # 写 state 或清 state
     if kind in ("ended", "escalate"):
-        # 终态：清 guidance_state；调用方（D1 端点）取 payload 后端侧自收 UI
+        # 终态：先持久化 state（含 last_attempt_id + last_payload），再 clear。
+        # 顺序保证：clear 失败时 state 仍带终态标记，客户端同 attempt 重试会命中
+        # 入口幂等检查（last_attempt == attempt_id 直接 return last_payload），
+        # 不会重新走到 escalate 分支。即便 clear 持续失败，孤儿 GC（F3）兜底回收。
+        await room_store.update_guidance_state(room_id, new_state)
         await room_store.clear_guidance_state(room_id)
     else:
         ok = await room_store.update_guidance_state(room_id, new_state)

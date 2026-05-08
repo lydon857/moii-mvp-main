@@ -51,8 +51,13 @@ async def create_event(
     suggested_action: str = "",
     game: str | None = None,
     error: str | None = None,
+    client_attempt_id: str | None = None,
 ) -> int | None:
     """写一条 pending escalate event；成功返回 id，DB 不可用返回 None。
+
+    幂等：传 client_attempt_id 时按 (room_id, client_attempt_id) 去重，
+    重复派单时 ON CONFLICT 不插入新行，改为 SELECT 已有 id 返回。
+    防止 handle_ack 写表后 clear_guidance_state 失败导致客户端同 attempt 重试重复派单。
 
     任何异常吞掉只打日志：escalate 是 best-effort，guidance 主流程不能阻塞。
     """
@@ -62,19 +67,24 @@ async def create_event(
     try:
         pool = await get_pool()
         async with pool.acquire() as conn:
+            # 先尝试 INSERT；遇 unique 冲突（同 room+attempt 已存在）返回 NULL，
+            # 然后 SELECT 已有行的 id 回写——保证客户端重试拿到同一个 escalate_event_id
             row = await conn.fetchrow(
                 """
                 INSERT INTO escalate_events (
                     session_id, room_id, fault_id, machine_no,
                     game, error,
                     tried_step_ids, duration_sec, suggested_action,
-                    status
+                    status, client_attempt_id
                 ) VALUES (
                     $1, $2, $3, $4,
                     $5, $6,
                     $7::jsonb, $8, $9,
-                    'pending'
+                    'pending', $10
                 )
+                ON CONFLICT (room_id, client_attempt_id)
+                    WHERE client_attempt_id IS NOT NULL
+                    DO NOTHING
                 RETURNING id
                 """,
                 session_id, room_id, fault_id, machine_no,
@@ -82,8 +92,24 @@ async def create_event(
                 json.dumps(list(tried_step_ids or [])),
                 int(duration_sec or 0),
                 suggested_action or "",
+                client_attempt_id,
             )
-        return int(row["id"]) if row else None
+            if row is not None:
+                return int(row["id"])
+            # ON CONFLICT DO NOTHING 命中：取已有行 id（仅 client_attempt_id 非空时可能命中）
+            if client_attempt_id:
+                existing = await conn.fetchrow(
+                    "SELECT id FROM escalate_events "
+                    "WHERE room_id = $1 AND client_attempt_id = $2",
+                    room_id, client_attempt_id,
+                )
+                if existing:
+                    logger.info(
+                        "create_event: 命中幂等键 room=%s attempt=%s 复用 id=%s",
+                        room_id, client_attempt_id, existing["id"],
+                    )
+                    return int(existing["id"])
+            return None
     except Exception as e:
         logger.warning("create_event 失败 room=%s fault=%s: %s", room_id, fault_id, e)
         return None
