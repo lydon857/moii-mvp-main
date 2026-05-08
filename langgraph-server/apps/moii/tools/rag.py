@@ -4,8 +4,6 @@
 - dify      : 走 Dify KB，keyword_search（W1-W2 兜底）
 - lightrag  : 走 LightRAG naive 向量检索（W3+ 生产主路径）
 - dual      : 两边并行，主返回 lightrag、旁路日志对比（W2 灰度）
-
-方案文档：docs/architecture/lightrag_naive_integration.md
 """
 
 from __future__ import annotations
