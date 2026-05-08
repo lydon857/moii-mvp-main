@@ -26,13 +26,6 @@ export function useQtBridge() {
         if (event === 'computerName') {
           computerName.value = data
           console.log('[Qt Bridge] computerName =', data)
-        } else if (event === 'chatOpen') {
-          console.log('[Qt Bridge] chatOpen → 建立 WS')
-          _asrCallbacks.forEach(cb => cb({ event: 'chatOpen', text: '' }))
-        } else if (event === 'chatClose') {
-          isDialogueMode.value = false
-          console.log('[Qt Bridge] chatClose → 断开 WS')
-          _asrCallbacks.forEach(cb => cb({ event: 'chatClose', text: '' }))
         } else if (event === 'wakeUp') {
           isDialogueMode.value = true
           console.log('[Qt Bridge] 唤醒词触发，进入对话模式')

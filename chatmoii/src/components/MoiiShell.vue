@@ -10,6 +10,14 @@ import { useQtBridge } from '../composables/useQtBridge.js'
 
 const { qtBridge } = useQtBridge()
 const tab = ref('chat')
+let tabSwitchable = true
+
+function switchTab(k) {
+  if (!tabSwitchable || tab.value === k) return
+  tab.value = k
+  tabSwitchable = false
+  setTimeout(() => { tabSwitchable = true }, 500)
+}
 
 const TAB_COMPONENTS = {
   chat: markRaw(MoiiChatView),
@@ -101,7 +109,7 @@ const icons2 = {
           :key="t.k"
           class="tab-btn"
           :class="{ active: tab === t.k }"
-          @click="tab = t.k"
+          @click="switchTab(t.k)"
           :title="t.l"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">

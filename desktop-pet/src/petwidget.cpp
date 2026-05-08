@@ -56,11 +56,9 @@ PetWidget::PetWidget(QWidget *parent)
     m_chat = new WebChatWindow(this, 800, chatH);
     connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
         m_chatVisible = false;
-        // 通知 Vue 断开 WS
-        m_chat->bridge()->pushToJS(QStringLiteral("chatClose"), QString());
         // 退出对话模式，回到唤醒词监听
         QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
-        qDebug() << "[PetWidget] chatClose → Vue 断开 WS，KWS 回到唤醒词监听";
+        qDebug() << "[PetWidget] 聊天窗口关闭，KWS 回到唤醒词监听";
     });
     connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
         if (action == QStringLiteral("quit")) { QApplication::quit(); return; }
@@ -108,16 +106,18 @@ PetWidget::PetWidget(QWidget *parent)
             int chatY = sg.top()  + (sg.height() - m_chat->height()) / 2;
             m_chat->showAt(QPoint(chatX, chatY));
             m_chatVisible = true;
-            // 通知 Vue 建立 WS 连接
-            m_chat->bridge()->pushToJS(QStringLiteral("chatOpen"), QString());
         }
         m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), KWS_WAKE_WORD);
     });
 
-    // 对话模式下识别完一句话 → 推送给 Vue
+    // 对话模式下识别完一句话 → 仅在聊天窗口打开时推送给 Vue
     connect(m_kwsWorker, &KwsWorker::asrTextReady, this, [this](const QString &text) {
         qDebug() << "[PetWidget] ASR 文本 →" << text;
-        m_chat->bridge()->pushToJS(QStringLiteral("asrText"), text);
+        if (m_chatVisible) {
+            m_chat->bridge()->pushToJS(QStringLiteral("asrText"), text);
+        } else {
+            qDebug() << "[PetWidget] 聊天窗口未打开，忽略 ASR 文本";
+        }
     });
 
     // Vue 录音结束（type:3）→ 仅唤醒词模式才会触发
@@ -238,8 +238,7 @@ void PetWidget::toggleChat()
     m_chat->showAt(QPoint(chatX, chatY));
     m_chatVisible = true;
     m_manualOpen  = true;
-    // 通知 Vue 建立 WS 连接 + 开始录音（手动打开不自动关闭）
-    m_chat->bridge()->pushToJS(QStringLiteral("chatOpen"), QString());
+    // 手动打开，通知 Vue 开始录音（不自动关闭）
     m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), QStringLiteral("click"));
     QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
                               Qt::QueuedConnection, Q_ARG(bool, false));
