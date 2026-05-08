@@ -44,8 +44,10 @@ if not DIFY_TROUBLE_KB_ID:
     _logger.info("DIFY_TROUBLE_KB_ID 未设置，rag.trouble 工具将无内容返回（暂用 skill prompt 兜底）")
 DIFY_RAG_TOP_K = int(os.getenv("DIFY_RAG_TOP_K", "5"))
 DIFY_RAG_SCORE_THRESHOLD = float(os.getenv("DIFY_RAG_SCORE_THRESHOLD", "0.4"))
-# Dify 检索方式: keyword_search(经济索引,默认) / semantic_search / hybrid_search / full_text_search
-# 经济模式知识库只能用 keyword_search,否则上游 400 "Default model not found for text-embedding"
+# Dify 检索方式: keyword_search(默认) / semantic_search / hybrid_search / full_text_search
+# 默认 keyword_search：旧部署 KB 没配 embedding 也能跑；要切 hybrid_search 需先在 Dify 给
+# FAQ / game KB 都配好 embedding 模型，否则上游会返 400
+# "Default model not found for text-embedding"
 DIFY_RAG_SEARCH_METHOD = os.getenv("DIFY_RAG_SEARCH_METHOD", "keyword_search")
 
 # ── Redis（意图关键词缓存） ─────────────────────────────
@@ -128,7 +130,7 @@ AUDIO_REQUEST_TIMEOUT = float(os.getenv("AUDIO_REQUEST_TIMEOUT", "15"))
 VOICE_REPLY_MAX_CHARS = int(os.getenv("VOICE_REPLY_MAX_CHARS", "80"))
 
 # ── 业务常量 ────────────────────────────────────────────
-PERSONA_NAME = "小八"
+PERSONA_NAME = "小墨"
 MAX_PLAN_STEPS = 5
 ROUTER_CONFIDENCE_THRESHOLD = 0.7   # 低于此值触发 planner 或反问
 EXECUTOR_TIMEOUT = 10               # 单个工具调用超时秒数

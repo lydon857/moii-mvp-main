@@ -104,7 +104,7 @@ def load_skill(intent: str) -> str:
     return _load_with_cache(
         intent, "skill.md", _prompt_cache,
         parse=lambda s: s,
-        fallback=lambda i: f"你是小八，墨一(MOOI)电竞馆AI助手。请帮助用户解决{i}相关问题。",
+        fallback=lambda i: f"你是小墨，网吧 AI 助手。请帮助用户解决{i}相关问题。",
     )
 
 

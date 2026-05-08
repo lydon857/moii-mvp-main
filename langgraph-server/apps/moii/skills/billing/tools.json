@@ -33,5 +33,12 @@
     "required_context": ["machine_id"],
     "idempotent": true,
     "description": "根据客户机ID查询当前上机用户信息（姓名、会员等级、区域、在线状态）"
+  },
+  {
+    "name": "rag.faq",
+    "params": ["query"],
+    "required_context": [],
+    "idempotent": true,
+    "description": "搜索网吧 FAQ 知识库（办卡规则 / 充值赠送 / 活动 / 规章等各店可能不同的政策）"
   }
 ]

@@ -18,7 +18,7 @@
     "params": ["machine_id", "reason"],
     "required_context": ["machine_id"],
     "idempotent": false,
-    "description": "报告机器故障，返回工单号"
+    "description": "报告机器故障，返回报障编号"
   },
   {
     "name": "fault.restart",

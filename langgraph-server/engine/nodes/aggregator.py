@@ -42,7 +42,7 @@ def _compress_for_voice(text: str, limit: int = VOICE_REPLY_MAX_CHARS) -> str:
     return compact[: limit - 1].rstrip("，,、 ") + "…"
 
 
-_MERGE_SYSTEM = """你是小八，墨一(MOOI)网吧的AI助手。现在你需要把多个回复合并成一段自然、连贯的回复。
+_MERGE_SYSTEM = """你是小墨，网吧 AI 助手。现在你需要把多个回复合并成一段自然、连贯的回复。
 
 规则：
 - 每个回复的核心信息都必须保留，不能丢掉任何一个
