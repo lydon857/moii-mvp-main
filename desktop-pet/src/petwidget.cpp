@@ -20,6 +20,34 @@ static const QString KWS_WAKE_WORD = QStringLiteral("小墨");
 #include <windows.h>
 #endif
 
+// ── 检测前台是否有全屏应用（游戏等）──────────────────────
+static bool isForegroundFullscreen()
+{
+#ifdef Q_OS_WIN
+    HWND fg = GetForegroundWindow();
+    if (!fg) return false;
+
+    // 排除桌面和任务栏
+    HWND desktop = GetDesktopWindow();
+    HWND shell   = GetShellWindow();
+    if (fg == desktop || fg == shell) return false;
+
+    RECT rc;
+    GetWindowRect(fg, &rc);
+    HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfo(mon, &mi);
+
+    // 前台窗口覆盖了整个屏幕 → 全屏
+    return (rc.left   <= mi.rcMonitor.left  &&
+            rc.top    <= mi.rcMonitor.top   &&
+            rc.right  >= mi.rcMonitor.right &&
+            rc.bottom >= mi.rcMonitor.bottom);
+#else
+    return false;
+#endif
+}
+
 PetWidget::PetWidget(QWidget *parent)
     : QWidget(parent)
 {
@@ -101,8 +129,12 @@ PetWidget::PetWidget(QWidget *parent)
     // 线程启动 → 开始监听
     connect(m_kwsThread, &QThread::started, m_kwsWorker, &KwsWorker::startListening);
 
-    // 检测到唤醒词 → 弹出聊天窗口
+    // 检测到唤醒词 → 弹出聊天窗口（全屏应用时不弹出）
     connect(m_kwsWorker, &KwsWorker::keywordDetected, this, [this]() {
+        if (isForegroundFullscreen()) {
+            qDebug() << "[PetWidget] 唤醒词触发，但前台有全屏应用，跳过弹窗";
+            return;
+        }
         qDebug() << "[PetWidget] 唤醒词触发，进入对话模式";
         m_manualOpen = false;
         if (!m_chatVisible) {
