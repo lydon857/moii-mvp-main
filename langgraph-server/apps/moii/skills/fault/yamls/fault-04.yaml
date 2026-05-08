@@ -1,0 +1,58 @@
+# 故障 04：蓝屏 / 死机 / 自动重启
+id: fault-04
+title: 蓝屏死机
+description: 玩着玩着蓝屏、画面卡死、自动重启
+triggers:
+  - 蓝屏
+  - 死机
+  - 卡死
+  - 自动重启
+  - 突然黑屏
+  - 跳出来
+  - 崩了
+
+steps:
+  - id: step-1
+    instruction: 蓝屏的时候有没有看到一行英文错误码？比如 IRQL_NOT_LESS_OR_EQUAL 这种。看到了告诉我。
+    voice_instruction: 蓝屏看到错误码了吗。
+    timeout_sec: 45
+    on_timeout: auto_advance
+    buttons:
+      - {id: have, label: 看到了一串英文, result: success}
+      - {id: no,   label: 没看清,          result: failed}
+      - {id: skip, label: 跳过,            result: skipped}
+
+  - id: step-2
+    instruction: 先长按机箱电源键 5 秒强制关机，等 10 秒再开。开机后看看能不能进系统。
+    voice_instruction: 长按电源键关机重启。
+    timeout_sec: 90
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 能进系统,        result: success}
+      - {id: loop, label: 一直蓝屏循环,    result: failed}
+      - {id: no,   label: 进不去/又蓝屏,   result: failed}
+
+  - id: step-3
+    instruction: 摸一下机箱侧面，是不是特别烫？特别烫的话先关机 5 分钟降温再开。
+    voice_instruction: 摸机箱烫不烫，烫就关机降温。
+    timeout_sec: 60
+    on_timeout: auto_advance
+    buttons:
+      - {id: hot,  label: 烫，已关机降温, result: success}
+      - {id: ok,   label: 不烫,            result: failed}
+      - {id: skip, label: 跳过,            result: skipped}
+
+  - id: step-4
+    instruction: 这种问题最好换台机继续，先去前台让网管帮你转机，原来卡里的时间会续到新机器上。
+    voice_instruction: 建议换台机器，去前台转机。
+    timeout_sec: 30
+    on_timeout: auto_advance
+    buttons:
+      - {id: change, label: 我去换机,    result: success}
+      - {id: stay,   label: 想在这台再试, result: failed}
+      - {id: esc,    label: 喊网管,      result: escalate}
+
+escalate:
+  summary: 已经记下了，工作人员过来帮你转机或者诊断一下。
+  voice_summary: 已记录，工作人员马上来帮你转机。
+  suggested_action: 蓝屏/死机 — 优先转机让用户继续；后台拿错误码排查内存/硬盘/驱动/温度

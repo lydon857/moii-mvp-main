@@ -24,7 +24,7 @@ def _clear_cache():
 @pytest.fixture
 def fake_fault_dir(tmp_path: Path, monkeypatch):
     """临时 fault 目录，避免污染真实 skills/fault/"""
-    monkeypatch.setattr(fault_yaml_loader, "_fault_dir", lambda: tmp_path)
+    monkeypatch.setattr(fault_yaml_loader, "fault_dir", lambda: tmp_path)
     return tmp_path
 
 

@@ -155,6 +155,14 @@ async def dispatcher_node(state: AgentState) -> dict:
         }}]
         return {"agent_results": agent_results}
 
+    # ── C2 (#91): fault + 有 machine_no + 命中 trigger → 起 guidance FSM ──
+    # 嵌入 guidance_payload 到 agent_result，由 aggregator/responder（后续 PR）
+    # 转 A1 envelope。当前 PR 不动 aggregator，先把数据流通起来。
+    if intent == "fault" and context.get("machine_id"):
+        guidance_result = await _try_start_guidance(state, last_msg, context)
+        if guidance_result is not None:
+            return {"agent_results": [{"intent": "fault", "result": guidance_result}]}
+
     if intent == "security_denial":
         agent_results = [{"intent": "security_denial", "result": {
             "answer": r.get("security_denial", "抱歉，没有权限执行这个操作~"),
@@ -217,6 +225,92 @@ async def dispatcher_node(state: AgentState) -> dict:
     await _capture_unresolved(state, agent_results)
 
     return {"agent_results": agent_results}
+
+
+async def _try_start_guidance(
+    state: AgentState, query: str, context: dict
+) -> dict | None:
+    """C2 (#91): 命中 fault trigger → attach_room + start_guidance。
+
+    成功返回 agent_result.result（含 guidance_payload + answer 兜底文案）；
+    没命中 / room 起失败 → 返回 None，让 dispatcher 走原 fault skill 兜底。
+
+    任何异常都吞掉只打日志：guidance 是增强能力，挂了不能阻塞 fault skill。
+    """
+    try:
+        from engine import fault_router
+        from engine.fault_yaml_loader import (
+            FaultYAMLInvalid,
+            FaultYAMLNotFound,
+            load_fault_yaml,
+        )
+        from engine.guidance_fsm import start_guidance
+        from memory import room_store
+    except Exception as e:  # 生产环境模块缺失是部署事故，不是"正常迁移期" → ERROR 级，保留 traceback
+        logger.error("guidance import failed, fallback to skill: %s", e, exc_info=True)
+        return None
+
+    fault_id = fault_router.match_fault(query)
+    if not fault_id:
+        return None
+
+    session_id = state.get("session_id")
+    conversation_id = state.get("conversation_id") or ""
+    machine_no = context.get("machine_id") or ""
+    if not session_id or not conversation_id or not machine_no:
+        logger.info(
+            "guidance skip: 缺 session/conv/machine sid=%s conv=%s mac=%s",
+            session_id, conversation_id, machine_no,
+        )
+        return None
+
+    # session_id 在上游是 int（DB autoincrement），但 state 里类型不保证；
+    # 非数字字符串强行 int() 会抛 ValueError 到 dispatcher 整条链路。
+    try:
+        session_id_int = int(session_id)
+    except (ValueError, TypeError) as e:
+        logger.warning("guidance skip: session_id 非 int sid=%r err=%s", session_id, e)
+        return None
+
+    try:
+        fault_yaml = load_fault_yaml(fault_id)
+    except (FaultYAMLNotFound, FaultYAMLInvalid) as e:
+        logger.warning("guidance YAML load failed fault=%s: %s", fault_id, e)
+        return None
+
+    try:
+        room_id = await room_store.attach_room(
+            session_id=session_id_int,
+            machine_no=machine_no,
+            conversation_id=conversation_id,
+        )
+    except Exception as e:
+        logger.warning("attach_room failed: %s", e, exc_info=True)
+        return None
+    if not room_id:
+        return None
+
+    try:
+        payload = await start_guidance(
+            room_id=room_id,
+            fault_yaml=fault_yaml,
+            yaml_path=f"apps/moii/skills/fault/yamls/{fault_id}.yaml",
+            outer_session_id=str(session_id),
+        )
+    except Exception as e:
+        logger.warning("start_guidance failed room=%s: %s", room_id, e, exc_info=True)
+        return None
+
+    # answer 给 aggregator 当兜底文本，guidance_payload 是端侧实际渲染的来源
+    step = (payload.get("data") or {}).get("step") or {}
+    answer = step.get("instruction") or "我帮你一步步排查下，跟着提示来~"
+
+    return {
+        "answer": answer,
+        "tool_calls": [],
+        "success": True,
+        "guidance_payload": payload,  # ← 标记键，后续 A1 wire-up PR 会读它
+    }
 
 
 async def _decompose_intents(message: str) -> list[dict]:

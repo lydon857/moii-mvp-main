@@ -1,0 +1,60 @@
+# 故障 01：电脑不开机 / 主机黑屏 / 按电源没反应
+# 协议：docs/architecture/room_and_guidance_protocol.md
+# YAML 字段：engine/fault_yaml_loader.py + engine/guidance_fsm.py
+id: fault-01
+title: 电脑不开机
+description: 主机按电源键无反应、灯不亮、屏幕没显示
+triggers:
+  # 关键词命中即起 guidance；fault_router.match_fault 用
+  - 不开机
+  - 开不了机
+  - 启动不了
+  - 没反应
+  - 主机黑的
+  - 主机不亮
+
+steps:
+  - id: step-1
+    instruction: 看下机箱前面的电源按钮，按一下试试灯亮不亮？
+    voice_instruction: 按一下机箱电源键，看灯亮不亮。
+    timeout_sec: 30
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 灯亮了，开起来了, result: success}
+      - {id: no,   label: 没反应,            result: failed}
+      - {id: skip, label: 跳过,              result: skipped}
+
+  - id: step-2
+    instruction: 看下机箱后面的电源线，是不是松了？拔下来再插紧试试。
+    voice_instruction: 检查机箱后面电源线，拔下来再插紧。
+    timeout_sec: 45
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 弄好了，能开了, result: success}
+      - {id: no,   label: 还是不行,        result: failed}
+      - {id: skip, label: 跳过,            result: skipped}
+
+  - id: step-3
+    instruction: 摸下机箱后面电源那块，有没有一个小开关（标 I/O 或 1/0），拨到 I 那边。
+    voice_instruction: 找电源后面的开关，拨到 I 那边。
+    timeout_sec: 30
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 拨过去能开了, result: success}
+      - {id: no,   label: 拨了也没用,    result: failed}
+      - {id: skip, label: 跳过,         result: skipped}
+
+  - id: step-4
+    instruction: 试一下旁边那台机的电源插座，把你这台插过去看看是不是插座问题。
+    voice_instruction: 换一个插座试试。
+    timeout_sec: 60
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 换了能开,     result: success}
+      - {id: no,   label: 换了还是不行, result: failed}
+      - {id: esc,  label: 直接喊网管,   result: escalate}
+
+escalate:
+  summary: 已经记下了，工作人员马上过来看看，一会儿就好。
+  voice_summary: 已记录，工作人员马上过来。
+  suggested_action: 主机不开机 — 现场检查电源线、插座、机箱电源开关；都正常则换电源测试

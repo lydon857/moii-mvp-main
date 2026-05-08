@@ -1,0 +1,56 @@
+# 故障 02：显示器黑屏 / 屏幕没图像（主机有反应）
+id: fault-02
+title: 显示器黑屏
+description: 主机灯亮、风扇转，但屏幕没图像
+triggers:
+  - 显示器
+  - 屏幕黑
+  - 屏幕不亮
+  - 没图像
+  - 屏幕没反应
+
+steps:
+  - id: step-1
+    instruction: 看下显示器右下角的电源灯，亮着不？亮的什么颜色？
+    voice_instruction: 看显示器电源灯，亮不亮。
+    timeout_sec: 30
+    on_timeout: auto_advance
+    buttons:
+      - {id: green, label: 灯亮了（白/蓝色）,   result: success}
+      - {id: red,   label: 灯亮但是橙色/红色, result: failed}
+      - {id: dark,  label: 灯不亮,           result: failed}
+
+  - id: step-2
+    instruction: 按下显示器右下角或下面的电源按钮（一般有个圈圈带竖线的图标）。
+    voice_instruction: 按显示器电源键开机。
+    timeout_sec: 30
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 亮了能用了, result: success}
+      - {id: no,   label: 还是黑屏,    result: failed}
+      - {id: skip, label: 跳过,        result: skipped}
+
+  - id: step-3
+    instruction: 看下显示器后面那根连主机的线（HDMI 或 DP），两头都拔下来再插紧。
+    voice_instruction: 拔插显示器视频线两头。
+    timeout_sec: 60
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 弄好了能显示, result: success}
+      - {id: no,   label: 还是没图像,    result: failed}
+      - {id: skip, label: 跳过,         result: skipped}
+
+  - id: step-4
+    instruction: 显示器有几个接口（HDMI / DP），按下显示器侧面或下面的菜单键，找到 "信号源" 或 "Source" 切换一下。
+    voice_instruction: 显示器菜单切换信号源。
+    timeout_sec: 45
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 切过去有图像了, result: success}
+      - {id: no,   label: 都没有,          result: failed}
+      - {id: esc,  label: 喊网管,          result: escalate}
+
+escalate:
+  summary: 已经记下了，工作人员马上过来换根线试试。
+  voice_summary: 已记录，工作人员马上来换根线。
+  suggested_action: 显示器无信号 — 换 HDMI/DP 线测试，再不行换显示器

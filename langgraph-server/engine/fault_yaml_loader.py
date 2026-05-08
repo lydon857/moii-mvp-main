@@ -1,6 +1,6 @@
 """Fault YAML 加载器 — 给 guidance_fsm 喂 YAML 字典
 
-按 fault_id 加载 `apps/moii/skills/fault/<fault_id>.yaml`，缓存解析结果。
+按 fault_id 加载 `apps/moii/skills/fault/yamls/<fault_id>.yaml`，缓存解析结果。
 C2 (#91) 负责实际写入 YAML 文件；本模块只做加载 + 校验。
 
 YAML 结构（A1/A2 协议）：
@@ -35,9 +35,18 @@ logger = logging.getLogger(__name__)
 _FAULT_ID_RE = re.compile(r"^[A-Za-z0-9_\-]+$")
 
 
-def _fault_dir() -> Path:
-    """skills/fault 绝对路径（相对本文件位置）"""
-    return Path(__file__).resolve().parent.parent / "apps" / "moii" / "skills" / "fault"
+def fault_dir() -> Path:
+    """skills/fault/yamls 绝对路径（相对本文件位置）
+
+    公开函数：供同模块内 _load_cached 以及兄弟模块 fault_router 复用；
+    测试通过 monkeypatch 本函数替换为 tmp_path。
+    """
+    return Path(__file__).resolve().parent.parent / "apps" / "moii" / "skills" / "fault" / "yamls"
+
+
+# 向后兼容别名（旧测试 monkeypatch 的是 _fault_dir）。
+# 新代码请直接调 fault_dir()；此别名可在下个迭代删除。
+_fault_dir = fault_dir
 
 
 class FaultYAMLNotFound(Exception):
@@ -51,7 +60,7 @@ class FaultYAMLInvalid(Exception):
 def load_fault_yaml(fault_id: str) -> dict:
     """加载并校验 fault YAML；抛 FaultYAMLNotFound / FaultYAMLInvalid。
 
-    路径：`apps/moii/skills/fault/<fault_id>.yaml`
+    路径：`apps/moii/skills/fault/yamls/<fault_id>.yaml`
     带 LRU 缓存（按 fault_id），避免每次 ack 都读盘。
     """
     if not fault_id or not _FAULT_ID_RE.match(fault_id):
@@ -61,7 +70,7 @@ def load_fault_yaml(fault_id: str) -> dict:
 
 @lru_cache(maxsize=64)
 def _load_cached(fault_id: str) -> dict:
-    path = _fault_dir() / f"{fault_id}.yaml"
+    path = fault_dir() / f"{fault_id}.yaml"
     if not path.exists():
         raise FaultYAMLNotFound(f"fault YAML 不存在: {path}")
     try:

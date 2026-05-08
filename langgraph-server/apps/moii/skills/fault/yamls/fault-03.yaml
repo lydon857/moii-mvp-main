@@ -1,0 +1,59 @@
+# 故障 03：上不了网 / 网页打不开 / 游戏掉线
+id: fault-03
+title: 上不了网
+description: 网页打不开、游戏登录失败、Steam/QQ 掉线
+triggers:
+  - 上不了网
+  - 没网
+  - 断网
+  - 网页打不开
+  - 掉线
+  - 连不上服务器
+  - 网络异常
+  - 网卡了
+
+steps:
+  - id: step-1
+    instruction: 看下任务栏右下角网络图标，是个叉还是正常？打开浏览器访问 baidu.com 试试。
+    voice_instruction: 看右下角网络图标，打开百度试试。
+    timeout_sec: 30
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,    label: 能打开了,        result: success}
+      - {id: cross, label: 图标是叉/打不开, result: failed}
+      - {id: skip,  label: 跳过,            result: skipped}
+
+  - id: step-2
+    instruction: 看下机箱后面那根网线，是不是松了或者掉了？拔下来再插紧。
+    voice_instruction: 检查机箱后面网线，拔下来再插紧。
+    timeout_sec: 45
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 弄好了能上了, result: success}
+      - {id: no,   label: 还是不行,      result: failed}
+      - {id: skip, label: 跳过,          result: skipped}
+
+  - id: step-3
+    instruction: 按 Win 键 + R 输入 cmd 回车，输入 ipconfig /renew 回车等几秒。
+    voice_instruction: 命令行执行 ipconfig 斜杠 renew。
+    timeout_sec: 60
+    on_timeout: auto_advance
+    buttons:
+      - {id: ok,   label: 跑完了能上了, result: success}
+      - {id: no,   label: 跑了还不行,    result: failed}
+      - {id: skip, label: 跳过,          result: skipped}
+
+  - id: step-4
+    instruction: 看一下旁边那台机能不能上网？能上的话就是你这台的问题，等一下就有人来。
+    voice_instruction: 看旁边机能不能上网。
+    timeout_sec: 45
+    on_timeout: auto_advance
+    buttons:
+      - {id: only_me, label: 就我这台不行,       result: failed}
+      - {id: all,     label: 旁边也都不行,       result: failed}
+      - {id: esc,     label: 喊网管,             result: escalate}
+
+escalate:
+  summary: 已经记下了，工作人员马上过来看下网络。
+  voice_summary: 已记录，工作人员马上来看网络。
+  suggested_action: 网络故障 — 现场检查网线、网卡灯，单机故障换网口，多机故障查交换机/路由
