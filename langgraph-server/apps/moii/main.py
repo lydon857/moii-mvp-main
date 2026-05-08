@@ -788,11 +788,18 @@ async def health():
 async def admin_metrics():
     """返回内存计数器快照（走 ADMIN_API_TOKEN 校验）。
 
-    仅包含业务埋点：site_id 缺失次数、deprecated 接口命中次数。
+    包含两批埋点：
+    - counters: api_metrics.snapshot() — site_id 缺失、deprecated 命中等业务计数
+    - guidance: guidance_metrics.snapshot_all() — F3 加的 guidance session /
+      step duration / LiveKit session duration 6 个指标
     进程重启后清零，用于轻量观察，非持久指标系统。
     """
     from apps.moii.api_metrics import snapshot
-    return {"counters": snapshot()}
+    from engine.guidance_metrics import snapshot_all as guidance_snapshot
+    return {
+        "counters": snapshot(),
+        "guidance": guidance_snapshot(),
+    }
 
 
 # ── 调试接口：查看图结构 ─────────────────────────────────
