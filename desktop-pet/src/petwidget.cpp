@@ -20,33 +20,50 @@ static const QString KWS_WAKE_WORD = QStringLiteral("小墨");
 #include <windows.h>
 #endif
 
-// ── 检测前台是否有全屏应用（游戏等）──────────────────────
-static bool isForegroundFullscreen()
-{
+// ── 检测是否有全屏应用（游戏等）在运行 ──────────────────────
+// 遍历所有可见顶层窗口，跳过自身窗口，检查是否有覆盖整个屏幕的窗口
 #ifdef Q_OS_WIN
-    HWND fg = GetForegroundWindow();
-    if (!fg) return false;
+struct FullscreenCheckCtx {
+    HWND ownHwnds[4];   // 自身窗口句柄列表
+    int  ownCount = 0;
+    bool found    = false;
+};
 
-    // 排除桌面和任务栏
-    HWND desktop = GetDesktopWindow();
-    HWND shell   = GetShellWindow();
-    if (fg == desktop || fg == shell) return false;
+static BOOL CALLBACK fullscreenEnumProc(HWND hwnd, LPARAM lParam)
+{
+    auto *ctx = reinterpret_cast<FullscreenCheckCtx *>(lParam);
+
+    if (!IsWindowVisible(hwnd)) return TRUE;
+    if (hwnd == GetDesktopWindow() || hwnd == GetShellWindow()) return TRUE;
+
+    // 跳过自身窗口
+    for (int i = 0; i < ctx->ownCount; ++i)
+        if (hwnd == ctx->ownHwnds[i]) return TRUE;
 
     RECT rc;
-    GetWindowRect(fg, &rc);
-    HMONITOR mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+    GetWindowRect(hwnd, &rc);
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfo(mon, &mi);
 
-    // 前台窗口覆盖了整个屏幕 → 全屏
-    return (rc.left   <= mi.rcMonitor.left  &&
-            rc.top    <= mi.rcMonitor.top   &&
-            rc.right  >= mi.rcMonitor.right &&
-            rc.bottom >= mi.rcMonitor.bottom);
-#else
-    return false;
-#endif
+    if (rc.left   <= mi.rcMonitor.left  &&
+        rc.top    <= mi.rcMonitor.top   &&
+        rc.right  >= mi.rcMonitor.right &&
+        rc.bottom >= mi.rcMonitor.bottom) {
+        ctx->found = true;
+        return FALSE;   // 找到了，停止遍历
+    }
+    return TRUE;
 }
+static bool hasFullscreenApp(HWND own1 = nullptr, HWND own2 = nullptr)
+{
+    FullscreenCheckCtx ctx{};
+    if (own1) ctx.ownHwnds[ctx.ownCount++] = own1;
+    if (own2) ctx.ownHwnds[ctx.ownCount++] = own2;
+    EnumWindows(fullscreenEnumProc, reinterpret_cast<LPARAM>(&ctx));
+    return ctx.found;
+}
+#endif
 
 PetWidget::PetWidget(QWidget *parent)
     : QWidget(parent)
@@ -100,16 +117,20 @@ PetWidget::PetWidget(QWidget *parent)
     // 启动时不展示聊天窗口，点击 logo 后再弹出
 
 #ifdef Q_OS_WIN
-    // 定时维护窗口层级：全屏应用时降级，否则置顶
+    // 定时维护窗口层级：有全屏应用时降级，否则置顶
     auto *topmostTimer = new QTimer(this);
     connect(topmostTimer, &QTimer::timeout, this, [this]() {
         if (!isVisible()) show();
-        HWND insertAfter = isForegroundFullscreen() ? HWND_NOTOPMOST : HWND_TOPMOST;
-        SetWindowPos(reinterpret_cast<HWND>(winId()), insertAfter,
+        HWND myHwnd   = reinterpret_cast<HWND>(winId());
+        HWND chatHwnd = (m_chatVisible && m_chat)
+                        ? reinterpret_cast<HWND>(m_chat->winId()) : nullptr;
+        HWND insertAfter = hasFullscreenApp(myHwnd, chatHwnd)
+                           ? HWND_NOTOPMOST : HWND_TOPMOST;
+        SetWindowPos(myHwnd, insertAfter,
                      0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         // 聊天窗口也同步调整层级
-        if (m_chatVisible && m_chat) {
-            SetWindowPos(reinterpret_cast<HWND>(m_chat->winId()), insertAfter,
+        if (chatHwnd) {
+            SetWindowPos(chatHwnd, insertAfter,
                          0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
     });
