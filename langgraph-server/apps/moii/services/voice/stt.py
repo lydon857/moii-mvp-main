@@ -17,16 +17,21 @@ logger = logging.getLogger(__name__)
 
 
 def _build(name: str) -> STTProvider:
+    if name == "funasr":
+        from providers.stt_funasr import FunASRSTT
+        return FunASRSTT()
+    if name == "whisper":
+        from providers.stt_whisper import WhisperSTT
+        return WhisperSTT()
     if name == "aliyun":
         from providers.stt_aliyun import AliyunSTT
         return AliyunSTT()
     if name == "tencent":
         from providers.stt_tencent import TencentSTT
         return TencentSTT()
-    if name == "whisper":
-        from providers.stt_whisper import WhisperSTT
-        return WhisperSTT()
-    raise ValueError(f"未知 STT provider: {name!r}（支持: aliyun, tencent, whisper）")
+    raise ValueError(
+        f"未知 STT provider: {name!r}（支持: funasr, whisper, aliyun, tencent）"
+    )
 
 
 class VoiceSTTService:

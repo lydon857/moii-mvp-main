@@ -17,3 +17,7 @@ redis[hiredis]>=5.0.0
 edge-tts>=7.0.0
 faster-whisper>=1.0.0
 livekit-api>=0.7.0,<2.0
+# W5 S1 (#99) — 服务端 FunASR STT（Paraformer 本地流式，零凭证）
+funasr>=1.1.0
+modelscope>=1.17.0
+numpy>=1.24.0
