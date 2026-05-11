@@ -11,7 +11,11 @@ from .schemas import CalcGoods, CalcPackage, CalcRequest
 
 
 async def build_goods_item(conn: asyncpg.Connection, g: dict) -> dict:
-    """把 goods_items 行拼装成含分类/价格/特性/小料/包含商品/活动的完整商品 DTO。"""
+    """把 goods_items 行拼装成含分类/价格/特性/小料/包含商品/活动的完整商品 DTO。
+
+    成为热点时改 repo 层用 `WHERE goods_id = ANY($1)` 批量预取，按 goods_id
+    在内存分组；池外再开连接并发反而比串行更慢。
+    """
     goods_id = g["id"]
     category_info = None
     if g["category_id"]:
@@ -54,6 +58,7 @@ async def _calc_goods_detail(conn: asyncpg.Connection, g: CalcGoods) -> dict:
     return {
         "goods_id": gid,
         "goods_name": goods["goods_name"],
+        "goods_images": goods.get("goods_images"),
         "num": g.num,
         "price_id": g.price_id,
         "original_sale_price": unit_price,
@@ -69,7 +74,7 @@ async def _calc_goods_detail(conn: asyncpg.Connection, g: CalcGoods) -> dict:
 
 async def _calc_package_detail(conn: asyncpg.Connection, p: CalcPackage) -> dict:
     """套餐试算：把套餐里每个内部商品的规格/单价填齐。"""
-    extras = p.model_dump() if hasattr(p, "model_dump") else p.dict()
+    extras = p.model_dump()
     pid = p.id or extras.get("_id")
     pkg = await repo.get_goods(conn, pid) if pid else None
     unit_price = (pkg["sale_price"] if pkg else 0) or 0
@@ -89,11 +94,12 @@ async def _calc_package_detail(conn: asyncpg.Connection, p: CalcPackage) -> dict
         goods_infos.append({
             "goods_id": gid,
             "goods_name": inner["goods_name"] if inner else ig.goods_name,
+            "goods_images": inner.get("goods_images") if inner else None,
             "price_id": ig.price_id,
             "specification": spec_name,
             "num": ig.num or 1,
             "sale_price": inner_price,
-            "features": [f.model_dump() if hasattr(f, "model_dump") else f.dict() for f in ig.features],
+            "features": [f.model_dump() for f in ig.features],
         })
 
     return {
@@ -136,40 +142,40 @@ async def create_order(conn: asyncpg.Connection, req: CalcRequest) -> dict:
     order_code = f"SP{datetime.now().strftime('%Y%m%d%H%M%S%f')}"
     pay_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    order_goods = []
-    for d in calc["goods_details"]:
-        image = await repo.get_goods_image(conn, d["goods_id"])
-        order_goods.append({
+    order_goods = [
+        {
             "goods_id": d["goods_id"],
             "goods_name": d["goods_name"],
-            "goods_images": image,
+            "goods_images": d.get("goods_images"),
             "price_id": d["price_id"],
             "num": d["num"],
             "sale_price": d["sale_price"],
             "total_price": d["subtotal"],
-        })
+        }
+        for d in calc["goods_details"]
+    ]
 
-    order_packages = []
-    for d in calc["packages"]:
-        pkg_goods = []
-        for ig in d["goods_infos"]:
-            image = await repo.get_goods_image(conn, ig["goods_id"])
-            pkg_goods.append({
-                "goods_id": ig["goods_id"],
-                "goods_name": ig["goods_name"],
-                "goods_images": image,
-                "price_id": ig["price_id"],
-                "num": ig["num"],
-                "sale_price": ig["sale_price"],
-                "total_price": ig["sale_price"] * (ig["num"] or 1),
-            })
-        order_packages.append({
+    order_packages = [
+        {
             "package_id": str(d["package_id"]) if d["package_id"] is not None else None,
             "package_name": d["package_name"],
             "num": d["num"],
             "total_price": d["subtotal"],
-            "goods": pkg_goods,
-        })
+            "goods": [
+                {
+                    "goods_id": ig["goods_id"],
+                    "goods_name": ig["goods_name"],
+                    "goods_images": ig.get("goods_images"),
+                    "price_id": ig["price_id"],
+                    "num": ig["num"],
+                    "sale_price": ig["sale_price"],
+                    "total_price": ig["sale_price"] * (ig["num"] or 1),
+                }
+                for ig in d["goods_infos"]
+            ],
+        }
+        for d in calc["packages"]
+    ]
 
     await repo.insert_order(
         conn,

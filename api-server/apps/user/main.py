@@ -5,6 +5,11 @@
 架构：LangGraph Agent → GET /api/client-user/{client_id} → Adapter → POST /queryClientUser → 8圈(4544)
       Adapter 负责：字段友好化 + 年龄/性别可读 + 生成自然语言 summary + 错误兜底
 
+布局：
+- main.py      — routes + lifespan（你在看）
+- constants.py — gender/level/status 映射
+- services.py  — 响应拼装 build_client_user_summary
+
 环境变量：
   FEE_API_HOST: 8 圈计费服务地址（从 .env 配置）
 """
@@ -19,7 +24,7 @@ from core.app_factory import create_app
 from core.health import add_health_endpoint
 from core.http import call_upstream, close_client
 
-from .constants import GENDER_CN, LEVEL_CN, ONLINE_STATUS_CN
+from .services import build_client_user_summary
 
 FEE_API_HOST = os.getenv("FEE_API_HOST", "")
 
@@ -52,44 +57,7 @@ add_health_endpoint(
 async def get_client_user(client_id: str):
     """根据客户机 ID 查询当前上机用户信息。"""
     raw = await call_fee_api("/queryClientUser", {"client_id": client_id})
-
-    if raw["code"] != 200 or not raw.get("data"):
-        msg = raw.get("msg", "查询失败")
-        return {
-            "summary": f"客户机 {client_id} 查询失败：{msg}",
-            "client_id": client_id,
-            "online": False,
-        }
-
-    d = raw["data"]
-    gender = GENDER_CN.get(d.get("is_male"), "未知")
-    level = LEVEL_CN.get(d.get("account_level", 0), f"等级{d.get('account_level')}")
-    status = ONLINE_STATUS_CN.get(d.get("online_status"), "未知")
-    name = d.get("real_name", "未知")
-    age = d.get("age", 0)
-    area = d.get("area_name", "")
-
-    summary_parts = [f"{name}（{gender}，{age}岁）", level]
-    if area:
-        summary_parts.append(f"在{area}")
-    summary_parts.append(f"状态：{status}")
-
-    return {
-        "summary": "，".join(summary_parts),
-        "client_id": client_id,
-        "client_name": d.get("client_name", client_id),
-        "online": True,
-        "paper_id": d.get("paper_id", ""),
-        "real_name": name,
-        "gender": gender,
-        "age": age,
-        "birthday": d.get("birthday", ""),
-        "account_level": d.get("account_level", 0),
-        "level_name": level,
-        "area_name": area,
-        "online_status": d.get("online_status"),
-        "status_name": status,
-    }
+    return build_client_user_summary(raw, client_id)
 
 
 # ── 8 圈原始接口透传（供调试）─────────────────────────

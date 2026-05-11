@@ -59,9 +59,13 @@ async def call_upstream(
         except httpx.ConnectError:
             if attempt < retries - 1:
                 continue
+            logger.exception("call_upstream 连接失败 base=%s path=%s", base_url, path)
             return {"code": error_code, "msg": f"上游服务连接失败({base_url})", "data": None}
         except httpx.TimeoutException:
+            logger.exception("call_upstream 超时 base=%s path=%s", base_url, path)
             return {"code": error_code, "msg": "上游服务响应超时", "data": None}
         except Exception:
+            # 裸 catch 不吞 stacktrace，线上可诊断
+            logger.exception("call_upstream 未分类异常 base=%s path=%s", base_url, path)
             return {"code": error_code, "msg": "上游服务连接失败", "data": None}
     return {"code": error_code, "msg": "重试耗尽", "data": None}

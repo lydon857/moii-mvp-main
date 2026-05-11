@@ -1,8 +1,9 @@
 """读取 VERSION 文件。
 
-生产容器：release.sh 将仓库根 VERSION 拷到 api-server/VERSION，
-Dockerfile `COPY . .` 后位于 /app/VERSION。
-本地开发：向上回溯查找仓库根的 VERSION。
+候选路径优先级：
+- 生产容器：/app/VERSION（Dockerfile `COPY . .` 后落到这里）
+- release.sh 本地包：api-server/VERSION（写入 build context）
+- 仓库根：<repo>/VERSION（fresh clone 直接 uvicorn 起服时用）
 """
 from __future__ import annotations
 
@@ -12,14 +13,12 @@ from pathlib import Path
 
 @lru_cache(maxsize=1)
 def get_version() -> str:
-    candidates: list[Path] = []
     here = Path(__file__).resolve()
-    candidates.append(here.parent.parent / "VERSION")
-    for parent in here.parents:
-        candidates.append(parent / "VERSION")
-        if parent.parent == parent:
-            break
-
+    candidates = [
+        here.parent.parent / "VERSION",          # api-server/VERSION
+        here.parent.parent.parent / "VERSION",   # 仓库根 VERSION
+        Path("/app/VERSION"),                    # 生产容器
+    ]
     for p in candidates:
         try:
             if p.is_file():

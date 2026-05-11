@@ -5,7 +5,7 @@ MOII 用户画像服务 — 独立 moii 数据库
 
 布局：
 - main.py           — app + routes + lifespan + auto-learn 后台任务（你在看）
-- schema.py         — moii 库 DDL（ensure_moii_schema 幂等建表）
+- ddl.py            — moii 库 DDL（ensure_moii_schema 幂等建表）
 - schemas.py        — pydantic 请求模型
 - repository.py     — 所有 DB 查询
 - services.py       — summary 构造 + 自动画像学习
@@ -24,16 +24,18 @@ import asyncpg
 from fastapi import Depends, FastAPI, HTTPException
 
 from core.app_factory import create_app
-from core.db import create_pool, ensure_database
+from core.db import setup_db, teardown_db
 from core.dependencies import get_pool
 from core.health import add_health_endpoint
+from core.tasks import TaskTracker
 
 from . import repository as repo
 from . import services
-from .schema import ensure_moii_schema
+from .ddl import ensure_moii_schema
 from .schemas import ActionInput, ProfileUpdate, SessionEndInput, UserInitRequest
 
-logger = logging.getLogger("auto-learn")
+logger = logging.getLogger("memory")
+tracker = TaskTracker()
 
 MEMORY_DB_NAME = os.getenv("DB_NAME", "moii")
 AUTO_LEARN_INTERVAL = int(os.getenv("AUTO_LEARN_INTERVAL", 300))
@@ -44,14 +46,13 @@ _MACHINE_RE = re.compile(r"(?:PC|VIP)\d{1,5}", re.IGNORECASE)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await ensure_database(MEMORY_DB_NAME)
-    app.state.pool = await create_pool(db_name=MEMORY_DB_NAME)
-    async with app.state.pool.acquire() as conn:
-        await ensure_moii_schema(conn)
-    task = asyncio.create_task(_auto_learn_loop(app.state.pool))
-    yield
-    task.cancel()
-    await app.state.pool.close()
+    await setup_db(app, db_name=MEMORY_DB_NAME, ensure_schema=ensure_moii_schema)
+    tracker.spawn(_auto_learn_loop(app.state.pool))
+    try:
+        yield
+    finally:
+        await tracker.drain()
+        await teardown_db(app)
 
 
 app = create_app(
@@ -101,15 +102,16 @@ async def init_user(req: UserInitRequest, pool: asyncpg.Pool = Depends(get_pool)
             if is_continuation:
                 await repo.touch_last_seen(conn, req.paper_id)
             else:
-                await repo.record_new_visit(
+                updated = await repo.record_new_visit(
                     conn,
                     paper_id=req.paper_id,
                     site_id=req.site_id,
                     store_name=req.store_name,
                     user_name=req.user_name,
                 )
+                if updated:
+                    user = updated
             is_new = False
-            user = await repo.get_user(conn, req.paper_id)
 
         profile = await repo.get_profile(conn, req.paper_id)
         last_session = await repo.latest_session_for_memory(conn, req.paper_id)

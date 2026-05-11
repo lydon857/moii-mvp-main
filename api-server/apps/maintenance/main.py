@@ -1,21 +1,31 @@
-"""无盘系统 Mock API — 机位状态 + 报障 + 重启"""
+"""无盘系统 Mock API — 机位状态 + 报障 + 重启
+
+布局：
+- main.py       — routes + lifespan（你在看）
+- constants.py  — STATUS_CN 等常量
+- models.py     — DDL + seed 数据
+- repository.py — 所有 DB 查询
+- services.py   — 状态摘要 / 报障 / 重启后台收尾
+"""
 from __future__ import annotations
 
-import random
+import os
 from contextlib import asynccontextmanager
-from datetime import datetime
 
 import asyncpg
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from core.app_factory import create_app
-from core.db import create_pool, ensure_database
+from core.db import setup_db, teardown_db
 from core.dependencies import get_pool
 from core.health import add_health_endpoint
 
 from . import repository as repo
-from .models import STATUS_CN
+from . import services
+from .models import seed_if_empty
+
+DB_NAME = os.getenv("DB_NAME", "dify")
 
 
 class ReportRequest(BaseModel):
@@ -24,13 +34,16 @@ class ReportRequest(BaseModel):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await ensure_database()
-    app.state.pool = await create_pool()
-    async with app.state.pool.acquire() as conn:
-        await repo.ensure_schema(conn)
-        await repo.seed_if_empty(conn)
-    yield
-    await app.state.pool.close()
+    await setup_db(
+        app, db_name=DB_NAME,
+        ensure_schema=repo.ensure_schema,
+        seed=seed_if_empty,
+    )
+    try:
+        yield
+    finally:
+        await services.tracker.drain()
+        await teardown_db(app)
 
 
 app = create_app(title="无盘系统 Mock API", lifespan=lifespan)
@@ -46,21 +59,7 @@ async def get_machine_status(
         row = await repo.get_machine(conn, machine_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
-
-    cpu = round(row["cpu_usage"], 1)
-    mem = round(row["memory_usage"], 1)
-    status_cn = STATUS_CN.get(row["status"], row["status"])
-
-    return {
-        "summary": f"机器{machine_id}状态：{status_cn}，CPU {cpu}%，内存 {mem}%",
-        "machine_id": machine_id,
-        "zone": row["zone"],
-        "status": row["status"],
-        "ip_address": row["ip_address"],
-        "cpu_usage": cpu,
-        "memory_usage": mem,
-        "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None,
-    }
+    return services.build_machine_status(machine_id, row)
 
 
 @app.post("/api/machine/{machine_id}/report", operation_id="report_issue")
@@ -74,20 +73,9 @@ async def report_issue(
     async with pool.acquire() as conn:
         if await repo.get_machine(conn, machine_id) is None:
             raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
-
-        ticket_no = await repo.next_ticket_no(conn, datetime.now().strftime("%Y%m%d"))
-        await repo.insert_ticket(conn, ticket_no=ticket_no, machine_id=machine_id, reason=reason)
-        await repo.set_machine_reported(conn, machine_id)
-
-    wait_minutes = random.randint(3, 8)
-    return {
-        "summary": f"已报障，工单号{ticket_no}，网管预计{wait_minutes}分钟内到",
-        "success": True,
-        "ticket_no": ticket_no,
-        "machine_id": machine_id,
-        "reason": reason,
-        "estimated_wait_minutes": wait_minutes,
-    }
+        return await services.report_machine_issue(
+            conn, machine_id=machine_id, reason=reason
+        )
 
 
 @app.post("/api/machine/{machine_id}/restart", operation_id="machine_restart")
@@ -98,12 +86,4 @@ async def restart_machine(
     async with pool.acquire() as conn:
         if await repo.get_machine(conn, machine_id) is None:
             raise HTTPException(status_code=404, detail=f"机器 {machine_id} 不存在")
-        await repo.set_machine_status(conn, machine_id, "restarting")
-        await repo.set_machine_status(conn, machine_id, "online")
-
-    return {
-        "summary": f"{machine_id}正在重启，请等待约30秒",
-        "success": True,
-        "machine_id": machine_id,
-        "message": "重启请求已提交",
-    }
+    return await services.trigger_restart(pool, machine_id)

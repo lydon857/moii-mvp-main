@@ -53,15 +53,16 @@ async def record_new_visit(
     site_id: str,
     store_name: str,
     user_name: str,
-) -> None:
-    await conn.execute(
+) -> dict | None:
+    row = await conn.fetchrow(
         "UPDATE users SET "
         "last_seen_at = NOW(), last_store_id = $2, last_store_name = $3, "
         "total_visits = total_visits + 1, updated_at = NOW(), "
         "user_name = CASE WHEN $4 != '' THEN $4 ELSE user_name END "
-        "WHERE paper_id = $1",
+        "WHERE paper_id = $1 RETURNING *",
         paper_id, site_id, store_name, user_name,
     )
+    return dict(row) if row else None
 
 
 async def get_profile(conn: asyncpg.Connection, paper_id: str) -> dict | None:

@@ -49,6 +49,63 @@ def _pick_answer(ans: Any) -> str:
         return random.choice(ans) if ans else ""
     return ans or ""
 
+
+# ─────────────────────────────────────────────
+# ReAct JSON 解析 + CoT 漏出检测
+# qwen2.5:7b 偶发 json_mode 失灵吐自然语言 reasoning，agent 层挡一刀
+# ─────────────────────────────────────────────
+
+_COT_LEAK_PATTERNS = [
+    r"让我(先|再|看|调|想)",
+    r"我(先|要|需要)(调|看|先|想|根据)",
+    r"根据(规则|对话|上下文)",
+    r"调用\s*\w+\s*工具",
+    r"不过根据",
+    r"看起来用户",
+]
+_COT_LEAK_RE = re.compile(r"^(?:" + "|".join(_COT_LEAK_PATTERNS) + ")")
+
+
+def _looks_like_cot(text: str) -> bool:
+    """答案首部像 LLM 内部 reasoning 漏出（避免 CoT 被当成回复）。"""
+    if not text:
+        return False
+    return bool(_COT_LEAK_RE.match(text.lstrip()[:40]))
+
+
+def _extract_json_object(raw: str) -> dict | None:
+    """json_mode 失效时兜底：从混杂文本里抓第一个平衡的 {...} 块再 parse。"""
+    if not raw:
+        return None
+    depth = 0
+    start = -1
+    in_str = False
+    escape = False
+    for i, ch in enumerate(raw):
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_str = not in_str
+            continue
+        if in_str:
+            continue
+        if ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth > 0:
+            depth -= 1
+            if depth == 0 and start >= 0:
+                try:
+                    return json.loads(raw[start:i + 1])
+                except json.JSONDecodeError:
+                    start = -1
+    return None
+
 # ─────────────────────────────────────────────
 # 工具结果压缩（注入 LLM 前裁剪噪声字段，保真价格/规格）
 # ─────────────────────────────────────────────
@@ -301,11 +358,10 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                         return None
 
                     elif result_type == "ticket":
-                        # 报障类结果：优先用 summary，没有则用 ticket_no 拼接
-                        # 注意：用户口径为"报障编号"，不出现"工单"二字（responder.txt 全局禁止词）
+                        # 工单类结果：优先用 summary，没有则用 ticket_no 拼接
                         summary = data.get("summary", "")
                         ticket = data.get("ticket_no", "")
-                        answer = summary or f"已帮你报障，编号 {ticket}，网管马上到"
+                        answer = summary or f"已帮你报障，工单号 {ticket}，网管马上到"
                         logger.info(f"快速路径命中: {tool_name}")
                         return {
                             "answer": answer,
@@ -413,19 +469,45 @@ async def _prefetch_context(
 
     if rag_tool:
         result = await execute_tool(rag_tool, {"query": msg})
+        chunks: list = []
         if result["success"]:
-            chunks = result["data"].get("chunks", [])
-            if chunks:
-                parts = []
-                for c in chunks[:3]:
-                    src = c.get("source", "")
-                    text = c["content"]
-                    parts.append(f"[来源: {src}]\n{text}" if src else text)
-                content = "\n\n".join(parts)
-                logger.info(f"RAG 预取命中: {rag_tool} ({len(chunks)} chunks)")
-                return {"tool": rag_tool, "content": content, "result": result}
+            chunks = result["data"].get("chunks", []) or []
+
+        # 兜底：game 意图抽象 query（"推荐个游戏""有啥好玩的"等）原 query 无命中时，
+        # 换广义 query 再查一次，让 single_shot 有内容可用，避免掉进 ReAct 返空。
+        if rag_tool == "rag.game" and not chunks and _is_abstract_game_query(msg):
+            fb_query = "网吧热门排行"
+            fb_result = await execute_tool(rag_tool, {"query": fb_query})
+            if fb_result["success"]:
+                fb_chunks = fb_result["data"].get("chunks", []) or []
+                if fb_chunks:
+                    chunks = fb_chunks
+                    result = fb_result
+                    logger.info(f"RAG 预取兜底: rag.game 原 query 空，换 '{fb_query}' 命中 {len(fb_chunks)} chunks")
+
+        if chunks:
+            parts = []
+            for c in chunks[:3]:
+                src = c.get("source", "")
+                text = c["content"]
+                parts.append(f"[来源: {src}]\n{text}" if src else text)
+            content = "\n\n".join(parts)
+            logger.info(f"RAG 预取命中: {rag_tool} ({len(chunks)} chunks)")
+            return {"tool": rag_tool, "content": content, "result": result}
 
     return None
+
+
+_ABSTRACT_GAME_PATTERNS = (
+    "推荐", "好玩", "什么游戏", "啥游戏", "随便", "看你的",
+    "打点什么", "玩点什么", "来点", "有啥可以", "有什么可以",
+)
+
+
+def _is_abstract_game_query(msg: str) -> bool:
+    """抽象游戏 query：用户没给类型、等 AI 兜底推荐。
+    命中则启用 rag.game 广义兜底查询。"""
+    return any(p in msg for p in _ABSTRACT_GAME_PATTERNS)
 
 
 # ─────────────────────────────────────────────
@@ -488,7 +570,7 @@ async def _single_shot(
             duration_ms=elapsed_ms,
             purpose="single_shot",
         )
-        if answer:
+        if answer and not _looks_like_cot(answer):
             logger.info(f"单次推理模式: {rag_tool}")
             set_path_type("single_shot")
             return {
@@ -496,6 +578,10 @@ async def _single_shot(
                 "tool_calls": [{"tool": rag_tool, "args": {"query": user_message}, "result": prefetch_data["result"]}],
                 "success": True,
             }
+        if answer:
+            logger.warning(
+                f"单次推理 answer 疑似 CoT 漏出：{answer[:40]!r}，回退 ReAct"
+            )
     except Exception as e:
         logger.warning(f"单次推理失败，回退 ReAct: {e}")
 
@@ -774,13 +860,43 @@ JSON格式三选一:
         try:
             parsed = json.loads(raw)
         except json.JSONDecodeError:
-            return _cache_and_return({"answer": raw, "tool_calls": tool_calls_log, "success": True})
+            parsed = _extract_json_object(raw)
+            if parsed is None:
+                # LLM 吐了自然语言/CoT（非 JSON）→ 伪造空 final_answer 走下面 nudge 分支，
+                # 绝不把 raw 原文当成回复返给用户
+                logger.warning(
+                    f"ReAct 第 {i+1} 轮未产出合法 JSON（raw 首 80: {raw[:80]!r}），走 nudge"
+                )
+                parsed = {"action": "final_answer", "answer": ""}
 
         action = parsed.get("action", "final_answer")
         thought = parsed.get("thought", "")
 
         if action == "final_answer":
-            answer = parsed.get("answer", thought)
+            answer = parsed.get("answer", "") or ""
+            # 防御：answer 字段本身是 CoT 漏出（thought 串进 answer），视为空走 nudge
+            if _looks_like_cot(answer):
+                logger.warning(
+                    f"ReAct 第 {i+1} 轮 answer 疑似 CoT 漏出：{answer[:40]!r}，视为空"
+                )
+                answer = ""
+            # 空 final_answer 在本轮未达 max_iter 时，强制再试一轮：
+            # LLM（尤其是 rag 返空 + 7B 本地模型组合下）容易产出 {"action":"final_answer","answer":""}
+            # 让下游 should_capture() 误判为 empty_answer 兜底。
+            # 注入 nudge 要求必须有实际内容，再给一次机会。
+            if (not answer or not answer.strip()) and i < effective_max_iter - 1:
+                logger.warning(f"ReAct 第 {i+1} 轮返空 final_answer，注入 nudge 重试")
+                messages.append({"role": "assistant", "content": raw})
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "你的 answer 字段为空。这不允许。"
+                        "用你 system prompt 里的业务规则（比如推荐列表、默认兜底）"
+                        "或已有工具结果直接给用户实际内容。"
+                        "严格 JSON：{\"action\":\"final_answer\",\"answer\":\"实际内容\"}"
+                    ),
+                })
+                continue
             sq = stream_queue or get_stream_queue()
             if sq and answer:
                 for char in answer:
@@ -847,8 +963,27 @@ JSON格式三选一:
                     "content": "\n\n".join(combined_results),
                 })
         else:
+            # 未识别 action：拒绝 thought/raw 兜底（CoT 漏出风险）
+            safe_answer = parsed.get("answer", "") or ""
+            if _looks_like_cot(safe_answer):
+                safe_answer = ""
+            if not safe_answer:
+                if i < effective_max_iter - 1:
+                    logger.warning(
+                        f"ReAct 第 {i+1} 轮 action={action!r} 不合法且无干净 answer，nudge 重试"
+                    )
+                    messages.append({"role": "assistant", "content": raw})
+                    messages.append({
+                        "role": "user",
+                        "content": (
+                            f"action={action!r} 不合法。严格用 "
+                            "{\"action\":\"final_answer\",\"answer\":\"实际内容\"} 格式直接回复。"
+                        ),
+                    })
+                    continue
+                break  # 耗尽 → 下方"超出最大轮次"路径兜底
             return _cache_and_return({
-                "answer": parsed.get("answer", thought or raw),
+                "answer": safe_answer,
                 "tool_calls": tool_calls_log,
                 "success": True,
             })

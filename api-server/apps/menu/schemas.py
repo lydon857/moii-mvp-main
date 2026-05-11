@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class CalcGoodsFeature(BaseModel):
@@ -38,16 +38,17 @@ class CalcPackageGoods(BaseModel):
 
 
 class CalcPackage(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     id: int | None = None
     goods_name: str | None = None
     num: int = 1
     goods: list[CalcPackageGoods] = Field(default_factory=list)
 
-    class Config:
-        extra = "allow"
-
 
 class CalcRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     site_id: str
     client_id: str | None = None
     area_id: str | None = None
@@ -63,6 +64,3 @@ class CalcRequest(BaseModel):
     user_id: int | None = None
     user_name: str | None = None
     operator_name: str | None = None
-
-    class Config:
-        extra = "allow"

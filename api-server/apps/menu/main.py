@@ -13,13 +13,14 @@
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 
 import asyncpg
 from fastapi import Depends, FastAPI, Query
 
 from core.app_factory import create_app
-from core.db import create_pool, ensure_database
+from core.db import setup_db, teardown_db
 from core.dependencies import get_pool
 from core.health import add_health_endpoint
 
@@ -27,18 +28,20 @@ from . import repository as repo
 from . import services
 from .schemas import CalcRequest
 
-logger = logging.getLogger("mock-menu")
+logger = logging.getLogger("menu")
+
+DB_NAME = os.getenv("DB_NAME", "dify")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await ensure_database()
-    app.state.pool = await create_pool()
-    async with app.state.pool.acquire() as conn:
-        await repo.ensure_schema(conn)
-        await repo.seed_if_empty(conn)
+    await setup_db(
+        app, db_name=DB_NAME,
+        ensure_schema=repo.ensure_schema,
+        seed=repo.seed_if_empty,
+    )
     yield
-    await app.state.pool.close()
+    await teardown_db(app)
 
 
 app = create_app(title="商品/订单 Mock API", lifespan=lifespan)

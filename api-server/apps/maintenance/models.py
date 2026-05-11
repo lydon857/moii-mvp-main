@@ -31,14 +31,6 @@ CREATE TABLE IF NOT EXISTS pclaw_tickets (
 """
 
 
-STATUS_CN = {
-    "online": "在线",
-    "offline": "离线",
-    "reported": "已报障",
-    "restarting": "重启中",
-}
-
-
 async def seed_if_empty(conn: asyncpg.Connection) -> None:
     count = await conn.fetchval("SELECT COUNT(*) FROM pclaw_machines")
     if count:

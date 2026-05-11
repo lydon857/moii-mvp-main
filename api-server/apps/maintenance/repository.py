@@ -3,22 +3,11 @@ from __future__ import annotations
 
 import asyncpg
 
-from .models import DDL, seed_if_empty
+from .models import DDL
 
 
 async def ensure_schema(conn: asyncpg.Connection) -> None:
     await conn.execute(DDL)
-
-
-__all__ = [
-    "ensure_schema",
-    "seed_if_empty",
-    "get_machine",
-    "set_machine_status",
-    "set_machine_reported",
-    "next_ticket_no",
-    "insert_ticket",
-]
 
 
 async def get_machine(conn: asyncpg.Connection, machine_id: str) -> dict | None:
@@ -42,6 +31,18 @@ async def set_machine_reported(
     conn: asyncpg.Connection, machine_id: str
 ) -> None:
     await set_machine_status(conn, machine_id, "reported")
+
+
+async def complete_restart(conn: asyncpg.Connection, machine_id: str) -> None:
+    """重启后台收尾：仅当机器仍在 restarting 时置 online。
+
+    避免覆盖中途的 report / 第二次 restart 等状态变更。
+    """
+    await conn.execute(
+        "UPDATE pclaw_machines SET status = 'online', updated_at = NOW() "
+        "WHERE machine_id = $1 AND status = 'restarting'",
+        machine_id,
+    )
 
 
 async def next_ticket_no(conn: asyncpg.Connection, date_prefix: str) -> str:
