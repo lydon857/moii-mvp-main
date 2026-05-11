@@ -145,6 +145,22 @@ AUDIO_REQUEST_TIMEOUT = float(os.getenv("AUDIO_REQUEST_TIMEOUT", "15"))
 # 语音回复压缩（input_modality=voice 时启用）
 VOICE_REPLY_MAX_CHARS = int(os.getenv("VOICE_REPLY_MAX_CHARS", "80"))
 
+# ── W4 H0 (#94) LiveKit 服务配置 ────────────────────────
+# LiveKit 语音房总开关；关闭时 H0 端点返回 503 由桌宠回退 HTTP
+LIVEKIT_ENABLED = os.getenv("LIVEKIT_ENABLED", "false").lower() == "true"
+
+# LiveKit server 凭证
+# - URL 是给客户端 connect 用的（ws://... 或 wss://...）
+# - API_KEY/SECRET 是给 server 签 token 用的（不下发客户端）
+# - DEFAULT_ROOM_PREFIX 多店隔离 / 调试可读 room id 用
+LIVEKIT_URL = os.getenv("LIVEKIT_URL", "ws://livekit:7880")
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "")
+LIVEKIT_DEFAULT_ROOM_PREFIX = os.getenv("LIVEKIT_DEFAULT_ROOM_PREFIX", "moii")
+# 单 token 有效期（秒）；默认 1 小时，桌宠端 reconnect 自动续签
+LIVEKIT_TOKEN_TTL_SEC = int(os.getenv("LIVEKIT_TOKEN_TTL_SEC", "3600"))
+
+
 # ── 业务常量 ────────────────────────────────────────────
 PERSONA_NAME = "小墨"
 MAX_PLAN_STEPS = 5

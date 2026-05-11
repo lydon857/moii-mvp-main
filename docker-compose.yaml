@@ -1824,6 +1824,13 @@ services:
       TTS_CACHE_MAX_TEXT: ${TTS_CACHE_MAX_TEXT:-120}
       AUDIO_REQUEST_TIMEOUT: ${AUDIO_REQUEST_TIMEOUT:-15}
       VOICE_REPLY_MAX_CHARS: ${VOICE_REPLY_MAX_CHARS:-80}
+      # W4 H0 (#94) — LiveKit 服务端接入；ENABLED=false 时桌宠回退 HTTP /v1/audio/*
+      LIVEKIT_ENABLED: ${LIVEKIT_ENABLED:-false}
+      LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_DEFAULT_ROOM_PREFIX: ${LIVEKIT_DEFAULT_ROOM_PREFIX:-moii}
+      LIVEKIT_TOKEN_TTL_SEC: ${LIVEKIT_TOKEN_TTL_SEC:-3600}
     depends_on:
       - db_postgres
       - redis
@@ -1837,6 +1844,28 @@ services:
     volumes:
       # whisper / HF 模型缓存持久化，避免每次 rebuild 重下 ~145MB
       - langgraph_model_cache:/app/.cache
+    networks:
+      - default
+
+  # W4 H0 (#94) — LiveKit SFU；LIVEKIT_ENABLED=false 时本服务可不起
+  # 自建 SFU 模式（决策见 voice_proxy_design.md Q2）
+  # 上线公网时把 LIVEKIT_RTC_USE_EXTERNAL_IP=true，并在路由器/安全组放 7882/udp
+  livekit:
+    image: livekit/livekit-server:v1.7.2
+    restart: always
+    container_name: moii-livekit
+    profiles: ["livekit"]   # 默认不起；docker compose --profile livekit up 才拉
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      LIVEKIT_PORT: "7880"
+      LIVEKIT_RTC_TCP_PORT: "7881"
+      LIVEKIT_RTC_UDP_PORT: "7882"
+      LIVEKIT_RTC_USE_EXTERNAL_IP: ${LIVEKIT_RTC_USE_EXTERNAL_IP:-false}
+      LIVEKIT_LOG_LEVEL: info
+    ports:
+      - "7880:7880"        # WebSocket signaling
+      - "7881:7881"        # WebRTC TCP
+      - "7882:7882/udp"    # WebRTC UDP（媒体流）
     networks:
       - default
 

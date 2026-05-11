@@ -26,6 +26,7 @@ from core.db_pool import close_pool as close_db_pool
 from apps.moii.mcp_server import router as mcp_router
 from apps.moii.mcp_sse import router as mcp_sse_router
 from apps.moii.api_room import router as room_router
+from apps.moii.api_livekit import router as livekit_router
 from engine.tool_registry import close_client
 from engine.skill_loader import preload_all as preload_skills, set_skills_dir
 import apps.moii.tools  # noqa: F401  触发所有 @register_tool 装饰器（billing/user/fault/food/rag/memory_tool）
@@ -255,6 +256,7 @@ async def auth_and_rate_limit_middleware(request: Request, call_next):
 app.include_router(mcp_router)       # REST 风格 MCP (/mcp/tools, /mcp/tools/call)
 app.include_router(mcp_sse_router)   # 标准 MCP SSE 协议 (/sse, /messages)
 app.include_router(room_router)      # W4 D1 — POST /v1/room/{id}/ack
+app.include_router(livekit_router)   # W4 H0 — POST /v1/livekit/token
 
 
 # ── 请求模型 ─────────────────────────────────────────────
@@ -675,19 +677,25 @@ async def audio_synthesize(req: SynthesizeRequest):
     if not text:
         return JSONResponse({"error": "text 不能为空"}, status_code=400)
 
-    from apps.moii.tools.audio import get_tts, tts_cache_get, tts_cache_set
-    tts = await get_tts()
+    from apps.moii.services.voice import voice_tts_service
+    provider = await voice_tts_service.get_provider()
 
-    cached = await tts_cache_get(text, provider=tts.name, voice=req.voice, rate=req.rate)
+    cached = await voice_tts_service.cache_get(
+        text, provider=provider.name, voice=req.voice, rate=req.rate,
+    )
     if cached is not None:
         return Response(
             content=cached.audio,
             media_type=cached.content_type,
-            headers={"X-TTS-Provider": tts.name, "X-TTS-Cache": "hit", "Cache-Control": "no-store"},
+            headers={
+                "X-TTS-Provider": provider.name,
+                "X-TTS-Cache": "hit",
+                "Cache-Control": "no-store",
+            },
         )
 
     try:
-        result = await tts.synthesize(text, voice=req.voice, rate=req.rate)
+        result = await voice_tts_service.synthesize(text, voice=req.voice, rate=req.rate)
     except (ValueError, RuntimeError) as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     except TimeoutError as e:
@@ -696,11 +704,14 @@ async def audio_synthesize(req: SynthesizeRequest):
         logging.exception("audio_synthesize failed")
         return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
 
-    await tts_cache_set(text, result, provider=tts.name, voice=req.voice, rate=req.rate)
     return Response(
         content=result.audio,
         media_type=result.content_type,
-        headers={"X-TTS-Provider": tts.name, "X-TTS-Cache": "miss", "Cache-Control": "no-store"},
+        headers={
+            "X-TTS-Provider": provider.name,
+            "X-TTS-Cache": "miss",
+            "Cache-Control": "no-store",
+        },
     )
 
 
@@ -714,9 +725,9 @@ async def audio_transcribe(request: Request):
     """
     content_type = request.headers.get("Content-Type", "application/octet-stream")
 
+    from apps.moii.services.voice import voice_stt_service
     try:
-        from apps.moii.tools.audio import get_stt
-        stt = await get_stt()
+        provider = await voice_stt_service.get_provider()
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=500)
     except Exception:
@@ -745,10 +756,10 @@ async def audio_transcribe(request: Request):
         return JSONResponse({"error": "请求体为空"}, status_code=400)
 
     try:
-        text = await stt.transcribe(audio, content_type=content_type)
+        text = await voice_stt_service.transcribe(audio, content_type=content_type)
     except NotImplementedError as e:
         return JSONResponse(
-            {"error": str(e) or "STT provider 未实现", "provider": stt.name},
+            {"error": str(e) or "STT provider 未实现", "provider": provider.name},
             status_code=501,
         )
     except TimeoutError as e:
@@ -757,7 +768,7 @@ async def audio_transcribe(request: Request):
         logging.exception("audio_transcribe failed")
         return JSONResponse({"error": "内部错误，请稍后重试"}, status_code=500)
 
-    return {"text": text, "provider": stt.name}
+    return {"text": text, "provider": provider.name}
 
 
 @app.get("/health")
