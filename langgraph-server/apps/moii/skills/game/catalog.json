@@ -1,0 +1,64 @@
+{
+  "_comment": "游戏目录单一权威数据源。skill.md 只写业务规则不写游戏名；agents/base.py 按用户意图动态注入对应类目到 LLM prompt。运营只改这个文件就能更新推荐库存。",
+  "categories": {
+    "网吧默认": {
+      "description": "用户没给类型时的默认推荐（如'推荐个游戏''随便推'），多样化兜底覆盖各类热门",
+      "primary": ["英雄联盟", "CS2", "APEX", "永劫无间"],
+      "backup": ["原神", "巫师3", "艾尔登法环", "黑神话：悟空", "怪物猎人：荒野", "GTA5 Online", "杀戮尖塔2", "胡闹厨房2"]
+    },
+    "联机": {
+      "description": "联机/开黑/多人合作",
+      "primary": ["GTA5 Online", "怪物猎人：荒野", "永劫无间"],
+      "backup": ["胡闹厨房2", "糖豆人", "深岩银河", "雨中冒险2", "APEX", "CS2", "无畏契约", "堡垒之夜"]
+    },
+    "单机RPG": {
+      "description": "单机剧情 RPG / 开放世界 RPG",
+      "primary": ["巫师3", "艾尔登法环", "黑神话：悟空"],
+      "backup": ["赛博朋克2077", "博德之门3", "霍格沃茨之遗", "战神"]
+    },
+    "roguelike": {
+      "description": "roguelike / 肉鸽 / 地下城探索（backup 包含 metroidvania 偏 roguelite 的经典作，Q7 '再来 3 个' 时有足够真实名字候选，避免 LLM 编造'暗魂：不朽''死神来了：审判者'等假名）",
+      "primary": ["杀戮尖塔2", "哈迪斯", "以撒的结合"],
+      "backup": ["死亡细胞", "挺进地牢", "暗黑地牢2", "空洞骑士", "暖雪", "吸血鬼幸存者", "雨中冒险2"]
+    },
+    "ARPG": {
+      "description": "ARPG 刷宝 / 动作角色扮演",
+      "primary": ["暗黑破坏神4", "流放之路2", "暗黑破坏神2：重制版"],
+      "backup": []
+    },
+    "FPS": {
+      "description": "FPS / 射击",
+      "primary": ["CS2", "APEX", "无畏契约"],
+      "backup": ["使命召唤"]
+    },
+    "二次元": {
+      "description": "二次元开放世界 / 日式角色扮演",
+      "primary": ["原神", "鸣潮", "绝区零"],
+      "backup": []
+    },
+    "休闲": {
+      "description": "休闲 / 轻松 / 派对",
+      "primary": ["星露谷物语", "动物森友会", "胡闹厨房2"],
+      "backup": ["糖豆人"]
+    },
+    "MOBA": {
+      "description": "竞技 / MOBA",
+      "primary": ["英雄联盟", "DOTA2"],
+      "backup": ["王者荣耀", "永劫无间"]
+    }
+  },
+  "aliases": {
+    "开黑": "联机",
+    "多人": "联机",
+    "合作": "联机",
+    "单机": "单机RPG",
+    "剧情": "单机RPG",
+    "RPG": "单机RPG",
+    "开放世界": "单机RPG",
+    "射击": "FPS",
+    "肉鸽": "roguelike",
+    "Roguelike": "roguelike",
+    "竞技": "MOBA",
+    "刷宝": "ARPG"
+  }
+}

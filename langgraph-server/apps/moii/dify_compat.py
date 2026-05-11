@@ -11,14 +11,18 @@ import time
 import uuid
 from typing import AsyncGenerator
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 import logging
 
 from engine.graph import compiled_graph
 from core.state import AgentState
 from core.config import UPSTREAM_AUTH_USERNAME
-from memory.conversation_store import save_message, learn_from_session
+from memory.conversation_store import (
+    get_conversation_history,
+    learn_from_session,
+    save_message,
+)
 from core.request_id import _current_rid
 
 
@@ -435,14 +439,34 @@ async def _build_initial_state(
     modality = (inputs.get("input_modality") or "text").lower()
     if modality not in ("text", "voice"):
         modality = "text"
+
+    # 加载本会话最近消息，让 dispatcher._extract_history 能拿到真实上下文
+    # （此前 messages 只塞当前 query，history 永远空 → 追问无上下文）
+    session_id = prior.get("session_id")
+    prior_messages: list = []
+    if session_id:
+        try:
+            rows = await get_conversation_history(session_id, limit=12)
+            for r in rows:
+                role = r.get("role")
+                content = r.get("content") or ""
+                if not content:
+                    continue
+                if role == "human":
+                    prior_messages.append(HumanMessage(content=content))
+                elif role == "ai":
+                    prior_messages.append(AIMessage(content=content))
+        except Exception:
+            logger.warning("加载历史消息失败", exc_info=True)
+
     return {
-        "messages": [HumanMessage(content=query)],
+        "messages": prior_messages + [HumanMessage(content=query)],
         "conversation_id": conversation_id,
         "paper_id": inputs.get("paper_id") or prior.get("paper_id", ""),
         "machine_id": inputs.get("machine_id") or prior.get("machine_id", ""),
         "user_name": prior.get("user_name", ""),
         "site_id": site_id,
-        "session_id": prior.get("session_id"),
+        "session_id": session_id,
         "user_memory": prior.get("user_memory", ""),
         "last_intent": prior.get("last_intent", ""),
         "input_modality": modality,

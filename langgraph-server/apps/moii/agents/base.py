@@ -66,6 +66,259 @@ _COT_LEAK_PATTERNS = [
 _COT_LEAK_RE = re.compile(r"^(?:" + "|".join(_COT_LEAK_PATTERNS) + ")")
 
 
+# ─────────────────────────────────────────────
+# 追问场景识别 + RAG query rewrite + 已推荐项提取
+# history 非空 + 短语 → 判定追问；RAG 用改写后的自包含 query 查；
+# prompt 显式列出已推荐项供 LLM 避让。
+# ─────────────────────────────────────────────
+
+_FOLLOWUP_CONTINUE_PATTERNS = [
+    "还有吗", "还有没有", "还有什么", "还有别", "别的", "其他", "其它",
+    "再推", "再来", "换一个", "换个", "不要这些", "重推",
+]
+_FOLLOWUP_EXCLUDE_PATTERNS = ["除了", "不要", "不想要", "不喜欢", "不是"]
+
+# 限定词（用户补类型）→ RAG rewrite 主题词
+_FOLLOWUP_REFINE_KEYWORDS: dict[str, str] = {
+    "联机": "联机 开黑",
+    "单机": "单机 剧情",
+    "开黑": "联机 开黑",
+    "fps": "FPS 射击",
+    "射击": "FPS 射击",
+    "rpg": "RPG 剧情",
+    "roguelike": "roguelike 肉鸽",
+    "肉鸽": "roguelike 肉鸽",
+    "二次元": "二次元",
+    "moba": "MOBA 竞技",
+    "竞技": "MOBA 竞技",
+    "休闲": "休闲 轻松",
+    "剧情": "单机 剧情",
+}
+
+# ─────────────────────────────────────────────
+# game catalog：skill.md 不再列游戏名，数据源唯一权威是 catalog.json
+# 运营改游戏库存只动这一份 JSON；skill.md 只写业务规则 + prompt engineering
+# 未来迁 Dify KB 时只需要换 _load_catalog 的来源实现
+# ─────────────────────────────────────────────
+
+_CATALOG_PATH = (
+    __import__("pathlib").Path(__file__).resolve().parent.parent
+    / "skills" / "game" / "catalog.json"
+)
+
+
+@__import__("functools").lru_cache(maxsize=1)
+def _load_catalog() -> dict:
+    """加载游戏目录，含 categories + aliases。缺失/损坏返回空字典让上层降级。"""
+    import json
+    try:
+        with open(_CATALOG_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        logger.warning("catalog.json 加载失败，game skill 退回 RAG-only 模式", exc_info=True)
+        return {"categories": {}, "aliases": {}}
+
+
+def _catalog_resolve_category(keyword: str) -> str | None:
+    """把用户类型词（"联机"/"开黑"/"单机"/"剧情类"/"RPG 的"）映射到 catalog 标准类目名。
+
+    匹配优先级：
+    1. 完全相等（精准命中类目名或 alias）
+    2. substring 双向（用户词包含 alias 或反之，覆盖 "剧情类"/"RPG 的"/"联机类" 等口语变体）
+    """
+    kw = (keyword or "").strip().lower()
+    if not kw:
+        return None
+    cat = _load_catalog()
+
+    # 1. 完全相等（类目名）
+    for name in cat.get("categories", {}):
+        if kw == name.lower():
+            return name
+    # 1. 完全相等（alias）
+    aliases = cat.get("aliases", {})
+    for alias, target in aliases.items():
+        if kw == alias.lower():
+            return target
+
+    # 2. substring 双向（仅对长度 >=2 的 alias 生效，避免单字误匹配）
+    for alias, target in aliases.items():
+        a = alias.lower()
+        if len(a) >= 2 and (a in kw or kw in a):
+            return target
+    for name in cat.get("categories", {}):
+        n = name.lower()
+        if len(n) >= 2 and (n in kw or kw in n):
+            return name
+
+    return None
+
+
+def _catalog_games(category: str, exclude: list[str] | None = None) -> dict:
+    """返回类目的 primary + backup，可选排除已推过的。"""
+    exclude_lower = {e.lower() for e in (exclude or [])}
+    cat = _load_catalog()
+    node = cat.get("categories", {}).get(category, {})
+    primary = [g for g in node.get("primary", []) if g.lower() not in exclude_lower]
+    backup = [g for g in node.get("backup", []) if g.lower() not in exclude_lower]
+    return {"primary": primary, "backup": backup}
+
+
+def _catalog_all_names() -> list[str]:
+    """扁平化 catalog 所有游戏名（primary + backup），用作白名单。
+    长名优先排序避免"巫师3"被"巫师"吃掉。
+    """
+    cat = _load_catalog()
+    names: set[str] = set()
+    for node in cat.get("categories", {}).values():
+        names.update(node.get("primary", []))
+        names.update(node.get("backup", []))
+    return sorted(names, key=len, reverse=True)
+
+
+# 游戏名白名单：供 _extract_already_recommended 从 history 抓已推项
+# 和 _scrub_game_names 从 RAG content 屏蔽已推名。数据源 = catalog.json
+_GAME_NAMES = _catalog_all_names()
+_GAME_NAME_RE = (
+    re.compile("|".join(re.escape(n) for n in _GAME_NAMES), re.IGNORECASE)
+    if _GAME_NAMES else re.compile(r"(?!)")  # 空 catalog 时不匹配任何字符
+)
+
+
+def _is_followup_query(user_message: str, history: list | None) -> bool:
+    """history 非空 + 短句/关键词命中 → 判定追问。
+
+    长句（>20 字）通常是自成 query，不算追问，避免误判把独立问题当追问。
+    """
+    if not history:
+        return False
+    msg = (user_message or "").strip()
+    if not msg or len(msg) > 20:
+        return False
+    if any(p in msg for p in _FOLLOWUP_CONTINUE_PATTERNS):
+        return True
+    if any(msg.startswith(p) for p in _FOLLOWUP_EXCLUDE_PATTERNS):
+        return True
+    trimmed = msg.lower().rstrip("的呢吧啊？?。 ")
+    if trimmed in _FOLLOWUP_REFINE_KEYWORDS:
+        return True
+    return False
+
+
+def _rewrite_rag_query(user_message: str, history: list | None, intent: str) -> str:
+    """追问场景把短语改写成自包含 RAG query。非追问返回原 message。
+
+    规则优先级：限定词 > 排除模式 > 继续模式 > 原文。
+    主题锚来自 history 里最近一条"非追问"的 user query。
+    """
+    msg = (user_message or "").strip()
+    if not _is_followup_query(msg, history):
+        return msg
+
+    trimmed = msg.lower().rstrip("的呢吧啊？?。 ")
+
+    theme = ""
+    if history:
+        for role, content in reversed(history):
+            if role == "user" and not _is_followup_query(content, [("assistant", "")]):
+                # 传 fake non-empty history 让 _is_followup_query 能判定 content 本身是否追问
+                theme = content.strip()
+                break
+
+    if trimmed in _FOLLOWUP_REFINE_KEYWORDS:
+        return f"推荐 {_FOLLOWUP_REFINE_KEYWORDS[trimmed]} 游戏"
+
+    for excl in _FOLLOWUP_EXCLUDE_PATTERNS:
+        if msg.startswith(excl):
+            rest = msg[len(excl):].lstrip(" 的呢吧啊？?。").rstrip("的呢吧啊？?。 ").lower()
+            refined = _FOLLOWUP_REFINE_KEYWORDS.get(rest, rest or "")
+            return f"{theme or '推荐游戏'} 非{refined}" if refined else (theme or "推荐游戏")
+
+    if any(p in msg for p in _FOLLOWUP_CONTINUE_PATTERNS):
+        return f"{theme} 其他推荐" if theme else "网吧热门 其他推荐"
+
+    return msg
+
+
+def _detect_game_category(
+    user_message: str, intent: str, history: list | None = None
+) -> str | None:
+    """从 user_message + history 推断 catalog 类目。仅 game intent 生效。
+
+    规则（优先级降序）：
+    1. 当前消息直接匹配类目/alias（"联机"/"开黑"/"RPG"）→ 对应类目
+    2. 当前消息是抽象默认询问（"推荐""什么游戏""随便"）→ "网吧默认"
+    3. 追问场景（含继续'还有吗'/排除'除了 X'/'不要 X'）→ 从 history 最近一条
+       非追问 user 消息推断类目；找不到也返 "网吧默认"（兜底注入候选）
+    4. 都不命中 → None（让 LLM 走 RAG / skill.md 兜底）
+    """
+    if intent != "game":
+        return None
+    msg = (user_message or "").strip()
+    if not msg:
+        return None
+
+    trimmed = msg.lower().rstrip("的呢吧啊？?。 ")
+
+    # 1. 直接类目/alias 命中（优先；排除句不算直接命中）
+    is_exclude = any(msg.startswith(p) for p in _FOLLOWUP_EXCLUDE_PATTERNS)
+    if not is_exclude:
+        cat = _catalog_resolve_category(trimmed)
+        if cat:
+            return cat
+
+    # 2. 抽象默认询问
+    if _is_abstract_game_query(msg):
+        return "网吧默认"
+
+    # 3. 追问场景（包括排除/继续/限定）→ 从 history 推主题；兜底 "网吧默认"
+    is_followup = _is_followup_query(msg, history)
+    if is_exclude or is_followup:
+        if history:
+            for role, content in reversed(history):
+                if role != "user" or not content:
+                    continue
+                # 跳过 history 里本身是追问的 user 消息，找真正主题句
+                if _is_followup_query(content, [("assistant", "")]):
+                    continue
+                content_trimmed = content.strip().lower().rstrip("的呢吧啊？?。 ")
+                theme_cat = _catalog_resolve_category(content_trimmed)
+                if theme_cat:
+                    return theme_cat
+                if _is_abstract_game_query(content):
+                    return "网吧默认"
+        return "网吧默认"
+
+    return None
+
+
+def _extract_already_recommended(history: list | None) -> list[str]:
+    """从 history assistant 回复里提取已推荐的游戏名，去重保持首次出现顺序。"""
+    if not history:
+        return []
+    seen: list[str] = []
+    lowered: set[str] = set()
+    for role, content in history:
+        if role != "assistant" or not content:
+            continue
+        for m in _GAME_NAME_RE.finditer(content):
+            name = m.group(0)
+            key = name.lower()
+            if key not in lowered:
+                lowered.add(key)
+                seen.append(name)
+    return seen
+
+
+def _scrub_game_names(text: str, names: list[str]) -> str:
+    """把文本里指定游戏名统一替换成 [已推过]，让 LLM 看不到原名就不会复读。"""
+    if not names or not text:
+        return text
+    for name in names:
+        text = re.sub(re.escape(name), "[已推过]", text, flags=re.IGNORECASE)
+    return text
+
+
 def _looks_like_cot(text: str) -> bool:
     """答案首部像 LLM 内部 reasoning 漏出（避免 CoT 被当成回复）。"""
     if not text:
@@ -430,12 +683,16 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
 # ─────────────────────────────────────────────
 
 async def _prefetch_context(
-    user_message: str, available_tools: list[dict], context: dict | None, intent: str
+    user_message: str, available_tools: list[dict], context: dict | None, intent: str,
+    history: list[tuple[str, str]] | None = None,
 ) -> dict | None:
     """
     预取参考内容，注入单次推理。优先级：
     1. instant_answers.json 本地参考答案（零 LLM 延迟）
     2. RAG 检索结果（Dify 知识库）
+
+    追问场景下（history 非空 + 短语命中），RAG query 改写成自包含形式，
+    避免 "还有吗" / "联机的" 这类单独做 query 召回质量差。
     """
     from engine.skill_loader import load_instant_answers
     ia = load_instant_answers(intent)
@@ -467,8 +724,13 @@ async def _prefetch_context(
     tool_names = [t["name"] for t in available_tools]
     rag_tool = next((n for n in ["rag.game", "rag.faq"] if n in tool_names), None)
 
+    # 追问 query 改写（history 非空 + 短语匹配时触发）
+    rag_query = _rewrite_rag_query(user_message, history, intent)
+    if rag_query != user_message.strip():
+        logger.info(f"追问 query rewrite: {user_message!r} → {rag_query!r}")
+
     if rag_tool:
-        result = await execute_tool(rag_tool, {"query": msg})
+        result = await execute_tool(rag_tool, {"query": rag_query})
         chunks: list = []
         if result["success"]:
             chunks = result["data"].get("chunks", []) or []
@@ -485,6 +747,17 @@ async def _prefetch_context(
                     result = fb_result
                     logger.info(f"RAG 预取兜底: rag.game 原 query 空，换 '{fb_query}' 命中 {len(fb_chunks)} chunks")
 
+        # 二级兜底：追问 rewrite 后仍然空，换广义 query（追问本身就意味着用户还在聊同主题）
+        if rag_tool == "rag.game" and not chunks and rag_query != msg:
+            fb_query = "网吧热门排行"
+            fb_result = await execute_tool(rag_tool, {"query": fb_query})
+            if fb_result["success"]:
+                fb_chunks = fb_result["data"].get("chunks", []) or []
+                if fb_chunks:
+                    chunks = fb_chunks
+                    result = fb_result
+                    logger.info(f"RAG 追问兜底: rewrite {rag_query!r} 空，换 '{fb_query}' 命中 {len(fb_chunks)} chunks")
+
         if chunks:
             parts = []
             for c in chunks[:3]:
@@ -494,6 +767,19 @@ async def _prefetch_context(
             content = "\n\n".join(parts)
             logger.info(f"RAG 预取命中: {rag_tool} ({len(chunks)} chunks)")
             return {"tool": rag_tool, "content": content, "result": result}
+
+        # game 兜底：RAG 全空但能识别到 catalog 类目（"肉鸽类"/"剧情类" 等），
+        # 用 catalog 伪装成 prefetch content，让 _single_shot 接管走 catalog 注入路径，
+        # 避免回退 ReAct 时没有 catalog_block → LLM 走 skill.md "我不太确定" 兜底。
+        if rag_tool == "rag.game" and intent == "game":
+            cat_for_fallback = _detect_game_category(user_message, intent, history)
+            if cat_for_fallback:
+                logger.info(f"RAG 空但 catalog 识别到类目 {cat_for_fallback}，走 catalog-only 兜底")
+                return {
+                    "tool": rag_tool,
+                    "content": f"[本地知识库未召回相关 chunks，但已识别用户类目意图: {cat_for_fallback}，按 catalog 推荐]",
+                    "result": {"success": True, "data": {"chunks": [], "source": "catalog_fallback"}},
+                }
 
     return None
 
@@ -528,7 +814,86 @@ async def _single_shot(
     rag_content = prefetch_data["content"]
     rag_tool = prefetch_data["tool"]
 
-    compact_prompt = f"""{system_prompt}
+    # 有历史 / 追问 → 宽松 prompt：数值类严格 + 推荐类走 skill.md 规则 + 不重复历史
+    # 首次问 → 严格 prompt：RAG 数据权威（防 LLM 用训练数据答配置/价格）
+    is_followup = _is_followup_query(user_message, history)
+    already_recommended: list[str] = (
+        _extract_already_recommended(history) if intent == "game" and history else []
+    )
+
+    # 同时屏蔽 RAG content 和 history 里的游戏名。单看硬约束 prompt 压不住
+    # LLM 从 RAG chunks / 历史对话中抄名字的冲动。
+    rag_content = _scrub_game_names(rag_content, already_recommended)
+
+    # game intent：从 catalog 动态注入本轮候选游戏（skill.md 不再列游戏名）
+    catalog_block = ""
+    if intent == "game":
+        detected = _detect_game_category(user_message, intent, history)
+        if detected:
+            games = _catalog_games(detected, exclude=already_recommended)
+            in_cat = games["primary"] + games["backup"]  # 类目内剩余
+            # 跨类目兜底：类目内不够 3 款时从其他类目 primary 补齐
+            cross = []
+            if len(in_cat) < 3:
+                seen_lower = {n.lower() for n in in_cat} | {r.lower() for r in already_recommended}
+                for cat_name, cat_data in _load_catalog().get("categories", {}).items():
+                    if cat_name == detected:
+                        continue
+                    for g in cat_data.get("primary", []):
+                        if g.lower() not in seen_lower:
+                            cross.append(g)
+                            seen_lower.add(g.lower())
+                            if len(cross) >= 6:
+                                break
+                    if len(cross) >= 6:
+                        break
+
+            in_cat_str = "、".join(in_cat) or "（类目内耗尽）"
+            cross_str = "、".join(cross) or ""
+            catalog_block = (
+                f"\n\n[本轮候选游戏｜类目: {detected}]\n"
+                f"可选（优先从这里选 3 款）：{in_cat_str}"
+                + (f"\n跨类目兜底（类目内凑不齐 3 款时用）：{cross_str}" if cross_str else "")
+                + "\n**硬性规则**：\n"
+                "1. 本轮推的 3 款游戏名只能从上面『可选』或『跨类目兜底』里挑\n"
+                "2. 绝不自己编造名字（像『暗魂：不朽』『死神来了：审判者』这种拼副标的都是假的）\n"
+                "3. 用户若说『除了 X』则避开 X 同类"
+            )
+
+    dedup_block = ""
+    if (history or is_followup) and already_recommended:
+        dedup_block = (
+            "\n\n**硬性约束（最高优先级）**：本次对话已经推荐过"
+            f" {'、'.join(already_recommended)}。"
+            "禁止在本轮回复中再次出现这些名字。若用户在追问（'还有吗'/'再来 3 个'/'别的'），"
+            "必须给全新的、不在上面列表里的游戏。"
+        )
+
+    # catalog_block 有 → game 推荐类：只用 catalog 做权威，RAG 内容丢弃
+    # （本地/噪声 KB 的 chunks 会含大量编造游戏名，prompt 再强也压不住 LLM 抄袭，
+    #  釜底抽薪直接不给 LLM 看）
+    # catalog_block 无 → 其他 intent（faq/billing/etc）走 RAG 权威
+    if catalog_block:
+        compact_prompt = f"""{system_prompt}
+{catalog_block}
+
+规则:
+- **游戏名只能**从"本轮候选游戏"的主推/备选里选 3 款，别的游戏名一律不许出现
+- 一句话推一款，3 款连成串，不列表
+- 用"你"不用"您"，口语化{dedup_block}"""
+    elif history or is_followup:
+        compact_prompt = f"""{system_prompt}
+
+以下是本店知识库检索到的参考资料:
+{rag_content}
+
+规则:
+- 配置/价格/版本/型号/数值 等**具体数据**必须原样用上面资料，不得改数字
+- 推荐类按 skill 提示里的业务规则 + 对话历史回答；若历史已聊过主题，本轮是追问，直接补新内容，别反问
+- 若用户说"除了 X"，本轮推荐绝不能包含 X 或同类
+- 用"你"不用"您"，口语化，简洁{dedup_block}"""
+    else:
+        compact_prompt = f"""{system_prompt}
 
 以下是本店知识库提供的权威资料，所有数据以此为准:
 {rag_content}
@@ -539,23 +904,34 @@ async def _single_shot(
 - 如果资料中没有相关信息，就说"这个我不太确定，你可以问前台"
 - 用"你"不用"您"，口语化，简洁，不超过3句话"""
 
-    ctx_str = ""
+    ctx_parts: list[str] = []
     if context:
         # site_id 不暴露给 LLM（工具层从 env 自注入）
-        ctx_str = "\n".join(f"- {k}: {v}" for k, v in context.items()
-                            if v and k != "site_id")
+        ctx_parts.extend(
+            f"- {k}: {v}" for k, v in context.items() if v and k != "site_id"
+        )
+    ctx_str = "\n".join(ctx_parts)
 
     messages = [{"role": "system", "content": compact_prompt}]
     if ctx_str:
         messages.append({"role": "user", "content": f"[上下文]\n{ctx_str}"})
     if history:
+        # 注意：不 scrub history 里的游戏名。尝试过 v4 scrub 后 LLM 把占位符
+        # "[已推过]" 当游戏名复读到回复里（"《[已推过]》是一款..."）。
+        # 只 scrub rag_content + 硬约束 prompt 列出已推名，体验更稳。
         for role, content in history[-6:]:
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": user_message})
 
     try:
-        # 创意类意图提升 temperature 增加回复多样性
-        temp = 0.7 if intent in _NO_CACHE_INTENTS else 0.3
+        # 默认创意类提高 temp；但 game + catalog 场景强制低 temp，
+        # 让 LLM 严格 follow 候选列表而不是自由发挥编游戏名
+        if intent == "game" and catalog_block:
+            temp = 0.2
+        elif intent in _NO_CACHE_INTENTS:
+            temp = 0.7
+        else:
+            temp = 0.3
         llm = await get_llm(temperature=temp, json_mode=False)
         t0 = time.monotonic()
         resp = await llm.ainvoke(messages)
@@ -570,7 +946,34 @@ async def _single_shot(
             duration_ms=elapsed_ms,
             purpose="single_shot",
         )
+        # Post-processing：game + catalog 场景下 LLM 必须推至少 1 款真实游戏名，
+        # 否则短 query（"有啥游戏"/"联机"）下 LLM 会复读 skill.md 尾巴反问跳过推荐。
+        # 未命中白名单 → 触发一轮 nudge 强制重试（只针对 game+catalog 场景）。
+        def _has_any_game_name(text: str) -> bool:
+            return bool(_GAME_NAME_RE.search(text)) if text else False
+
         if answer and not _looks_like_cot(answer):
+            if intent == "game" and catalog_block and not _has_any_game_name(answer):
+                logger.warning(
+                    f"single_shot LLM 未推任何白名单游戏（仅反问/复读？）answer={answer!r}，"
+                    "注入 nudge 强制重试一轮"
+                )
+                messages.append({"role": "assistant", "content": answer})
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "你刚才没推荐具体游戏，只说反问句。这不允许。"
+                        "现在严格按上面 [本轮候选游戏] 里的名字选 3 款，"
+                        "按 `{游戏A} 适合 {理由A}，{游戏B} 适合 {理由B}，还有 {游戏C}` 格式输出，"
+                        "游戏名从候选里原样取，不编，不列表，不加副标。"
+                    ),
+                })
+                resp2 = await llm.ainvoke(messages)
+                answer2 = resp2.content.strip()
+                if answer2 and not _looks_like_cot(answer2) and _has_any_game_name(answer2):
+                    logger.info("single_shot nudge 重试成功")
+                    answer = answer2
+
             logger.info(f"单次推理模式: {rag_tool}")
             set_path_type("single_shot")
             return {
@@ -673,7 +1076,7 @@ async def run_react_agent(
             return _cache_and_return(fast_result)
 
     # ── 预取路径 ──
-    prefetch_data = await _prefetch_context(user_message, available_tools, context, intent)
+    prefetch_data = await _prefetch_context(user_message, available_tools, context, intent, history)
 
     # ── 本地参考答案直接返回（不经 LLM 改写，避免篡改数据）──
     if prefetch_data and prefetch_data.get("tool") == "local_knowledge":
