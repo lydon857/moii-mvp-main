@@ -73,9 +73,11 @@ class InvalidStateError(GuidanceFSMError):
 class PersistenceError(GuidanceFSMError):
     """room_store 写 guidance_state 失败（room 未建、DB 挂等）
 
-    触发：start_guidance / handle_ack 生成 step payload 后，update_guidance_state
-    返回 False。若吞掉继续返 payload，客户端会拿到 step 1 但服务端没持久化，
-    下一次 /v1/room/{id}/ack 会因 state 缺失返回 `no_active_guidance`。
+    触发：start_guidance / handle_ack 生成 step / 终态 payload 后
+    update_guidance_state 返回 False。若吞掉继续返 payload，客户端拿到 payload
+    但服务端没持久化 last_attempt_id / last_payload；同 attempt 重试会绕过入口
+    幂等检查再走 escalate 分支（违背 E1 三层幂等设计），或下一次 ack 因
+    state 缺失返回 `no_active_guidance`。
     """
 
 
@@ -527,7 +529,19 @@ async def handle_ack(
         # 顺序保证：clear 失败时 state 仍带终态标记，客户端同 attempt 重试会命中
         # 入口幂等检查（last_attempt == attempt_id 直接 return last_payload），
         # 不会重新走到 escalate 分支。即便 clear 持续失败，孤儿 GC（F3）兜底回收。
-        await room_store.update_guidance_state(room_id, new_state)
+        ok = await room_store.update_guidance_state(room_id, new_state)
+        if not ok:
+            # 终态 update 静默失败 + clear 也失败时，同 attempt 重试会再走
+            # escalate 分支（last_attempt_id 没落表，入口幂等检查失效），绕过
+            # E1 三层幂等设计。拒返让上层重试，避免重复派单。
+            logger.error(
+                "handle_ack: room_id=%s 终态 update_guidance_state 返 False（kind=%s）；"
+                "拒返 payload 避免 last_attempt_id 缺失导致重试再次走 escalate",
+                room_id, kind,
+            )
+            raise PersistenceError(
+                f"room_id={room_id} 终态写入失败（kind={kind}）"
+            )
         await room_store.clear_guidance_state(room_id)
     else:
         ok = await room_store.update_guidance_state(room_id, new_state)

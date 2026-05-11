@@ -61,6 +61,7 @@ async def test_escalate_writes_event_and_threads_id_into_payload():
             "memory.room_store.get_room_by_id",
             new=AsyncMock(return_value=_row_with_state(state)),
         ),
+        patch("memory.room_store.update_guidance_state", new=AsyncMock(return_value=True)),
         patch("memory.room_store.clear_guidance_state", new=AsyncMock(return_value=True)),
         patch(
             "memory.escalate_store.create_event",
@@ -106,6 +107,7 @@ async def test_escalate_db_failure_returns_event_id_zero():
             "memory.room_store.get_room_by_id",
             new=AsyncMock(return_value=_row_with_state(state)),
         ),
+        patch("memory.room_store.update_guidance_state", new=AsyncMock(return_value=True)),
         patch("memory.room_store.clear_guidance_state", new=AsyncMock(return_value=True)),
         patch("memory.escalate_store.create_event", new=AsyncMock(return_value=None)),
     ):
@@ -133,6 +135,7 @@ async def test_non_escalate_does_not_write_event():
             "memory.room_store.get_room_by_id",
             new=AsyncMock(return_value=_row_with_state(state)),
         ),
+        patch("memory.room_store.update_guidance_state", new=AsyncMock(return_value=True)),
         patch("memory.room_store.clear_guidance_state", new=AsyncMock(return_value=True)),
         patch("memory.escalate_store.create_event", new=AsyncMock()) as mock_create,
     ):
