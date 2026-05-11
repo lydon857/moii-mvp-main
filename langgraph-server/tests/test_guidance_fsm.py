@@ -362,10 +362,12 @@ async def test_handle_ack_ended_clears_state():
     state = build_initial_state(yaml)
     fake_room = {"session_id": 42, "guidance_state": state}
 
+    # E1 三层幂等：终态分支先 update_guidance_state（落 last_attempt_id/last_payload）
+    # 再 clear_guidance_state，确保 clear 失败时入口幂等检查仍能命中重放 last_payload。
     with patch.object(guidance_fsm.room_store, "get_room_by_id",
                       new=AsyncMock(return_value=fake_room)), \
          patch.object(guidance_fsm.room_store, "update_guidance_state",
-                      new=AsyncMock()) as upd, \
+                      new=AsyncMock(return_value=True)) as upd, \
          patch.object(guidance_fsm.room_store, "clear_guidance_state",
                       new=AsyncMock(return_value=True)) as clr:
         payload = await guidance_fsm.handle_ack(
@@ -375,8 +377,13 @@ async def test_handle_ack_ended_clears_state():
 
     assert payload["payload"]["ended"] is True
     assert payload["payload"]["ended_reason"] == "resolved"
+    upd.assert_awaited_once()
     clr.assert_awaited_once()
-    upd.assert_not_awaited()
+    # 顺序：update 先于 clear
+    assert upd.await_args_list[0].args[0] == "room-x"
+    upd_state = upd.await_args_list[0].args[1]
+    assert upd_state.get("last_attempt_id") == "att-1"
+    assert upd_state.get("last_payload") is payload
 
 
 @pytest.mark.asyncio
@@ -388,7 +395,7 @@ async def test_handle_ack_escalate_clears_state_and_returns_escalate_payload():
     with patch.object(guidance_fsm.room_store, "get_room_by_id",
                       new=AsyncMock(return_value=fake_room)), \
          patch.object(guidance_fsm.room_store, "update_guidance_state",
-                      new=AsyncMock()) as upd, \
+                      new=AsyncMock(return_value=True)) as upd, \
          patch.object(guidance_fsm.room_store, "clear_guidance_state",
                       new=AsyncMock(return_value=True)) as clr:
         payload = await guidance_fsm.handle_ack(
@@ -398,8 +405,11 @@ async def test_handle_ack_escalate_clears_state_and_returns_escalate_payload():
 
     assert payload["type"] == "escalate"
     assert payload["payload"]["machine_no"] == "PC017"
+    upd.assert_awaited_once()
     clr.assert_awaited_once()
-    upd.assert_not_awaited()
+    upd_state = upd.await_args_list[0].args[1]
+    assert upd_state.get("last_attempt_id") == "att-1"
+    assert upd_state.get("last_payload") is payload
 
 
 @pytest.mark.asyncio

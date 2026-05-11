@@ -56,6 +56,7 @@ async def _ensure_database() -> None:
             await _ensure_memory_tables(db_conn)
             await _ensure_unresolved_table(db_conn)
             await _ensure_room_columns(db_conn)
+            await _ensure_escalate_events_table(db_conn)
         finally:
             await db_conn.close()
     except Exception as e:
@@ -213,6 +214,67 @@ async def _ensure_unresolved_table(conn: asyncpg.Connection) -> None:
         "WHERE synced_to_platform = false",
     ]:
         await conn.execute(stmt)
+
+
+async def _ensure_escalate_events_table(conn: asyncpg.Connection) -> None:
+    """W4 E1 (#93) — guidance 转人工事件表（管理后台轮询；F2 接外部派单）"""
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS escalate_events (
+            id                     BIGSERIAL PRIMARY KEY,
+            session_id             BIGINT,
+            room_id                TEXT         NOT NULL,
+            fault_id               VARCHAR(64)  NOT NULL,
+            machine_no             VARCHAR(64),
+            game                   VARCHAR(64),
+            error                  TEXT,
+            tried_step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+            duration_sec           INT          NOT NULL DEFAULT 0,
+            suggested_action       TEXT,
+            status                 VARCHAR(16)  NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending','dispatched','closed','cancelled')),
+            client_attempt_id      VARCHAR(64),
+            external_dispatched_at TIMESTAMPTZ,
+            created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+        )
+    """)
+    # 已部署老表补列（fresh CREATE 已带，重复 ADD 是 no-op）
+    await conn.execute(
+        "ALTER TABLE escalate_events ADD COLUMN IF NOT EXISTS client_attempt_id VARCHAR(64)"
+    )
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_escalate_status_created "
+        "ON escalate_events(status, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_escalate_room "
+        "ON escalate_events(room_id)",
+        "CREATE INDEX IF NOT EXISTS idx_escalate_session "
+        "ON escalate_events(session_id) WHERE session_id IS NOT NULL",
+        # 幂等键：同 room + 同 attempt_id 只能存在一行（防 handle_ack 重试重复派单）
+        "CREATE UNIQUE INDEX IF NOT EXISTS uniq_escalate_room_attempt "
+        "ON escalate_events(room_id, client_attempt_id) "
+        "WHERE client_attempt_id IS NOT NULL",
+    ]:
+        await conn.execute(stmt)
+
+    # CHECK 约束对已部署（table 已存在）的实例补加。
+    # CREATE TABLE IF NOT EXISTS 撞到老表整块跳过，CHECK 永远不生效。
+    # NOT VALID 先快速加约束挡新写入，再尝试 VALIDATE；老数据有脏值时 WARN 不 raise。
+    await conn.execute("""
+        DO $$
+        BEGIN
+            IF NOT EXISTS (
+                SELECT 1 FROM pg_constraint WHERE conname = 'escalate_events_status_check'
+            ) THEN
+                ALTER TABLE escalate_events
+                    ADD CONSTRAINT escalate_events_status_check
+                    CHECK (status IN ('pending','dispatched','closed','cancelled')) NOT VALID;
+                BEGIN
+                    ALTER TABLE escalate_events VALIDATE CONSTRAINT escalate_events_status_check;
+                EXCEPTION WHEN check_violation THEN
+                    RAISE WARNING '[escalate_events] CHECK 已加但 VALIDATE 失败：老数据 status 脏值。约束挡得住新写入；请人工清理后重跑 VALIDATE CONSTRAINT。';
+                END;
+            END IF;
+        END $$
+    """)
 
 
 async def get_pool() -> asyncpg.Pool:

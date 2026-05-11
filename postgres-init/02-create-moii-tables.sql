@@ -135,3 +135,51 @@ CREATE TABLE IF NOT EXISTS stores (
     created_at TIMESTAMP DEFAULT NOW(),
     updated_at TIMESTAMP DEFAULT NOW()
 );
+
+-- W4 E1 (#93): escalate_events 转人工事件表
+CREATE TABLE IF NOT EXISTS escalate_events (
+    id                     BIGSERIAL PRIMARY KEY,
+    session_id             BIGINT,
+    room_id                TEXT         NOT NULL,
+    fault_id               VARCHAR(64)  NOT NULL,
+    machine_no             VARCHAR(64),
+    game                   VARCHAR(64),
+    error                  TEXT,
+    tried_step_ids         JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    duration_sec           INT          NOT NULL DEFAULT 0,
+    suggested_action       TEXT,
+    status                 VARCHAR(16)  NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','dispatched','closed','cancelled')),
+    -- 客户端 ack 携带的 attempt_id，跟 (room_id) 一起做幂等去重
+    -- 防止 handle_ack 写表后 clear_guidance_state 失败导致客户端同 attempt 重试重复派单
+    client_attempt_id      VARCHAR(64),
+    external_dispatched_at TIMESTAMPTZ,
+    created_at             TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+ALTER TABLE escalate_events ADD COLUMN IF NOT EXISTS client_attempt_id VARCHAR(64);
+CREATE INDEX IF NOT EXISTS idx_escalate_status_created ON escalate_events(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_escalate_room ON escalate_events(room_id);
+CREATE INDEX IF NOT EXISTS idx_escalate_session ON escalate_events(session_id) WHERE session_id IS NOT NULL;
+-- 幂等键：同一 room 同一 attempt_id 只允许一条 escalate（NULL 不参与）
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_escalate_room_attempt
+    ON escalate_events(room_id, client_attempt_id)
+    WHERE client_attempt_id IS NOT NULL;
+
+-- CHECK 约束对已有表补加（CREATE TABLE IF NOT EXISTS 撞到老表时整块 DDL 跳过）
+-- NOT VALID 先快速加约束（不扫老数据），再 VALIDATE 校验；老数据若有脏值 VALIDATE 会抛，
+-- 运维需先手工清理。两步式保证：新写入立刻挡，老数据问题暴露不沉默。
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'escalate_events_status_check'
+    ) THEN
+        ALTER TABLE escalate_events
+            ADD CONSTRAINT escalate_events_status_check
+            CHECK (status IN ('pending','dispatched','closed','cancelled')) NOT VALID;
+        BEGIN
+            ALTER TABLE escalate_events VALIDATE CONSTRAINT escalate_events_status_check;
+        EXCEPTION WHEN check_violation THEN
+            RAISE WARNING '[escalate_events] CHECK constraint 已加但 VALIDATE 失败：有老数据 status 不在允许集合中。请手工清理脏数据后重跑 VALIDATE CONSTRAINT。约束已生效新写入挡得住；老行保留不变。';
+        END;
+    END IF;
+END $$;

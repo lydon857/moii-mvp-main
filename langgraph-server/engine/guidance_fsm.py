@@ -73,9 +73,11 @@ class InvalidStateError(GuidanceFSMError):
 class PersistenceError(GuidanceFSMError):
     """room_store 写 guidance_state 失败（room 未建、DB 挂等）
 
-    触发：start_guidance / handle_ack 生成 step payload 后，update_guidance_state
-    返回 False。若吞掉继续返 payload，客户端会拿到 step 1 但服务端没持久化，
-    下一次 /v1/room/{id}/ack 会因 state 缺失返回 `no_active_guidance`。
+    触发：start_guidance / handle_ack 生成 step / 终态 payload 后
+    update_guidance_state 返回 False。若吞掉继续返 payload，客户端拿到 payload
+    但服务端没持久化 last_attempt_id / last_payload；同 attempt 重试会绕过入口
+    幂等检查再走 escalate 分支（违背 E1 三层幂等设计），或下一次 ack 因
+    state 缺失返回 `no_active_guidance`。
     """
 
 
@@ -95,6 +97,19 @@ class InvalidAckResultError(GuidanceFSMError):
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _calc_duration_sec(started_at: str | None) -> int:
+    """从 ISO8601 'YYYY-MM-DDTHH:MM:SSZ' 算到现在的秒数；失败返回 0。"""
+    if not started_at:
+        return 0
+    try:
+        t0 = datetime.strptime(started_at, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=timezone.utc,
+        )
+        return max(0, int(time.time() - t0.timestamp()))
+    except (ValueError, TypeError):
+        return 0
 
 
 def _gen_guidance_session_id(fault_id: str) -> str:
@@ -437,15 +452,18 @@ async def handle_ack(
     """收 ack → 算下一步/终态/升级 → 写 state → 返回 A1 payload
 
     幂等：同 (step_id, attempt_id) 重发命中 state.last_attempt_id 直接回放 last_payload。
-    escalate_events 写表不在本函数里（E1 做），payload.escalate_event_id=0 占位。
+    escalate 分支由 E1 (#93) 写 escalate_events，写失败 payload.escalate_event_id=0 不阻塞。
 
     Raises:
         GuidanceFSMError: room 未起 guidance / step_mismatch / invalid result
     """
+    from memory import escalate_store  # 避开循环 import（store 也读 db_pool）
+
     row = await room_store.get_room_by_id(room_id)
     if row is None or not row.get("guidance_state"):
         raise GuidanceFSMError("no_active_guidance")
     state = row["guidance_state"]
+    inner_session_id_db = row.get("session_id")  # user_sessions.id
 
     # ── 幂等：同 attempt 重发 ──
     last_attempt = state.get("last_attempt_id")
@@ -474,9 +492,26 @@ async def handle_ack(
             intent=intent, outer_session_id=outer_session_id,
         )
     elif kind == "escalate":
+        # 先写 escalate_events 拿 id，再渲染 payload（id=0 表示写表失败/降级）
+        # 传 client_attempt_id 做幂等去重：同 (room_id, attempt_id) 重试不会重复派单。
+        # 即便后续 update_guidance_state / clear_guidance_state 失败，DB UNIQUE 兜底；
+        # 重试拿到的是同一个 escalate_event_id，不会产生第二条 pending event。
+        escalate_yaml = fault_yaml.get("escalate") or {}
+        duration_sec = _calc_duration_sec(new_state.get("started_at"))
+        event_id = await escalate_store.create_event(
+            session_id=inner_session_id_db,
+            room_id=room_id,
+            fault_id=new_state.get("fault_id") or "",
+            machine_no=machine_no or None,
+            tried_step_ids=list(new_state.get("tried_step_ids") or []),
+            duration_sec=duration_sec,
+            suggested_action=escalate_yaml.get("suggested_action") or "",
+            client_attempt_id=attempt_id,
+        ) or 0
         payload = build_escalate_payload(
             new_state, fault_yaml,
             room_id=room_id, machine_no=machine_no,
+            escalate_event_id=event_id,
             intent=intent, outer_session_id=outer_session_id,
         )
     else:
@@ -490,7 +525,23 @@ async def handle_ack(
 
     # 写 state 或清 state
     if kind in ("ended", "escalate"):
-        # 终态：清 guidance_state；调用方（D1 端点）取 payload 后端侧自收 UI
+        # 终态：先持久化 state（含 last_attempt_id + last_payload），再 clear。
+        # 顺序保证：clear 失败时 state 仍带终态标记，客户端同 attempt 重试会命中
+        # 入口幂等检查（last_attempt == attempt_id 直接 return last_payload），
+        # 不会重新走到 escalate 分支。即便 clear 持续失败，孤儿 GC（F3）兜底回收。
+        ok = await room_store.update_guidance_state(room_id, new_state)
+        if not ok:
+            # 终态 update 静默失败 + clear 也失败时，同 attempt 重试会再走
+            # escalate 分支（last_attempt_id 没落表，入口幂等检查失效），绕过
+            # E1 三层幂等设计。拒返让上层重试，避免重复派单。
+            logger.error(
+                "handle_ack: room_id=%s 终态 update_guidance_state 返 False（kind=%s）；"
+                "拒返 payload 避免 last_attempt_id 缺失导致重试再次走 escalate",
+                room_id, kind,
+            )
+            raise PersistenceError(
+                f"room_id={room_id} 终态写入失败（kind={kind}）"
+            )
         await room_store.clear_guidance_state(room_id)
     else:
         ok = await room_store.update_guidance_state(room_id, new_state)
