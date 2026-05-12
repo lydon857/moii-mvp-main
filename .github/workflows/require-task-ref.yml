@@ -1,0 +1,50 @@
+name: require-task-ref
+
+# PR 描述或标题必须含 `task:#N` 否则禁止合并
+# 完整奖金规则见 https://rd.sdtads.com/bonus
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+    branches: [main]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  check-task-ref:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 校验 task:#N 引用
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -e
+          # 接受形式: task:#42 / task #42 / task: #42 / Closes #42 / 任务 #42
+          REGEX='([Tt]ask[:[:space:]]*#|[Cc]loses[[:space:]]*#|任务[[:space:]]*#)[0-9]+'
+
+          echo "::group::PR 元信息"
+          echo "Title: $PR_TITLE"
+          echo "Body (前 300 字):"
+          echo "${PR_BODY:0:300}"
+          echo "::endgroup::"
+
+          if echo "$PR_TITLE $PR_BODY" | grep -E "$REGEX" > /dev/null; then
+            MATCH=$(echo "$PR_TITLE $PR_BODY" | grep -oE "$REGEX" | head -1)
+            echo "✓ 找到 task 引用: $MATCH"
+            exit 0
+          fi
+
+          echo "::error::PR 描述或标题缺少 task:#N 引用"
+          echo ""
+          echo "请在 PR 描述/标题里加上对应任务编号，例如："
+          echo "  task: #241"
+          echo "  Closes #241"
+          echo "  任务 #241"
+          echo ""
+          echo "任务编号在 https://rd.sdtads.com 上查"
+          echo "不挂 task → 闸门 G-003 → outcome=void → 0 奖金"
+          echo ""
+          echo "完整规则: https://rd.sdtads.com/bonus"
+          exit 1
