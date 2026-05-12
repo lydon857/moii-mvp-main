@@ -6,11 +6,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
+# MSVC 默认用系统本地编码(GBK)解析源文件，导致中文字符串乱码
+if(MSVC)
+    add_compile_options(/utf-8)
+endif()
+
 find_package(Qt6 6.10.0 REQUIRED COMPONENTS
-    Core Gui Widgets Network WebEngineWidgets WebChannel)
+    Core Gui Widgets Network WebEngineWidgets WebChannel Multimedia)
 
 qt_add_executable(DesktopPet
-    WIN32
+#    WIN32
     src/main.cpp
     src/petwidget.cpp
     src/petwidget.h
@@ -20,6 +25,8 @@ qt_add_executable(DesktopPet
     src/chathttpserver.h
     src/applauncher.cpp
     src/applauncher.h
+    src/kwsworker.cpp
+    src/kwsworker.h
     resources/resources.qrc
 )
 
@@ -30,7 +37,23 @@ target_link_libraries(DesktopPet PRIVATE
     Qt6::Network
     Qt6::WebEngineWidgets
     Qt6::WebChannel
+    Qt6::Multimedia
 )
+
+# ── sherpa-onnx ──────────────────────────────────────────────────────────────
+# 下载地址：https://github.com/k2-fsa/sherpa-onnx/releases
+# 解压后将 include/ 和 lib/ 放到项目根目录的 sherpa-onnx/ 下
+set(SHERPA_ONNX_DIR "${CMAKE_CURRENT_SOURCE_DIR}/sherpa-onnx")
+if(EXISTS "${SHERPA_ONNX_DIR}/include/sherpa-onnx/c-api/c-api.h")
+    target_include_directories(DesktopPet PRIVATE "${SHERPA_ONNX_DIR}/include")
+    target_link_libraries(DesktopPet PRIVATE
+        "${SHERPA_ONNX_DIR}/lib/sherpa-onnx-c-api.lib"
+    )
+    target_compile_definitions(DesktopPet PRIVATE SHERPA_ONNX_ENABLED)
+    message(STATUS "sherpa-onnx found, wake word enabled")
+else()
+    message(WARNING "sherpa-onnx not found at ${SHERPA_ONNX_DIR}, wake word disabled")
+endif()
 
 if(WIN32)
     target_link_libraries(DesktopPet PRIVATE shell32)
@@ -69,6 +92,35 @@ else()
             "${DIST_SOURCE_DIR}"
             "$<TARGET_FILE_DIR:DesktopPet>/dist"
         COMMENT "Copying Vue dist next to executable"
+    )
+
+    # 自动复制 sherpa-onnx DLL 到输出目录，打包时不会漏
+    if(EXISTS "${SHERPA_ONNX_DIR}/lib")
+        add_custom_command(TARGET DesktopPet POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${SHERPA_ONNX_DIR}/lib"
+                "$<TARGET_FILE_DIR:DesktopPet>"
+            COMMENT "Copying sherpa-onnx DLLs next to executable"
+        )
+    endif()
+
+    # 自动复制 kws 模型目录到输出目录
+    set(KWS_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/kws")
+    if(EXISTS "${KWS_SOURCE_DIR}")
+        add_custom_command(TARGET DesktopPet POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${KWS_SOURCE_DIR}"
+                "$<TARGET_FILE_DIR:DesktopPet>/kws"
+            COMMENT "Copying kws models next to executable"
+        )
+    endif()
+
+    # 自动复制 config.json 到输出目录
+    add_custom_command(TARGET DesktopPet POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/config.json"
+            "$<TARGET_FILE_DIR:DesktopPet>/config.json"
+        COMMENT "Copying config.json next to executable"
     )
 endif()
 

@@ -6,8 +6,11 @@
 #include <QTimer>
 #include <QMenu>
 #include <QShortcut>
+#include <QThread>
+#include <QSystemTrayIcon>
 
 class WebChatWindow;
+class KwsWorker;
 
 // ============================================================
 //  PetWidget — 桌面宠物图标
@@ -32,7 +35,6 @@ protected:
 
 private:
     void toggleChat();
-    void toggleTextChat();
 
     QPixmap m_frames[6];
 
@@ -41,13 +43,10 @@ private:
     qreal  m_ringPhase = 0.0;   // 光圈呼吸动画相位
     QTimer m_frameTimer;
 
-    // 语音聊天窗口（主窗口，logo 下方）
+    // 聊天窗口
     WebChatWindow *m_chat        = nullptr;
     bool           m_chatVisible = false;
-
-    // 文字输入窗口（键盘按钮弹出）
-    WebChatWindow *m_textChat        = nullptr;
-    bool           m_textChatVisible = false;
+    bool           m_manualOpen  = false;   // true=手动点击打开，false=唤醒词打开
 
     // 拖拽
     bool   m_dragging   = false;
@@ -55,6 +54,13 @@ private:
     QPoint m_dragOffset;
 
     QMenu *m_menu = nullptr;
+
+    // 系统托盘
+    QSystemTrayIcon *m_tray = nullptr;
+
+    // 唤醒词监听
+    KwsWorker *m_kwsWorker = nullptr;
+    QThread   *m_kwsThread = nullptr;
 };
 
 #endif // PETWIDGET_H

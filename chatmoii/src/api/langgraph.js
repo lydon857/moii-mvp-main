@@ -174,7 +174,7 @@ export async function transcribeAudio(audioBlob) {
   const { data } = await axios.post(
     `${baseUrl}/v1/audio/transcribe`,
     audioBlob,
-    { headers: { ...(await authHeader()), 'Content-Type': 'audio/webm' } }
+    { headers: { ...(await authHeader()), 'Content-Type': 'audio/pcm' } }
   )
   return data
 }

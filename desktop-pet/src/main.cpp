@@ -4,7 +4,13 @@
 #include <QFile>
 #include <QTextStream>
 #include <QtMessageHandler>
+#include <QLockFile>
+#include <QStandardPaths>
+#include <QMessageBox>
 #include "petwidget.h"
+#ifdef Q_OS_WIN
+#include <windows.h>
+#endif
 
 static QFile *g_logFile = nullptr;
 
@@ -27,8 +33,7 @@ static void messageHandler(QtMsgType type, const QMessageLogContext &ctx, const 
         QTextStream(g_logFile) << line;
         g_logFile->flush();
     }
-    // 同时保留控制台输出
-    fprintf(stderr, "%s", line.toLocal8Bit().constData());
+    fprintf(stderr, "%s", line.toUtf8().constData());
 }
 
 int main(int argc, char *argv[])
@@ -38,13 +43,20 @@ int main(int argc, char *argv[])
     app.setOrganizationName("8claw");
     app.setQuitOnLastWindowClosed(false);
 
-    // 日志写到项目目录下的 log/ 文件夹（由 CMake 注入 LOG_DIR 宏）
-    // 用户不需要日志时直接删除 log/ 文件夹即可，不存在则不写日志
-#ifdef LOG_DIR
-    QString logDir = QStringLiteral(LOG_DIR);
-#else
+    // ── 单实例保护 ─────────────────────────────────────────
+    QString lockPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
+                       + "/DesktopPet_8claw.lock";
+    QLockFile lockFile(lockPath);
+    lockFile.setStaleLockTime(0);   // 不自动清除，进程存活期间一直持有
+    if (!lockFile.tryLock(100)) {
+        QMessageBox::information(nullptr,
+            QStringLiteral("提示"),
+            QStringLiteral("MOII 已在运行中，请勿重复打开。"));
+        return 0;
+    }
+
+    // 日志始终写在可执行文件旁边的 log/ 目录
     QString logDir = QCoreApplication::applicationDirPath() + "/log";
-#endif
     QDir dir(logDir);
     if (dir.exists() || dir.mkpath(".")) {
         QString logPath = logDir + "/DesktopPet_"

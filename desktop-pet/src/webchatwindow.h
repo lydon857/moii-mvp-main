@@ -4,7 +4,6 @@
 #include <QWidget>
 #include <QWebEngineView>
 #include <QWebEnginePage>
-#include <QWebEnginePermission>
 #include <QWebChannel>
 #include <QPropertyAnimation>
 #include <QSysInfo>
@@ -64,8 +63,6 @@ signals:
     void modeSwitched(const QString &status, int height);
     // type=3：录音结束，通知 WebChatWindow reset 麦克风权限
     void recordingEnded();
-    // type=4：用户主动点击录音，通知 WebChatWindow 开启一次性授权窗口
-    void recordingStarting();
 
 public slots:
     // Vue 调用
@@ -114,9 +111,12 @@ public:
     void loadDirectUrl(const QString &url);
     // 动态调整窗口高度（宽度不变）
     void resizeHeight(int h);
+    // 最大化 / 还原切换
+    void toggleMaximize();
 
     // 供外部连接，向 Vue 推送自定义事件
-    ChatBridge *bridge() const { return m_bridge; }
+    ChatBridge    *bridge() const { return m_bridge; }
+    QWebEnginePage *page()  const { return m_view->page(); }
 
 signals:
     void dialogClosed();
@@ -132,12 +132,12 @@ private:
     ChatHttpServer     *m_httpServer = nullptr;
     QWidget            *m_anchorWidget;
     QString             m_hashRoute;
-    QWebEnginePermission m_audioPermission;   // P2: 暂存已授权的麦克风权限，录音结束后 reset
-    bool                 m_recordingActive = false; // P2: 用户主动发起录音时置 true，授权后清除
 
     QPropertyAnimation *m_popupAnim     = nullptr;
     qreal               m_popupProgress = 0.0;
     bool                m_transparent   = false;
+    bool                m_maximized     = false;
+    QRect               m_normalGeometry;      // 最大化前的几何信息
 };
 
 #endif // WEBCHATWINDOW_H

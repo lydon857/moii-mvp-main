@@ -1,10 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import VoiceAssistant from '@/components/VoiceAssistant.vue'
-import TextInputPanel from '@/components/TextInputPanel.vue'
+import MoiiShell from '@/components/MoiiShell.vue'
 
 const routes = [
-  { path: '/',     component: VoiceAssistant },
-  { path: '/chat', component: TextInputPanel  },
+  { path: '/', component: MoiiShell },
 ]
 
 export default createRouter({

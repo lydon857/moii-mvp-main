@@ -3,6 +3,9 @@ import { ref, onMounted } from 'vue'
 // 模块级单例：整个 Vue 应用只创建一个 QWebChannel 实例
 const qtBridge = ref(null)
 const computerName = ref('')
+const isDialogueMode = ref(false)   // Qt 唤醒词触发后进入对话模式
+const asrText = ref('')             // 对话模式下最新一句 ASR 识别文本
+let _asrCallbacks = []              // ASR 文本回调列表
 let _initialized = false
 
 export function useQtBridge() {
@@ -23,6 +26,14 @@ export function useQtBridge() {
         if (event === 'computerName') {
           computerName.value = data
           console.log('[Qt Bridge] computerName =', data)
+        } else if (event === 'wakeUp') {
+          isDialogueMode.value = true
+          console.log('[Qt Bridge] 唤醒词触发，进入对话模式')
+          _asrCallbacks.forEach(cb => cb({ event: 'wakeUp', text: '' }))
+        } else if (event === 'asrText') {
+          asrText.value = data
+          console.log('[Qt Bridge] ASR 文本:', data)
+          _asrCallbacks.forEach(cb => cb({ event: 'asrText', text: data }))
         }
       })
     })
@@ -37,5 +48,13 @@ export function useQtBridge() {
     }
   }
 
-  return { qtBridge, computerName, sendDataToQt }
+  /** 注册 ASR 事件回调，返回取消函数 */
+  function onAsrEvent(cb) {
+    _asrCallbacks.push(cb)
+    return () => {
+      _asrCallbacks = _asrCallbacks.filter(fn => fn !== cb)
+    }
+  }
+
+  return { qtBridge, computerName, isDialogueMode, asrText, sendDataToQt, onAsrEvent }
 }

@@ -60,12 +60,6 @@ void ChatBridge::sendData(const QString &jsonStr)
         emit recordingEnded();
         break;
     }
-    case 4: {
-        // 用户主动点击录音：开启一次性授权窗口
-        qDebug() << "[sendData] type=4 recording starting, opening permission window";
-        emit recordingStarting();
-        break;
-    }
     default:
         qDebug() << "[sendData] unknown type:" << type;
         break;
@@ -119,7 +113,7 @@ QString ChatBridge::getComputerName()
 WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString &distHint, const QString &hashRoute, bool transparent, QWidget *parent)
     : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute), m_transparent(transparent)
 {
-    setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Tool);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     if (m_transparent)
         setAttribute(Qt::WA_TranslucentBackground);
@@ -147,36 +141,14 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     // 允许页面访问远端接口
     m_view->settings()->setAttribute(
         QWebEngineSettings::LocalContentCanAccessRemoteUrls, true);
+    // 允许音频自动播放（TTS mp3 回放）
+    m_view->settings()->setAttribute(
+        QWebEngineSettings::PlaybackRequiresUserGesture, false);
 
-    // 麦克风权限：仅对本地 HTTP 服务器 origin 授权（Qt 6.8+ 新 API）
+    // 麦克风权限：全部放行
     connect(m_view->page(), &QWebEnginePage::permissionRequested,
-            this, [this](QWebEnginePermission permission) {
-        const QUrl origin = permission.origin();
-        const bool isAudioPerm =
-            permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioCapture ||
-            permission.permissionType() == QWebEnginePermission::PermissionType::MediaAudioVideoCapture;
-        const bool fromLocalServer =
-            m_httpServer && m_httpServer->isRunning() &&
-            origin.scheme() == QLatin1String("http") &&
-            origin.host()   == QLatin1String("127.0.0.1") &&
-            origin.port()   == static_cast<int>(m_httpServer->port());
-
-        qDebug() << "[Permission] type=" << (int)permission.permissionType()
-                 << "origin=" << origin.toString()
-                 << "fromLocalServer=" << fromLocalServer;
-
-        if (isAudioPerm && fromLocalServer && m_recordingActive) {
-            qDebug() << "[Permission] granting audio capture (one-time)";
-            permission.grant();
-            m_audioPermission = permission;  // 暂存，录音结束后 reset
-            // 标志消费：授权后清除，防止重复授权
-            m_recordingActive = false;
-        } else {
-            qDebug() << "[Permission] denied: isAudio=" << isAudioPerm
-                     << "fromLocal=" << fromLocalServer
-                     << "recordingActive=" << m_recordingActive;
-            permission.deny();
-        }
+            this, [](QWebEnginePermission permission) {
+        permission.grant();
     });
 
     // ---- QWebChannel ----
@@ -196,27 +168,13 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
     });
     // JS console 输出由 ChatWebPage::javaScriptConsoleMessage 处理
 
-    // 关闭 / 自定义操作
+    // 关闭 / 最大化 / 自定义操作
     connect(m_bridge, &ChatBridge::actionFromJS, this, [this](const QString &action) {
         if (action == QStringLiteral("close")) { hideWithAnimation(); return; }
+        if (action == QStringLiteral("maximize")) { toggleMaximize(); return; }
         emit actionTriggered(action);
     });
 
-    // P2：录音结束后 reset 麦克风权限（下次录音重新触发 permissionRequested）
-    connect(m_bridge, &ChatBridge::recordingEnded, this, [this]() {
-        qDebug() << "[WebChatWindow] recordingEnded: resetting audio permission";
-        m_recordingActive = false;
-        if (m_audioPermission.isValid()) {
-            m_audioPermission.reset();
-            m_audioPermission = QWebEnginePermission();
-        }
-    });
-
-    // P2：用户主动发起录音 → 开启一次性授权窗口
-    connect(m_bridge, &ChatBridge::recordingStarting, this, [this]() {
-        qDebug() << "[WebChatWindow] recordingStarting: permission window opened";
-        m_recordingActive = true;
-    });
 
     // ---- 查找 dist/ 并启动 HTTP 服务器 ----
     QStringList candidates;
@@ -294,6 +252,41 @@ void WebChatWindow::resizeHeight(int h)
     mp.setPen(Qt::NoPen);
     mp.drawRoundedRect(0, 0, w, h, 15, 15);
     setMask(mask);
+}
+
+void WebChatWindow::toggleMaximize()
+{
+    if (m_maximized) {
+        // 还原
+        setFixedSize(m_normalGeometry.size());
+        move(m_normalGeometry.topLeft());
+        m_view->setGeometry(2, 2, m_normalGeometry.width() - 4, m_normalGeometry.height() - 4);
+
+        // 重建圆角遮罩
+        int w = m_normalGeometry.width(), h = m_normalGeometry.height();
+        QBitmap mask(w, h);
+        mask.fill(Qt::color0);
+        QPainter mp(&mask);
+        mp.setRenderHint(QPainter::Antialiasing);
+        mp.setBrush(Qt::color1);
+        mp.setPen(Qt::NoPen);
+        mp.drawRoundedRect(0, 0, w, h, 15, 15);
+        setMask(mask);
+    } else {
+        // 保存当前几何信息
+        m_normalGeometry = geometry();
+
+        // 获取当前屏幕可用区域
+        QScreen *screen = QApplication::screenAt(geometry().center());
+        if (!screen) screen = QApplication::primaryScreen();
+        QRect avail = screen->availableGeometry();
+
+        setFixedSize(avail.size());
+        move(avail.topLeft());
+        m_view->setGeometry(0, 0, avail.width(), avail.height());
+        clearMask();
+    }
+    m_maximized = !m_maximized;
 }
 
 void WebChatWindow::showAt(const QPoint &pos)
