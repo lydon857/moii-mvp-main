@@ -228,8 +228,13 @@ async def execute_tool(tool_name: str, args: dict) -> dict:
         return {"success": False, "error": f"未知工具: {tool_name}"}
 
     # ── 参数验证 ──
+    # 注意：用 None / "" 判定"缺失"，不能用 `not args.get(k)`，
+    #      否则数值 0（如 category_id=0 表"全部"）会被误判为缺失。
     logger.info(f"工具 {tool_name} 调用参数: {args}")
-    missing = [k for k in tool.required_args if not args.get(k)]
+    missing = [
+        k for k in tool.required_args
+        if args.get(k) is None or args.get(k) == ""
+    ]
     if missing:
         return {"success": False, "error": f"缺少必填参数: {missing}"}
 

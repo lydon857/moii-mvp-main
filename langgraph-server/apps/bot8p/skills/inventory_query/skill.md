@@ -7,12 +7,14 @@
 | 工具 | 用途 |
 |------|------|
 | goods.categories() | 获取所有商品分类 |
-| goods.list(category_id) | 获取分类下商品（必须传 category_id） |
-| goods.stock(goods_id) | 查单个商品库存 |
+| goods.list(category_id) | 获取分类下商品（必须传整数 category_id；0 = 全部） |
+| goods.stock(goods_id) | 查单个商品库存（必须传**整数** goods_id） |
+| goods.stock_by_name(goods_name) | 按商品中文名查库存（首选！内部已封装 list+stock） |
 
 ### 核心规则
 
-- 禁止裸调 goods.list：必须先知道 category_id，不知道就先调 goods.categories
+- **禁止给 goods.stock 传中文名**：goods_id 必须是整数。若只知道商品中文名，**用 goods.stock_by_name(goods_name='可乐')** 一步到位
+- 禁止裸调 goods.list 时不知 category_id：传 0 表示全部，或先调 goods.categories
 - 价格字段 sale_price 已转为元字符串，直接展示
 - 库存字段 total_inventory_num 是数量，直接展示
 - 不编造商品名或价格，data 里有什么报什么
@@ -22,8 +24,8 @@
 
 **"有什么分类""有哪些商品"** → categories() → 列出所有分类名
 
-**"X 有多少库存""X 还有吗"** → categories() 找分类 → list(category_id) 找 goods_id → stock(goods_id)
+**"X 还有多少库存""X 还有吗"（X 是中文商品名）** → **stock_by_name(goods_name=X)** 一步搞定（不要再 chain categories→list→stock）
 
-**"X 多少钱""X 的价格"** → categories() 找分类 → list(category_id) → 找到商品报价格
+**"X 多少钱""X 的价格"** → list(category_id=0) → 在结果里找商品名匹配 X → 报价格
 
-**"哪些商品库存低"** → categories() → 各分类 list() → 筛 total_inventory_num < 10 → 逐一展示
+**"哪些商品库存低"** → categories() → 各分类 list() → 对每个商品 stock_by_name() → 筛 total_inventory_num < 10

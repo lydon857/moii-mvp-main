@@ -1,0 +1,23 @@
+[
+  {
+    "keywords": ["经营亮点", "本周经营亮点", "本周亮点"],
+    "tool": "manager.overview",
+    "args": {},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["哪个时段", "时段最高", "时段最高营收", "哪个时段营收"],
+    "tool": "manager.revenue",
+    "args": {"range_type": "today"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["环比上周", "环比上周表现", "上周表现"],
+    "tool": "manager.revenue",
+    "args": {"range_type": "week"},
+    "result_type": "inject",
+    "single_turn": true
+  }
+]

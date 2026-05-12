@@ -7,12 +7,16 @@
 
 from __future__ import annotations
 
+import logging
+
 import httpx
 
 from core.config import MENU_API_URL
 from apps.bot8p.tools.auth import auth_request
 from apps.bot8p.tools.utils import site_id as _site_id, fen_to_yuan as _fen_to_yuan
-from engine.tool_registry import register_tool
+from engine.tool_registry import register_tool, BusinessError
+
+logger = logging.getLogger(__name__)
 
 
 async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
@@ -40,12 +44,25 @@ async def goods_categories(args: dict, client: httpx.AsyncClient) -> dict:
 
 @register_tool(
     "goods.stock",
-    description="查询商品库存（需传 goods_id）",
+    description=(
+        "查询商品库存（必须传整数 goods_id，不能传中文商品名）。"
+        "如果只知道商品中文名（如 '可乐'），请改用 goods.stock_by_name。"
+        "返回 total_inventory_num（总库存）+ warehouse_stocks（各仓库分布）"
+    ),
     required_args=["goods_id"],
     optional_args=["type_id", "warehouse_id"],
 )
 async def goods_stock(args: dict, client: httpx.AsyncClient) -> dict:
-    params = {"site_id": _site_id(), "goods_id": args["goods_id"]}
+    raw_id = args.get("goods_id")
+    # 严格校验：goods_id 必须是整数（拒绝 "可乐" 等中文名，避免 LLM 误传）
+    try:
+        goods_id_int = int(raw_id)
+    except (TypeError, ValueError):
+        raise BusinessError(
+            f"goods_id 必须是整数，收到 '{raw_id}'。如要按商品名查询，请改用 goods.stock_by_name",
+            tool_name="goods.stock",
+        )
+    params = {"site_id": _site_id(), "goods_id": goods_id_int}
     for k in ("type_id", "warehouse_id"):
         if args.get(k) is not None:
             params[k] = args[k]
@@ -67,3 +84,71 @@ async def goods_list(args: dict, client: httpx.AsyncClient) -> dict:
     if isinstance(result, dict):
         result["data"] = _format_prices(result.get("data"))
     return result
+
+
+@register_tool(
+    "goods.stock_by_name",
+    description=(
+        "按商品中文名（模糊匹配）查询库存。"
+        "内部先调 goods.list 找到对应 goods_id，再调 goods.stock。"
+        "适合店长直接问 '可乐还有多少库存' 这类自然语言查询。"
+        "传 goods_name（如 '可乐'）。返回首个匹配商品的库存 + 候选数。"
+    ),
+    required_args=["goods_name"],
+)
+async def goods_stock_by_name(args: dict, client: httpx.AsyncClient) -> dict:
+    goods_name = str(args.get("goods_name") or "").strip()
+    if not goods_name:
+        raise BusinessError("缺少 goods_name", tool_name="goods.stock_by_name")
+
+    # 1) 拿全部商品（category_id=0 = 全部）
+    list_resp = await _get(
+        client,
+        "/api/goods/list",
+        {"site_id": _site_id(), "category_id": 0},
+    )
+    items = list_resp.get("data") or [] if isinstance(list_resp, dict) else []
+    if not isinstance(items, list):
+        items = []
+
+    # 2) 模糊匹配（子串包含）
+    matches = [
+        item for item in items
+        if goods_name in str(item.get("goods_name", ""))
+    ]
+    if not matches:
+        return {
+            "code": 404,
+            "msg": f"未找到名称含 '{goods_name}' 的商品",
+            "data": None,
+        }
+
+    # 3) 取第一条匹配，调 goods.stock
+    target = matches[0]
+    target_id = target.get("id")
+    if target_id is None:
+        return {
+            "code": 500,
+            "msg": "商品记录缺少 id",
+            "data": None,
+        }
+
+    stock_resp = await _get(
+        client,
+        "/api/goods/stock",
+        {"site_id": _site_id(), "goods_id": int(target_id)},
+    )
+
+    # 4) 注入商品名 + 候选总数到 data，便于前端 widget 直接渲染
+    if isinstance(stock_resp, dict) and isinstance(stock_resp.get("data"), dict):
+        stock_resp["data"]["goods_name"] = target.get("goods_name")
+        stock_resp["data"]["matched_count"] = len(matches)
+        if len(matches) > 1:
+            stock_resp["data"]["matched_alternatives"] = [
+                m.get("goods_name") for m in matches[1:5]
+            ]
+    logger.info(
+        "goods.stock_by_name '%s' → goods_id=%s (匹配 %d 个)",
+        goods_name, target_id, len(matches),
+    )
+    return stock_resp
