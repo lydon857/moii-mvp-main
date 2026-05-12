@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# 把 langgraph-server/docs 下 4 份店长权威 .md 推到 LightRAG。
+# 把 langgraph-server/docs 下 4 份店长权威 .md 推到 lightrag-bot8p。
+# bot8p 实例端口避让 main 分支 lightrag(9621)，固定 9622。
 # 用法:
-#   ./import_docs.sh                         # 默认 http://localhost:9621，无鉴权
+#   ./import_docs.sh                         # 默认 http://localhost:9622，无鉴权
 #   ./import_docs.sh http://host:port        # 自定义地址
-#   ./import_docs.sh http://host:port APIKEY # 启用了 LIGHTRAG_API_KEY 时
+#   ./import_docs.sh http://host:port APIKEY # 启用了 LIGHTRAG_API_KEY_BOT8P 时
 
 set -euo pipefail
 
-LIGHTRAG_URL="${1:-http://localhost:9621}"
-LIGHTRAG_KEY="${2:-${LIGHTRAG_API_KEY:-}}"
+LIGHTRAG_URL="${1:-http://localhost:9622}"
+LIGHTRAG_KEY="${2:-${LIGHTRAG_API_KEY_BOT8P:-${LIGHTRAG_API_KEY:-}}}"
 
 DOCS_DIR="$(cd "$(dirname "$0")/../docs" && pwd)"
 FILES=(

@@ -47,6 +47,23 @@ def get_current_app() -> str:
     return _current_app.get()
 
 
+# 各 app 在 lifespan 注册自己的 fallback 人设描述。
+# 缺 skill.md 时 load_skill 走这里兜底，避免硬编码 "小墨" 漂到 bot8p 等其他 app。
+# 默认 moii 的人设保留为最终兜底，无注册时不变历史行为。
+_app_personas: dict[str, str] = {
+    "moii": "你是小墨，网吧 AI 助手。请帮助用户解决{intent}相关问题。",
+}
+
+
+def register_app_persona(app_name: str, persona_template: str) -> None:
+    """注册 app 的 fallback 人设模板（含 {intent} 占位符）。app 在 lifespan 中调用一次即可。"""
+    _app_personas[app_name] = persona_template
+
+
+def _persona_fallback(intent: str) -> str:
+    template = _app_personas.get(_current_app.get(), _app_personas["moii"])
+    return template.format(intent=intent)
+
 # engine 不应硬编码 app skills 路径。优先 SKILLS_DIR 环境变量；
 # 否则等 app 在启动时调 set_skills_dir() 注入。
 _SKILLS_DIR = Path(os.getenv("SKILLS_DIR", "")) if os.getenv("SKILLS_DIR") else None
@@ -121,7 +138,7 @@ def load_skill(intent: str) -> str:
     return _load_with_cache(
         intent, "skill.md", _prompt_cache,
         parse=lambda s: s,
-        fallback=lambda i: f"你是小墨，网吧 AI 助手。请帮助用户解决{i}相关问题。",
+        fallback=_persona_fallback,
     )
 
 

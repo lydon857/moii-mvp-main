@@ -7,7 +7,7 @@
 | 工具 | 用途 |
 |------|------|
 | manager.member_levels() | 会员等级分布（各等级人数/占比） |
-| manager.recharge_rank(limit?, period?) | 充值排行榜 |
+| manager.recharge_rank(limit?, range_type?) | 充值排行榜（range_type: today/week/month/custom，默认 month） |
 
 ### 核心规则
 
@@ -23,8 +23,8 @@
 | "会员有多少人""总共几个会员" | member_levels() → total_members |
 | "各等级有几个""金牌会员多少" | member_levels() |
 | "充值排行""谁充得最多" | recharge_rank() |
-| "本月充值 top5" | recharge_rank(limit=5, period=month) |
-| "今天充值排行" | recharge_rank(period=day) |
+| "本月充值 top5" | recharge_rank(limit=5, range_type=month) |
+| "今天充值排行" | recharge_rank(range_type=today) |
 
 ### 回复格式
 

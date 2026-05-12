@@ -6,7 +6,7 @@
 
 | 工具 | 用途 |
 |------|------|
-| manager.revenue(period?, date?) | 营收统计（日/周/月） |
+| manager.revenue(range_type?, start_datetime?, end_datetime?) | 营收统计（range_type: today/week/month/custom，默认 today；custom 时传 start_datetime/end_datetime） |
 | manager.overview() | 当前上座率和空位 |
 
 ### 核心规则
@@ -14,19 +14,19 @@
 - 结论先行：直接给数字，不要铺垫
 - 金额一律读 `*_yuan` 字段（如 `sales_amount_yuan`、`net_revenue_yuan`、`expend_amount_yuan`），
   不要再除以 100；原始 `*_amount` / `net_revenue` 是分单位，禁止写入回复
-- 同比/环比查询需调用两次 revenue（不同 period/date），计算差值后告知
+- 同比/环比查询需调用两次 revenue（不同 range_type，或 range_type=custom + 不同 start/end），计算差值后告知
 - 不编造数据，不估算；工具返回 success=false 时，不要拼凑数字、不要用"演示数据"兜底 — 入口层会给出统一兜底文案
 
 ### 意图映射
 
 | 问法 | 工具调用 |
 |------|----------|
-| "今天营收/今日收入" | revenue(period=day) |
-| "本周收入/这周赚了多少" | revenue(period=week) |
-| "本月收入/这个月" | revenue(period=month) |
-| "昨天收入" | revenue(period=day, date=昨天日期) |
+| "今天营收/今日收入" | revenue(range_type=today) |
+| "本周收入/这周赚了多少" | revenue(range_type=week) |
+| "本月收入/这个月" | revenue(range_type=month) |
+| "昨天收入" | revenue(range_type=custom, start_datetime=昨天 00:00:00, end_datetime=昨天 23:59:59) |
 | "上座率/空位多少/还有几台" | overview() |
-| "今天比昨天" | revenue(day) + revenue(day, date=昨天) → 对比 |
+| "今天比昨天" | revenue(range_type=today) + revenue(range_type=custom, ...昨天) → 对比 |
 
 ### 回复格式
 

@@ -1938,11 +1938,12 @@ services:
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       OTEL_SERVICE_NAME: langgraph-bot8p
       OTEL_RESOURCE_ATTRIBUTES: service.name=langgraph-bot8p,service.version=1.0,deployment.environment=${DEPLOY_ENV:-production}
-      # ── LightRAG（店长知识库 RAG）─────────────────────
-      LIGHTRAG_BASE_URL: http://lightrag-bot8p:9621
-      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
-      LIGHTRAG_QUERY_MODE: ${LIGHTRAG_QUERY_MODE:-mix}
-      LIGHTRAG_TOP_K: ${LIGHTRAG_TOP_K:-5}
+      # ── LightRAG（bot8p 店长知识库 RAG）─────────────────
+      # 与 moii 的 lightrag(9621) 端口隔离 → 9622；命名 LIGHTRAG_BOT8P_* 与 moii 的 LIGHTRAG_* 隔离。
+      LIGHTRAG_BOT8P_BASE_URL: http://lightrag-bot8p:9622
+      LIGHTRAG_BOT8P_API_KEY: ${LIGHTRAG_BOT8P_API_KEY:-}
+      LIGHTRAG_BOT8P_QUERY_MODE: ${LIGHTRAG_BOT8P_QUERY_MODE:-naive}
+      LIGHTRAG_BOT8P_TOP_K: ${LIGHTRAG_BOT8P_TOP_K:-5}
     depends_on:
       - db_postgres
       - redis
@@ -1961,12 +1962,19 @@ services:
   # 详见 langgraph-server/lightrag/README.md。
   # 默认走本地 Ollama（与 langgraph 一致）做 LLM + Embedding。
   lightrag-bot8p:
-    image: ghcr.io/hkuds/lightrag:latest
+    # 通过 env var 显式指定 tag，避免 :latest 浮动导致 sitecustomize monkey-patch
+    # 在下游升级后静默失效。生产环境应钉到具体小版本（例如 v1.4.7）；
+    # 当前默认 latest 仅为兼容历史 dev 启动 —— 部署前请在 .env 里覆盖。
+    image: ghcr.io/hkuds/lightrag:${LIGHTRAG_BOT8P_IMAGE_TAG:-latest}
     container_name: moii-lightrag-bot8p
     restart: unless-stopped
+    # 主机端口 9622 避让 main 分支的 lightrag 服务（默认 9621）；
+    # 容器内也改成 9622（PORT env），让 docker 网络内的 langgraph-bot8p 用同一个端口直连。
     ports:
-      - "${LIGHTRAG_PORT:-9621}:9621"
+      - "${LIGHTRAG_BOT8P_PORT:-9622}:9622"
     environment:
+      # ── 监听端口（与 lightrag 主服务的 9621 物理隔离）────
+      PORT: 9622
       # ── LLM ───────────────────────────────────────────
       LLM_BINDING: ${LIGHTRAG_LLM_BINDING:-ollama}
       LLM_MODEL: ${LIGHTRAG_LLM_MODEL:-qwen2.5:7b}
@@ -1985,8 +1993,17 @@ services:
       EMBEDDING_BINDING_HOST: ${LIGHTRAG_EMBEDDING_HOST:-http://host.docker.internal:11434}
       EMBEDDING_BINDING_API_KEY: ${LIGHTRAG_EMBEDDING_API_KEY:-}
       EMBEDDING_DIM: ${LIGHTRAG_EMBEDDING_DIM:-1024}
-      # ── 鉴权（可选；置空则不开启）──────────────────────
-      LIGHTRAG_API_KEY: ${LIGHTRAG_API_KEY:-}
+      # ── 鉴权（API Key + WebUI 账号双重保护）──────────────
+      # API Key 守 /documents /query 等接口；AUTH_ACCOUNTS 守 WebUI 强制登录。
+      # 用 LIGHTRAG_BOT8P_* 独立命名，与 moii 的 lightrag(LIGHTRAG_*) 隔离 key，
+      # 避免误共享同一把 key 后某一侧轮换时把另一侧也踢下线。
+      LIGHTRAG_API_KEY: ${LIGHTRAG_BOT8P_API_KEY:-}
+      AUTH_ACCOUNTS: ${LIGHTRAG_BOT8P_AUTH_ACCOUNTS:-}
+      TOKEN_SECRET: ${LIGHTRAG_BOT8P_TOKEN_SECRET:-}
+      # ── 朴素 RAG 模式 ──────────────────────────────────
+      # sitecustomize.py monkey-patch 掉 _process_extract_entities，
+      # ingest 时只做 chunk + embedding，不抽实体/关系；查询走 naive 模式。
+      PYTHONPATH: /app
       # ── 存储位置 ──────────────────────────────────────
       WORKING_DIR: /app/data/rag_storage
       INPUT_DIR: /app/data/inputs
