@@ -416,6 +416,8 @@ async def start_guidance(
 
     写 guidance_state 到 user_sessions.room_id 对应行，返回 A1 GuidanceStep 响应。
     """
+    from engine import guidance_metrics  # 避循环
+
     state = build_initial_state(fault_yaml, yaml_path=yaml_path)
     payload = build_step_payload(
         state, fault_yaml,
@@ -435,6 +437,8 @@ async def start_guidance(
         raise PersistenceError(
             f"room_id={room_id} 无法写入 guidance_state（room 不存在或 DB 故障）"
         )
+    # F3 observability：成功起 session 才埋点（失败已 raise）
+    guidance_metrics.record_session_started(state.get("fault_id") or "")
     return payload
 
 
@@ -458,6 +462,7 @@ async def handle_ack(
         GuidanceFSMError: room 未起 guidance / step_mismatch / invalid result
     """
     from memory import escalate_store  # 避开循环 import（store 也读 db_pool）
+    from engine import guidance_metrics
 
     row = await room_store.get_room_by_id(room_id)
     if row is None or not row.get("guidance_state"):
@@ -471,8 +476,20 @@ async def handle_ack(
         logger.info("handle_ack: 幂等重发命中 room=%s attempt=%s", room_id, attempt_id)
         return state["last_payload"]
 
+    # 计算上一步耗时：上次 ack（或 start）到现在
+    prev_marker = state.get("last_ack_at") or state.get("started_at")
+    step_dur = _calc_duration_sec(prev_marker)
+
     new_state, kind = transition(state, fault_yaml, step_id=step_id, result=result)
     new_state["last_attempt_id"] = attempt_id
+
+    # 记录本步耗时（无论 kind 是什么，用户实际花了这么久）
+    guidance_metrics.record_step_duration(
+        new_state.get("fault_id") or "", step_id, step_dur,
+    )
+    # timeout result → 单独记一笔 timeout 计数
+    if result == "timeout":
+        guidance_metrics.record_session_timeout(new_state.get("fault_id") or "")
 
     if kind == "step":
         payload = build_step_payload(
@@ -491,6 +508,7 @@ async def handle_ack(
             new_state, room_id=room_id, ended_reason=ENDED_RESOLVED,
             intent=intent, outer_session_id=outer_session_id,
         )
+        guidance_metrics.record_session_resolved(new_state.get("fault_id") or "")
     elif kind == "escalate":
         # 先写 escalate_events 拿 id，再渲染 payload（id=0 表示写表失败/降级）
         # 传 client_attempt_id 做幂等去重：同 (room_id, attempt_id) 重试不会重复派单。
@@ -514,6 +532,7 @@ async def handle_ack(
             escalate_event_id=event_id,
             intent=intent, outer_session_id=outer_session_id,
         )
+        guidance_metrics.record_session_escalated(new_state.get("fault_id") or "")
     else:
         # terminal_noop — 回放 last_payload，若 state.ended 无 payload 则退化到 ended
         payload = state.get("last_payload") or build_ended_payload(
