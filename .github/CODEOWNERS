@@ -1,5 +1,9 @@
 # MOII 仓库审核规则
-# 唯一审核：陈洪印 (@feiyu9090)
-# 例外：陈洪印自己的 PR（GitHub 禁止 self-approve）→ 业务负责人肖仕华 (admin) 临时 approve 一下放行
-# 流程：所有 PR 默认 request review @feiyu9090
-* @feiyu9090
+# 默认审核：陈洪印 (@feiyu9090) — 所有 PR 默认 request review @feiyu9090
+# 兜底审核：邓晖 (@MouXiaoJun) — 只用于陈洪印自己提交的 PR（GitHub 禁止 self-approve）
+#
+# 注意：GitHub CODEOWNERS 不支持「按作者条件路由」，下面写 OR 关系
+#       但**团队约定**：
+#         - 非 chen 提的 PR     → request review @feiyu9090
+#         - feiyu9090 自己的 PR → request review @MouXiaoJun
+* @feiyu9090 @MouXiaoJun
