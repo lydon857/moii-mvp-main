@@ -539,18 +539,82 @@ stateDiagram-v2
 
 ---
 
-## 九、LiveKit 常驻架构演进（W5+，见 issue #41）
+## 九、LiveKit 常驻架构（W4 落地，见 PR #72 / #73）
 
-W3 voice-proxy 是 HTTP 一问一答，适合桌宠点按麦、批量 TTS、运维探针。**但"常驻唤醒 + 实时打断"的桌宠/机器人场景**（用户喊"墨一"唤醒后的连续对话）需要流式管线 — 这就是陈洪印 #41 的 LiveKit Agents。
+W3 voice-proxy 是 HTTP 一问一答，适合桌宠点按麦、批量 TTS、运维探针。**但"常驻唤醒 + 实时打断"的桌宠场景**（用户喊"墨一"唤醒后的连续对话）需要流式管线 — W4 H0（token 端点）+ J1（Agent worker）已落地，**v6.1 owner 互换后由邓晖合并整条线**。
 
-### 9.1 「常驻」的两种语义
+### 9.0 落地状态（2026-04-27）
+
+| 模块 | 状态 | 位置 |
+|---|---|---|
+| Token 端点 `POST /v1/livekit/token` | ✅ H0 | `apps/moii/api_livekit.py` |
+| Agent worker entrypoint | ✅ J1 | `apps/moii/services/voice/livekit_agent.py` |
+| 适配桥（STT/TTS/LLM 三窄接口） | ✅ J1 | `apps/moii/services/voice/lk_adapters.py` |
+| 5 态状态机（事件镜像） | ✅ J1 | `livekit_agent.py` 把 SDK 事件原样推 DataChannel；`agent_state.py` 仅 review-fix 验证（生产路径 dead code，见 §9.4） |
+| barge-in (`allow_interruptions=True`) | ✅ J1 |  |
+| docker-compose `livekit` profile | ✅ J1 | `docker-compose.yaml` |
+| 容器端到端联调 | ⏳ W5 |  |
+| 多参与者（网管旁听 / 多端） | ❌ 不做 | 范围已砍 |
+
+### 9.1 房模型（单 user + agent，不做多参与者）
+
+- **一个客户机一个 room**，名字 `<prefix>-<site_id>-<machine_no>`（默认前缀 `moii`）。
+- 同台机多 tab 同时来：identity 拼 8 位 uuid 后缀，避免 LiveKit "same identity 互踢"。
+- room 内只有两个人：桌宠 user + Agent。**不做** 网管旁听 / 多端协同 / 用户互连。砍这条范围让 token 端点不需要 ACL，Agent 也不需要广播逻辑。
+- room 抽象：与 W4 D1 `/v1/room/{id}/...` HTTP room 是**两个东西**。前者是 LiveKit SFU room（媒体层），后者是 guidance FSM session（业务层）。两者通过 `paper_id + machine_no` 关联。
+
+### 9.2 Token 端点契约（H0）
+
+服务端按 `site_id + machine_no` 强制生成 room，**客户端不得覆盖**：
+
+- 请求体 `extra="forbid"` — 传 `room` / 任何额外字段直接 422
+- 部署有 `UPSTREAM_AUTH_USERNAME` 时 site_id 必须一致（防跨店 token）
+- TTL 默认 `LIVEKIT_TOKEN_TTL_SEC=3600`，桌宠临过期前重签
+- `LIVEKIT_ENABLED=false` 时 503，桌宠回退 HTTP 路径
+
+JWT grants：`room_join` + `can_publish` + `can_subscribe`，绑死单 room 名。
+
+### 9.3 Agent worker 进程模型（J1）
+
+`livekit-agents` 标准 worker：
+
+- `cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint))` 起常驻进程
+- LiveKit dispatch 给 worker 一个 room → `entrypoint(ctx)` 执行
+- `VoiceAssistant(vad=silero, stt/tts/llm=lk_adapters 子类)` 跑会话
+- `chat_once` 走完整 langgraph 链路（dispatcher → router → skill → aggregator → responder），**不裸调 LLM**
+- **不做 idle 主动 disconnect**（J1 rc 后已删除）：Agent 与 room / participant 同生同死，散场由客户端 `room.disconnect()` 或 SFU 清房触发
+
+容器（J1 rc 后落定）：LiveKit worker **内嵌在 `langgraph-moii` 进程**（独立 `livekit-agent` 容器已删除）—— `LIVEKIT_ENABLED=true` 且凭证齐全时由 lifespan 在主进程启动 Worker 线程。`docker compose --profile livekit up` 只负责拉 SFU（`livekit-server`）。`apps/moii/agents_runner.py` 保留作 dev 调试 / console 模式入口，不进生产容器。
+
+### 9.4 5 态状态机 + DataChannel mirror（J1）
+
+```
+idle → listening → thinking → speaking → (interrupted | idle)
+```
+
+转移由 livekit-agents `VoiceAssistant` 事件驱动（`user_started_speaking` / `user_speech_committed` / `agent_started_speaking` / `agent_stopped_speaking`）。每次转移把当前态打成事件：
+
+```json
+{ "type": "agent_state", "new": "speaking" }
+```
+
+通过 `local_participant.publish_data(reliable=True)` 推给桌宠。
+
+**实现选择（J1 rc 后落定）**：
+- 服务端**不做 transition 白名单校验** — `livekit_agent.py` 把 SDK 状态事件原样推 DataChannel，不再调 `AgentStateMachine.transition`。代码注释明确："强行卡 transition 会丢事件、灯不亮，直接把事件原样推给客户端"。
+- `apps/moii/services/voice/agent_state.py` 仍在仓里，但**生产路径已是 dead code**，仅留作 review-fix 验证（`test_agent_state.py` 同源）。
+- DataChannel payload **只发 `new`**，不发 `old`（避免和客户端镜像状态机不一致时给错误 transition 信号）。桌宠端拿 `msg.old` 必 undefined。
+
+**客户端**据 `new` 亮 5 色灯，自己维护可选的本地状态机镜像（用于 UI 动画），但**不依赖 transition 校验**——服务端不保证连续转移合法。
+
+### 9.5 「常驻」的两种语义
 
 | 方案 | 可行性 | 备注 |
 |---|---|---|
 | **客户端常驻 LiveKit 连接 + 持续推流**（没唤醒词直上流式） | ❌ 反模式 | 耗电/流量/隐私炸，Alexa/小爱/天猫精灵全不这么做 |
 | **服务端 LiveKit Agent worker pool 常驻 + 端侧唤醒词触发入房** | ✅ 标准架构 | 业界 Alexa/Google Assistant 通行做法 |
 
-### 9.2 推荐架构
+### 9.6 推荐架构
 
 ```mermaid
 flowchart LR
@@ -593,7 +657,7 @@ flowchart LR
 2. **LiveKit Agent 服务端常驻**，空闲 worker 内存 <200MB、CPU 0%，挂 1000 个空房间没压力
 3. **LiveKit Agent 直接调 voice service 层，不走 HTTP** —— 绕过 HTTP 端点避免多一跳 +100~300ms 延迟，更避免两套 STT/TTS 实现漂移。W3 的 provider 层和未来的 voice service 层都是 LiveKit 的地基（见 §十一 #1、#2）
 
-### 9.3 HTTP voice-proxy 和 LiveKit 的取舍
+### 9.7 HTTP voice-proxy 和 LiveKit 的取舍
 
 | 维度 | HTTP (W3 已交付) | LiveKit (W5+) |
 |---|---|---|
@@ -606,13 +670,13 @@ flowchart LR
 
 **结论：两套并存，不是替代关系**。HTTP 给桌宠点按麦（单轮）、后台批量 TTS 预生成、测试/运维探针；LiveKit 给常驻唤醒的机器人/桌宠实时对话。
 
-### 9.4 接 LiveKit 时 voice-proxy 能复用的东西
+### 9.8 LiveKit 复用的现成资产
 
-> **前提**：必须先做 V9 voice service 层抽象，让 HTTP 端点和 LiveKit Agent 共用一套业务逻辑。否则这里复用的"资产"会被拷贝成两份，变成技术债。
+> H0 落地时已抽出 voice service 层（`apps/moii/services/voice/`），HTTP 端点和 LiveKit Agent 共用一套业务逻辑。lk_adapters 直接函数调，**不再走 HTTP** — 这是硬规则 #1。
 
 | 资产 | 用法 |
 |---|---|
-| `services/voice/*` **（V9 待建）** | **LiveKit Agent 必须调这里，禁止调 HTTP `/v1/audio/*`** |
+| `services/voice/*` ✅ 已建 | LiveKit Agent 必须调这里，禁止调 HTTP `/v1/audio/*`（lk_adapters 严格守护） |
 | `providers/base.py` / `tts_edge.py` / `stt_*.py` | voice service 底层依赖；LiveKit Agent 不直接 import provider，只通过 service |
 | `tools/audio.py::tts_cache_*` | 短句缓存（W5+ 下沉到 `services/voice/`） |
 | `nodes/aggregator.py::_compress_for_voice` | 无论哪种传输层，voice 模态压回复都是 Agent 末端做 |
@@ -629,6 +693,7 @@ flowchart LR
 
 - 客户端接入指南（PC 桌宠/QT/Electron，三场景）：[`docs/api-design/voice_client_integration.md`](../api-design/voice_client_integration.md)
 - 桌宠对话页语音接入（面向 #42 何建峰）：[`docs/api-design/desktop_pet_voice.md`](../api-design/desktop_pet_voice.md)
+- 桌宠 LiveKit 接入（实时双工，§9 配套）：[`docs/api-design/desktop_pet_livekit.md`](../api-design/desktop_pet_livekit.md)
 - STT/TTS 选型决策：[`docs/product-design/stt_tts_现状与决策_2026-04-14.md`](../product-design/stt_tts_现状与决策_2026-04-14.md)
 - LiveKit Agents 验证：GitHub issue #41（陈洪印 feiyu9090）
 - QT 桌宠客户端：GitHub issue #42（何建峰）
