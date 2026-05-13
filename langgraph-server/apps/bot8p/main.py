@@ -28,7 +28,11 @@ from pydantic import BaseModel
 
 from apps.bot8p.config import PERSONA_NAME, SERVER_PORT
 from core.config import SERVER_HOST
-from engine.skill_loader import preload_all as preload_skills, set_skills_dir
+from engine.skill_loader import (
+    preload_all as preload_skills,
+    set_current_app,
+    set_skills_dir,
+)
 from engine.tool_registry import close_client, BusinessError, UpstreamError
 import httpx
 from apps.bot8p import audit as _audit
@@ -115,6 +119,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def auth_and_rate_limit(request: Request, call_next):
+    # 把当前 app 名注入 ContextVar，让 engine.skill_loader.run_skill_agent
+    # 走 apps.bot8p.agents.base.run_react_agent，而非 moii 的实现。
+    # FastAPI middleware 与 endpoint 同 task scope，ContextVar 自然透传。
+    set_current_app("bot8p")
+
     if request.method == "OPTIONS":
         return await call_next(request)
 

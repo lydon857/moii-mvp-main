@@ -26,9 +26,26 @@ import json
 import logging
 import os
 import time
+from contextvars import ContextVar
+from importlib import import_module
 from pathlib import Path
 
 logger = logging.getLogger("skill_loader")
+
+# 当前请求所属 app（"moii" / "bot8p" / ...）。
+# ContextVar 是 asyncio 任务作用域的，每个请求各自独立，互不污染。
+# 默认值保持 "moii" 以兼容历史调用方未注入时的行为。
+_current_app: ContextVar[str] = ContextVar("current_app", default="moii")
+
+
+def set_current_app(name: str) -> None:
+    """请求入口处调用，把当前 app 名注入 ContextVar，供 run_skill_agent 路由。"""
+    _current_app.set(name)
+
+
+def get_current_app() -> str:
+    return _current_app.get()
+
 
 # engine 不应硬编码 app skills 路径。优先 SKILLS_DIR 环境变量；
 # 否则等 app 在启动时调 set_skills_dir() 注入。
@@ -278,7 +295,18 @@ async def run_skill_agent(
 
     添加新技能：在 skills/ 新建目录 + 配置文件，此函数自动支持。
     """
-    from apps.moii.agents.base import run_react_agent  # 延迟导入，避免循环
+    # 按 ContextVar 中的当前 app 名动态选择 run_react_agent 实现，
+    # 让不同 app（moii/bot8p/...）跑各自的 ReAct 循环，互不耦合。
+    app_name = _current_app.get()
+    try:
+        agent_module = import_module(f"apps.{app_name}.agents.base")
+        run_react_agent = agent_module.run_react_agent
+    except (ImportError, AttributeError) as e:
+        logger.error(
+            f"skill_loader: 无法加载 apps.{app_name}.agents.base.run_react_agent ({e})；"
+            f"回退到 moii 实现"
+        )
+        from apps.moii.agents.base import run_react_agent  # type: ignore[no-redef]
 
     # 未知意图兜底：优先 faq → knowledge → chitchat → list_skills 第一个
     skills = list_skills()
