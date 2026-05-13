@@ -27,6 +27,7 @@ from apps.moii.mcp_server import router as mcp_router
 from apps.moii.mcp_sse import router as mcp_sse_router
 from apps.moii.api_room import router as room_router
 from apps.moii.api_livekit import router as livekit_router
+from apps.moii.api_voice_stream import router as voice_stream_router
 from engine.tool_registry import close_client
 from engine.skill_loader import preload_all as preload_skills, set_skills_dir
 import apps.moii.tools  # noqa: F401  触发所有 @register_tool 装饰器（billing/user/fault/food/rag/memory_tool）
@@ -264,6 +265,7 @@ app.include_router(mcp_router)       # REST 风格 MCP (/mcp/tools, /mcp/tools/c
 app.include_router(mcp_sse_router)   # 标准 MCP SSE 协议 (/sse, /messages)
 app.include_router(room_router)      # W4 D1 — POST /v1/room/{id}/ack
 app.include_router(livekit_router)   # W4 H0 — POST /v1/livekit/token
+app.include_router(voice_stream_router)  # W4 — WS /v1/voice/stream（端侧 STT 文本上行 + 流式 TTS）
 
 
 # ── 请求模型 ─────────────────────────────────────────────
