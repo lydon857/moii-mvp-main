@@ -233,7 +233,11 @@ RATE_LIMIT_CHAT = int(os.getenv("RATE_LIMIT_CHAT", "30"))
 RATE_LIMIT_ADMIN = int(os.getenv("RATE_LIMIT_ADMIN", "120"))
 RATE_LIMIT_MCP = int(os.getenv("RATE_LIMIT_MCP", "60"))
 RATE_LIMIT_DEFAULT = int(os.getenv("RATE_LIMIT_MAX", "30"))
-RATE_LIMIT_AUDIO = int(os.getenv("RATE_LIMIT_AUDIO", "20"))
+RATE_LIMIT_AUDIO = int(os.getenv("RATE_LIMIT_AUDIO", "20"))     # 兜底（未来 /v1/audio/*）
+# W5 S3 (#101) — 语音场景拆桶（voice_proxy_design §6 / 硬规则 #7）
+RATE_LIMIT_STT = int(os.getenv("RATE_LIMIT_STT", "20"))         # FunASR 本地推理 CPU 重
+RATE_LIMIT_TTS = int(os.getenv("RATE_LIMIT_TTS", "60"))         # edge-tts + Redis 缓存友好
+RATE_LIMIT_LIVEKIT = int(os.getenv("RATE_LIMIT_LIVEKIT", "3"))  # 防刷 room；正常桌宠 1/分钟够
 
 
 def _classify_bucket(path: str) -> tuple[str, int]:
@@ -242,6 +246,9 @@ def _classify_bucket(path: str) -> tuple[str, int]:
         chat=RATE_LIMIT_CHAT,
         admin=RATE_LIMIT_ADMIN,
         mcp=RATE_LIMIT_MCP,
+        stt=RATE_LIMIT_STT,
+        tts=RATE_LIMIT_TTS,
+        livekit=RATE_LIMIT_LIVEKIT,
         audio=RATE_LIMIT_AUDIO,
         default=RATE_LIMIT_DEFAULT,
     )

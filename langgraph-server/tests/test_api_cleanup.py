@@ -44,18 +44,25 @@ def test_api_metrics_counter():
 
 def test_classify_bucket():
     from apps.moii.api_routing import classify_bucket
-    kw = dict(chat=30, admin=120, mcp=60, audio=20, default=30)
+    kw = dict(
+        chat=30, admin=120, mcp=60,
+        stt=20, tts=60, livekit=3, audio=20, default=30,
+    )
     assert classify_bucket("/admin/unresolved", **kw) == ("admin", 120)
     assert classify_bucket("/admin/unresolved/bulk_resolve", **kw) == ("admin", 120)
     assert classify_bucket("/mcp/tools", **kw) == ("mcp", 60)
     assert classify_bucket("/sse", **kw) == ("mcp", 60)
     assert classify_bucket("/messages", **kw) == ("mcp", 60)
-    assert classify_bucket("/v1/audio/transcribe", **kw) == ("audio", 20)
-    assert classify_bucket("/v1/audio/synthesize", **kw) == ("audio", 20)
+    # W5 S3 — STT / TTS / LiveKit 独立桶
+    assert classify_bucket("/v1/audio/transcribe", **kw) == ("stt", 20)
+    assert classify_bucket("/v1/audio/synthesize", **kw) == ("tts", 60)
+    assert classify_bucket("/v1/livekit/token", **kw) == ("livekit", 3)
+    assert classify_bucket("/v1/audio/future-endpoint", **kw) == ("audio", 20)  # 兜底桶
     assert classify_bucket("/v1/chat-messages", **kw) == ("chat", 30)
     assert classify_bucket("/v1/agent/chat", **kw) == ("chat", 30)
     assert classify_bucket("/v1/conversation/abc/flush", **kw) == ("chat", 30)
     assert classify_bucket("/v1/session/1/history", **kw) == ("chat", 30)
+    assert classify_bucket("/v1/room/abc/ack", **kw) == ("chat", 30)
     assert classify_bucket("/foo", **kw) == ("default", 30)
 
 
