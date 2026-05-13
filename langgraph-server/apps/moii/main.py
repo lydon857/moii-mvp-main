@@ -56,7 +56,66 @@ async def lifespan(app: FastAPI):
     if GUIDANCE_ENABLED:
         from engine import guidance_gc
         gc_task = asyncio.create_task(guidance_gc.run_forever())
+
+    # ── W4 J1 (#95) LiveKit worker 内嵌（不再用独立 livekit-agent 容器）──
+    # JobExecutorType.PROCESS：job 在子进程跑，独立 event loop / 资源 lifecycle，
+    # 避开 THREAD 模式下"redis 主 loop 绑死 / DB pool 'attached to a different loop' /
+    # STT executor shutdown 顺序乱"系列死锁（review #73 feiyu9090 5-11）。
+    # 代价：子进程会重新 init langgraph 栈（skills / KB / Dify 客户端 / DB pool），
+    # 单 job 冷启动多 1-2s，但避开生产死锁更重要。
+    #
+    # ⚠️ 双 URL：worker 连 SFU 走 docker-internal（LIVEKIT_INTERNAL_URL，默认 ws://livekit:7880），
+    #   token 端点签给桌宠 host 用 LIVEKIT_URL（可能是 ws://<host-IP>:7880）。
+    livekit_worker = None
+    livekit_worker_task = None
+    from core.config import LIVEKIT_ENABLED, LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET
+    livekit_internal_url = os.getenv("LIVEKIT_INTERNAL_URL", "").strip() or LIVEKIT_URL
+    if LIVEKIT_ENABLED and LIVEKIT_API_KEY and LIVEKIT_API_SECRET:
+        try:
+            # PROCESS 模式下子进程会重新 import silero，主线程预 import 不再必需，
+            # 但留着无害（不影响子进程的 SileroPlugin 注册）。
+            from livekit.plugins import silero as _silero  # noqa: F401
+            from livekit.agents import Worker, WorkerOptions, JobExecutorType
+            from apps.moii.services.voice.livekit_agent import entrypoint as lk_entrypoint
+            livekit_worker = Worker(
+                WorkerOptions(
+                    entrypoint_fnc=lk_entrypoint,
+                    job_executor_type=JobExecutorType.PROCESS,  # 子进程跑 job，独立 event loop
+                    ws_url=livekit_internal_url,
+                    api_key=LIVEKIT_API_KEY,
+                    api_secret=LIVEKIT_API_SECRET,
+                ),
+                loop=asyncio.get_event_loop(),
+            )
+            livekit_worker_task = asyncio.create_task(livekit_worker.run())
+            logging.getLogger(__name__).info(
+                "LiveKit worker 已内嵌启动 (PROCESS 模式) → %s (token 签发 URL=%s)",
+                livekit_internal_url, LIVEKIT_URL,
+            )
+        except Exception:
+            logging.getLogger(__name__).warning("LiveKit worker 启动失败，HTTP 路径不受影响", exc_info=True)
+            livekit_worker = None
+    elif LIVEKIT_ENABLED:
+        logging.getLogger(__name__).warning(
+            "LIVEKIT_ENABLED=true 但缺 LIVEKIT_API_KEY/SECRET，跳过内嵌 worker"
+        )
+
     yield
+
+    # shutdown
+    if livekit_worker is not None:
+        # 0.11.x SDK 上 aclose() 可能不存在；getattr 兜底；wait_for 5s 防卡死
+        aclose = getattr(livekit_worker, "aclose", None)
+        if aclose is not None:
+            try:
+                await asyncio.wait_for(aclose(), timeout=5)
+            except asyncio.TimeoutError:
+                logging.getLogger(__name__).warning("LiveKit worker aclose 超时 5s，强制取消 task")
+            except Exception:
+                logging.getLogger(__name__).warning("LiveKit worker close 异常", exc_info=True)
+    if livekit_worker_task is not None:
+        livekit_worker_task.cancel()
+
     refresh_task.cancel()
     profile_task.cancel()
     if gc_task is not None:

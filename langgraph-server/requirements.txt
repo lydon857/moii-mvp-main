@@ -21,3 +21,7 @@ livekit-api>=0.7.0,<2.0
 funasr>=1.1.0
 modelscope>=1.17.0
 numpy>=1.24.0
+# W4 J1 (#95) — LiveKit Agent worker；内嵌 livekit worker / VoiceAssistant 编排
+# ⚠️ 锁 0.11.x — voice_assistant API 在 1.x 被替换为 AgentSession（不兼容）
+livekit-agents>=0.11.0,<0.12
+livekit-plugins-silero>=0.7.0,<0.8

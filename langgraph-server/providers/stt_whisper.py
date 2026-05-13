@@ -168,6 +168,10 @@ class WhisperSTT(STTProvider):
     ) -> str:
         await _get_model()  # 确保加载
         lang = language or WHISPER_LANGUAGE
+        # faster-whisper 只认 ISO 639-1 短码（zh / en / ja），不认 BCP-47 区域后缀（zh-CN / zh-TW / en-US）
+        # LiveKit Agent 习惯传 "zh-CN"，这里规范化（取 "-" 之前部分 + 小写）
+        if "-" in lang:
+            lang = lang.split("-", 1)[0].lower()
 
         # raw PCM 要前置 WAV 头再落盘；否则 ffmpeg 把 headerless PCM 当坏 WAV 解
         pcm_params = _parse_pcm_params(content_type)

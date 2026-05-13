@@ -1834,6 +1834,8 @@ services:
       # W4 H0 (#94) — LiveKit 服务端接入；ENABLED=false 时桌宠回退 HTTP /v1/audio/*
       LIVEKIT_ENABLED: ${LIVEKIT_ENABLED:-false}
       LIVEKIT_URL: ${LIVEKIT_URL:-ws://livekit:7880}
+      # W4 J1 (#95) — Agent worker 连 SFU 用的 docker-internal URL（区分 LIVEKIT_URL = host 桌宠看到的 URL）
+      LIVEKIT_INTERNAL_URL: ws://livekit:7880
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
       LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
       LIVEKIT_DEFAULT_ROOM_PREFIX: ${LIVEKIT_DEFAULT_ROOM_PREFIX:-moii}
@@ -1868,6 +1870,11 @@ services:
       LIVEKIT_RTC_TCP_PORT: "7881"
       LIVEKIT_RTC_UDP_PORT: "7882"
       LIVEKIT_RTC_USE_EXTERNAL_IP: ${LIVEKIT_RTC_USE_EXTERNAL_IP:-false}
+      # W4 J1 (#95) — LAN 部署必须钉 host IP（不然 SFU 广播 docker 内部 IP 桌宠访问不到）
+      # 公网部署可改 USE_EXTERNAL_IP=true 让 STUN 自动探测，NODE_IP 留空
+      # 用 RTC_NODE_IP 是 v1.7.x 的正确 yaml path（rtc.node_ip）；顶层 LIVEKIT_NODE_IP 是 signal node id 不是 ICE IP
+      LIVEKIT_NODE_IP: ${LIVEKIT_NODE_IP:-}
+      LIVEKIT_RTC_NODE_IP: ${LIVEKIT_NODE_IP:-}
       LIVEKIT_LOG_LEVEL: info
     ports:
       - "7880:7880"        # WebSocket signaling
@@ -1875,6 +1882,11 @@ services:
       - "7882:7882/udp"    # WebRTC UDP（媒体流）
     networks:
       - default
+
+  # ⚠️ W4 J1 (#95) — livekit-agent 容器已删 —— LiveKit worker 内嵌到 langgraph-moii 进程
+  # （JobExecutorType.PROCESS，子进程独立 event loop / 资源 lifecycle，避开主进程死锁）
+  # 见 langgraph-server/apps/moii/main.py lifespan 内嵌 Worker(WorkerOptions(...))
+  # agents_runner.py 保留作 dev 调试 / console 模式入口（不进 docker-compose）
 
   # 8P 店长 Agent（bot8p）：复用 langgraph-server 镜像，APP=bot8p 切换入口
   langgraph-bot8p:
