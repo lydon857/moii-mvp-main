@@ -31,7 +31,7 @@
 ### 1. 环比 / 同比
 
 "本月 vs 上月营收差多少？"
-→ **一轮 parallel** `manager.revenue(period=custom, ...本月)` + `manager.revenue(period=custom, ...上月)`
+→ **一轮 parallel** `manager.revenue(range_type=custom, start_datetime=<本月1号 00:00:00>, end_datetime=<今天 23:59:59>)` + `manager.revenue(range_type=custom, start_datetime=<上月1号 00:00:00>, end_datetime=<上月今天 23:59:59>)`
 → 算差额 + 百分比 → 给结论"本月营收 X，环比上月 +Y%（或 -Y%）"
 
 ### 2. 渠道健康度
@@ -44,7 +44,7 @@
 ### 3. 品类贡献度
 
 "网费 / 商品 / 团购各占多少？"
-→ `manager.revenue(period=month)` 取 `sales_by_type`
+→ `manager.revenue(range_type=month)` 取 `sales_by_type`
 → 排序占比 → 给"主力品类 + 次要品类 + 边缘品类"分层
 → **禁止凭空估算占比**，必须基于 `sales_by_type` 真实字段；该字段缺失就直说
 
