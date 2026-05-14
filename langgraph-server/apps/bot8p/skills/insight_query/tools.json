@@ -1,9 +1,9 @@
 [
   {
     "name": "manager.revenue",
-    "params": ["period", "date", "start_date", "end_date"],
+    "params": ["range_type", "start_datetime", "end_datetime"],
     "idempotent": true,
-    "description": "营收统计。period: day/week/month/custom（custom 需 start_date+end_date）"
+    "description": "营收统计。range_type: today/week/month/custom（custom 需 start_datetime + end_datetime，格式 YYYY-MM-DD HH:MM:SS）"
   },
   {
     "name": "manager.member_levels",
@@ -13,9 +13,9 @@
   },
   {
     "name": "manager.recharge_rank",
-    "params": ["limit", "period"],
+    "params": ["limit", "range_type", "start_datetime", "end_datetime"],
     "idempotent": true,
-    "description": "会员充值排行（period: day/week/month）"
+    "description": "会员充值排行（range_type: today/week/month/custom，默认 month；custom 需 start_datetime + end_datetime）"
   },
   {
     "name": "manager.overview",

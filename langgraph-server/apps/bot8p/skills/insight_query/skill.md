@@ -25,26 +25,26 @@
 ### 1. 环比 / 同比
 
 "本月 vs 上月营收差多少？"
-→ `manager.revenue(period=custom, start=本月1号, end=今天)`
-→ `manager.revenue(period=custom, start=上月1号, end=上月今天)`
+→ `manager.revenue(range_type=custom, start_datetime=<本月1号 00:00:00>, end_datetime=<今天 23:59:59>)`
+→ `manager.revenue(range_type=custom, start_datetime=<上月1号 00:00:00>, end_datetime=<上月今天 23:59:59>)`
 → 算差额 + 百分比 → 给结论"本月营收 X，环比上月 +Y%（或 -Y%）"
 
 ### 2. 渠道健康度
 
 "现金 / 在线 / 三方占比怎么样？"
-→ `manager.revenue(period=day)` 取 `channel_summary`
+→ `manager.revenue(range_type=today)` 取 `channel_summary`
 → 算占比 → 三方 > 40% 时**主动提示**"三方占比偏高，注意手续费成本"
 
 ### 3. 品类贡献度
 
 "网费 / 商品 / 团购各占多少？"
-→ `manager.revenue(period=month)` 取 `sales_by_type`
+→ `manager.revenue(range_type=month)` 取 `sales_by_type`
 → 排序占比 → 给"主力品类 + 次要品类 + 边缘品类"分层
 
 ### 4. 分时段对比
 
 "早 / 午 / 晚 / 夜哪个时段最赚？"
-→ `manager.revenue(period=custom)` 调 4 次（00-06, 06-12, 12-18, 18-24）
+→ `manager.revenue(range_type=custom, start_datetime/end_datetime)` 调 4 次（00-06, 06-12, 12-18, 18-24）
 → 找峰值 + 给改进建议（"夜段营收占 60%，可以考虑加排夜班")
 
 ### 5. 会员活跃率
