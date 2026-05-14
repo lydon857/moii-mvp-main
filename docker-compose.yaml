@@ -1478,13 +1478,6 @@ services:
       bootstrap.memory_lock: ${OPENSEARCH_BOOTSTRAP_MEMORY_LOCK:-true}
       OPENSEARCH_JAVA_OPTS: -Xms${OPENSEARCH_JAVA_OPTS_MIN:-512m} -Xmx${OPENSEARCH_JAVA_OPTS_MAX:-1024m}
       OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:-Qazwsxedc!@#123}
-    ulimits:
-      memlock:
-        soft: ${OPENSEARCH_MEMLOCK_SOFT:--1}
-        hard: ${OPENSEARCH_MEMLOCK_HARD:--1}
-      nofile:
-        soft: ${OPENSEARCH_NOFILE_SOFT:-65536}
-        hard: ${OPENSEARCH_NOFILE_HARD:-65536}
     volumes:
       - ./volumes/opensearch/data:/usr/share/opensearch/data
     networks:
@@ -1752,7 +1745,7 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
       LLM_PRIMARY: ${LLM_PRIMARY:-ollama}
-      LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-5}
+      LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-30}
       ROUTER_USE_LOCAL: ${ROUTER_USE_LOCAL:-1}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
@@ -1901,13 +1894,46 @@ services:
     environment:
       APP: bot8p
       SERVER_PORT: 8200
+      DEPLOY_ENV: ${DEPLOY_ENV:-PRODUCTION}
+      # ── LLM ─────────────────────────────────────────────
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LLM_PRIMARY: ${LLM_PRIMARY:-ollama}
+      LLM_REQUEST_TIMEOUT: ${LLM_REQUEST_TIMEOUT:-30}
+      ROUTER_USE_LOCAL: ${ROUTER_USE_LOCAL:-1}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      # ── 入口鉴权 ────────────────────────────────────────
+      BOT8P_API_TOKEN: ${BOT8P_API_TOKEN:?BOT8P_API_TOKEN is required}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3001,http://localhost}
+      # ── 上游 API（13 接口同一服务 + api-server 周边）────
+      UPSTREAM_AUTH_USERNAME: ${UPSTREAM_AUTH_USERNAME:-}
+      UPSTREAM_AUTH_PASSWORD: ${UPSTREAM_AUTH_PASSWORD:-}
       BILLING_API_URL: http://api-server-billing:8001
       MAINTENANCE_API_URL: http://api-server-maintenance:8002
       MENU_API_URL: ${MENU_API_URL:?MENU_API_URL is required}
       MEMORY_API_URL: http://api-server-memory:8004
       USER_API_URL: http://api-server-user:8005
+      # ── DB（moii 库 + bot8p_audit_log 由 lifespan 自建）──
+      DB_HOST: db_postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: moii
+      # ── Redis（intent_cache / session / rate limit）─────
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      # ── Langfuse / OTel 追踪 ───────────────────────────
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-http://langfuse:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      OTEL_SERVICE_NAME: langgraph-bot8p
+      OTEL_RESOURCE_ATTRIBUTES: service.name=langgraph-bot8p,service.version=1.0,deployment.environment=${DEPLOY_ENV:-production}
     depends_on:
+      - db_postgres
+      - redis
       - api-server-billing
       - api-server-maintenance
       - api-server-menu
@@ -1918,22 +1944,22 @@ services:
     networks:
       - default
 
-  qq-adapter:
-    build:
-      context: ./qq-adapter
-      dockerfile: Dockerfile
-    container_name: moii-qq-adapter
-    restart: always
-    ports:
-      - "8006:8006"
-    environment:
-      CQHTTP_API: http://host.docker.internal:5700
-      DIFY_API_URL: http://api:5001/v1/chat-messages
-      DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
-      BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
-      ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
-    networks:
-      - default
+  # qq-adapter:
+  #   build:
+  #     context: ./qq-adapter
+  #     dockerfile: Dockerfile
+  #   container_name: moii-qq-adapter
+  #   restart: always
+  #   ports:
+  #     - "8006:8006"
+  #   environment:
+  #     CQHTTP_API: http://host.docker.internal:5700
+  #     DIFY_API_URL: http://api:5001/v1/chat-messages
+  #     DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
+  #     BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
+  #     ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
+  #   networks:
+  #     - default
 
   # ── Langfuse self-host(全链路追踪)──────────────────────
   # 启动顺序: db/clickhouse/redis/minio (基础设施) → minio-init (建 bucket)

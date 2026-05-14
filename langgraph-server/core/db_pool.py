@@ -58,6 +58,7 @@ async def _ensure_database() -> None:
             await _ensure_room_columns(db_conn)
             await _ensure_escalate_events_table(db_conn)
             await _ensure_user_tickets_table(db_conn)
+            await _ensure_bot8p_audit_table(db_conn)
         finally:
             await db_conn.close()
     except Exception as e:
@@ -328,6 +329,36 @@ async def _ensure_user_tickets_table(conn: asyncpg.Connection) -> None:
         "ON user_tickets(session_id) WHERE session_id IS NOT NULL",
         "CREATE INDEX IF NOT EXISTS idx_tickets_fault "
         "ON user_tickets(fault_id) WHERE fault_id IS NOT NULL",
+    ]:
+        await conn.execute(stmt)
+
+
+async def _ensure_bot8p_audit_table(conn: asyncpg.Connection) -> None:
+    """bot8p_audit_log 自动建表（幂等）。
+
+    Phase 3.1：店长端工具调用审计；Phase 3.5 改配置复用同表。
+    postgres-init/03-create-bot8p-audit.sql 是全新初始化版本；
+    升级部署走这里兜底（和 memory/unresolved 表同一模式）。
+    """
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_audit_log (
+            id             BIGSERIAL PRIMARY KEY,
+            operator_id    VARCHAR(64)  NOT NULL,
+            intent         VARCHAR(32)  NOT NULL,
+            tool_name      VARCHAR(64)  NOT NULL,
+            params         JSONB        NOT NULL,
+            result         JSONB,
+            confirm_token  VARCHAR(64),
+            status         VARCHAR(16)  NOT NULL,
+            created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+            executed_at    TIMESTAMPTZ
+        )
+    """)
+    for stmt in [
+        "CREATE INDEX IF NOT EXISTS idx_audit_operator_time "
+        "ON bot8p_audit_log(operator_id, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_audit_tool_time "
+        "ON bot8p_audit_log(tool_name, created_at DESC)",
     ]:
         await conn.execute(stmt)
 
