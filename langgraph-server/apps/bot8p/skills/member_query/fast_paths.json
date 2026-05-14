@@ -1,0 +1,16 @@
+[
+  {
+    "keywords": ["会员多少人", "总共几个会员", "会员总数", "有多少会员"],
+    "tool": "manager.member_levels",
+    "args": {},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["充值排行", "谁充得最多", "充值最多", "本月充值 top", "充值 top"],
+    "tool": "manager.recharge_rank",
+    "args": {"range_type": "month", "limit": 10},
+    "result_type": "inject",
+    "single_turn": true
+  }
+]

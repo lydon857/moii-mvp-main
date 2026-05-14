@@ -1,0 +1,4 @@
+{
+  "max_iterations": 4,
+  "fallback_message": "会员数据暂时拿不到，请稍后再试。"
+}

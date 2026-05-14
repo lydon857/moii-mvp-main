@@ -1,0 +1,26 @@
+[
+  {
+    "name": "manager.revenue",
+    "params": ["range_type", "start_datetime", "end_datetime"],
+    "idempotent": true,
+    "description": "营收统计。range_type: today/week/month/custom（custom 需 start_datetime + end_datetime，格式 YYYY-MM-DD HH:MM:SS）"
+  },
+  {
+    "name": "manager.member_levels",
+    "params": [],
+    "idempotent": true,
+    "description": "会员等级分布"
+  },
+  {
+    "name": "manager.recharge_rank",
+    "params": ["limit", "range_type", "start_datetime", "end_datetime"],
+    "idempotent": true,
+    "description": "会员充值排行（range_type: today/week/month/custom，默认 month；custom 需 start_datetime + end_datetime）"
+  },
+  {
+    "name": "manager.overview",
+    "params": [],
+    "idempotent": true,
+    "description": "门店当前上座率、空位、在线机器数"
+  }
+]

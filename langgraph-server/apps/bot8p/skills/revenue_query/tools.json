@@ -1,0 +1,14 @@
+[
+  {
+    "name": "manager.revenue",
+    "params": ["range_type", "date"],
+    "idempotent": true,
+    "description": "查询营收统计。range_type: today/week/month（默认 today）；date: YYYY-MM-DD（默认今天）"
+  },
+  {
+    "name": "manager.overview",
+    "params": [],
+    "idempotent": true,
+    "description": "查询门店当前上座率、空位数量、在线机器数"
+  }
+]

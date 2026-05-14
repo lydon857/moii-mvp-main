@@ -1,0 +1,14 @@
+[
+  {
+    "name": "manager.member_levels",
+    "params": ["range_type"],
+    "idempotent": true,
+    "description": "查询会员等级分布统计：各等级人数和占比。range_type: today/week/month（默认 month）"
+  },
+  {
+    "name": "manager.recharge_rank",
+    "params": ["limit", "range_type"],
+    "idempotent": true,
+    "description": "查询会员充值排行榜。limit 条数（默认10，最大100）；range_type: today/week/month（默认 month）"
+  }
+]

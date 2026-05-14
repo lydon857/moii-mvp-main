@@ -1,0 +1,30 @@
+[
+  {
+    "keywords": ["今天营收", "今日收入", "今天卖了多少", "今日营业额", "今天赚了多少"],
+    "tool": "manager.revenue",
+    "args": {"range_type": "today"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["本周收入", "这周营收", "本周营业额", "这周赚了"],
+    "tool": "manager.revenue",
+    "args": {"range_type": "week"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["本月收入", "这个月营收", "月营业额", "本月赚了"],
+    "tool": "manager.revenue",
+    "args": {"range_type": "month"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["上座率", "空位", "还有几台", "多少台在用", "现在坐了多少人"],
+    "tool": "manager.overview",
+    "args": {},
+    "result_type": "inject",
+    "single_turn": true
+  }
+]

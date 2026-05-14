@@ -1,0 +1,8 @@
+[
+  {
+    "name": "manager.shift",
+    "params": [],
+    "idempotent": true,
+    "description": "查询当前班次汇总数据：营收、上机时长、餐饮收入、高峰时段、新增会员数"
+  }
+]
