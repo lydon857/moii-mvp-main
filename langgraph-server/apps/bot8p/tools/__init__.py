@@ -1,2 +1,4 @@
-# Tool modules register themselves via @register_tool on import.
-# 业务 tools (manager/goods/order/config_write) 在后续 PR (Phase 3.1b) 中接入。
+from apps.bot8p.tools import manager  # noqa: F401
+from apps.bot8p.tools import goods    # noqa: F401
+from apps.bot8p.tools import order    # noqa: F401
+from apps.bot8p.tools import config_write  # noqa: F401
