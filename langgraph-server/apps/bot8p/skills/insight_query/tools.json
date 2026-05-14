@@ -1,0 +1,26 @@
+[
+  {
+    "name": "manager.revenue",
+    "params": ["period", "date", "start_date", "end_date"],
+    "idempotent": true,
+    "description": "营收统计。period: day/week/month/custom（custom 需 start_date+end_date）"
+  },
+  {
+    "name": "manager.member_levels",
+    "params": [],
+    "idempotent": true,
+    "description": "会员等级分布"
+  },
+  {
+    "name": "manager.recharge_rank",
+    "params": ["limit", "period"],
+    "idempotent": true,
+    "description": "会员充值排行（period: day/week/month）"
+  },
+  {
+    "name": "manager.overview",
+    "params": [],
+    "idempotent": true,
+    "description": "门店当前上座率、空位、在线机器数"
+  }
+]

@@ -1,0 +1,20 @@
+[
+  {
+    "name": "goods.categories",
+    "params": [],
+    "idempotent": true,
+    "description": "获取门店商品分类列表"
+  },
+  {
+    "name": "goods.stock",
+    "params": ["goods_id", "type_id", "warehouse_id"],
+    "idempotent": true,
+    "description": "查询商品库存（需传 goods_id）。返回 total_inventory_num 为当前库存数量"
+  },
+  {
+    "name": "goods.list",
+    "params": ["category_id", "area_id", "level_id"],
+    "idempotent": true,
+    "description": "获取某分类下商品列表（需传 category_id，不知道请先调 goods.categories）。sale_price 已转为元"
+  }
+]

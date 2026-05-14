@@ -97,6 +97,21 @@ _SEED_KEYWORDS: list[tuple[str, list[str]]] = [
 
 _seed_loaded = False
 
+# 由各 app 在 lifespan 中注册，覆盖默认的 moii 种子词和 LLM 提示头
+_custom_seed_keywords: list[tuple[str, list[str]]] | None = None
+_custom_system_header: str | None = None
+
+
+def register_app_router_config(
+    seeds: list[tuple[str, list[str]]],
+    system_header: str | None = None,
+) -> None:
+    """各 app 在 lifespan 启动时调用，注册专属种子关键词和 LLM 提示头。"""
+    global _custom_seed_keywords, _custom_system_header, _seed_loaded
+    _custom_seed_keywords = seeds
+    _custom_system_header = system_header
+    _seed_loaded = False  # 重置，确保用新种子重新灌入
+
 
 async def _ensure_seed_loaded() -> None:
     """启动时将种子关键词写入 Redis。支持增量补灌：
@@ -115,15 +130,17 @@ async def _ensure_seed_loaded() -> None:
     if not intent_cache._loaded:
         await intent_cache.load_from_redis()
 
+    seeds = _custom_seed_keywords if _custom_seed_keywords is not None else _SEED_KEYWORDS
+
     if intent_cache.cache_size() == 0:
         _log.info("缓存为空，灌入全量种子关键词")
-        for intent, keywords in _SEED_KEYWORDS:
+        for intent, keywords in seeds:
             await intent_cache.learn(keywords, intent)
         return
 
     # 增量补灌：只加入 Redis 中不存在的种子词
     missing_count = 0
-    for intent, keywords in _SEED_KEYWORDS:
+    for intent, keywords in seeds:
         missing = [kw for kw in keywords if intent_cache.lookup(kw) is None]
         if missing:
             await intent_cache.learn(missing, intent)
@@ -199,7 +216,13 @@ def _build_router_system() -> str:
         for intent in list_skills()
     )
     intent_descriptions = f"{_SYSTEM_INTENT_DESCS}\n{skill_lines}"
-    prompt = _ROUTER_SYSTEM_TEMPLATE.format(intent_descriptions=intent_descriptions)
+    template = _ROUTER_SYSTEM_TEMPLATE
+    if _custom_system_header:
+        # 替换第一行（角色描述），保留其余格式
+        lines = template.splitlines()
+        lines[0] = _custom_system_header
+        template = "\n".join(lines)
+    prompt = template.format(intent_descriptions=intent_descriptions)
     _router_prompt_cache = (prompt, now)
     return prompt
 
@@ -321,9 +344,10 @@ async def _router_impl(state: AgentState) -> dict:
         ]
         has_connector = any(c in q for c in multi_connectors)
         if has_connector:
-            # 检查是否包含属于不同意图的关键词
+            # 检查是否包含属于不同意图的关键词（用当前 app 的种子，不用 moii 硬编码）
+            _seeds_for_multi = _custom_seed_keywords if _custom_seed_keywords is not None else _SEED_KEYWORDS
             other_intents = {
-                i for i, kws in _SEED_KEYWORDS
+                i for i, kws in _seeds_for_multi
                 if i != cached_intent and any(kw in q for kw in kws)
             }
             if other_intents:

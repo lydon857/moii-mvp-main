@@ -1,0 +1,4 @@
+{
+  "max_iterations": 3,
+  "fallback_message": "订单数据暂时拿不到，请稍后再试，或直接看收银系统。"
+}

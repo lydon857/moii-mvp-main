@@ -1,0 +1,5 @@
+{
+  "max_iterations": 1,
+  "requires_confirmation": true,
+  "fallback_message": "改配置目前还没接通写接口（依赖上游 W1-W5 接入），等接口上线后我再补上。眼下只能给你查到现状。"
+}

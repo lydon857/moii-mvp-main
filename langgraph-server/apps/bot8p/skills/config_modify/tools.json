@@ -1,0 +1,32 @@
+[
+  {
+    "name": "config.set_goods_price",
+    "params": ["goods_id", "new_price", "confirm_token", "price_id", "operator"],
+    "idempotent": false,
+    "description": "[暂未启用] 修改商品售价。new_price 单位为分。Phase 3.5 上线"
+  },
+  {
+    "name": "config.set_goods_status",
+    "params": ["goods_id", "status", "confirm_token", "operator"],
+    "idempotent": false,
+    "description": "[暂未启用] 修改商品上下架。Phase 3.5 上线"
+  },
+  {
+    "name": "config.set_member_level_threshold",
+    "params": ["account_level", "threshold_amount", "confirm_token", "operator"],
+    "idempotent": false,
+    "description": "[暂未启用] 修改会员等级阈值。Phase 3.5 上线"
+  },
+  {
+    "name": "config.set_billing_period",
+    "params": ["period_id", "start_time", "end_time", "rate", "confirm_token", "operator"],
+    "idempotent": false,
+    "description": "[暂未启用] 修改时段计费。Phase 3.5 上线"
+  },
+  {
+    "name": "config.set_area_rate",
+    "params": ["area_id", "rate", "confirm_token", "operator"],
+    "idempotent": false,
+    "description": "[暂未启用] 修改区域单价。Phase 3.5 上线"
+  }
+]

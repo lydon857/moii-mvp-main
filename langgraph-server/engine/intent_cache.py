@@ -13,13 +13,15 @@ Redis Key: router:kw_ts     (Hash: keyword → unix_timestamp)
 from __future__ import annotations
 
 import logging
+import os
 import time
 
 _logger = logging.getLogger(__name__)
 
 # ── 配置常量 ──
-_REDIS_KW_KEY = "router:kw_cache"     # Hash: keyword → intent
-_REDIS_TS_KEY = "router:kw_ts"        # Hash: keyword → timestamp(str)
+_APP_NAME = os.getenv("APP", "moii")
+_REDIS_KW_KEY = f"{_APP_NAME}:router:kw_cache"   # Hash: keyword → intent
+_REDIS_TS_KEY = f"{_APP_NAME}:router:kw_ts"       # Hash: keyword → timestamp(str)
 _MAX_ENTRIES = 2000                    # 最大缓存条数
 _TTL_SECONDS = 30 * 24 * 3600         # 30 天
 

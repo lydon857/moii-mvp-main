@@ -1,0 +1,20 @@
+[
+  {
+    "name": "order.list",
+    "params": ["limit", "order_status"],
+    "idempotent": true,
+    "description": "查询最近订单流水（默认 10 条，最多 50）。order_status: 1=未完成 / 2=已完成 / 3=已取消"
+  },
+  {
+    "name": "order.detail",
+    "params": ["order_code"],
+    "idempotent": true,
+    "description": "按订单号查询订单详情（含商品明细、支付方式、操作员）"
+  },
+  {
+    "name": "order.calc_price",
+    "params": ["goods", "packages", "level_id", "area_id"],
+    "idempotent": true,
+    "description": "订单试算（不落单）：根据商品/套餐/活动算出应付金额"
+  }
+]

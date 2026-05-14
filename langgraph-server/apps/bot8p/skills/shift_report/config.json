@@ -1,0 +1,4 @@
+{
+  "max_iterations": 3,
+  "fallback_message": "暂时拿不到班次数据，请稍后再试，或直接查看收银系统。"
+}

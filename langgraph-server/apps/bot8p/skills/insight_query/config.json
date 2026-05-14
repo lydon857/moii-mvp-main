@@ -1,0 +1,4 @@
+{
+  "max_iterations": 6,
+  "fallback_message": "推理用的数据没全部拿到，刚才那条可以稍后再问。"
+}
