@@ -1478,6 +1478,13 @@ services:
       bootstrap.memory_lock: ${OPENSEARCH_BOOTSTRAP_MEMORY_LOCK:-true}
       OPENSEARCH_JAVA_OPTS: -Xms${OPENSEARCH_JAVA_OPTS_MIN:-512m} -Xmx${OPENSEARCH_JAVA_OPTS_MAX:-1024m}
       OPENSEARCH_INITIAL_ADMIN_PASSWORD: ${OPENSEARCH_INITIAL_ADMIN_PASSWORD:-Qazwsxedc!@#123}
+    ulimits:
+      memlock:
+        soft: ${OPENSEARCH_MEMLOCK_SOFT:--1}
+        hard: ${OPENSEARCH_MEMLOCK_HARD:--1}
+      nofile:
+        soft: ${OPENSEARCH_NOFILE_SOFT:-65536}
+        hard: ${OPENSEARCH_NOFILE_HARD:-65536}
     volumes:
       - ./volumes/opensearch/data:/usr/share/opensearch/data
     networks:
@@ -1944,22 +1951,22 @@ services:
     networks:
       - default
 
-  # qq-adapter:
-  #   build:
-  #     context: ./qq-adapter
-  #     dockerfile: Dockerfile
-  #   container_name: moii-qq-adapter
-  #   restart: always
-  #   ports:
-  #     - "8006:8006"
-  #   environment:
-  #     CQHTTP_API: http://host.docker.internal:5700
-  #     DIFY_API_URL: http://api:5001/v1/chat-messages
-  #     DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
-  #     BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
-  #     ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
-  #   networks:
-  #     - default
+  qq-adapter:
+    build:
+      context: ./qq-adapter
+      dockerfile: Dockerfile
+    container_name: moii-qq-adapter
+    restart: always
+    ports:
+      - "8006:8006"
+    environment:
+      CQHTTP_API: http://host.docker.internal:5700
+      DIFY_API_URL: http://api:5001/v1/chat-messages
+      DIFY_API_KEY: ${DIFY_API_KEY:-app-xxxxxxxxxxxxxxxxxxxx}
+      BOT_QQ_ID: ${BOT_QQ_ID:-3889000000}
+      ALLOWED_GROUPS: ${ALLOWED_GROUPS:-}
+    networks:
+      - default
 
   # ── Langfuse self-host(全链路追踪)──────────────────────
   # 启动顺序: db/clickhouse/redis/minio (基础设施) → minio-init (建 bucket)
