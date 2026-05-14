@@ -17,6 +17,7 @@ from core.llm import get_llm
 from core.state import AgentState, get_last_user_message
 from engine.tool_registry import execute_tool
 from engine.post_process import post_process_pipeline
+from engine.food_hallucination_guard import validate_food_answer
 
 logger = logging.getLogger("aggregator")
 
@@ -134,6 +135,20 @@ async def aggregator_node(state: AgentState) -> dict:
         answer = enhanced_answer
     except Exception as e:
         logger.warning(f"post_process_pipeline 异常，用原始回复: {e}")
+
+    # ── 反幻觉护栏（review #91 5-12 P1 wiring）──
+    # 三道闸：价格 token 白名单 / 列举商品白名单 / 相关性（answer 含 query token）。
+    # 不限 intent（router 会把"三明治多少钱"判 billing 但 LLM 仍吐伪价），任何
+    # intent 下都校验。命中幻觉则替换为兜底句。
+    try:
+        answer = validate_food_answer(
+            answer=answer,
+            intent=intent,
+            tool_calls=all_tool_calls,
+            user_query=last_msg,
+        )
+    except Exception as e:
+        logger.warning(f"food_hallucination_guard 异常，跳过校验: {e}")
 
     # ── 语音模态压缩 ──
     if state.get("input_modality") == "voice":

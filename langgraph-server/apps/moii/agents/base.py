@@ -564,6 +564,124 @@ def _match_categories(msg: str, categories: list[dict]) -> list[int]:
 
     return matched_ids
 
+
+def _render_goods_answer(goods_list: list[dict]) -> str:
+    """从精确匹配商品列表直接代码渲染回复，跳过 LLM。
+
+    单商品 + 多规格 → 列各规格价；
+    单商品 + 无规格 → 一行价格；
+    多商品 → 列每个商品+价格。
+
+    sale_price / price_info[].sale_price 上游已被 _format_prices 转成 "X.XX元" 字符串，
+    直接拼即可。
+    """
+    if not goods_list:
+        return ""
+    # 单商品
+    if len(goods_list) == 1:
+        g = goods_list[0]
+        name = (g.get("goods_name") or "").strip()
+        pi = g.get("price_info") or []
+        sp = (g.get("sale_price") or "").strip() if isinstance(g.get("sale_price"), str) else ""
+        if pi:
+            specs = []
+            for p in pi:
+                if not isinstance(p, dict):
+                    continue
+                spec = (p.get("specification") or "").strip()
+                price = p.get("sale_price")
+                price = price.strip() if isinstance(price, str) else ""
+                if spec and price:
+                    specs.append(f"{spec} {price}")
+                elif price:
+                    specs.append(price)
+            if specs:
+                return f"咱这儿的{name}：" + "、".join(specs) + "，你要哪种？"
+        if name and sp:
+            return f"咱这儿的{name} {sp}，要试试吗？"
+        return ""
+    # 多商品（最多列 5 个）
+    parts = []
+    for g in goods_list[:5]:
+        if not isinstance(g, dict):
+            continue
+        name = (g.get("goods_name") or "").strip()
+        sp = g.get("sale_price")
+        sp = sp.strip() if isinstance(sp, str) else ""
+        if name and sp:
+            parts.append(f"{name} {sp}")
+    if not parts:
+        return ""
+    return "咱这儿有" + "、".join(parts) + "，你要哪个？"
+
+
+async def _match_goods_by_name(msg: str, categories: list[dict]) -> tuple[list[int], list[dict]]:
+    """按消息中文 token 扫所有 cat 的 goods_name，返回 (匹配 cat_id 列表, 精确匹配商品列表)。
+
+    用途：上游数据"在哪个分类就是哪个分类"——可乐若放在"零食"分类，按分类名
+    映射查不到，但按 goods_name 扫能命中。**不假设任何语义映射**，从真实 data 派生。
+
+    返回的"精确匹配商品列表"用于 inject 给 LLM，让它一眼看到答案而不必在大
+    list 里再搜（实测大 list 里 LLM 漏率高）。
+
+    遍历每个 cat 调 execute_tool('food.list',...) 命中预热的 _tool_cache，
+    没有新增上游请求。
+    """
+    # stop 词包含问询助词 + "和/或"等连接词。
+    # "和" 必须切：用户问"可乐和薯片多少钱"时，"可乐和薯片"作为整段不是任何
+    # goods_name 的子串，必须切成 ["可乐", "薯片"] 才能分别命中可口可乐 / 乐事薯片。
+    stop = (
+        "多少钱", "多少", "有没有", "怎么", "什么", "推荐", "吃的", "喝的", "在哪",
+        "和", "或", "或者", "还是", "还有",
+    )
+    qw_re = "|".join(re.escape(w) for w in stop)
+    chunks = re.split(qw_re, msg or "")
+    tokens: list[str] = []
+    for ch in chunks:
+        tokens.extend(re.findall(r"[一-鿿]{2,}", ch))
+    tokens = [t for t in tokens if t not in stop]
+    if not tokens:
+        return [], []
+
+    matched_cats: list[int] = []
+    matched_goods: list[dict] = []
+    seen_cids: set[int] = set()
+    seen_gids: set = set()
+    for cat in categories:
+        cid = cat.get("id")
+        if not cid:
+            continue
+        try:
+            r = await execute_tool("food.list", {"category_id": cid})
+        except Exception:
+            continue
+        items = (r.get("data") or {}).get("data") or [] if isinstance(r, dict) else []
+        cat_has_match = False
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            gn = (it.get("goods_name") or "").strip()
+            if not gn or not any(t in gn for t in tokens):
+                continue
+            cat_has_match = True
+            gid = it.get("id")
+            if gid in seen_gids:
+                continue
+            seen_gids.add(gid)
+            matched_goods.append({
+                "category_id": cid,
+                "category_name": cat.get("name"),
+                "goods_id": gid,
+                "goods_name": gn,
+                "sale_price": it.get("sale_price"),
+                "price_info": it.get("price_info") or [],
+            })
+        if cat_has_match and cid not in seen_cids:
+            seen_cids.add(cid)
+            matched_cats.append(cid)
+    return matched_cats, matched_goods
+
+
 async def _try_fast_path(user_message: str, context: dict | None, intent: str) -> dict | None:
     """
     尝试快速路径：从 skills/{intent}/fast_paths.json 加载规则，直调工具。
@@ -628,10 +746,57 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                         inject_items = [{"tool": tool_name, "args": args, "result": result}]
                         upgraded_by_profile = False
                         categories = data.get("data", []) if tool_name == "food.categories" else []
+                        # ── 过滤空分类（list 商品数为 0 的 cat 当不存在）──
+                        # mock 数据里"饮料/自制饮料/饮料1" 等 cat 为空，LLM 列举时
+                        # 把它们当真分类容易让用户期望落空（"有啥饮料？"答出来一查没货）。
+                        # 过滤掉空 cat 后 LLM 看到的就是真有商品的分类。
+                        if categories and tool_name == "food.categories":
+                            list_results = await asyncio.gather(*[
+                                execute_tool("food.list", {"category_id": c["id"]})
+                                for c in categories if c.get("id")
+                            ], return_exceptions=True)
+                            non_empty: list[dict] = []
+                            for c, lr in zip(categories, list_results):
+                                if isinstance(lr, Exception):
+                                    continue
+                                items = (lr.get("data") or {}).get("data") or [] if isinstance(lr, dict) else []
+                                if items:
+                                    non_empty.append(c)
+                            if len(non_empty) < len(categories):
+                                logger.info(f"过滤空分类: {len(categories)} → {len(non_empty)}")
+                                # 替换 inject 的 categories 工具结果（避免污染 cache，深拷贝）
+                                import copy as _copy
+                                filtered_result = _copy.deepcopy(result)
+                                fd = filtered_result.get("data") if isinstance(filtered_result, dict) else None
+                                if isinstance(fd, dict):
+                                    fd["data"] = non_empty
+                                inject_items[0] = {"tool": tool_name, "args": args, "result": filtered_result}
+                                categories = non_empty
                         if categories:
                             # 1) 从用户消息匹配分类（原逻辑，non-single_turn）
                             match_src = clean_msg
                             matched_cats = _match_categories(match_src, categories) if not single_turn else []
+                            # 1.5) 按真实 goods_name 扫描精确匹配商品（独立于 _match_categories
+                            #      的语义映射）。即便 _match_categories 命中分类，那分类的
+                            #      cat name 跟 goods 实际所在 cat 也常不一致（如 mock 把可乐
+                            #      放在"零食"，但 _CATEGORY_KEYWORDS 把"可乐"映射到"饮料"
+                            #      分类，inject 出来的是错的 cat list）。
+                            #      这里从真实 data 派生 cat + 精确匹配商品，inject 给 LLM
+                            #      让它一眼看到答案。
+                            extra_matched_goods: list = []
+                            if not single_turn:
+                                extra_cats, extra_matched_goods = await _match_goods_by_name(match_src, categories)
+                                # 合并 extra_cats 到 matched_cats（去重）
+                                _existing = set(matched_cats)
+                                for ec in extra_cats:
+                                    if ec not in _existing:
+                                        matched_cats.append(ec)
+                                        _existing.add(ec)
+                                if extra_matched_goods:
+                                    logger.info(
+                                        f"按商品名补匹配 {len(extra_cats)} 个分类 / "
+                                        f"{len(extra_matched_goods)} 个商品"
+                                    )
                             # 2) single_turn 场景：如果画像里有具体商品词，按画像匹配分类，追加 list
                             #    避免画像提 "可乐/薯片" 却只 inject categories 让 LLM 编价格
                             if single_turn and not matched_cats:
@@ -657,6 +822,46 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                                         "result": lr,
                                     })
                                 logger.info(f"快速路径追加预取: {len(matched_cats)} 个分类商品")
+                            # 把精确匹配商品列表也 inject——LLM 一眼看到答案，
+                            # 不需要再在大 list 里搜（实测 LLM 在长 list 漏率高）
+                            if extra_matched_goods:
+                                inject_items.append({
+                                    "tool": "food.find_by_name",
+                                    "args": {"name": match_src},
+                                    "result": {
+                                        "success": True,
+                                        "data": {"data": extra_matched_goods},
+                                    },
+                                })
+                                logger.info(
+                                    f"快速路径精确匹配商品 inject: {len(extra_matched_goods)} 个"
+                                )
+
+                            # ── 代码层模板渲染（终极反幻觉）──
+                            # 价格问询句式 + 匹配到精确商品 → 直接代码拼 answer，跳过 LLM。
+                            # 防 LLM 在数据上自由发挥（漏答 / 加修饰词 / 编规格）。
+                            is_price_query = any(
+                                kw in clean_msg for kw in ("多少钱", "多少", "几钱", "几块")
+                            )
+                            if is_price_query and extra_matched_goods:
+                                rendered = _render_goods_answer(extra_matched_goods)
+                                if rendered:
+                                    logger.info(
+                                        f"快速路径模板渲染: {len(extra_matched_goods)} 个商品"
+                                    )
+                                    set_path_type("fast_path_template")
+                                    return {
+                                        "answer": rendered,
+                                        "tool_calls": [{
+                                            "tool": "food.find_by_name",
+                                            "args": {"name": match_src},
+                                            "result": {
+                                                "success": True,
+                                                "data": {"data": extra_matched_goods},
+                                            },
+                                        }],
+                                        "success": True,
+                                    }
                         logger.info(
                             f"快速路径预注入: {tool_name}"
                             + (" [single_turn]" if single_turn else "")

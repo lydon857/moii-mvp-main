@@ -12,6 +12,12 @@
     "description": "获取商品列表，必须传 category_id（不知道请先调 food.categories 获取）。返回字段中 sale_price (单位:分) 需除以100转换为元展示"
   },
   {
+    "name": "food.find_by_name",
+    "params": ["name"],
+    "idempotent": true,
+    "description": "按商品名/关键词搜全店所有分类，返回匹配商品的 goods_id/category_id/sale_price/规格 price_info。用户问 \"X 多少钱\" / \"我要 X\" / \"有没有 X\" 时直接调这个，比挨个 food.list 遍历分类高效，不会因为猜错 category_id 漏掉商品"
+  },
+  {
     "name": "food.stock",
     "params": ["goods_id", "type_id", "warehouse_id"],
     "idempotent": true,

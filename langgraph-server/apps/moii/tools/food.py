@@ -107,6 +107,60 @@ async def goods_list(args: dict, client) -> dict:
     return result
 
 
+# ── 3.5. 按商品名搜全店（命中 categories+list 的 tool_cache，无新上游请求） ──
+@register_tool(
+    "food.find_by_name",
+    description=(
+        "按商品名/关键词搜全店所有分类，返回匹配商品的 goods_id/category_id/sale_price/规格。"
+        "用户问 \"X 多少钱\" / \"我要 X\" / \"有没有 X\" 时直接调这个，"
+        "比挨个 food.list 遍历分类高效，**且不会因为猜错 category_id 漏掉商品**。"
+    ),
+    required_args=["name"],
+)
+async def goods_find_by_name(args: dict, client) -> dict:
+    from engine.tool_registry import execute_tool
+
+    name = (args.get("name") or "").strip()
+    if not name or len(name) < 2:
+        raise BusinessError(
+            "name 不能为空且至少 2 字（避免单字误匹配）", tool_name="food.find_by_name"
+        )
+
+    cat_result = await execute_tool("food.categories", {})
+    if not cat_result.get("success"):
+        return {"data": [], "error": "无法获取分类列表"}
+    cats = (cat_result.get("data") or {}).get("data") or []
+
+    seen_ids: set = set()
+    matches: list = []
+    for cat in cats:
+        cid = cat.get("id")
+        if not cid:
+            continue
+        list_result = await execute_tool("food.list", {"category_id": cid})
+        if not list_result.get("success"):
+            continue
+        items = (list_result.get("data") or {}).get("data") or []
+        for it in items:
+            gid = it.get("id")
+            gn = (it.get("goods_name") or "").strip()
+            if not gn or gid in seen_ids:
+                continue
+            # 双向子串匹配（用户说"可乐"找到"可口可乐"，说"可口可乐汽水 888ml"也能找到"可口可乐"）
+            if name in gn or gn in name:
+                seen_ids.add(gid)
+                matches.append({
+                    "goods_id": gid,
+                    "goods_name": gn,
+                    "category_id": cid,
+                    "category_name": cat.get("name"),
+                    "sale_price": it.get("sale_price"),
+                    "price_info": it.get("price_info") or [],
+                    "activity_info": it.get("activity_info") or {},
+                })
+    return {"data": matches}
+
+
 # ── 4. 计算价格 ────────────────────────────────────────
 @register_tool(
     "food.calc_price",
