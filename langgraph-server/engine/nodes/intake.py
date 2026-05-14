@@ -24,8 +24,102 @@ import logging
 
 from core.state import AgentState, get_last_user_message
 from engine.tool_registry import execute_tool
+from memory.memory_writer import save_facts
 
 logger = logging.getLogger("intake")
+
+
+# T1 (#96)：account_level 真实级别白名单。
+# api-server/apps/user/constants.py:LEVEL_CN 仅这 5 档为真实级别，
+# `account_level=0` 是 services.py `d.get("account_level", 0)` 的兜底，
+# 无法区分"上游真返回 0=临时卡"和"上游没返回字段"，保守跳过；
+# 未识别 int（如上游返回 5/99）走 LEVEL_CN.get fallback 出 "等级N"
+# 字符串，污染画像，也跳过。
+_VALID_ACCOUNT_LEVELS = frozenset((
+    "普通会员", "银卡会员", "金卡会员", "钻石会员",
+))
+
+
+# T1 (#96)：age 区间 buckets — 与 PRD 一致
+def _bucket_age(age: int | None) -> str:
+    if not age or age < 0:
+        return ""
+    if age <= 17:
+        return "16-17"
+    if age <= 24:
+        return "18-24"
+    if age <= 34:
+        return "25-34"
+    if age <= 44:
+        return "35-44"
+    if age <= 54:
+        return "45-54"
+    return "55+"
+
+
+def _build_demographics_facts(data: dict | None) -> list[dict]:
+    """从 user.info 返回构造 demographics facts list（4 个 key）。
+
+    上游 source='explicit'（8圈 queryClientUser 是权威源），confidence 走
+    _upsert_fact 默认（explicit → 1.0）。
+
+    数据源说明：必须用 `user.info`（/api/client-user/{cid} → services.py
+    build_client_user_summary）的返回，**不能用 `user.init`** —— `user.init`
+    （/api/user/init → main.py:131-139）只返回 summary/paper_id/user_name/
+    site_id/session_id/is_new_user/total_visits，不含 gender/age/level_name/
+    area_name。review #96 第三轮 P1（5/13 feiyu）就是这个 no-op 链路根因。
+
+    sex value 用 string enum male/female（不复用 users 表 sex INT 0/1/2 双
+    schema，避免 consumer 拿数据时同名歧义；users.sex 视为 legacy，新画像
+    系统统一走 memory_facts 的 string enum）。
+    """
+    facts: list[dict] = []
+
+    gender = (data or {}).get("gender", "")
+    if gender == "男":
+        sex_val = "male"
+    elif gender == "女":
+        sex_val = "female"
+    else:
+        sex_val = ""
+    if sex_val:
+        facts.append({
+            "category": "demographics", "key": "sex",
+            "value": sex_val, "value_type": "string",
+            "source": "explicit", "scope": "local",
+        })
+
+    age_range = _bucket_age((data or {}).get("age"))
+    if age_range:
+        facts.append({
+            "category": "demographics", "key": "age_range",
+            "value": age_range, "value_type": "string",
+            "source": "explicit", "scope": "local",
+        })
+
+    # account_level：上游是 int（services.py 走 LEVEL_CN.get 映射成 level_name）。
+    # 必须落在 _VALID_ACCOUNT_LEVELS 白名单内才写；过滤掉两类脏数据：
+    # 1) "临时卡"（int=0 default 兜底，无法区分缺数据 vs 真临时卡）
+    # 2) "等级N"（int 不在 LEVEL_CN 时的 fallback 字符串）
+    # 之前 `!= "未知"` 是废逻辑：LEVEL_CN.get fallback 不会返回 "未知"，
+    # 这条过滤永不触发，导致脏数据照样落库。
+    level_name = (data or {}).get("level_name", "")
+    if level_name in _VALID_ACCOUNT_LEVELS:
+        facts.append({
+            "category": "demographics", "key": "account_level",
+            "value": level_name, "value_type": "string",
+            "source": "explicit", "scope": "local",
+        })
+
+    area_name = ((data or {}).get("area_name") or "").strip()
+    if area_name:
+        facts.append({
+            "category": "demographics", "key": "area_name",
+            "value": area_name, "value_type": "string",
+            "source": "explicit", "scope": "local",
+        })
+
+    return facts
 
 
 async def intake_node(state: AgentState) -> dict:
@@ -72,6 +166,42 @@ async def intake_node(state: AgentState) -> dict:
             updates["session_id"] = init_data.get("session_id")
             if init_data.get("user_name"):
                 updates["user_name"] = init_data["user_name"]
+
+            # T1 (#96)：从 user.info 返回（gender/age/level_name/area_name）落 memory_facts
+            # demographics 4 key（sex/age_range/account_level/area_name）
+            # source='explicit'，confidence=1.0；与 conversation_messages 解耦，
+            # 失败不阻塞 intake 链路。
+            # **不能传 init_data**：user.init 不返回画像字段（review #96 第三轮 P1）。
+            # user_info 在 line 129-142 触发；若直接给 paper_id 且无 machine_id 则
+            # user_info=None → builder 返回 [] → no-op（无源可写，符合预期）。
+            demographics_facts = _build_demographics_facts(user_info)
+            if demographics_facts:
+                try:
+                    written = await save_facts(
+                        paper_id=paper_id,
+                        facts=demographics_facts,
+                        conversation_id=state.get("conversation_id", "") or "",
+                        site_id=site_id,
+                    )
+                    # 正常完整 4 条走 DEBUG 不刷量；< 3 条 INFO 警示上游残缺
+                    # （demographics 全集 4 个 key，<3 通常是 user.info 返回缺字段）
+                    if written < 3:
+                        logger.info(
+                            "intake: demographics 仅写 %d/4 条 paper_id=%s site=%s "
+                            "（上游 user.info 返回字段可能不全）",
+                            written, paper_id, site_id,
+                        )
+                    else:
+                        logger.debug(
+                            "intake: demographics 写 %d 条 paper_id=%s site=%s",
+                            written, paper_id, site_id,
+                        )
+                except Exception:
+                    logger.exception(
+                        "intake: 写 demographics facts 失败 paper_id=%s（不阻塞）",
+                        paper_id,
+                    )
+
             # 从 memory_facts 补充画像（user.init 可能没有新记忆数据）
             mem_result = await execute_tool("memory.get", {"paper_id": paper_id})
             if mem_result["success"]:

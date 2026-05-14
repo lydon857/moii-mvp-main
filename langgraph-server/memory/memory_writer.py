@@ -289,6 +289,42 @@ async def _upsert_fact(
     """, paper_id, action, category, key, old_value, value, "session_end", conversation_id)
 
 
+# ── 公共 API：caller 已构造好的 facts 批量写入 ──────────
+
+async def save_facts(
+    paper_id: str,
+    facts: list[dict],
+    conversation_id: str = "",
+    site_id: str = "",
+) -> int:
+    """直接持久化 caller 构造好的 facts list。
+
+    用途：上游来源（如 intake 拿到 user.init 返回的 demographics）需要
+    立刻落 memory_facts，不走 extract_and_save_facts 那套 session_end
+    LLM/regex/rules 提取链路。
+
+    与 extract_and_save_facts 区别：
+    - extract_and_save_facts：从 messages 提取 → 用于会话结束时
+    - save_facts：caller 提供 facts list → 用于 intake / 显式声明等场景
+
+    身份校验：调用方负责（intake 阶段 paper_id 已经经 8圈 queryClientUser
+    认证，user_profiles 行也会被 user.init 创建，免重复查）。
+
+    返回成功写入条数。
+    """
+    if not facts or not paper_id:
+        return 0
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        async with conn.transaction():
+            for fact in facts:
+                await _upsert_fact(
+                    conn, paper_id, fact,
+                    conversation_id=conversation_id, site_id=site_id,
+                )
+    return len(facts)
+
+
 # ── 主入口 ──────────────────────────────────────────
 
 async def extract_and_save_facts(

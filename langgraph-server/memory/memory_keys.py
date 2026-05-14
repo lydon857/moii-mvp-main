@@ -7,6 +7,22 @@ from enum import Enum
 
 
 class MemoryKey(str, Enum):
+    # ── demographics (T1 #96) ──
+    # 由 user.init 上游字段回写：gender / age / account_level / area_name
+    # 4 个均属普通个人信息，非 PIPL 第 28 条敏感类目，无需 opt-in
+    # health 维度（HEIGHT_CM/WEIGHT_KG/BODY_FAT_PCT/HEALTH_TAGS/DIETARY_PREF）
+    # 涉敏感个人信息，待 docs/architecture/health-data-privacy.md 过审后补
+    #
+    # ⚠️ sex 双 schema 警告：
+    #   - users 表 sex 字段是 INT（0=未知/1=男/2=女），由 user.init 写，legacy
+    #   - memory_facts 这里的 sex value 是 string enum（'male' / 'female'），T1 新规范
+    #   consumer（dispatcher / food filter / T4 等）必须从 memory_facts 读 string，
+    #   不要混读 users.sex INT。users.sex 视为 legacy 不再扩展。
+    SEX             = "sex"                   # string enum: male / female（未知不写）
+    AGE_RANGE       = "age_range"             # string: 16-17 / 18-24 / 25-34 / 35-44 / 45-54 / 55+
+    ACCOUNT_LEVEL   = "account_level"         # string: 普通会员/银卡会员/金卡会员/钻石会员（LEVEL_CN 白名单内才写）
+    AREA_NAME       = "area_name"             # string: 上海 / 北京 / ...
+
     # ── food ──
     FAVORITE_DRINKS = "favorite_drinks"      # array
     FAVORITE_SNACKS = "favorite_snacks"      # array
@@ -48,6 +64,12 @@ def _m(key: MemoryKey, *, value_type: str = "string", category: str,
         "scope": scope,
         "expire_days": expire_days,
     }
+
+# demographics (T1 #96) — local scope（每店独立，不跨店 sync）
+_m(MemoryKey.SEX,             category="demographics", scope="local")
+_m(MemoryKey.AGE_RANGE,       category="demographics", scope="local")
+_m(MemoryKey.ACCOUNT_LEVEL,   category="demographics", scope="local")
+_m(MemoryKey.AREA_NAME,       category="demographics", scope="local")
 
 # food
 _m(MemoryKey.FAVORITE_DRINKS, value_type="array", category="food")
