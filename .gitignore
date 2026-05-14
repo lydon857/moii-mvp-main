@@ -81,6 +81,7 @@ knowledge-base/dota2/*.json
 knowledge-base/dota2/*.py
 
 # LightRAG 接入临时/输出文件
+.env.bak
 .env.bak.*
 .env.bak2
 tests/rag_eval/reports/
