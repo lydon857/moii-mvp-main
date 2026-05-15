@@ -136,7 +136,7 @@ async def run_react_agent(
     if cache_key:
         cached = _get_response_cache(cache_key)
         if cached:
-            logger.info(f"bot8p 响应缓存命中: intent={intent}")
+            logger.info("bot8p 响应缓存命中: intent=%s", intent)
             set_path_type("response_cache")
             return cached
 
@@ -293,7 +293,7 @@ JSON格式三选一:
             final = await llm.ainvoke(messages)
             parsed = json.loads(final.content)
             if parsed.get("action") == "final_answer" and parsed.get("answer"):
-                logger.warning(f"bot8p ReAct 超轮({max_iter})，用兜底轮生成回复")
+                logger.warning("bot8p ReAct 超轮(%d)，用兜底轮生成回复", max_iter)
                 return _maybe_cache({
                     "answer": parsed["answer"],
                     "tool_calls": tool_calls_log,
@@ -302,7 +302,7 @@ JSON格式三选一:
         except Exception:
             pass
 
-    logger.warning(f"bot8p ReAct 超轮({max_iter})，使用 fallback_message: {intent}")
+    logger.warning("bot8p ReAct 超轮(%d)，使用 fallback_message: %s", max_iter, intent)
     return {
         "answer": fallback_message,
         "tool_calls": tool_calls_log,

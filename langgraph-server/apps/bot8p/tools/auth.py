@@ -87,14 +87,7 @@ def decrypt_response(
 
 _token: str | None = None
 _token_expires_at: float = 0.0
-_token_lock: asyncio.Lock | None = None
-
-
-def _get_lock() -> asyncio.Lock:
-    global _token_lock
-    if _token_lock is None:
-        _token_lock = asyncio.Lock()
-    return _token_lock
+_token_lock: asyncio.Lock = asyncio.Lock()
 
 
 async def _test_encrypt(
@@ -172,7 +165,7 @@ async def get_token(client: httpx.AsyncClient) -> str:
     global _token, _token_expires_at
     if _token and time.monotonic() < _token_expires_at:
         return _token
-    async with _get_lock():
+    async with _token_lock:
         # double-check
         if _token and time.monotonic() < _token_expires_at:
             return _token

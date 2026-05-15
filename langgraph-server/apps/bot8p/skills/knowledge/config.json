@@ -1,0 +1,15 @@
+{
+  "max_iterations": 2,
+  "fallback_message": "这个规则我暂时不清楚，建议直接查阅门店手册或联系总部。",
+  "store_rules": {
+    "membership_thresholds": {
+      "white_silver_yuan": 200,
+      "silver_gold_yuan": 1000,
+      "gold_platinum_yuan": 3000,
+      "platinum_diamond_yuan": 10000
+    },
+    "groupbuy_voucher_validity_days": 30,
+    "overnight_window": "23:00-08:00",
+    "fault_escalation_minutes": 15
+  }
+}

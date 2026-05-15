@@ -308,7 +308,13 @@ async def _router_impl(state: AgentState) -> dict:
         # "外卖能送进来吗" / "外卖代收" → faq（问服务规则，不是点网吧菜单）
         (["外卖"], ["代收", "送到", "送进", "能送", "拿到", "收一下"], "faq"),
     ]
+    # 校验：cross_intent 命中后目标 intent 必须在当前 app 的 valid_intents 里，
+    # 否则跳过（避免 bot8p 命中 moii 专属规则把 food/billing 等不存在的意图返回）
+    from engine.skill_loader import list_skills as _list_skills_for_cross
+    _valid_for_cross = _SYSTEM_INTENTS | frozenset(_list_skills_for_cross())
     for kws_a, kws_b, target in _CROSS_INTENT_RULES:
+        if target not in _valid_for_cross:
+            continue
         if any(kw in q for kw in kws_a) and any(kw in q for kw in kws_b):
             return {"intent": target, "confidence": 0.95}
 
@@ -334,6 +340,12 @@ async def _router_impl(state: AgentState) -> dict:
     cached_intent = None
     if not has_correction:
         cached_intent = intent_cache.lookup(q)
+        # 校验：cache 里 LLM 学到的 intent 必须仍在当前 app 的 valid_intents 里
+        # （moii / bot8p 共享 redis db 时尤其重要）
+        if cached_intent:
+            from engine.skill_loader import list_skills as _ls
+            if cached_intent not in (_SYSTEM_INTENTS | frozenset(_ls())):
+                cached_intent = None
 
     if cached_intent:
         # 检查是否有连接词暗示多意图

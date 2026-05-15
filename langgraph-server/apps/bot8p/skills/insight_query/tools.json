@@ -3,13 +3,19 @@
     "name": "manager.revenue",
     "params": ["range_type", "start_datetime", "end_datetime"],
     "idempotent": true,
-    "description": "营收统计。range_type: today/week/month/custom（custom 需 start_datetime + end_datetime，格式 YYYY-MM-DD HH:MM:SS）"
+    "description": "营收统计。range_type: today/week/month/custom（custom 需 start_datetime + end_datetime，YYYY-MM-DD HH:MM:SS）。包含 sales_by_type 品类贡献度与 net_revenue。"
+  },
+  {
+    "name": "manager.shift",
+    "params": [],
+    "idempotent": true,
+    "description": "当前班次汇总。channel_summary（现金/在线/三方/会员账户）用于渠道健康度推理。"
   },
   {
     "name": "manager.member_levels",
-    "params": [],
+    "params": ["range_type"],
     "idempotent": true,
-    "description": "会员等级分布"
+    "description": "会员等级分布（range_type: today/week/month/custom）。可计算新增会员率。"
   },
   {
     "name": "manager.recharge_rank",
@@ -21,6 +27,6 @@
     "name": "manager.overview",
     "params": [],
     "idempotent": true,
-    "description": "门店当前上座率、空位、在线机器数"
+    "description": "门店当前上座率、空位、在线机器数；含各区域 areas 用于分区经营推理"
   }
 ]

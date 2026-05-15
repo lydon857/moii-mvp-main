@@ -26,9 +26,26 @@ import json
 import logging
 import os
 import time
+from contextvars import ContextVar
+from importlib import import_module
 from pathlib import Path
 
 logger = logging.getLogger("skill_loader")
+
+# 当前请求所属 app（"moii" / "bot8p" / ...）。
+# ContextVar 是 asyncio 任务作用域的，每个请求各自独立，互不污染。
+# 默认值保持 "moii" 以兼容历史调用方未注入时的行为。
+_current_app: ContextVar[str] = ContextVar("current_app", default="moii")
+
+
+def set_current_app(name: str) -> None:
+    """请求入口处调用，把当前 app 名注入 ContextVar，供 run_skill_agent 路由。"""
+    _current_app.set(name)
+
+
+def get_current_app() -> str:
+    return _current_app.get()
+
 
 # engine 不应硬编码 app skills 路径。优先 SKILLS_DIR 环境变量；
 # 否则等 app 在启动时调 set_skills_dir() 注入。
@@ -77,7 +94,7 @@ def _load_with_cache(
             if path.stat().st_mtime == cached_mtime:
                 cache[intent] = (cached_val, cached_mtime, now)
                 return cached_val
-            logger.info(f"skill reloaded: {intent}/{filename}")
+            logger.info("skill reloaded: %s/%s", intent, filename)
         except FileNotFoundError:
             return cached_val
 
@@ -88,10 +105,10 @@ def _load_with_cache(
         cache[intent] = (val, mtime, now)
         return val
     except FileNotFoundError:
-        logger.debug(f"skill file not found (optional): {intent}/{filename}")
+        logger.debug("skill file not found (optional): %s/%s", intent, filename)
         return fallback(intent)
     except Exception as e:
-        logger.error(f"skill file load error {intent}/{filename}: {e}")
+        logger.error("skill file load error %s/%s: %s", intent, filename, e)
         return fallback(intent)
 
 
@@ -278,13 +295,31 @@ async def run_skill_agent(
 
     添加新技能：在 skills/ 新建目录 + 配置文件，此函数自动支持。
     """
-    from apps.moii.agents.base import run_react_agent  # 延迟导入，避免循环
+    # 按 ContextVar 中的当前 app 名动态选择 run_react_agent 实现，
+    # 让不同 app（moii/bot8p/...）跑各自的 ReAct 循环，互不耦合。
+    app_name = _current_app.get()
+    try:
+        agent_module = import_module(f"apps.{app_name}.agents.base")
+        run_react_agent = agent_module.run_react_agent
+    except (ImportError, AttributeError) as e:
+        logger.error(
+            f"skill_loader: 无法加载 apps.{app_name}.agents.base.run_react_agent ({e})；"
+            f"回退到 moii 实现"
+        )
+        from apps.moii.agents.base import run_react_agent  # type: ignore[no-redef]
     from engine.multi_policy.templates import apply_policy
 
-    # 未知意图兜底到 faq
-    effective_intent = intent if intent in list_skills() else "faq"
-    if effective_intent != intent:
-        logger.warning(f"unknown skill '{intent}', fallback to faq")
+    # 未知意图兜底：优先 faq → knowledge → chitchat → list_skills 第一个
+    skills = list_skills()
+    effective_intent = intent
+    if effective_intent not in skills:
+        for fallback in ("faq", "knowledge", "chitchat"):
+            if fallback in skills:
+                effective_intent = fallback
+                break
+        else:
+            effective_intent = skills[0] if skills else intent
+        logger.warning("unknown skill '%s', fallback to %s", intent, effective_intent)
 
     # S1 多策略：context.policy_id 有值时拼风格 prefix（None / 非法 → 原样返回）
     policy_id = (context or {}).get("policy_id") if context else None

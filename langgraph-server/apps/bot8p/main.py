@@ -6,6 +6,7 @@ Port: 8200  APP=bot8p
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -22,15 +23,20 @@ import core.request_id as _request_id  # noqa: E402,F401
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 from apps.bot8p.config import PERSONA_NAME, SERVER_PORT
 from core.config import SERVER_HOST
-from engine.skill_loader import preload_all as preload_skills, set_skills_dir
+from engine.skill_loader import (
+    preload_all as preload_skills,
+    set_current_app,
+    set_skills_dir,
+)
 from engine.tool_registry import close_client, BusinessError, UpstreamError
 import httpx
 from apps.bot8p import audit as _audit
+from apps.bot8p import fast_path as _fast_path
 import apps.bot8p.tools  # noqa: F401 — 触发所有 @register_tool 装饰器
 
 # 指定 bot8p 专属 skills 目录（必须在 preload_skills 之前）
@@ -113,6 +119,11 @@ app.add_middleware(
 
 @app.middleware("http")
 async def auth_and_rate_limit(request: Request, call_next):
+    # 把当前 app 名注入 ContextVar，让 engine.skill_loader.run_skill_agent
+    # 走 apps.bot8p.agents.base.run_react_agent，而非 moii 的实现。
+    # FastAPI middleware 与 endpoint 同 task scope，ContextVar 自然透传。
+    set_current_app("bot8p")
+
     if request.method == "OPTIONS":
         return await call_next(request)
 
@@ -177,6 +188,23 @@ async def api_chat(req: ChatRequest, request: Request):
     session_id = req.session_id or str(uuid.uuid4())
     site_id = (UPSTREAM_AUTH_USERNAME or "").strip()
 
+    # ── Phase 3.2 §5：预路由级 fast_path 直达（绕过 router/LLM）──
+    fast_hit = await _fast_path.try_fast_path(
+        req.query, ctx={"site_id": site_id, "paper_id": req.user_id or ""}
+    )
+    if fast_hit is not None:
+        _audit.schedule_audit(
+            req.user_id or "",
+            fast_hit.intent,
+            _fast_path.build_audit_state(fast_hit, site_id),
+        )
+        return ChatResponse(
+            reply=fast_hit.reply,
+            intent=fast_hit.intent,
+            tool_calls=[fast_hit.tool_name],
+            session_id=session_id,
+        )
+
     initial_state: AgentState = {
         "messages": [],
         "conversation_id": session_id,
@@ -205,8 +233,8 @@ async def api_chat(req: ChatRequest, request: Request):
         final_state = await compiled_graph.ainvoke(initial_state)
     except httpx.TimeoutException as e:
         # 区分 LLM 超时（Ollama/host.docker.internal）和上游超时（api-server-*）
-        req = getattr(e, "request", None)
-        host = (req.url.host if req else "") or ""
+        http_req = getattr(e, "request", None)
+        host = (http_req.url.host if http_req else "") or ""
         if "ollama" in host or host.startswith("host.docker.internal"):
             _logger.warning("graph invoke LLM 超时 session=%s host=%s", session_id, host)
             reply = "大脑转得慢了点，刚才那条再说一次？"
@@ -273,6 +301,173 @@ async def api_chat(req: ChatRequest, request: Request):
         intent=intent,
         tool_calls=tool_calls,
         session_id=session_id,
+    )
+
+
+# ── SSE 流式接口（Phase 3.2 §4）──────────────────────────
+
+
+def _sse_event(event: str, data: dict) -> bytes:
+    """SSE 帧序列化：`event: <name>\\ndata: <json>\\n\\n`。"""
+    payload = json.dumps(data, ensure_ascii=False, default=str)
+    return f"event: {event}\ndata: {payload}\n\n".encode("utf-8")
+
+
+async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
+    """SSE 事件流生成器。
+
+    事件序列（满足规划契约）：
+    1. intent: 意图识别完成
+    2. tool_call_start / tool_call_result: 每次工具调用前后
+    3. token: LLM 输出逐字
+    4. done: 包含 usage / latency
+    """
+    import uuid
+    from core.state import AgentState
+    from engine.graph import compiled_graph
+    from langchain_core.messages import HumanMessage
+
+    # 1) fast_path 优先
+    t0 = time.monotonic()
+    fast_hit = await _fast_path.try_fast_path(
+        req.query, ctx={"site_id": site_id, "paper_id": req.user_id or ""}
+    )
+    if fast_hit is not None:
+        yield _sse_event("intent", {"intent": fast_hit.intent, "confidence": 1.0, "fast_path": True})
+        yield _sse_event("tool_call_start", {"tool": fast_hit.tool_name, "args": fast_hit.args})
+        # 把上游真实 data 推给前端，方便 widget 直接渲染（不依赖 LLM 文本解析）
+        _fast_data = (
+            fast_hit.result.get("data")
+            if isinstance(fast_hit.result, dict)
+            else fast_hit.result
+        )
+        yield _sse_event(
+            "tool_call_result",
+            {"tool": fast_hit.tool_name, "success": True, "data": _fast_data},
+        )
+        for ch in fast_hit.reply:
+            yield _sse_event("token", {"token": ch})
+        elapsed = int((time.monotonic() - t0) * 1000)
+        yield _sse_event("done", {"latency_ms": elapsed, "session_id": session_id, "fast_path": True})
+        _audit.schedule_audit(
+            req.user_id or "",
+            fast_hit.intent,
+            _fast_path.build_audit_state(fast_hit, site_id),
+        )
+        return
+
+    # 2) 标准 graph 路径
+    initial_state: AgentState = {
+        "messages": [HumanMessage(content=req.query)],
+        "conversation_id": session_id,
+        "session_id": 0,
+        "paper_id": req.user_id or "manager",
+        "machine_id": "",
+        "user_name": req.user_id or "店长",
+        "site_id": site_id,
+        "user_memory": "",
+        "auth_level": "identified",
+        "input_modality": "text",
+        "intent": "",
+        "confidence": 0.0,
+        "last_intent": "",
+        "plan": [],
+        "tool_results": [],
+        "agent_results": [],
+        "response": "",
+    }
+
+    try:
+        final_state = await compiled_graph.ainvoke(initial_state)
+    except httpx.TimeoutException:
+        yield _sse_event("intent", {"intent": "error", "confidence": 0.0})
+        for ch in "上游响应超时，刚才那条可以稍后再问~":
+            yield _sse_event("token", {"token": ch})
+        yield _sse_event("done", {"error": "timeout", "session_id": session_id})
+        return
+    except (UpstreamError, BusinessError) as e:
+        yield _sse_event("intent", {"intent": "error", "confidence": 0.0})
+        for ch in (str(e) or "后端暂时不稳，待会儿再试。"):
+            yield _sse_event("token", {"token": ch})
+        yield _sse_event("done", {"error": "upstream", "session_id": session_id})
+        return
+    except Exception:
+        _logger.exception("stream graph invoke 失败 session=%s", session_id)
+        yield _sse_event("intent", {"intent": "error", "confidence": 0.0})
+        for ch in "数据获取暂时出了点问题，请稍后再试。":
+            yield _sse_event("token", {"token": ch})
+        yield _sse_event("done", {"error": "exception", "session_id": session_id})
+        return
+
+    intent = final_state.get("intent", "")
+    confidence = float(final_state.get("confidence", 0.0))
+    yield _sse_event("intent", {"intent": intent, "confidence": confidence})
+
+    # 工具调用回放（按 dispatcher 已执行的顺序补流式事件）
+    for agent_result in final_state.get("agent_results") or []:
+        for tc in ((agent_result.get("result") or {}).get("tool_calls") or []):
+            tool = tc.get("tool", "")
+            if not tool:
+                continue
+            yield _sse_event("tool_call_start", {"tool": tool, "args": tc.get("args") or {}})
+            result = tc.get("result") or {}
+            # 把上游真实 data 推给前端，方便 widget 直接渲染
+            _payload = result.get("data") if isinstance(result, dict) else None
+            yield _sse_event(
+                "tool_call_result",
+                {
+                    "tool": tool,
+                    "success": bool(result.get("success", True)),
+                    "error": result.get("error", ""),
+                    "data": _payload,
+                },
+            )
+
+    # 逐字 token 输出（已合成完毕，按字符切片）
+    reply = final_state.get("response", "")
+    if not reply:
+        # 兜底：从第一个成功 agent_result 取 answer
+        for ar in final_state.get("agent_results") or []:
+            ans = (ar.get("result") or {}).get("answer", "")
+            if ans:
+                reply = ans
+                break
+    if not reply:
+        reply = "暂时没有获取到数据，请稍后重试。"
+
+    for ch in reply:
+        yield _sse_event("token", {"token": ch})
+
+    elapsed = int((time.monotonic() - t0) * 1000)
+    yield _sse_event(
+        "done",
+        {
+            "latency_ms": elapsed,
+            "session_id": session_id,
+            "intent": intent,
+        },
+    )
+
+    _audit.schedule_audit(req.user_id or "", intent, final_state)
+
+
+@app.post("/api/chat/stream")
+async def api_chat_stream(req: ChatRequest, request: Request):
+    """店长端流式 SSE 对话。事件序列：intent → tool_call_start/result → token... → done。"""
+    from core.config import UPSTREAM_AUTH_USERNAME
+    import uuid
+
+    session_id = req.session_id or str(uuid.uuid4())
+    site_id = (UPSTREAM_AUTH_USERNAME or "").strip()
+
+    return StreamingResponse(
+        _stream_chat(req, session_id, site_id),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
     )
 
 
