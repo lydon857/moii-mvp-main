@@ -1,6 +1,13 @@
 """
-MOOI v8 — LangGraph AgentState 定义
-替代 Dify 的 conversation_variables，提供完整的跨轮次状态管理
+MOII v8 — LangGraph State 定义（v8.1 拆类）
+
+拆类背景见 docs/adr/0001-agentstate-split.md（ADR-0001，task MOII-415）
+
+  BaseState                ← 所有 app 共用通用状态
+    ├── MoiiState           ← MOII C 端（网吧用户视角）
+    └── Bot8pState          ← bot8p B 端（店长视角）
+
+`AgentState = MoiiState` 兼容别名保留，followup PR 显式替换后删除。
 """
 
 from __future__ import annotations
@@ -38,15 +45,12 @@ class ToolResult(TypedDict, total=False):
     error: str
 
 
-class AgentState(TypedDict, total=False):
+class BaseState(TypedDict, total=False):
     """
-    LangGraph 全局状态，所有节点共享读写。
+    所有 app 共用的通用 LangGraph state。
 
-    对比 v7 Dify conversation_variables:
-    - paper_id / machine_id / site_id → 直接对应
-    - last_intent → 直接对应
-    - user_memory → 直接对应
-    - 新增: intent, confidence, plan, tool_results（v7 无法做到）
+    engine/nodes/ 共用节点（router/dispatcher/planner/executor/aggregator/responder）
+    的函数签名建议用 BaseState；app 专属节点用 MoiiState / Bot8pState。
     """
 
     # ── 消息历史（LangGraph 自动管理追加） ──
@@ -55,13 +59,10 @@ class AgentState(TypedDict, total=False):
     # ── 会话标识（落 unresolved_questions 等后置钩子读） ──
     conversation_id: str
 
-    # ── 用户上下文（跨轮次保持） ──
-    paper_id: str             # 8圈会员ID
-    machine_id: str           # 客户机ID（如 PC017）
-    user_name: str            # 用户姓名（来自 queryClientUser）
-    site_id: str              # 门店/场所ID
-    session_id: int           # 画像服务的会话ID（用于行为记录+会话结束学习）
-    user_memory: str          # 自然语言画像摘要，从 user.init 加载
+    # ── 多 app 隔离标识 ──
+    app_id: str               # "moii" | "bot8p" — engine 节点按此分流
+
+    # ── 通用控制（跨 app 同义） ──
     auth_level: str           # identified / machine_only / anonymous
     input_modality: str       # text | voice — 语音时 aggregator 压缩回复 ≤ VOICE_REPLY_MAX_CHARS
 
@@ -80,3 +81,46 @@ class AgentState(TypedDict, total=False):
 
     # ── 最终输出 ──
     response: str             # aggregator/responder 生成的最终回复
+
+
+class MoiiState(BaseState, total=False):
+    """
+    MOII C 端（网吧用户视角）专属 state。
+
+    `paper_id` / `machine_id` / `site_id` 来自 8 圈 SaaS 用户体系；
+    `user_memory` 是 memory/profile_generator.py 生成的自然语言画像摘要。
+    """
+
+    # ── 用户上下文（跨轮次保持） ──
+    paper_id: str             # 8圈会员 ID
+    machine_id: str           # 客户机 ID（如 PC017）
+    user_name: str            # 用户姓名（来自 queryClientUser）
+    site_id: str              # 门店/场所 ID
+    session_id: int           # 画像服务的会话 ID（用于行为记录+会话结束学习）
+    user_memory: str          # 自然语言画像摘要，从 user.init 加载
+
+
+class Bot8pState(BaseState, total=False):
+    """
+    bot8p B 端（店长视角）专属 state。
+
+    `shop_id` 是 8 圈 SaaS 店铺 ID（多店隔离 discriminator）；
+    `shop_facts` 是 memory 系统对 shop_facts 表的画像缓存（类比 MoiiState.user_memory）。
+
+    L4-A v0（[MOII-451] 5/25-5/26）启用三表落库后，shop_facts 由
+    `memory/shop_profile_generator.py`（待建）生成。
+    """
+
+    shop_id: str              # 店铺 ID（多店隔离 discriminator）
+    owner_id: str             # 店主 paper_id（用 8 圈系统老板账号）
+    shop_facts: dict          # 缓存的 shop_facts 画像（v0 dict 形态，后续可结构化）
+
+
+# ── 兼容别名（deprecated）─────────────────────────────────────────
+# v8.1 拆类前所有 engine 节点 import 的是 `AgentState`。
+# 为最小化本 PR diff，保留别名指向 `MoiiState`（MOII 链路兼容）。
+# followup PR 把 engine/nodes/*.py 显式切到 BaseState（共用节点）
+# 或 MoiiState（MOII 专属逻辑）后，**删除此别名**。
+#
+# DO NOT 在新代码中用 AgentState — 用 MoiiState / Bot8pState / BaseState。
+AgentState = MoiiState
