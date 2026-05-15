@@ -9,6 +9,9 @@
 #include <QBitmap>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMessageAuthenticationCode>
+#include <QDateTime>
+#include <QUuid>
 #include <QScreen>
 #include <QApplication>
 #include <QCoreApplication>
@@ -60,6 +63,13 @@ void ChatBridge::sendData(const QString &jsonStr)
         emit recordingEnded();
         break;
     }
+    case 4: {
+        // 暂停/恢复 KWS 监听（TTS 播放防回声）
+        bool pause = data.value("pause").toBool(true);
+        qDebug() << "[sendData] type=4 KWS" << (pause ? "pause" : "resume");
+        emit kwsPauseRequested(pause);
+        break;
+    }
     default:
         qDebug() << "[sendData] unknown type:" << type;
         break;
@@ -109,11 +119,74 @@ QString ChatBridge::getComputerName()
 #endif
 }
 
+// ── ChatBridge::requestAsrUrl ─────────────────────────────────────────────────
+// JS 调用 bridge.requestAsrUrl() → Qt 签名 → pushToJS("asrUrl", url)
+void ChatBridge::requestAsrUrl()
+{
+    qDebug() << "[ChatBridge] requestAsrUrl() called from JS";
+
+    if (m_xfAppId.isEmpty() || m_xfKeyId.isEmpty() || m_xfKeySecret.isEmpty()) {
+        qWarning() << "[ChatBridge] xunfei config missing";
+        emit pushToJS(QStringLiteral("asrUrl"), QString());
+        return;
+    }
+
+    // UUID（32 位 hex，无连字符）
+    const QString uuid = QUuid::createUuid().toString(QUuid::Id128);
+
+    // UTC 时间，格式：2025-05-14T12:00:00+0800
+    const QDateTime now = QDateTime::currentDateTime();
+    const QString datePart = now.toString(QStringLiteral("yyyy-MM-ddTHH:mm:ss"));
+    // 手动拼接时区偏移（秒→小时分钟，不含冒号）
+    int offsetSec = now.offsetFromUtc();
+    QChar sign = offsetSec >= 0 ? '+' : '-';
+    int absOff = qAbs(offsetSec);
+    QString utcFixed = datePart + sign
+        + QString::asprintf("%02d%02d", absOff / 3600, (absOff % 3600) / 60);
+
+    // 参数按字典序排序（QMap 自动排序）
+    QMap<QString, QString> params;
+    params["accessKeyId"]  = m_xfKeyId;
+    params["appId"]        = m_xfAppId;
+    params["audio_encode"] = QStringLiteral("pcm_s16le");
+    params["lang"]         = QStringLiteral("autodialect");
+    params["samplerate"]   = QStringLiteral("16000");
+    params["utc"]          = utcFixed;
+    params["uuid"]         = uuid;
+
+    // 拼接签名基串（URL encode key=value）
+    QStringList pairs;
+    for (auto it = params.constBegin(); it != params.constEnd(); ++it) {
+        pairs << QUrl::toPercentEncoding(it.key())
+                 + "=" + QUrl::toPercentEncoding(it.value());
+    }
+    const QByteArray baseString = pairs.join("&").toUtf8();
+    // 不打印 baseString / utcFixed，避免泄露签名参数
+
+    // HMAC-SHA1 签名
+    QByteArray signature = QMessageAuthenticationCode::hash(
+        baseString, m_xfKeySecret.toUtf8(), QCryptographicHash::Sha1).toBase64();
+
+    // 拼接完整 query（含 signature）
+    params["signature"] = QString::fromUtf8(signature);
+    QStringList queryParts;
+    for (auto it = params.constBegin(); it != params.constEnd(); ++it) {
+        queryParts << QUrl::toPercentEncoding(it.key())
+                      + "=" + QUrl::toPercentEncoding(it.value());
+    }
+
+    const QString wssUrl = QStringLiteral("wss://") + m_xfWsHost + m_xfWsPath
+                           + "?" + queryParts.join("&");
+
+    qDebug() << "[ChatBridge] asrUrl generated (len=" << wssUrl.size() << ")";
+    emit pushToJS(QStringLiteral("asrUrl"), wssUrl);
+}
+
 // ── WebChatWindow ──────────────────────────────────────────────────────────────
 WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString &distHint, const QString &hashRoute, bool transparent, QWidget *parent)
     : QWidget(parent), m_anchorWidget(anchorWidget), m_hashRoute(hashRoute), m_transparent(transparent)
 {
-    setWindowFlags(Qt::FramelessWindowHint | Qt::Tool);
+    setWindowFlags(Qt::FramelessWindowHint | Qt::Window);
     setAttribute(Qt::WA_MacAlwaysShowToolWindow);
     if (m_transparent)
         setAttribute(Qt::WA_TranslucentBackground);
@@ -203,7 +276,18 @@ WebChatWindow::WebChatWindow(QWidget *anchorWidget, int w, int h, const QString 
         for (const QString &cfgPath : cfgCandidates) {
             QFile cfgFile(cfgPath);
             if (cfgFile.open(QIODevice::ReadOnly)) {
-                m_httpServer->setApiConfig(cfgFile.readAll());
+                QByteArray cfgData = cfgFile.readAll();
+                m_httpServer->setApiConfig(cfgData);
+                // 解析讯飞配置注入 bridge（密钥不暴露给前端）
+                QJsonObject root = QJsonDocument::fromJson(cfgData).object();
+                QJsonObject xf = root.value("xunfei").toObject();
+                if (!xf.isEmpty())
+                    m_bridge->setXunfeiConfig(
+                        xf.value("appId").toString(),
+                        xf.value("accessKeyId").toString(),
+                        xf.value("accessKeySecret").toString(),
+                        xf.value("wsHost").toString(),
+                        xf.value("wsPath").toString());
                 qDebug() << "[WebChatWindow] loaded api config from" << cfgPath;
                 break;
             }
@@ -303,6 +387,9 @@ void WebChatWindow::showAt(const QPoint &pos)
 
 void WebChatWindow::hideWithAnimation()
 {
+    // 通知前端清理录音/播放状态
+    m_bridge->pushToJS(QStringLiteral("windowClose"), QString());
+
     m_popupAnim->stop();
     m_popupAnim->setStartValue(m_popupProgress);
     m_popupAnim->setEndValue(0.0);

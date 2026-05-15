@@ -8,6 +8,7 @@
 #include <QShortcut>
 #include <QThread>
 #include <QSystemTrayIcon>
+#include <QPushButton>
 
 class WebChatWindow;
 class KwsWorker;
@@ -32,9 +33,14 @@ protected:
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
+    bool eventFilter(QObject *obj, QEvent *event) override;
+    void moveEvent(QMoveEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
     void toggleChat();
+    void hidePet();
+    void showPet();
 
     QPixmap m_frames[6];
 
@@ -61,6 +67,12 @@ private:
     // 唤醒词监听
     KwsWorker *m_kwsWorker = nullptr;
     QThread   *m_kwsThread = nullptr;
+    int        m_voiceMode = 1;       // 1=本地模型, 2=科大讯飞
+
+    // 隐藏/显示
+    QWidget *m_hideBtn     = nullptr; // logo 左侧的隐藏按钮
+    QWidget *m_showBtn     = nullptr; // 屏幕边缘的显示按钮
+    QPoint   m_savedPos;              // 隐藏前的位置
 };
 
 #endif // PETWIDGET_H

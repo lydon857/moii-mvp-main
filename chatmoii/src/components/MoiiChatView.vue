@@ -1,39 +1,53 @@
 <script setup>
-import { ref, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, nextTick, onMounted, onUnmounted, triggerRef } from 'vue'
 import { useQtBridge } from '@/composables/useQtBridge'
 import { useVoiceWs, agentState, wsState } from '@/composables/useVoiceWs'
+import { useXunfeiAsr, asrState } from '@/composables/useXunfeiAsr'
 
 const { onAsrEvent, sendDataToQt } = useQtBridge()
 const voiceWs = useVoiceWs()
+const xunfeiAsr = useXunfeiAsr()
 
 const messages = ref([])
 const input = ref('')
 const isRecording = ref(false)
 const isStreaming = ref(false)
 const recordError = ref('')
+const interimText = ref('')      // 讯飞实时识别中间结果
 const listRef = ref(null)
 const isOffline = ref(!navigator.onLine)
-const micShake = ref(false)
-const openMode = ref('')         // 'click' = 手动打开, '小墨' = 唤醒词打开
 const sessionTime = ref(nowTime())
+const voiceMode = ref(1)         // 1=本地模型(Qt KWS), 2=科大讯飞
 let pendingAssistantMsg = null   // 当前等待回复的 assistant 消息
 let currentAudioEl = null        // 当前正在播放的 Audio 元素
 
 const quickActions = ['今晚的机位状态', '续杯黑咖 · 冷萃', '昨晚战绩复盘']
 
-function stopAllAudio() {
+function stopAllAudio(resumeKws = true) {
   if (currentAudioEl) {
     try { currentAudioEl.pause() } catch {}
     currentAudioEl.src = ''       // 释放底层音频资源
     currentAudioEl = null
   }
+  // 恢复 KWS 监听（窗口关闭时不需要恢复，由 Qt 端 dialogClosed 统一处理）
+  if (resumeKws) {
+    sendDataToQt({ type: 4, data: { pause: false } })
+  }
 }
 
 function playAudio(url) {
   stopAllAudio()
+  // 暂停 KWS 监听，防止 TTS 音频被麦克风拾音导致回声循环
+  sendDataToQt({ type: 4, data: { pause: true } })
   const a = new Audio(url)
-  a.onended = () => { currentAudioEl = null }
-  a.onerror = () => { currentAudioEl = null }
+  a.onended = () => {
+    currentAudioEl = null
+    sendDataToQt({ type: 4, data: { pause: false } })
+  }
+  a.onerror = () => {
+    currentAudioEl = null
+    sendDataToQt({ type: 4, data: { pause: false } })
+  }
   currentAudioEl = a
   a.play().catch(e => console.warn('[Audio] play failed:', e.message))
 }
@@ -81,13 +95,27 @@ function sendQuery(query) {
   messages.value.push(pendingAssistantMsg)
   scrollToBottom()
 
-  // 通过 WS 发送文本
+  // 通过 WS 发送文本（未连接时提示错误）
+  if (wsState.value !== 'connected') {
+    pendingAssistantMsg.loading = false
+    pendingAssistantMsg.content = '后端未连接，请检查网络'
+    pendingAssistantMsg.error = true
+    isStreaming.value = false
+    triggerRef(messages)
+    return
+  }
   voiceWs.sendUserText(query)
-}
 
-function shakeMic() {
-  micShake.value = true
-  setTimeout(() => { micShake.value = false }, 600)
+  // 超时保护：60s 内没收到任何回复才提示超时
+  const timeoutMsg = pendingAssistantMsg
+  setTimeout(() => {
+    if (isStreaming.value && timeoutMsg?.loading && !timeoutMsg.content) {
+      timeoutMsg.loading = false
+      timeoutMsg.content = '（请求超时）'
+      isStreaming.value = false
+      triggerRef(messages)
+    }
+  }, 60000)
 }
 
 function showError(msg, duration = 3000) {
@@ -103,11 +131,53 @@ function onOffline() { isOffline.value = true }
 let _unsubAsr = null
 let _unsubs = []     // voiceWs 事件取消函数
 
-onMounted(() => {
+// ── 页面隐藏/关闭时清理录音状态 ─────────────────────────
+function cleanupRecording() {
+  if (isRecording.value) {
+    if (voiceMode.value === 2) {
+      xunfeiAsr.cleanup()
+    } else {
+      sendDataToQt({ type: 4, data: { pause: true } })
+    }
+    isRecording.value = false
+    interimText.value = ''
+  }
+  stopAllAudio(false)  // 窗口关闭时不发 resume，由 Qt 端 dialogClosed 统一处理
+  if (isStreaming.value) {
+    isStreaming.value = false
+    if (pendingAssistantMsg?.loading) {
+      pendingAssistantMsg.loading = false
+      if (!pendingAssistantMsg.content) pendingAssistantMsg.content = ''
+      triggerRef(messages)
+    }
+  }
+}
+
+function onVisibilityChange() {
+  if (document.hidden) cleanupRecording()
+}
+
+function onBeforeUnload() {
+  cleanupRecording()
+}
+
+onMounted(async () => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  window.addEventListener('beforeunload', onBeforeUnload)
 
-  // 启动时自动连接 WS
+  // 读取 voiceMode 配置（1=本地模型, 2=科大讯飞）
+  try {
+    const res = await fetch('/api/config')
+    const cfg = await res.json()
+    voiceMode.value = cfg.voiceMode || 1
+  } catch {
+    // Chrome 开发模式下从 .env 读取
+    voiceMode.value = Number(import.meta.env.VITE_VOICE_MODE) || 1
+  }
+
+  // 连接后端 WS（用于发送文本和接收回复）
   voiceWs.connect()
 
   // ── WS 下行事件 ────────────────────────────────────────
@@ -115,18 +185,19 @@ onMounted(() => {
   // agent_text → 填充 assistant 气泡
   _unsubs.push(voiceWs.on('agentText', (text) => {
     if (!text) {
-      // 空回复 → 不显示
       if (pendingAssistantMsg) {
         pendingAssistantMsg.loading = false
         pendingAssistantMsg.content = ''
       }
       isStreaming.value = false
+      triggerRef(messages)
       return
     }
     if (pendingAssistantMsg) {
       pendingAssistantMsg.content = text
       pendingAssistantMsg.loading = false
     }
+    triggerRef(messages)
     scrollToBottom()
   }))
 
@@ -141,14 +212,18 @@ onMounted(() => {
     }
     // 自动播放最新的音频
     stopAllAudio()
+    // 暂停 KWS，防止 TTS 回声被识别
+    sendDataToQt({ type: 4, data: { pause: true } })
     const a = new Audio(blobUrl)
     a.onended = () => {
       currentAudioEl = null
-      URL.revokeObjectURL(blobUrl)  // 播放完毕释放 Blob URL
+      URL.revokeObjectURL(blobUrl)
+      sendDataToQt({ type: 4, data: { pause: false } })
     }
     a.onerror = () => {
       currentAudioEl = null
       URL.revokeObjectURL(blobUrl)
+      sendDataToQt({ type: 4, data: { pause: false } })
     }
     currentAudioEl = a
     a.play().catch(e => console.warn('[Audio] autoplay blocked:', e.message))
@@ -158,6 +233,7 @@ onMounted(() => {
   // agent_done → 标记流结束
   _unsubs.push(voiceWs.on('agentDone', () => {
     isStreaming.value = false
+    triggerRef(messages)
     scrollToBottom()
   }))
 
@@ -170,32 +246,28 @@ onMounted(() => {
         pendingAssistantMsg.content = '我没听清，再说一遍呗'
       }
     } else if (reason === 'tts_failed') {
-      // 文字照常显示，无声
       if (pendingAssistantMsg) pendingAssistantMsg.loading = false
     } else {
       showError(`语音服务错误: ${reason}`)
       if (pendingAssistantMsg) pendingAssistantMsg.loading = false
     }
     isStreaming.value = false
+    triggerRef(messages)
     scrollToBottom()
   }))
 
   // ── Qt ASR 事件 ────────────────────────────────────────
   _unsubAsr = onAsrEvent(({ event, text }) => {
-    if (event === 'wakeUp') {
-      openMode.value = text || 'click'   // text = 'click' | '小墨' | 'continue'
+    if (event === 'windowClose') {
+      // Qt 关闭聊天窗口（ESC / 点关闭）→ 清理录音和播放
+      cleanupRecording()
+    } else if (event === 'wakeUp') {
       sessionTime.value = nowTime()
-      isRecording.value = true
+      // 唤醒词只打开窗口，不自动录音，用户需手动点击麦克风
     } else if (event === 'asrText') {
-      // 发送识别到的文本
-      sendQuery(text)
-      if (openMode.value === 'click' || openMode.value === 'continue') {
-        // 手动打开：保持录音状态，不退出对话模式，KWS 继续监听下一句
-        isRecording.value = true
-      } else {
-        // 唤醒词打开：退出对话模式，回到唤醒词监听
-        isRecording.value = false
-        sendDataToQt({ type: 3 })
+      // 本地模型推送的识别文本（voiceMode=1 且用户已开启录音时才处理）
+      if (voiceMode.value === 1 && isRecording.value && text.trim()) {
+        sendQuery(text.trim())
       }
     }
   })
@@ -204,9 +276,11 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', onOffline)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('beforeunload', onBeforeUnload)
   _unsubAsr?.()
   _unsubs.forEach(fn => fn())
-  stopAllAudio()
+  cleanupRecording()
   messages.value.forEach(m => {
     if (m.audioUrl) URL.revokeObjectURL(m.audioUrl)
   })
@@ -227,14 +301,53 @@ function onKeydown(e) {
   if (e.key === 'Enter') { e.preventDefault(); send() }
 }
 
-// ── 手动麦克风按钮（桌宠场景下主要靠唤醒词，此按钮备用）──
+// ── 麦克风按钮：手动开启/关闭语音监听 ────────────────────
 function toggleMic() {
   if (isStreaming.value || isOffline.value) return
+
   if (isRecording.value) {
-    // 正在录音 → 无操作（等 ASR 自然结束）
+    // ── 停止录音 ──
+    if (voiceMode.value === 2) {
+      xunfeiAsr.stop()
+    } else {
+      // voiceMode=1：通知 Qt 停止本地 ASR 监听
+      isRecording.value = false
+      sendDataToQt({ type: 4, data: { pause: true } })
+    }
   } else {
-    shakeMic()
-    showError('请用唤醒词"小墨"开始对话')
+    // ── 开始录音 ──
+    isRecording.value = true
+    interimText.value = ''
+    recordError.value = ''
+
+    if (voiceMode.value === 2) {
+      // 科大讯飞实时语音识别
+      xunfeiAsr.start({
+        onStart: () => {
+          console.log('[MoiiChat] 讯飞 ASR 开始录音')
+        },
+        onInterim: (text) => {
+          interimText.value = text
+        },
+        onResult: (text) => {
+          interimText.value = ''
+          isRecording.value = false
+          if (text.trim()) sendQuery(text.trim())
+        },
+        onError: (msg) => {
+          isRecording.value = false
+          interimText.value = ''
+          showError(msg)
+        },
+        onEnd: () => {
+          isRecording.value = false
+          interimText.value = ''
+        },
+      })
+    } else {
+      // voiceMode=1：通知 Qt 开始本地模型 ASR 监听
+      sendDataToQt({ type: 4, data: { pause: false } })
+    }
   }
 }
 </script>
@@ -274,10 +387,10 @@ function toggleMic() {
     <div class="input-bar">
       <button
         class="icon-btn"
-        :class="{ recording: isRecording, shake: micShake, thinking: agentState === 'thinking', speaking: agentState === 'speaking' }"
+        :class="{ recording: isRecording, thinking: agentState === 'thinking', speaking: agentState === 'speaking' }"
         :disabled="isStreaming || isOffline"
         @click="toggleMic"
-        :title="isRecording ? '正在聆听…' : '语音输入（唤醒词：小墨）'"
+        :title="isRecording ? '点击停止录音' : '点击开始语音输入'"
       >
         <!-- thinking：旋转加载圈 -->
         <svg v-if="agentState === 'thinking'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spin">
@@ -303,7 +416,7 @@ function toggleMic() {
       <input
         v-model="input"
         class="text-input"
-        :placeholder="isStreaming ? '回复中…' : isRecording ? '聆听中，也可输入文字…' : '告诉小墨您需要什么'"
+        :placeholder="isStreaming ? '回复中…' : isRecording ? (interimText || '聆听中，点击麦克风停止…') : '告诉小墨您需要什么'"
         :disabled="isOffline"
         @keydown="onKeydown"
       />

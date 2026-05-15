@@ -7,6 +7,8 @@
 #include <QLockFile>
 #include <QStandardPaths>
 #include <QMessageBox>
+// #include <QEventLoop>
+// #include "updatemanager.h"
 #include "petwidget.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -43,6 +45,11 @@ int main(int argc, char *argv[])
     app.setOrganizationName("8claw");
     app.setQuitOnLastWindowClosed(false);
 
+#ifdef Q_OS_WIN
+    // 设置控制台输出为 UTF-8，修复中文日志乱码
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
     // ── 单实例保护 ─────────────────────────────────────────
     QString lockPath = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
                        + "/DesktopPet_8claw.lock";
@@ -67,6 +74,15 @@ int main(int argc, char *argv[])
             qDebug() << "=== DesktopPet started ===" << QDateTime::currentDateTime().toString();
         }
     }
+
+    // ── 启动版本检查（预备功能，暂未启用）─────────────────
+    // {
+    //     UpdateManager updater;
+    //     QEventLoop loop;
+    //     QObject::connect(&updater, &UpdateManager::finished, &loop, &QEventLoop::quit);
+    //     updater.checkForUpdate();
+    //     loop.exec();
+    // }
 
     PetWidget pet;
     pet.show();

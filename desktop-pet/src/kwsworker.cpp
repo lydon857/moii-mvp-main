@@ -13,26 +13,50 @@ bool KwsWorker::matchWakeWord(const QString &) const { return false; }
 #else
 
 // ── ASR 配置参数（修改这里即可）──────────────────────────
-constexpr float KWS_RULE1_TRAILING_SILENCE = 2.4f;   // 说完一句后静默多少秒触发 endpoint
-constexpr float KWS_RULE2_TRAILING_SILENCE = 1.2f;   // 已有较长文本时，静默多少秒触发
+constexpr float KWS_RULE1_TRAILING_SILENCE = 0.8f;   // 唤醒词场景：说完后快速响应
+constexpr float KWS_RULE2_TRAILING_SILENCE = 0.6f;   // 已有文本时更短
 constexpr float KWS_RULE3_MIN_UTTERANCE    = 20.0f;  // 连续说话超过多少秒强制触发
 constexpr int   DIALOGUE_TIMEOUT_MS        = 6000;    // 唤醒后无语音超时（ms）
+constexpr float KWS_ENERGY_THRESHOLD       = 30.0f;  // 音频能量门槛，低于此值视为静音不处理
 
-// ── 唤醒词模糊匹配变体（同音字 / ASR 常见错误输出）──────────
-static const QStringList WAKE_VARIANTS = {
+// ── 唤醒词模糊匹配变体（4字唤醒词，提高识别准确率）──────────
+// "你好" 的常见 ASR 变体
+static const QStringList GREET_VARIANTS = {
+    QStringLiteral("你好"), QStringLiteral("尼好"), QStringLiteral("妮好"),
+    QStringLiteral("倪好"), QStringLiteral("逆好"), QStringLiteral("拟好"),
+    QStringLiteral("你号"), QStringLiteral("尼号"),
+};
+// "小墨" 的常见 ASR 变体
+static const QStringList NAME_VARIANTS = {
     QStringLiteral("小墨"), QStringLiteral("小莫"), QStringLiteral("小摩"),
     QStringLiteral("小磨"), QStringLiteral("小陌"), QStringLiteral("小末"),
-    QStringLiteral("小默"), QStringLiteral("小沫"),
+    QStringLiteral("小默"), QStringLiteral("小沫"), QStringLiteral("小模"),
+    QStringLiteral("小漠"),
     QStringLiteral("肖墨"), QStringLiteral("肖莫"),
     QStringLiteral("晓墨"), QStringLiteral("晓莫"),
     QStringLiteral("笑墨"), QStringLiteral("笑莫"),
+    QStringLiteral("消墨"), QStringLiteral("消莫"),
+    QStringLiteral("萧墨"), QStringLiteral("萧莫"),
 };
+// 组合生成所有变体 + 拼音
+static QStringList buildWakeVariants() {
+    QStringList list;
+    for (const auto &g : GREET_VARIANTS)
+        for (const auto &n : NAME_VARIANTS)
+            list << g + n;
+    // 拼音直接输出
+    list << QStringLiteral("nihaoxiaomo") << QStringLiteral("ni hao xiao mo");
+    return list;
+}
+static const QStringList WAKE_VARIANTS = buildWakeVariants();
 
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QMessageBox>
 #include <QTimer>
 #include <QVector>
+#include <cmath>
 
 KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
     : QObject(parent), m_modelDir(modelDir), m_wakeWord(wakeWord)
@@ -107,7 +131,7 @@ void KwsWorker::startListening()
             QMessageBox::warning(nullptr, "KWS 初始化失败", "创建 ASR 识别器失败");
             return;
         }
-        qDebug() << "[KWS] 流式 ASR 初始化成功，监听唤醒词：" << m_wakeWord;
+        qDebug() << "[KWS] 流式 ASR 初始化成功，监听唤醒词：你好小墨 (变体数:" << WAKE_VARIANTS.size() << ")";
     }
 
     // 每次开始监听都创建新的 stream
@@ -228,6 +252,14 @@ void KwsWorker::processAudio(const QByteArray &pcm)
     const auto *samples = reinterpret_cast<const int16_t *>(pcm.constData());
     int count = pcm.size() / 2;
 
+    // ── 能量检测 ──────────────────────────────────────────────
+    float energy = 0;
+    for (int i = 0; i < count; ++i)
+        energy += std::abs(samples[i]);
+    energy /= count;
+    bool lowEnergy = (!m_dialogueMode && energy < KWS_ENERGY_THRESHOLD);
+
+    // 始终将音频喂给识别器（包括静音帧），否则 endpoint 无法触发
     QVector<float> floatSamples(count);
     for (int i = 0; i < count; ++i)
         floatSamples[i] = samples[i] / 32768.0f;
@@ -238,44 +270,61 @@ void KwsWorker::processAudio(const QByteArray &pcm)
         SherpaOnnxDecodeOnlineStream(m_recognizer, m_stream);
     }
 
-    const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
-    if (result && result->text) {
-        QString text = QString::fromUtf8(result->text).trimmed();
+    // 低能量帧只用于 endpoint 检测，跳过唤醒词匹配（防止噪音误触发）
+    if (lowEnergy) goto check_endpoint;
 
-        if (m_dialogueMode) {
-            // ── 对话模式：endpoint 触发时把整句发给 web ──
-            if (!text.isEmpty() && text != m_lastText) {
-                m_lastText = text;
-                // 有语音输入，取消超时计时器
-                if (m_dialogueTimer) m_dialogueTimer->stop();
-                qDebug() << "[KWS][对话] 识别中：" << text;
-            }
-        } else {
-            // ── 唤醒词模式（模糊匹配）──
-            if (!text.isEmpty() && matchWakeWord(text)) {
-                qDebug() << "[KWS] 检测到唤醒词：" << text;
-                SherpaOnnxDestroyOnlineRecognizerResult(result);
-                emit keywordDetected();
-                // 立即切换到对话模式
-                startDialogue();
-                return;
-            }
-            if (text.isEmpty()) {
-                m_lastText.clear();
-            } else if (text != m_lastText) {
-                m_lastText = text;
-                qDebug() << "[KWS] 识别：" << text;
+    {
+        const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
+        if (result && result->text) {
+            QString text = QString::fromUtf8(result->text).trimmed();
+
+            if (m_dialogueMode) {
+                // ── 对话模式：endpoint 触发时把整句发给 web ──
+                if (!text.isEmpty() && text != m_lastText) {
+                    m_lastText = text;
+                    // 有语音输入，取消超时计时器
+                    if (m_dialogueTimer) m_dialogueTimer->stop();
+                    qDebug() << "[KWS][对话] 识别中：" << text;
+                }
+            } else {
+                // ── 唤醒词模式（模糊匹配）──
+                if (!text.isEmpty() && matchWakeWord(text)) {
+                    qDebug() << "[KWS] 检测到唤醒词：" << text;
+                    SherpaOnnxDestroyOnlineRecognizerResult(result);
+                    // 重置 stream，清掉唤醒词残余文本
+                    m_lastText.clear();
+                    SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
+                    emit keywordDetected();
+                    return;
+                }
+                if (text.isEmpty()) {
+                    m_lastText.clear();
+                } else if (text != m_lastText) {
+                    m_lastText = text;
+                    qDebug() << "[KWS] 识别：" << text;
+                }
             }
         }
+        if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
     }
-    if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
 
-    // endpoint 触发
+check_endpoint:
+    // endpoint 触发（说完话后的静音自动重置 stream）
     if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
-        if (m_dialogueMode && !m_lastText.isEmpty()) {
-            qDebug() << "[KWS][对话] 一句话结束：" << m_lastText;
-            emit asrTextReady(m_lastText);
+        if (m_dialogueMode) {
+            // 对话模式：endpoint = 一句话说完，发送并重置
+            if (!m_lastText.isEmpty()) {
+                qDebug() << "[KWS][对话] 一句话结束：" << m_lastText;
+                emit asrTextReady(m_lastText);
+            }
+            m_lastText.clear();
+            SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
         }
+        // 唤醒词模式：不在 endpoint 时重置，让文本跨停顿累加以匹配完整唤醒词
+    }
+
+    // 唤醒词模式：文本过长时重置，防止无限累加
+    if (!m_dialogueMode && m_lastText.size() > 30) {
         m_lastText.clear();
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }

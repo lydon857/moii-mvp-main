@@ -60,7 +60,13 @@ async function getConfig() {
     const res = await fetch('/api/config')
     _cfg = await res.json()
   } catch {
-    _cfg = { apiBaseUrl: '', apiToken: '', siteId: '', machineNo: '' }
+    // Qt 环境外（Chrome 开发模式）：从 .env 变量兜底
+    _cfg = {
+      apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '',
+      apiToken: import.meta.env.VITE_API_TOKEN || '',
+      siteId: import.meta.env.VITE_SITE_ID || '',
+      machineNo: import.meta.env.VITE_MACHINE_NO || '',
+    }
   }
   return _cfg
 }
@@ -75,14 +81,26 @@ export function useVoiceWs() {
     if (ws && ws.readyState <= WebSocket.OPEN) return // 已连接或正在连接
 
     const cfg = await getConfig()
-    const baseUrl = cfg.apiBaseUrl || ''
-    // http(s)://... → ws(s)://...
-    const wsBase = baseUrl.replace(/^http/, 'ws')
+    // 开发模式下走 Vite 代理（ws://localhost:5173/v1/...）
+    // Qt 模式下直连后端（ws://192.168.0.66:8100/v1/...）
+    const isDev = !window.qt && location.port === '5173'
+    const baseUrl = isDev ? '' : (cfg.apiBaseUrl || '')
+    let wsBase = isDev
+      ? `ws://${location.host}`
+      : baseUrl.replace(/^http/, 'ws')
+    // 兜底：确保有 ws:// 前缀
+    if (wsBase && !wsBase.startsWith('ws://') && !wsBase.startsWith('wss://')) {
+      wsBase = 'ws://' + wsBase
+    }
 
     // machineNo 为空时用 Qt bridge 的 computerName 兜底
     let machineNo = cfg.machineNo || ''
     if (!machineNo && window.qtBridge?.getComputerName) {
-      try { machineNo = window.qtBridge.getComputerName() } catch {}
+      try {
+        const name = window.qtBridge.getComputerName()
+        // QWebChannel 方法返回 Promise
+        machineNo = (name && typeof name.then === 'function') ? await name : (name || '')
+      } catch {}
     }
     machineNo = machineNo || 'desktop-pet'
 
@@ -95,8 +113,11 @@ export function useVoiceWs() {
     reconnectArgs = null // 重连时重新走 connect()
     closedByUser = false
 
+    const wsUrl = `${wsBase}/v1/voice/stream?${params}`
+    console.log('[VoiceWS] isDev:', isDev, 'baseUrl:', baseUrl, 'wsBase:', wsBase)
+    console.log('[VoiceWS] connecting to:', wsUrl)
     wsState.value = 'connecting'
-    ws = new WebSocket(`${wsBase}/v1/voice/stream?${params}`)
+    ws = new WebSocket(wsUrl)
     ws.binaryType = 'arraybuffer'
 
     ws.onopen = () => {

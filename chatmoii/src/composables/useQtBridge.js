@@ -34,6 +34,9 @@ export function useQtBridge() {
           asrText.value = data
           console.log('[Qt Bridge] ASR 文本:', data)
           _asrCallbacks.forEach(cb => cb({ event: 'asrText', text: data }))
+        } else if (event === 'windowClose') {
+          console.log('[Qt Bridge] 窗口关闭，清理状态')
+          _asrCallbacks.forEach(cb => cb({ event: 'windowClose', text: '' }))
         }
       })
     })

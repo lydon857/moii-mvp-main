@@ -49,6 +49,14 @@ class ChatBridge : public QObject
 public:
     explicit ChatBridge(QObject *parent = nullptr) : QObject(parent) {}
 
+    // 注入讯飞配置（由 WebChatWindow 构造时调用）
+    void setXunfeiConfig(const QString &appId, const QString &keyId,
+                         const QString &keySecret, const QString &wsHost,
+                         const QString &wsPath) {
+        m_xfAppId = appId; m_xfKeyId = keyId; m_xfKeySecret = keySecret;
+        m_xfWsHost = wsHost; m_xfWsPath = wsPath;
+    }
+
 signals:
     // Qt → Vue（QWebChannel 自动推送到 JS 监听）
     void pushToJS(const QString &event, const QString &data);
@@ -63,6 +71,8 @@ signals:
     void modeSwitched(const QString &status, int height);
     // type=3：录音结束，通知 WebChatWindow reset 麦克风权限
     void recordingEnded();
+    // type=4：暂停/恢复 KWS 监听（TTS 播放期间防止回声循环）
+    void kwsPauseRequested(bool pause);
 
 public slots:
     // Vue 调用
@@ -77,6 +87,12 @@ public slots:
     Q_INVOKABLE void requestComputerName() {
         emit pushToJS(QStringLiteral("computerName"), getComputerName());
     }
+
+    // JS 调用：bridge.requestAsrUrl() → Qt 签名 → pushToJS("asrUrl", url)
+    Q_INVOKABLE void requestAsrUrl();
+
+private:
+    QString m_xfAppId, m_xfKeyId, m_xfKeySecret, m_xfWsHost, m_xfWsPath;
 };
 
 // ============================================================
