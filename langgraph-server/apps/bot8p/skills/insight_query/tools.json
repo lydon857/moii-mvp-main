@@ -19,9 +19,9 @@
   },
   {
     "name": "manager.recharge_rank",
-    "params": ["limit", "range_type"],
+    "params": ["limit", "range_type", "start_datetime", "end_datetime"],
     "idempotent": true,
-    "description": "会员充值排行（range_type: today/week/month/custom）"
+    "description": "会员充值排行（range_type: today/week/month/custom，默认 month；custom 需 start_datetime + end_datetime）"
   },
   {
     "name": "manager.overview",
