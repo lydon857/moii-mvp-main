@@ -211,12 +211,14 @@ langgraph-server/
 ## 5. 上游层
 
 ### 5.1 认证
-**零工作**，直接：
+bot8p 自有一份鉴权模块（与 moii 完全解耦）：
 ```python
-from apps.moii.tools.upstream_auth import request_upstream_authed
+from apps.bot8p.tools.auth import auth_request
 ```
+- 严格按《商品 API 认证.md》：先调上游 `/api/auth/test-encrypt` 算二次加密密码，再调 `/api/auth/login` 拿 token；不在本地用 SHA256 算密码 hash
 - `UPSTREAM_AUTH_USERNAME/PASSWORD/ENABLED` 在 `core/config.py` 已定义
 - `MENU_API_URL` 已经是店长端 + 商品 + 订单 API 的同一基址
+- bot8p 持有独立的进程内 token 缓存，不与 moii 共享；moii 顾客侧鉴权完全不变
 - 不需要独立 `UPSTREAM_MANAGER_URL`（按《店长端 API.md》"13 接口同一服务"）
 
 ### 5.2 工具清单（L1 MVP，全部 13 个 + 1 个健康探针）
@@ -371,7 +373,7 @@ CREATE INDEX idx_audit_operator_time ON bot8p_audit_log(operator_id, created_at 
 - [ ] 本地 curl 一次 "今天赚了多少" 走通回路（mock 数据）
 
 ### Phase 3.1 ── 接通上游 + 审计
-- [ ] P0 工具全部改调真实 `request_upstream_authed`
+- [ ] P0 工具全部改调真实 `auth_request`
 - [ ] 生产站点验证 5 个核心报表接口全部可读
 - [ ] 错误兜底：超时/上游 500/token 过期
 - [ ] `bot8p_audit_log` 表建好，所有 tool 调用落库

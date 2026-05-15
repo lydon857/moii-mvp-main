@@ -6,7 +6,7 @@
 
 | 工具 | 用途 |
 |------|------|
-| manager.revenue(range_type?, start_datetime?, end_datetime?) | 营收统计（range_type: today/week/month/custom，默认 today；custom 时传 start_datetime/end_datetime） |
+| manager.revenue(range_type?, start_datetime?, end_datetime?) | 营收统计（range_type: today/week/month/custom，默认 today；custom 需配 start_datetime + end_datetime，格式 YYYY-MM-DD HH:MM:SS） |
 | manager.overview() | 当前上座率和空位 |
 
 ### 核心规则
