@@ -50,6 +50,7 @@ class MemoryKey(str, Enum):
     PREFERRED_TIME    = "preferred_time"      # string: evening / overnight / afternoon
     SESSION_FREQUENCY = "session_frequency"  # string: weekly / daily
     VISIT_COUNT       = "visit_count"         # string
+    POLICY_HISTORY    = "policy_history"      # array: 历次 S1 同问异答 dispatcher 选过的 policy_id（#425）
 
 
 # ── key → 元信息映射 ──
@@ -98,6 +99,7 @@ _m(MemoryKey.AVG_GROUP_SIZE,    category="social", scope="local")
 _m(MemoryKey.PREFERRED_TIME,    category="style")
 _m(MemoryKey.SESSION_FREQUENCY, category="style")
 _m(MemoryKey.VISIT_COUNT,       category="style")
+_m(MemoryKey.POLICY_HISTORY,    value_type="array", category="style")
 
 # 合法 key 集合（用于快速校验）
 VALID_KEYS: set[str] = {k.value for k in MemoryKey}

@@ -115,6 +115,52 @@ def _extract_history(messages: list, n: int = 6) -> list[tuple[str, str]]:
     return history[-n:]
 
 
+async def _maybe_attach_policy(context: dict, last_msg: str, intent: str) -> dict | None:
+    """S1 同问异答：开关开 + 命中可选 intent → 生成 3 候选 + 选 1，把 policy_id 写进 context。
+
+    无副作用上限：失败 / 关闭 / 非 skill 类 intent → 返回 None 表示不修改 context。
+    """
+    import core.config  # 通过模块属性读，保证测试 `patch("core.config.S1_MULTI_POLICY_ENABLED")` 永远生效
+    if not core.config.S1_MULTI_POLICY_ENABLED:
+        return None
+    # 多策略只对走 skill_agent 的真实问答 intent 起作用；
+    # greeting/complaint/clarify 等系统回复模板没意义切换风格
+    # 注：新增 skill 时需同步本集合（不从 list_skills() 派生是因为 "multi" 是聚合 intent 不在 skills/ 目录）
+    _SKILL_INTENTS = {"food", "game", "fault", "faq", "billing", "multi"}
+    if intent not in _SKILL_INTENTS:
+        return None
+    try:
+        from engine.multi_policy.candidates import generate_candidates
+        from engine.multi_policy.selector import select_policy
+    except Exception as e:
+        logger.warning("multi_policy import failed: %s", e)
+        return None
+
+    candidates = generate_candidates(last_msg)
+    paper_id = context.get("paper_id", "")
+    user_memory = context.get("user_memory", "")
+    try:
+        policy_id, _cached = await select_policy(paper_id, last_msg, candidates, user_memory=user_memory)
+    except Exception as e:
+        logger.warning("multi_policy select failed: %s", e)
+        return None
+
+    return {"policy_id": policy_id, "candidates": candidates}
+
+
+async def _record_policy_history(context: dict, last_msg: str, policy_id: str) -> None:
+    """异步写 policy_history；失败仅 warn 不阻断主流程。"""
+    paper_id = context.get("paper_id", "")
+    if not paper_id:
+        return
+    try:
+        from engine.multi_policy.policy_history import record_policy_choice
+        from engine.multi_policy.same_question import hash_question
+        await record_policy_choice(paper_id, policy_id, hash_question(last_msg))
+    except Exception as e:
+        logger.warning("record_policy_history failed: %s", e)
+
+
 async def dispatcher_node(state: AgentState) -> dict:
     intent = state.get("intent", "faq")
     last_msg = get_last_user_message(state)
@@ -126,6 +172,16 @@ async def dispatcher_node(state: AgentState) -> dict:
         "site_id": state.get("site_id", ""),
         "user_memory": state.get("user_memory", ""),
     }
+
+    # ── S1 同问异答（#424/#425）：开关开 + skill intent → 选 1 个 policy_id 注入 ──
+    # review #111 P2（5/15 feiyu）：原代码在身份校验前就 record_policy_history，
+    # 匿名 billing / fault / guidance / security_denial / greeting 等不跑 skill 的
+    # 早返回路径会污染 #426 训练数据。改成 attach 在顶部（context 透传需要），
+    # record 延后到确认会调 run_skill_agent 的路径里。
+    policy_meta = await _maybe_attach_policy(context, last_msg, intent)
+    if policy_meta:
+        context["policy_id"] = policy_meta["policy_id"]
+    will_run_skill = False  # 见下方 elif/else 分支：跑 skill 才 record
 
     # A: 提取多轮历史，传给 agent
     history = _extract_history(state.get("messages", []))
@@ -194,6 +250,7 @@ async def dispatcher_node(state: AgentState) -> dict:
         }}]
     elif intent == "followup_order":
         # C: 追单：复用 food agent，查询最近订单状态
+        will_run_skill = True
         result = await run_skill_agent("food", "查询我最近的订单状态，用户刚才下了单，现在问到了没", context, history=history)
         agent_results = [{"intent": "followup_order", "result": result}]
     elif intent == "out_of_scope":
@@ -213,18 +270,27 @@ async def dispatcher_node(state: AgentState) -> dict:
         }}]
     elif intent == "multi":
         # ── 多意图：先分解，再并行分派 ──
+        will_run_skill = True
         sub_tasks = await _decompose_intents(last_msg)
         agent_results = await _run_agents_parallel(sub_tasks, context, history=history)
     else:
         # ── 单意图：直接分派，传入多轮历史 ──
+        will_run_skill = True
         result = await run_skill_agent(intent, last_msg, context, history=history)
         agent_results = [{"intent": intent, "result": result}]
+
+    # #425 持久化：只在真跑 skill 的路径上 record（避免 review #111 P2 污染训练数据）
+    if will_run_skill and policy_meta:
+        await _record_policy_history(context, last_msg, policy_meta["policy_id"])
 
     # Issue #50：末端采集答不上来的问题。内部已 try/except 兜底，
     # 不用 create_task 避免 task 被 GC 或连接池在任务跑完前关闭。
     await _capture_unresolved(state, agent_results)
 
-    return {"agent_results": agent_results}
+    out: dict = {"agent_results": agent_results}
+    if policy_meta:
+        out["policy_id"] = policy_meta["policy_id"]
+    return out
 
 
 async def _try_start_guidance(

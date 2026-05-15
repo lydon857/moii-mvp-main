@@ -307,6 +307,7 @@ async def run_skill_agent(
             f"回退到 moii 实现"
         )
         from apps.moii.agents.base import run_react_agent  # type: ignore[no-redef]
+    from engine.multi_policy.templates import apply_policy
 
     # 未知意图兜底：优先 faq → knowledge → chitchat → list_skills 第一个
     skills = list_skills()
@@ -320,8 +321,12 @@ async def run_skill_agent(
             effective_intent = skills[0] if skills else intent
         logger.warning("unknown skill '%s', fallback to %s", intent, effective_intent)
 
+    # S1 多策略：context.policy_id 有值时拼风格 prefix（None / 非法 → 原样返回）
+    policy_id = (context or {}).get("policy_id") if context else None
+    system_prompt = apply_policy(load_skill(effective_intent), policy_id)
+
     return await run_react_agent(
-        system_prompt=load_skill(effective_intent),
+        system_prompt=system_prompt,
         user_message=user_message,
         available_tools=load_skill_tools(effective_intent),
         context=context,

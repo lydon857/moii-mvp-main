@@ -185,6 +185,16 @@ if not ACTION_SCRIPT_ENABLED:
 
 # F3 孤儿 session GC 阈值（秒）— guidance.last_ack_at 超过此值未推进 → abandoned
 GUIDANCE_ORPHAN_TIMEOUT_SEC = int(os.getenv("GUIDANCE_ORPHAN_TIMEOUT_SEC", "300"))
+
+# ── W3 S1 (#424/#425) 同问异答多策略路由开关 ───────────
+# 关闭：dispatcher 直接跑 skill_agent，不挂 policy_id（旧行为）
+# 开启：dispatcher 经 multi_policy.selector 选 1 个 policy_id 注入 system prompt 风格
+S1_MULTI_POLICY_ENABLED = os.getenv("S1_MULTI_POLICY_ENABLED", "false").lower() == "true"
+if not S1_MULTI_POLICY_ENABLED:
+    _logger.warning(
+        "S1_MULTI_POLICY_ENABLED=false，dispatcher 走单策略；"
+        "export S1_MULTI_POLICY_ENABLED=true 开启同问异答"
+    )
 # RAG_BACKEND 已在文件前面定义（完整 dify|lightrag|dual 校验 + _RAG_USES_DIFY 派生量），
 # 不在此处重复定义。
 

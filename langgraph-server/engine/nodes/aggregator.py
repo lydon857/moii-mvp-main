@@ -196,8 +196,12 @@ async def aggregator_node(state: AgentState) -> dict:
     _transient_intents = {"greeting", "complaint", "security_denial", "negative_feedback", "clarify"}
     next_last_intent = state.get("last_intent", intent) if intent in _transient_intents else intent
 
-    return {
+    # #425: 透传 policy_id 元数据（chat-messages 响应里给隐式反馈学习读）
+    out: dict = {
         "response": answer,
         "last_intent": next_last_intent,
         "messages": [AIMessage(content=answer)],
     }
+    if state.get("policy_id"):
+        out["policy_id"] = state["policy_id"]
+    return out

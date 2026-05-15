@@ -118,18 +118,22 @@ async def handle_chat_blocking(
     t2.add_done_callback(_background_tasks.discard)
     _background_tasks.add(t2)
 
+    meta: dict = {
+        "usage": {},
+        "retriever_resources": [],
+        "intent": intent,
+        "trace_id": _current_rid_get(),
+    }
+    # #425: S1 多策略选中的 policy_id 透传给前端 / 离线分析（隐式反馈学习）
+    if result.get("policy_id"):
+        meta["policy_id"] = result["policy_id"]
     return {
         "event": "message",
         "message_id": _make_id(),
         "conversation_id": conv_id,
         "mode": "chat",
         "answer": answer,
-        "metadata": {
-            "usage": {},
-            "retriever_resources": [],
-            "intent": intent,
-            "trace_id": _current_rid_get(),
-        },
+        "metadata": meta,
         "created_at": int(time.time()),
     }
 
