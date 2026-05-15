@@ -1,0 +1,50 @@
+# docker-compose.test.yml — bot8p 集成测试环境
+# 启动: docker compose -f docker-compose.test.yml up --build --abort-on-container-exit
+# 清理: docker compose -f docker-compose.test.yml down -v
+
+services:
+  test-postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+      POSTGRES_DB: moii_test
+    tmpfs: /var/lib/postgresql/data
+    volumes:
+      - ./tests/integration/sql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test -d moii_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  test-redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    depends_on:
+      test-postgres:
+        condition: service_healthy
+      test-redis:
+        condition: service_healthy
+    environment:
+      DB_HOST: test-postgres
+      DB_PORT: "5432"
+      DB_USER: test
+      DB_PASSWORD: test
+      DB_NAME: moii_test
+      REDIS_HOST: test-redis
+      REDIS_PORT: "6379"
+      REDIS_INTENT_DB: "2"
+      PYTHONPATH: /app
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./tests:/app/tests
