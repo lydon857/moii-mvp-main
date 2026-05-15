@@ -2029,6 +2029,10 @@ services:
       - lightrag_bot8p_data:/app/data
       # 4 份 .md 源文档只读挂载，import_docs.sh 推送时引用
       - ./langgraph-server/docs:/app/data/docs_source:ro
+      # naive RAG monkey-patch：跳过实体/关系抽取，仅 chunk+embedding。
+      # PYTHONPATH=/app 时 Python 启动会 import sitecustomize；
+      # 不挂这个文件 patch 不会跑，KG 抽取会被静默重新启用。
+      - ./langgraph-server/lightrag/sitecustomize.py:/app/sitecustomize.py:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
