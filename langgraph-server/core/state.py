@@ -79,6 +79,9 @@ class BaseState(TypedDict, total=False):
     agent_results: list[dict]  # dispatcher 分派各 Agent 后的结果列表
     # 每个元素: {"intent": str, "sub_query": str, "result": {"answer": str, "tool_calls": list, "success": bool}}
 
+    # ── S1 同问异答（#424/#425） ──
+    policy_id: str            # 本轮 dispatcher 选中的 prompt 风格 ID（professional/warm/concise）
+
     # ── 最终输出 ──
     response: str             # aggregator/responder 生成的最终回复
 

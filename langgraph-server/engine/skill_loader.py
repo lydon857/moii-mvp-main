@@ -279,14 +279,19 @@ async def run_skill_agent(
     添加新技能：在 skills/ 新建目录 + 配置文件，此函数自动支持。
     """
     from apps.moii.agents.base import run_react_agent  # 延迟导入，避免循环
+    from engine.multi_policy.templates import apply_policy
 
     # 未知意图兜底到 faq
     effective_intent = intent if intent in list_skills() else "faq"
     if effective_intent != intent:
         logger.warning(f"unknown skill '{intent}', fallback to faq")
 
+    # S1 多策略：context.policy_id 有值时拼风格 prefix（None / 非法 → 原样返回）
+    policy_id = (context or {}).get("policy_id") if context else None
+    system_prompt = apply_policy(load_skill(effective_intent), policy_id)
+
     return await run_react_agent(
-        system_prompt=load_skill(effective_intent),
+        system_prompt=system_prompt,
         user_message=user_message,
         available_tools=load_skill_tools(effective_intent),
         context=context,
