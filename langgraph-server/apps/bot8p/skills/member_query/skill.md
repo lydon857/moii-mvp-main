@@ -7,7 +7,7 @@
 | 工具 | 用途 |
 |------|------|
 | manager.member_levels() | 会员等级分布（各等级人数/占比） |
-| manager.recharge_rank(limit?, range_type?) | 充值排行榜（range_type: today/week/month/custom，默认 month） |
+| manager.recharge_rank(limit?, range_type?, start_datetime?, end_datetime?) | 充值排行榜（range_type: today/week/month/custom，默认 month；custom 需配 start_datetime + end_datetime） |
 
 ### 核心规则
 
