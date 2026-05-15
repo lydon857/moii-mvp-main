@@ -13,6 +13,7 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Any
 
+from core.config import CARE_AREA_PRICES, CARE_AREA_PRICE_DEFAULT
 from engine.decision_engine import Suggestion
 
 logger = logging.getLogger("enhancer")
@@ -90,9 +91,9 @@ def _enhance_billing(tool_results: list, profile: dict, hour: int) -> tuple[dict
             balance = data.get("total_balance") or data.get("fee_balance", 0)
             area = data.get("area_name", "电竞区")
 
-            # 区域时价映射
-            area_prices = {"普通区": 5, "电竞区": 8, "VIP区": 12, "默认": 8}
-            area_price = area_prices.get(area, 8)
+            # P2#10：单源 of truth — 引用 core.config.CARE_AREA_PRICES，
+            # 与 services/care/handler.py:_area_price_for 完全一致，避免漂移
+            area_price = CARE_AREA_PRICES.get(area, CARE_AREA_PRICE_DEFAULT)
 
             remaining_hours = round(balance / area_price, 1) if area_price > 0 else 0
 

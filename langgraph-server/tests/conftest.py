@@ -1,9 +1,29 @@
-"""bot8p 测试共享 fixtures。"""
+"""共享 pytest fixtures。
+
+合并自两个分支：
+- v0.4.1 care 极简版：清进程内 inspect 字典（无 Redis state，重启即清）
+- bot8p：reset auth 状态 + 多个上游 mock fixture
+"""
 
 from __future__ import annotations
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+
+
+# ── care 极简版 ──────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _reset_care_state():
+    """每个 test 前后清干净 care 进程内状态。"""
+    from apps.moii.services.care import inspect as _ins
+    _ins._active.clear()
+    yield
+    _ins._active.clear()
+
+
+# ── bot8p ────────────────────────────────────────────
 
 
 @pytest.fixture(autouse=True)

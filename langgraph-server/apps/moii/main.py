@@ -27,6 +27,7 @@ from apps.moii.mcp_server import router as mcp_router
 from apps.moii.mcp_sse import router as mcp_sse_router
 from apps.moii.api_room import router as room_router
 from apps.moii.api_livekit import router as livekit_router
+from apps.moii.api_care import router as care_router
 from apps.moii.api_voice_stream import router as voice_stream_router
 from engine.tool_registry import close_client
 from engine.skill_loader import preload_all as preload_skills, set_skills_dir
@@ -51,6 +52,8 @@ async def lifespan(app: FastAPI):
     refresh_task = asyncio.create_task(_periodic_food_refresh())
     # 后台定时生成用户画像（每 10 分钟）
     profile_task = asyncio.create_task(_periodic_profile_generation())
+    # v0.4.1 care 极简版无需 recovery hook（状态全协程局部，连接断 = 状态自动清理）
+
     # F3：guidance 孤儿 session GC（GUIDANCE_ENABLED=true 才启动）
     gc_task = None
     if GUIDANCE_ENABLED:
@@ -270,7 +273,7 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Internal-Token"],
 )
 
 
@@ -331,6 +334,7 @@ app.include_router(mcp_router)       # REST 风格 MCP (/mcp/tools, /mcp/tools/c
 app.include_router(mcp_sse_router)   # 标准 MCP SSE 协议 (/sse, /messages)
 app.include_router(room_router)      # W4 D1 — POST /v1/room/{id}/ack
 app.include_router(livekit_router)   # W4 H0 — POST /v1/livekit/token
+app.include_router(care_router)      # v0.4.1 patch — care 极简版 (stream / inspect)
 app.include_router(voice_stream_router)  # W4 — WS /v1/voice/stream（端侧 STT 文本上行 + 流式 TTS）
 
 

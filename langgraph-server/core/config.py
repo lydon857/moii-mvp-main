@@ -210,6 +210,33 @@ if not S1_MULTI_POLICY_ENABLED:
 # 不在此处重复定义。
 
 
+# ── v0.4.1 patch (care 极简版) 余额型主动关怀 ────────────
+# 详细方案：docs/project-management/v0.4/v0.4_patch_care_simple_实施计划.md
+# 总开关；默认 false；测试服灰度时设 true
+CARE_ENABLED = os.getenv("CARE_ENABLED", "false").lower() == "true"
+# trigger_at 公式中的"目标低额"——预估余额跌到此值前 BUFFER_MINUTES 触发
+CARE_TARGET_YUAN = float(os.getenv("CARE_TARGET_YUAN", "15"))
+# 首次 trigger 提前量（分钟）
+CARE_BUFFER_MINUTES = float(os.getenv("CARE_BUFFER_MINUTES", "30"))
+# 复查时余额 ≤ 此值才推送；> 此值视为充值过，重置 last_pushed
+CARE_FIRE_THRESHOLD_YUAN = float(os.getenv("CARE_FIRE_THRESHOLD_YUAN", "25"))
+# 推送后等待用户充值的复查周期，也作为 sleep delay 下限（防 balance≈0 时疯狂 fire）
+CARE_RECHECK_INTERVAL_MINUTES = float(os.getenv("CARE_RECHECK_INTERVAL_MINUTES", "10"))
+# SSE 注释行心跳周期（防 nginx idle timeout）
+CARE_SSE_KEEPALIVE_SEC = int(os.getenv("CARE_SSE_KEEPALIVE_SEC", "30"))
+# 单 SSE 连接的 Queue 容量（已满时拒绝新消息）
+CARE_SSE_QUEUE_MAXSIZE = int(os.getenv("CARE_SSE_QUEUE_MAXSIZE", "10"))
+# inspect 端点鉴权 token；测试服注入；生产留空 + nginx 直接 deny
+CARE_DEBUG_TOKEN = os.getenv("CARE_DEBUG_TOKEN", "")
+# 单价反查表：area_name → 元/小时；当前与 reply_enhancer.py:94 保持一致；
+# v0.5 多 site_id 框架时改为 site_config 表
+CARE_AREA_PRICES = {"普通区": 5.0, "电竞区": 8.0, "VIP区": 12.0}
+CARE_AREA_PRICE_DEFAULT = 8.0
+
+if CARE_ENABLED and not CARE_DEBUG_TOKEN:
+    _logger.info("CARE_ENABLED=true 但 CARE_DEBUG_TOKEN 未设置；/v1/care/inspect 将不可用")
+
+
 # ── 业务常量 ────────────────────────────────────────────
 PERSONA_NAME = "小墨"
 MAX_PLAN_STEPS = 5
