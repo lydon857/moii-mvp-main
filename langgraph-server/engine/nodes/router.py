@@ -285,8 +285,10 @@ async def _router_impl(state: AgentState) -> dict:
     # 规则形式: (关键词组A, 关键词组B, 目标意图)
     # 命中条件: A 和 B 各至少命中 1 个词 → 走 target
     _CROSS_INTENT_RULES: list[tuple[list[str], list[str], str]] = [
-        # "通宵多少钱" / "包夜价格" → faq（问价格规则，不是查自己余额）
-        (["通宵", "包夜", "包宿", "一小时"], ["多少钱", "价格", "收费"], "faq"),
+        # "通宵多少钱" / "包夜价格" / "包间多少钱" → faq（问价格规则，不是查自己余额）
+        # 包间（VIP 私人间）漏掉会让"包间多少钱"被 cache 学过的"多少钱→billing" 带偏
+        # (task:#432 codex #3)
+        (["通宵", "包夜", "包宿", "包间", "一小时"], ["多少钱", "价格", "收费"], "faq"),
         # "充值有优惠吗" / "充值活动" → faq（问规则，不是要充值）
         (["充值"], ["优惠", "活动", "送", "返", "划算"], "faq"),
         # "怎么充值" / "如何充值" / "在哪充值" → faq（问充值方式/地点，不是查自己余额）
@@ -320,6 +322,7 @@ async def _router_impl(state: AgentState) -> dict:
     ]
     # 校验：cross_intent 命中后目标 intent 必须在当前 app 的 valid_intents 里，
     # 否则跳过（避免 bot8p 命中 moii 专属规则把 food/billing 等不存在的意图返回）
+    # 与 main 上从 PR #117 合入的写法保持一致，本 PR 仅追加 "包间" 关键词。
     from engine.skill_loader import list_skills as _list_skills_for_cross
     _valid_for_cross = _SYSTEM_INTENTS | frozenset(_list_skills_for_cross())
     for kws_a, kws_b, target in _CROSS_INTENT_RULES:
