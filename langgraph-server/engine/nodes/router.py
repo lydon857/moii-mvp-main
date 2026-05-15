@@ -100,17 +100,27 @@ _seed_loaded = False
 # 由各 app 在 lifespan 中注册，覆盖默认的 moii 种子词和 LLM 提示头
 _custom_seed_keywords: list[tuple[str, list[str]]] | None = None
 _custom_system_header: str | None = None
+# LLM 解析失败 / 输出非法意图时的兜底意图。默认沿用 moii 的 faq；
+# bot8p 等 app 没有 faq 技能，需在 lifespan 注册自己的兜底（如 knowledge），
+# 否则审计落库的 intent 会指向不存在的技能。
+_custom_default_intent: str | None = None
 
 
 def register_app_router_config(
     seeds: list[tuple[str, list[str]]],
     system_header: str | None = None,
+    default_intent: str | None = None,
 ) -> None:
-    """各 app 在 lifespan 启动时调用，注册专属种子关键词和 LLM 提示头。"""
-    global _custom_seed_keywords, _custom_system_header, _seed_loaded
+    """各 app 在 lifespan 启动时调用，注册专属种子关键词、LLM 提示头与兜底意图。"""
+    global _custom_seed_keywords, _custom_system_header, _custom_default_intent, _seed_loaded
     _custom_seed_keywords = seeds
     _custom_system_header = system_header
+    _custom_default_intent = default_intent
     _seed_loaded = False  # 重置，确保用新种子重新灌入
+
+
+def _default_intent() -> str:
+    return _custom_default_intent or "faq"
 
 
 async def _ensure_seed_loaded() -> None:
@@ -415,13 +425,14 @@ async def _router_impl(state: AgentState) -> dict:
         {"role": "user", "content": last_msg},
     ])
 
+    fallback_intent = _default_intent()
     try:
         result = json.loads(resp.content)
-        intent = result.get("intent", "faq")
+        intent = result.get("intent", fallback_intent)
         confidence = float(result.get("confidence", 0.5))
         learned_keywords = result.get("keywords", [])
     except (json.JSONDecodeError, ValueError):
-        intent = "faq"
+        intent = fallback_intent
         confidence = 0.3
         learned_keywords = []
 
@@ -429,7 +440,7 @@ async def _router_impl(state: AgentState) -> dict:
     from engine.skill_loader import list_skills
     valid_intents = _SYSTEM_INTENTS | frozenset(list_skills())
     if intent not in valid_intents:
-        intent = "faq"
+        intent = fallback_intent
         confidence = 0.3
 
     # ── 关键词学习：置信度 >= 0.8 且非模糊意图时缓存 ──

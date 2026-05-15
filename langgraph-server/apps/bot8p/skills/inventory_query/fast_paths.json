@@ -1,0 +1,30 @@
+[
+  {
+    "keywords": ["商品分类", "商品类目", "商品分类有哪些", "卖什么商品"],
+    "tool": "goods.categories",
+    "args": {},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["热销商品", "热销商品列表", "商品列表", "热销", "畅销商品"],
+    "tool": "goods.list",
+    "args": {"category_id": 0},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["可乐还有多少", "可乐库存", "可乐还剩"],
+    "tool": "goods.stock_by_name",
+    "args": {"goods_name": "可乐"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["还有多少库存", "库存查询", "查询库存", "还剩多少"],
+    "tool": "goods.list",
+    "args": {"category_id": 0},
+    "result_type": "inject",
+    "single_turn": true
+  }
+]

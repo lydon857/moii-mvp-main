@@ -6,11 +6,13 @@ Port: 8200  APP=bot8p
 
 from __future__ import annotations
 
+import hmac
+import ipaddress
 import json
 import logging
 import os
 import time
-from collections import defaultdict
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -30,6 +32,7 @@ from apps.bot8p.config import PERSONA_NAME, SERVER_PORT
 from core.config import SERVER_HOST
 from engine.skill_loader import (
     preload_all as preload_skills,
+    register_app_persona,
     set_current_app,
     set_skills_dir,
 )
@@ -42,6 +45,12 @@ import apps.bot8p.tools  # noqa: F401 — 触发所有 @register_tool 装饰器
 # 指定 bot8p 专属 skills 目录（必须在 preload_skills 之前）
 set_skills_dir(Path(__file__).resolve().parent / "skills")
 
+# bot8p 缺 skill.md 时的兜底人设：八哥（店长助理），不要漂回 moii 的「小墨/网吧」人设。
+register_app_persona(
+    "bot8p",
+    "你是八哥，8P 店长助理。请帮助店长处理{intent}相关问题。",
+)
+
 _logger = logging.getLogger(__name__)
 
 
@@ -49,7 +58,13 @@ _logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     from engine.nodes.router import register_app_router_config
     from apps.bot8p.config import BOT8P_SEED_KEYWORDS, BOT8P_ROUTER_SYSTEM_HEADER
-    register_app_router_config(BOT8P_SEED_KEYWORDS, BOT8P_ROUTER_SYSTEM_HEADER)
+    # bot8p 没有 faq 技能（已替换为 knowledge），LLM 解析失败/输出非法意图时
+    # 兜底落到 knowledge，避免审计日志里全是不存在的 "faq"。
+    register_app_router_config(
+        BOT8P_SEED_KEYWORDS,
+        BOT8P_ROUTER_SYSTEM_HEADER,
+        default_intent="knowledge",
+    )
 
     preload_skills()
     from engine.intent_cache import load_from_redis as load_intent_cache
@@ -99,11 +114,52 @@ if not BOT8P_API_TOKEN:
         logging.warning("⚠️  BOT8P_API_TOKEN 未设置 — 所有接口无认证保护！仅限开发环境")
 
 # ── 速率限制 ──────────────────────────────────────────────
-_rate_counters: dict[str, list[float]] = defaultdict(list)
+# OrderedDict 维护插入/活跃顺序，超出硬上限时从最旧的 key 淘汰（LRU）。
+# 软上限触发主动 GC（不等 5 分钟定时），防伪造 IP 攻击在窗口内灌满内存。
+_rate_counters: "OrderedDict[str, list[float]]" = OrderedDict()
 _rate_last_gc: float = 0.0
-_RATE_GC_INTERVAL = 300.0
+_RATE_GC_INTERVAL = 60.0           # 从 300s 收紧到 60s
+_RATE_KEY_SOFT_CAP = 5000          # 超过即主动 GC
+_RATE_KEY_HARD_CAP = 10000         # 超过则按 LRU 淘汰最旧 key
 RATE_LIMIT_WINDOW = 60
 RATE_LIMIT_CHAT = int(os.getenv("RATE_LIMIT_CHAT", "30"))
+
+# ── 可信代理白名单 ────────────────────────────────────────
+# 仅当 socket 来源 IP 在这些 CIDR 内时，才认 X-Real-IP / X-Forwarded-For。
+# 否则忽略这些头，直接用 socket.peer 做限流 key，防止伪造头绕过。
+# 部署示例: TRUSTED_PROXIES=172.16.0.0/12,10.0.0.0/8（docker 内部 + 私网）
+TRUSTED_PROXIES_RAW = os.getenv("TRUSTED_PROXIES", "")
+_TRUSTED_PROXY_NETS: list = []
+for _cidr in (s.strip() for s in TRUSTED_PROXIES_RAW.split(",") if s.strip()):
+    try:
+        _TRUSTED_PROXY_NETS.append(ipaddress.ip_network(_cidr, strict=False))
+    except ValueError:
+        logging.warning("TRUSTED_PROXIES: 无效 CIDR '%s'，跳过", _cidr)
+
+if _is_production and not _TRUSTED_PROXY_NETS:
+    logging.warning(
+        "TRUSTED_PROXIES 未配置 — 忽略所有 X-Real-IP / X-Forwarded-For 头，"
+        "直接用 socket.peer 做限流 key。如部署在 nginx/反代后请配置此环境变量。"
+    )
+
+
+def _is_trusted_peer(host: str) -> bool:
+    if not _TRUSTED_PROXY_NETS or not host:
+        return False
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(addr in net for net in _TRUSTED_PROXY_NETS)
+
+
+def _gc_rate_counters(cutoff: float) -> None:
+    """清掉所有 timestamps 都过期的 key；超硬上限时从最旧 key 起淘汰。"""
+    stale = [k for k, v in _rate_counters.items() if not v or v[-1] <= cutoff]
+    for k in stale:
+        del _rate_counters[k]
+    while len(_rate_counters) > _RATE_KEY_HARD_CAP:
+        _rate_counters.popitem(last=False)
 
 from core.request_id import install_tracing
 install_tracing(app)
@@ -134,28 +190,46 @@ async def auth_and_rate_limit(request: Request, call_next):
     if path not in skip_auth:
         if BOT8P_API_TOKEN:
             auth = request.headers.get("Authorization", "")
-            if not auth.startswith("Bearer ") or auth[7:] != BOT8P_API_TOKEN:
+            # 用 hmac.compare_digest 做常量时间比较，避免基于响应时延的 token 字节探测。
+            if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:], BOT8P_API_TOKEN):
                 return JSONResponse({"error": "Unauthorized"}, status_code=401)
 
-        client_ip = (
-            request.headers.get("X-Real-IP")
-            or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-            or (request.client.host if request.client else "unknown")
-        )
+        peer_host = (request.client.host if request.client else "") or ""
+        if _is_trusted_peer(peer_host):
+            client_ip = (
+                request.headers.get("X-Real-IP")
+                or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+                or peer_host
+                or "unknown"
+            )
+        else:
+            # 不在可信代理白名单 → 忽略 XFF/X-Real-IP，用 socket 来源
+            client_ip = peer_host or "unknown"
+
         now = time.monotonic()
         cutoff = now - RATE_LIMIT_WINDOW
-        _rate_counters[client_ip] = [t for t in _rate_counters[client_ip] if t > cutoff]
 
+        # 主动 GC：定时 OR 超过软上限（防 IP flood 把内存撑爆）
         global _rate_last_gc
-        if now - _rate_last_gc > _RATE_GC_INTERVAL:
+        if (
+            now - _rate_last_gc > _RATE_GC_INTERVAL
+            or len(_rate_counters) > _RATE_KEY_SOFT_CAP
+        ):
             _rate_last_gc = now
-            stale = [k for k, v in _rate_counters.items() if not v and k != client_ip]
-            for k in stale:
-                del _rate_counters[k]
+            _gc_rate_counters(cutoff)
 
-        if len(_rate_counters[client_ip]) >= RATE_LIMIT_CHAT:
+        # 取/建桶；存在则 move_to_end 做 LRU 触摸
+        bucket = _rate_counters.get(client_ip)
+        if bucket is None:
+            bucket = []
+            _rate_counters[client_ip] = bucket
+        else:
+            _rate_counters.move_to_end(client_ip)
+            bucket[:] = [t for t in bucket if t > cutoff]
+
+        if len(bucket) >= RATE_LIMIT_CHAT:
             return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
-        _rate_counters[client_ip].append(now)
+        bucket.append(now)
 
     return await call_next(request)
 

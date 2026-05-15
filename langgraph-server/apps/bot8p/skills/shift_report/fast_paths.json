@@ -1,13 +1,13 @@
 [
   {
-    "keywords": ["交班", "当班总结", "这班怎么样", "本班小结", "班次总结"],
+    "keywords": ["交班", "当班总结", "当班汇总", "这班怎么样", "这班营业", "本班小结", "本班次", "班次总结"],
     "tool": "manager.shift",
     "args": {},
     "result_type": "inject",
     "single_turn": true
   },
   {
-    "keywords": ["今天上午卖", "今天营业", "这班营收", "这班收了多少", "高峰", "上座高峰"],
+    "keywords": ["高峰", "上座高峰"],
     "tool": "manager.shift",
     "args": {},
     "result_type": "inject",

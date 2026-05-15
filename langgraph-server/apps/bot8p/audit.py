@@ -20,8 +20,10 @@ from core.db_pool import get_pool
 logger = logging.getLogger(__name__)
 
 # 不落审计的意图：纯对话，无工具调用
+# 注意：不包含 "unknown" —— 一旦真出现 unknown intent 又带 tool_calls，
+# 必须落审。空 tool_calls 短路在 log_tool_calls 里已经处理。
 SKIP_INTENTS: frozenset[str] = frozenset(
-    {"greeting", "chitchat", "clarify", "security_denial", "unknown"}
+    {"greeting", "chitchat", "clarify", "security_denial"}
 )
 
 # 敏感字段名（脱敏时匹配 key，不区分大小写）

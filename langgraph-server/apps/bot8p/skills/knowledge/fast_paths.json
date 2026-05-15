@@ -1,0 +1,23 @@
+[
+  {
+    "keywords": ["怎么续费", "如何续费", "续费流程"],
+    "tool": "knowledge.retrieve",
+    "args": {"query": "$msg"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["退款政策", "退款规则", "退款流程"],
+    "tool": "knowledge.retrieve",
+    "args": {"query": "$msg"},
+    "result_type": "inject",
+    "single_turn": true
+  },
+  {
+    "keywords": ["夜场计价", "夜场价格", "夜场怎么计价", "夜场"],
+    "tool": "knowledge.retrieve",
+    "args": {"query": "$msg"},
+    "result_type": "inject",
+    "single_turn": true
+  }
+]

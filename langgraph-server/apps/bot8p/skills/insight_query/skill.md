@@ -31,7 +31,7 @@
 ### 1. 环比 / 同比
 
 "本月 vs 上月营收差多少？"
-→ **一轮 parallel** `manager.revenue(range_type=custom, start_datetime=<本月1号 00:00:00>, end_datetime=<今天 23:59:59>)` + `manager.revenue(range_type=custom, start_datetime=<上月1号 00:00:00>, end_datetime=<上月今天 23:59:59>)`
+→ **一轮 parallel** `manager.revenue(range_type=custom, start_datetime/end_datetime=本月)` + `manager.revenue(range_type=custom, start_datetime/end_datetime=上月)`
 → 算差额 + 百分比 → 给结论"本月营收 X，环比上月 +Y%（或 -Y%）"
 
 ### 2. 渠道健康度

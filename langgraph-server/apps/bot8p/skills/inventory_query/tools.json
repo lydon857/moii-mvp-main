@@ -6,15 +6,21 @@
     "description": "获取门店商品分类列表"
   },
   {
-    "name": "goods.stock",
-    "params": ["goods_id", "type_id", "warehouse_id"],
-    "idempotent": true,
-    "description": "查询商品库存（需传 goods_id）。返回 total_inventory_num 为当前库存数量"
-  },
-  {
     "name": "goods.list",
     "params": ["category_id", "area_id", "level_id"],
     "idempotent": true,
-    "description": "获取某分类下商品列表（需传 category_id，不知道请先调 goods.categories）。sale_price 已转为元"
+    "description": "获取某分类下商品列表（需传 category_id，不知道请先调 goods.categories；category_id=0 表示全部）。sale_price 已转为元"
+  },
+  {
+    "name": "goods.stock",
+    "params": ["goods_id", "type_id", "warehouse_id"],
+    "idempotent": true,
+    "description": "查询商品库存：必须传整数 goods_id（不能是中文名）。若只知道商品中文名，先用 goods.stock_by_name。返回 total_inventory_num（总库存）+ warehouse_stocks（各仓库分布）"
+  },
+  {
+    "name": "goods.stock_by_name",
+    "params": ["goods_name"],
+    "idempotent": true,
+    "description": "按商品中文名模糊匹配查库存（首选）。店长用自然语言问 '可乐还有多少库存' 时使用此工具。内部已封装 goods.list + goods.stock，无需自己 chain"
   }
 ]

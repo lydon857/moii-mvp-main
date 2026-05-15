@@ -90,12 +90,39 @@ def _summarize_default(tool_name: str, data: object, label: str = "") -> str:
     让店长一眼看清这是哪个过滤维度的结果。
     """
     prefix = f"{label}订单：" if (label and tool_name.startswith("order.")) else (f"{label}：" if label else "")
-    # 订单列表：data 直接是 list
+
+    # ── list 数据：按 tool_name 区分订单 / 商品 / 分类 ─────
     if isinstance(data, list):
-        return f"{prefix}已查到 {len(data)} 条订单，详细见列表。"
+        if tool_name.startswith("order."):
+            return f"{prefix}已查到 {len(data)} 条订单，详细见列表。"
+        if tool_name == "goods.categories":
+            return f"已查到 {len(data)} 个商品分类，详细见右侧。"
+        if tool_name == "goods.list":
+            return f"已查到 {len(data)} 个商品，详细见列表（含售价、热销/推荐标签）。"
+        return f"已查到 {len(data)} 条 {tool_name} 数据。"
 
     if not isinstance(data, dict):
         return f"已查到 {tool_name} 数据。"
+
+    # ── goods.stock / goods.stock_by_name ──────────
+    if tool_name in ("goods.stock", "goods.stock_by_name"):
+        name = data.get("goods_name") or f"#{data.get('goods_id', '?')}"
+        total = data.get("total_inventory_num", "?")
+        warehouses = data.get("warehouse_stocks") or []
+        wh_str = "、".join(
+            f"仓 #{w.get('warehouse_id', '?')} {w.get('inventory_num', '?')} 件"
+            for w in warehouses
+        )
+        matched = data.get("matched_count")
+        match_note = f"（匹配 {matched} 个商品）" if matched and matched > 1 else ""
+        return f"{name} 当前库存 {total} 件{match_note}。" + (f" 仓库分布：{wh_str}。" if wh_str else "")
+
+    # ── knowledge.retrieve ────────────────────────
+    if tool_name == "knowledge.retrieve":
+        chunks = data.get("chunks") or []
+        if chunks:
+            return f"已找到 {len(chunks)} 条相关知识，详见右侧引用。"
+        return "未在知识库中找到相关条目。"
 
     # 班次类（manager.shift）
     settlement = data.get("settlement_summary") or {}

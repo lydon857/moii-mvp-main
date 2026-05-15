@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "name": "knowledge.retrieve",
+    "params": ["query"],
+    "idempotent": true,
+    "description": "店长知识库语义检索（LightRAG）。业务规则/流程/操作类问题必须调用此工具：query 用用户原句关键词或自然语言。返回 chunks: [{content, score, source(文档名)}]，按 score 降序。"
+  }
+]
