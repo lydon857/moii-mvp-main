@@ -87,8 +87,11 @@ INSERT INTO memory_facts (paper_id, category, key, value, value_type, confidence
 INSERT INTO memory_facts (paper_id, category, key, value, value_type, confidence, source, scope, origin_site_id) VALUES
     ('CARD_DEMO_B_F', 'game',  'main_game',         '原神',                               'string', 0.9, 'inferred', 'syncable', '5009992233'),
     ('CARD_DEMO_B_F', 'game',  'played_games',      '["原神","永劫无间"]',                'array',  0.9, 'inferred', 'syncable', '5009992233'),
-    ('CARD_DEMO_B_F', 'food',  'favorite_snacks',   '["沙拉","燕麦","饭团"]',             'array',  0.8, 'inferred', 'syncable', '5009992233'),
-    ('CARD_DEMO_B_F', 'food',  'favorite_drinks',   '["绿茶","气泡水"]',                  'array',  0.85, 'inferred', 'syncable', '5009992233'),
+    -- B 偏好对齐网吧 mock 菜单实际商品（沙拉/燕麦/饭团/绿茶/气泡水 mock 菜单没 → LLM fallback misalign）
+    ('CARD_DEMO_B_F', 'food',  'favorite_snacks',   '["好吃点香脆腰果饼干","伊利安慕希原味酸奶"]',  'array',  0.8, 'inferred', 'syncable', '5009992233'),
+    ('CARD_DEMO_B_F', 'food',  'favorite_drinks',   '["桂花龙井茶","果缤纷阳光橙"]',             'array',  0.85, 'inferred', 'syncable', '5009992233'),
+    ('CARD_DEMO_B_F', 'food',  'taste_pref',        '["清淡"]',                                  'array',  0.9, 'explicit_user', 'syncable', '5009992233'),
+    ('CARD_DEMO_B_F', 'food',  'dislike_foods',     '["麻辣王子","杨记泡椒凤爪"]',                'array',  0.9, 'inferred', 'syncable', '5009992233'),
     ('CARD_DEMO_B_F', 'style', 'preferred_time',    'afternoon',                          'string', 0.9, 'inferred', 'syncable', '5009992233'),
     ('CARD_DEMO_B_F', 'style', 'session_frequency', 'weekly',                             'string', 0.85, 'inferred', 'syncable', '5009992233');
 

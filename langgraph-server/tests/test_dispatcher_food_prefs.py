@@ -174,3 +174,135 @@ async def test_inject_food_prefs_tool_failure_returns_original():
         out = await _inject_food_prefs(ctx, "u4")
     assert out == ctx
     assert "user_food_prefs" not in out
+
+
+# ── _extract_food_lists ────────────────────────────────────
+
+
+def test_extract_food_lists_empty():
+    from engine.nodes.dispatcher import _extract_food_lists
+    assert _extract_food_lists({}) == ([], [])
+    assert _extract_food_lists({"game": {"main_game": "CS2"}}) == ([], [])
+
+
+def test_extract_food_lists_basic():
+    from engine.nodes.dispatcher import _extract_food_lists
+    facts = {"food": {
+        "favorite_snacks": ["腰果饼干", "酸奶"],
+        "favorite_drinks": ["龙井茶", "阳光橙"],
+        "dislike_foods": ["麻辣王子"],
+    }}
+    likes, dislikes = _extract_food_lists(facts)
+    assert "腰果饼干" in likes and "酸奶" in likes
+    assert "龙井茶" in likes and "阳光橙" in likes
+    assert dislikes == ["麻辣王子"]
+
+
+def test_extract_food_lists_str_to_list():
+    """str 单值自动 wrap，filter 不依赖类型分支"""
+    from engine.nodes.dispatcher import _extract_food_lists
+    facts = {"food": {"favorite_drinks": "可乐", "dislike_foods": "香菜"}}
+    likes, dislikes = _extract_food_lists(facts)
+    assert likes == ["可乐"]
+    assert dislikes == ["香菜"]
+
+
+def test_extract_food_lists_skips_empty():
+    from engine.nodes.dispatcher import _extract_food_lists
+    facts = {"food": {"favorite_snacks": [], "dislike_foods": ["香菜"], "favorite_drinks": ""}}
+    likes, dislikes = _extract_food_lists(facts)
+    assert likes == []
+    assert dislikes == ["香菜"]
+
+
+# ── _inject_food_prefs：filter 字段注入 ─────────────────────
+
+
+@pytest.mark.asyncio
+async def test_inject_food_prefs_writes_internal_filter_fields():
+    """user_food_prefs 字符串 + _user_food_likes/_dislikes list 都要在"""
+    facts = {"food": {
+        "favorite_snacks": ["腰果饼干"],
+        "dislike_foods": ["麻辣王子"],
+        "taste_pref": ["清淡"],
+    }}
+    with patch(
+        "engine.tool_registry.execute_tool",
+        AsyncMock(return_value={"success": True, "data": {"facts": facts}}),
+    ):
+        out = await _inject_food_prefs({"paper_id": "u1"}, "u1")
+    assert "user_food_prefs" in out
+    assert out["_user_food_likes"] == ["腰果饼干"]
+    assert out["_user_food_dislikes"] == ["麻辣王子"]
+
+
+# ── _filter_food_by_prefs（base.py 工具结果硬过滤）────────
+
+
+def test_filter_food_by_prefs_empty_keys_noop():
+    from apps.moii.agents.base import _filter_food_by_prefs
+    r = {"data": {"data": [{"goods_name": "麻辣王子73g"}]}}
+    assert _filter_food_by_prefs(r, [], []) is r
+
+
+def test_filter_food_by_prefs_removes_dislike_substring():
+    from apps.moii.agents.base import _filter_food_by_prefs
+    r = {"data": {"data": [
+        {"goods_name": "麻辣王子73g", "sale_price": "6元"},
+        {"goods_name": "牛筋传说", "sale_price": "2元"},
+        {"goods_name": "杨记泡椒凤爪", "sale_price": "3元"},
+        {"goods_name": "腰果饼干108g", "sale_price": "5元"},
+    ]}}
+    out = _filter_food_by_prefs(r, [], ["麻辣王子", "杨记泡椒凤爪"])
+    names = [x["goods_name"] for x in out["data"]["data"]]
+    assert "麻辣王子73g" not in names
+    assert "杨记泡椒凤爪" not in names
+    assert "牛筋传说" in names
+    assert "腰果饼干108g" in names
+
+
+def test_filter_food_by_prefs_likes_sorted_first():
+    from apps.moii.agents.base import _filter_food_by_prefs
+    r = {"data": {"data": [
+        {"goods_name": "牛筋传说"},
+        {"goods_name": "腰果饼干108g"},
+        {"goods_name": "矿泉水"},
+        {"goods_name": "阳光橙"},
+    ]}}
+    out = _filter_food_by_prefs(r, ["腰果饼干", "阳光橙"], [])
+    names = [x["goods_name"] for x in out["data"]["data"]]
+    # likes 项排前两
+    assert names[0] in ("腰果饼干108g", "阳光橙")
+    assert names[1] in ("腰果饼干108g", "阳光橙")
+
+
+def test_filter_food_by_prefs_filter_and_sort_combined():
+    from apps.moii.agents.base import _filter_food_by_prefs
+    r = {"data": {"data": [
+        {"goods_name": "麻辣王子73g"},      # dislike → 剔
+        {"goods_name": "牛筋传说"},         # 不动
+        {"goods_name": "腰果饼干108g"},     # like → 前
+        {"goods_name": "杨记泡椒凤爪"},      # dislike → 剔
+        {"goods_name": "阳光橙500ml"},      # like → 前
+    ]}}
+    out = _filter_food_by_prefs(r, ["腰果饼干", "阳光橙"], ["麻辣王子", "杨记泡椒凤爪"])
+    names = [x["goods_name"] for x in out["data"]["data"]]
+    assert names == ["腰果饼干108g", "阳光橙500ml", "牛筋传说"]
+
+
+def test_filter_food_by_prefs_preserves_structure():
+    """非 goods_name 字段 / 嵌套 data 保留原结构"""
+    from apps.moii.agents.base import _filter_food_by_prefs
+    r = {
+        "success": True,
+        "data": {
+            "code": 200,
+            "msg": "ok",
+            "data": [{"goods_name": "麻辣王子73g"}, {"goods_name": "牛筋传说"}],
+        },
+    }
+    out = _filter_food_by_prefs(r, [], ["麻辣王子"])
+    assert out["success"] is True
+    assert out["data"]["code"] == 200
+    assert out["data"]["msg"] == "ok"
+    assert [x["goods_name"] for x in out["data"]["data"]] == ["牛筋传说"]

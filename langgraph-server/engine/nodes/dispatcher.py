@@ -172,12 +172,30 @@ def _format_food_prefs(facts: dict) -> str:
     return "；".join(parts)
 
 
-async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
-    """[D2] 给 context 注入 user_food_prefs 字段。
+def _extract_food_lists(facts: dict) -> tuple[list[str], list[str]]:
+    """[D2] 从 facts 拆 (likes, dislikes) — 给 base.py food.list 工具结果硬过滤用。
 
-    base.py 会自动把 context 各非下划线开头字段拼到 prompt 的 `[上下文信息]`
-    段，所以加 `user_food_prefs` 后 food agent 自动看到偏好（避免 dislike_foods、
-    优先 favorite_drinks/snacks，配合 taste_pref tone）。
+    likes 含 favorite_snacks + favorite_drinks；dislikes 含 dislike_foods。
+    每项保证是 str。空 facts → ([], [])。
+    """
+    food = facts.get("food", {}) or {}
+    def _to_list(v) -> list[str]:
+        if not v:
+            return []
+        if isinstance(v, list):
+            return [str(x).strip() for x in v if str(x).strip()]
+        return [str(v).strip()] if str(v).strip() else []
+    likes = _to_list(food.get("favorite_snacks")) + _to_list(food.get("favorite_drinks"))
+    dislikes = _to_list(food.get("dislike_foods"))
+    return likes, dislikes
+
+
+async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
+    """[D2] 给 context 注入 food 画像驱动 filter + 排序所需字段。
+
+    - `user_food_prefs`: 字符串，base.py 会拼进 `[上下文信息]` 段给 LLM 看（软提示）。
+    - `_user_food_likes` / `_user_food_dislikes`: list，base.py inject_list 处理
+      food.list 工具结果时硬 filter+排序用（下划线开头不暴露给 LLM）。
 
     no-op 安全：facts 拉空 / 没 food 维度 → 返原 context 不动。
     """
@@ -187,7 +205,13 @@ async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
     prefs_text = _format_food_prefs(facts)
     if not prefs_text:
         return context
-    return {**context, "user_food_prefs": prefs_text}
+    likes, dislikes = _extract_food_lists(facts)
+    return {
+        **context,
+        "user_food_prefs": prefs_text,
+        "_user_food_likes": likes,
+        "_user_food_dislikes": dislikes,
+    }
 
 
 def _personalized_greeting(base: str, user_memory: str) -> str:

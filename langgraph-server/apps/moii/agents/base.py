@@ -419,6 +419,37 @@ def _compact_tool_result(tool_name: str, result: Any) -> Any:
     return _walk(result)
 
 
+def _filter_food_by_prefs(result: Any, likes: list[str], dislikes: list[str]) -> Any:
+    """[D2] 按用户画像硬过滤 food.list 结果。
+
+    - dislikes: goods_name 含任一 substring → 剔除
+    - likes:    goods_name 含任一 substring → 排到列表前面（稳定排序）
+
+    不动结构，只动 goods 列表。likes 和 dislikes 都空 → no-op 返原 result。
+    """
+    if not likes and not dislikes:
+        return result
+    if not isinstance(result, dict):
+        return result
+
+    def _match(name: str, keys: list[str]) -> bool:
+        return any(k and k in name for k in keys)
+
+    def _walk(node):
+        if isinstance(node, list):
+            # 只 sort/filter 含 goods_name 的同质 list
+            if node and all(isinstance(x, dict) and "goods_name" in x for x in node):
+                kept = [x for x in node if not _match(x.get("goods_name", ""), dislikes)]
+                kept.sort(key=lambda x: 0 if _match(x.get("goods_name", ""), likes) else 1)
+                return kept
+            return [_walk(x) for x in node]
+        if isinstance(node, dict):
+            return {k: _walk(v) for k, v in node.items()}
+        return node
+
+    return _walk(result)
+
+
 _response_cache: dict[str, tuple[float, dict]] = {}  # key → (expire_time, result)
 _inflight_locks: dict[str, asyncio.Event] = {}  # key → event (并发去重)
 RESPONSE_CACHE_TTL = 300  # 5 分钟
@@ -801,9 +832,12 @@ async def _try_fast_path(user_message: str, context: dict | None, intent: str) -
                             #    避免画像提 "可乐/薯片" 却只 inject categories 让 LLM 编价格
                             if single_turn and not matched_cats:
                                 user_memory = (ctx.get("user_memory") or "").strip()
+                                # 修：_CATEGORY_KEYWORDS.values() 是 (triggers, substrs) tuple
+                                # 取 triggers 段做匹配（之前 `for kw in kws` 会把 list 当 str 比较 raise TypeError）
                                 if user_memory and any(
                                     kw in user_memory
-                                    for kws in _CATEGORY_KEYWORDS.values() for kw in kws
+                                    for triggers, _ in _CATEGORY_KEYWORDS.values()
+                                    for kw in triggers
                                 ):
                                     matched_cats = _match_categories(user_memory, categories)
                                     if matched_cats:
@@ -1345,6 +1379,12 @@ JSON格式三选一:
             inj_tool = inj["tool"]
             inj_args = inj["args"]
             inj_result = inj["result"]
+            # [D2] food.list 工具结果按用户画像硬 filter+排序（剔除 dislike、likes 排前）
+            if inj_tool == "food.list" and context:
+                _likes = context.get("_user_food_likes") or []
+                _dislikes = context.get("_user_food_dislikes") or []
+                if _likes or _dislikes:
+                    inj_result = _filter_food_by_prefs(inj_result, _likes, _dislikes)
             fake_call = json.dumps(
                 {"thought": f"已预取 {inj_tool} 结果", "action": "tool_call", "tool": inj_tool, "args": inj_args},
                 ensure_ascii=False,
