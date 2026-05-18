@@ -130,6 +130,66 @@ def _build_reverse_training_confirmation(facts: list[dict]) -> str:
     return f"好嘞，已记下{body}~下次给你针对性的推荐"
 
 
+async def _fetch_user_facts(paper_id: str | None) -> dict:
+    """[D1+] 拉用户画像 facts dict {category: {key: value}}。
+    no-op 安全：paper_id 空 / DB 异常 → 返 {}。
+    """
+    if not paper_id:
+        return {}
+    try:
+        from engine.tool_registry import execute_tool
+        result = await execute_tool("memory.get_facts", {"paper_id": paper_id})
+        if result.get("success"):
+            return (result.get("data") or {}).get("facts") or {}
+    except Exception as e:
+        logger.warning("_fetch_user_facts failed paper_id=%s: %s", paper_id, e)
+    return {}
+
+
+def _format_food_prefs(facts: dict) -> str:
+    """[D2] 把 food category facts 拼成短文本，供 food agent prompt 注入。
+
+    返回示例：'口味偏好: 辣味；爱喝: 可乐、红牛；不喜欢: 香菜'
+    facts 空或无 food → 返空串。
+    """
+    food = facts.get("food", {}) or {}
+    if not food:
+        return ""
+    parts: list[str] = []
+    mapping = [
+        ("taste_pref", "口味偏好"),
+        ("favorite_drinks", "爱喝"),
+        ("favorite_snacks", "爱吃"),
+        ("dislike_foods", "不喜欢"),
+    ]
+    for key, label in mapping:
+        val = food.get(key)
+        if not val:
+            continue
+        if isinstance(val, list):
+            val = "、".join(str(v) for v in val)
+        parts.append(f"{label}: {val}")
+    return "；".join(parts)
+
+
+async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
+    """[D2] 给 context 注入 user_food_prefs 字段。
+
+    base.py 会自动把 context 各非下划线开头字段拼到 prompt 的 `[上下文信息]`
+    段，所以加 `user_food_prefs` 后 food agent 自动看到偏好（避免 dislike_foods、
+    优先 favorite_drinks/snacks，配合 taste_pref tone）。
+
+    no-op 安全：facts 拉空 / 没 food 维度 → 返原 context 不动。
+    """
+    if not paper_id:
+        return context
+    facts = await _fetch_user_facts(paper_id)
+    prefs_text = _format_food_prefs(facts)
+    if not prefs_text:
+        return context
+    return {**context, "user_food_prefs": prefs_text}
+
+
 def _personalized_greeting(base: str, user_memory: str) -> str:
     """根据记忆给 greeting 加一句个性化内容"""
     hints = []
@@ -339,7 +399,8 @@ async def dispatcher_node(state: AgentState) -> dict:
     elif intent == "followup_order":
         # C: 追单：复用 food agent，查询最近订单状态
         will_run_skill = True
-        result = await run_skill_agent("food", "查询我最近的订单状态，用户刚才下了单，现在问到了没", context, history=history)
+        food_context = await _inject_food_prefs(context, state.get("paper_id"))  # [D2] food 偏好注入
+        result = await run_skill_agent("food", "查询我最近的订单状态，用户刚才下了单，现在问到了没", food_context, history=history)
         agent_results = [{"intent": "followup_order", "result": result}]
     elif intent == "out_of_scope":
         out_of_scope_list = r.get("out_of_scope", ["这个超出我的能力范围了，不过网吧相关的问题尽管问~"])
@@ -360,11 +421,15 @@ async def dispatcher_node(state: AgentState) -> dict:
         # ── 多意图：先分解，再并行分派 ──
         will_run_skill = True
         sub_tasks = await _decompose_intents(last_msg)
-        agent_results = await _run_agents_parallel(sub_tasks, context, history=history)
+        # [D2] multi 可能含 food sub_task — 提前 inject 一次给所有 sub agent 共用
+        enriched_context = await _inject_food_prefs(context, state.get("paper_id"))
+        agent_results = await _run_agents_parallel(sub_tasks, enriched_context, history=history)
     else:
         # ── 单意图：直接分派，传入多轮历史 ──
         will_run_skill = True
-        result = await run_skill_agent(intent, last_msg, context, history=history)
+        # [D2] food 意图注入用户食物偏好；其他 intent no-op，context 不变
+        run_context = await _inject_food_prefs(context, state.get("paper_id")) if intent == "food" else context
+        result = await run_skill_agent(intent, last_msg, run_context, history=history)
         agent_results = [{"intent": intent, "result": result}]
 
     # #425 持久化：只在真跑 skill 的路径上 record（避免 review #111 P2 污染训练数据）
