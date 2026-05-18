@@ -4,7 +4,9 @@
 - knowledge-base/ 是知识库的唯一真相（Git 仓库的 Markdown 文件）
 - 所有一级子目录均纳入 ingest（game / faq / stores / billing / menu / ...）
 - 切段策略：按 `##` 二级标题切，段落超长则按 CHUNK_MAX 二次切（含 overlap）
-- 每段的 description 带上 `子目录名:相对路径#段号` 作为来源 tag，便于检索归因
+- 每段传 LightRAG `file_source` 字段 = `相对路径#段号`，让 doc_status.file_path
+  能回溯到源 .md（旧代码传 description 不在 InsertTextRequest schema 里，被
+  LightRAG 忽略，导致全部 chunks 落 `file_path: unknown_source`，检索无法归因）
 - 幂等：LightRAG 会按 content hash 去重，重复运行不会造成重复入库
 
 使用:
@@ -125,11 +127,11 @@ def discover_files(dirs: list[str] | None, single_file: str | None) -> list[Path
 async def push_chunk(
     client: httpx.AsyncClient,
     text: str,
-    description: str,
+    file_source: str,
     dry_run: bool,
 ) -> bool:
     if dry_run:
-        log.info("[dry-run] would push: %s (%d chars)", description, len(text))
+        log.info("[dry-run] would push: %s (%d chars)", file_source, len(text))
         return True
 
     headers = {}
@@ -137,16 +139,18 @@ async def push_chunk(
         headers["Authorization"] = f"Bearer {LIGHTRAG_API_KEY}"
 
     try:
+        # LightRAG /documents/text 实际 schema：{text, file_source}
+        # file_source 落到 doc_status.file_path，是检索结果回溯源 .md 的唯一字段
         r = await client.post(
             f"{LIGHTRAG_URL}/documents/text",
-            json={"text": text, "description": description},
+            json={"text": text, "file_source": file_source},
             headers=headers,
             timeout=REQUEST_TIMEOUT,
         )
         r.raise_for_status()
         return True
     except httpx.HTTPError as e:
-        log.error("push failed [%s]: %s", description, e)
+        log.error("push failed [%s]: %s", file_source, e)
         return False
 
 
@@ -158,7 +162,6 @@ async def ingest_file(
 ) -> tuple[int, int]:
     """返回 (成功, 失败) 计数。"""
     rel = path.relative_to(KB_ROOT)
-    namespace = rel.parts[0]  # 一级子目录名，如 "game" / "faq" / "stores"
 
     try:
         text = path.read_text(encoding="utf-8")
@@ -176,8 +179,9 @@ async def ingest_file(
     async def _push_one(idx: int, chunk: str):
         nonlocal ok, failed
         async with sem:
-            description = f"{namespace}:{rel}#{idx}"
-            success = await push_chunk(client, chunk, description, dry_run)
+            # 相对路径 + #段号 — 让 doc_status.file_path 能定位到 .md 内具体段
+            file_source = f"{rel}#{idx}"
+            success = await push_chunk(client, chunk, file_source, dry_run)
             if success:
                 ok += 1
             else:
