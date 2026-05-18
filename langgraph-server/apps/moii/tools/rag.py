@@ -95,7 +95,13 @@ async def _lightrag_retrieve(namespace: str, query: str, client) -> dict:
         json={
             "query": query[:500],
             "mode": LIGHTRAG_MODE,
+            # top_k 在 LightRAG 1.4.x 里是 entity 数（naive 模式不用图，无意义）；
+            # 真正限文本块数的是 chunk_top_k，本次显式传以避免被 LightRAG 默认值
+            # 限到 ~4 chunks（同 query 复测 chunk_top_k=12 时 pricing.md 进 top10）
             "top_k": LIGHTRAG_TOP_K,
+            "chunk_top_k": LIGHTRAG_TOP_K,
+            "include_chunk_content": True,  # 让 references 带 content，不用解 response.json_block
+            "include_references": True,
             "only_need_context": True,  # 只要召回 chunk，不走 LightRAG 内置生成
         },
         timeout=LIGHTRAG_TIMEOUT,
@@ -110,17 +116,53 @@ _JSON_BLOCK_RE = re.compile(r"```json\s*\n(.+?)```", re.DOTALL)
 def _normalize_lightrag_chunks(data: dict, namespace: str) -> list[dict]:
     """把 LightRAG 多种返回格式规整成与 Dify 同构的 chunk list
 
-    observed format (LightRAG ~0.x, naive + only_need_context=True):
+    observed format (LightRAG ~1.4.x, naive + only_need_context=True):
         {
           "response": "\\nDocument Chunks (...):\\n\\n```json\\n"
-                      "{\\"reference_id\\": \\"\\", \\"content\\": \\"...\\"}\\n"
-                      "{\\"reference_id\\": \\"\\", \\"content\\": \\"...\\"}\\n"
+                      "{\\"reference_id\\": \\"1\\", \\"content\\": \\"...\\"}\\n"
+                      "{\\"reference_id\\": \\"2\\", \\"content\\": \\"...\\"}\\n"
                       "```\\n\\nReference Document List ...",
-          "references": []
+          "references": [
+            {"reference_id": "1", "file_path": "game/x.md#3", "content": null},
+            ...
+          ]
         }
     """
     if not isinstance(data, dict):
         return []
+
+    # 把 references 里 reference_id → file_path 建索引（PR #122 后 ingest 修好
+    # file_source，doc_status.file_path 落到 "相对路径#段号"；这里把它带到 chunks
+    # 的 source 字段，dify_compat 才能回填 retriever_resources 的 document_name）
+    refs_by_id: dict[str, str] = {}
+    for ref in data.get("references") or []:
+        if isinstance(ref, dict):
+            rid = str(ref.get("reference_id", "")).strip()
+            fp = ref.get("file_path") or ""
+            if rid and fp:
+                refs_by_id[rid] = fp
+
+    # 优先用 references 列表（include_chunk_content=true 后 content 不为 null）—
+    # 不再受 LightRAG response.json_block 默认限 ~4 chunks 影响。
+    # content 可能是 str / list[str]（不同 LightRAG 版本不一致），都规整成 str。
+    refs_with_content: list[dict] = []
+    for ref in data.get("references") or []:
+        if not isinstance(ref, dict):
+            continue
+        c = ref.get("content")
+        if isinstance(c, list):
+            c = "\n".join(str(x) for x in c if x)
+        if not isinstance(c, str) or not c.strip():
+            continue
+        rid = str(ref.get("reference_id", "")).strip()
+        fp = ref.get("file_path") or ""
+        refs_with_content.append({
+            "content": c,
+            "score": 0.0,
+            "source": fp or rid or namespace,
+        })
+    if refs_with_content:
+        return refs_with_content[:LIGHTRAG_TOP_K]
 
     resp = data.get("response")
     if isinstance(resp, str) and resp:
@@ -138,10 +180,13 @@ def _normalize_lightrag_chunks(data: dict, namespace: str) -> list[dict]:
                 content = obj.get("content", "")
                 if not content:
                     continue
+                rid = str(obj.get("reference_id", "")).strip()
+                # 优先 file_path（真实 .md#段号），退到 reference_id（数字），再到 namespace
+                source = refs_by_id.get(rid) or rid or namespace
                 chunks.append({
                     "content": content,
                     "score": 0.0,  # LightRAG naive 不在响应里暴露相似度分数
-                    "source": obj.get("reference_id") or namespace,
+                    "source": source,
                 })
             if chunks:
                 return chunks[:LIGHTRAG_TOP_K]

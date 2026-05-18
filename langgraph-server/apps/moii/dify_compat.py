@@ -47,6 +47,35 @@ def _make_id() -> str:
     return uuid.uuid4().hex[:24]
 
 
+def _build_retriever_resources(agent_results: list) -> list[dict]:
+    """从 agent_results.tool_calls 里抽 rag.* 工具的 chunks，回填 dify-compat 字段。
+
+    旧代码 metadata.retriever_resources 硬编码 []，客户端拿不到"答案出自哪几个文档"。
+    LightRAG ingest 现在传 file_source（PR #122）→ chunk.source 是 "相对路径#段号"。
+    """
+    resources: list[dict] = []
+    pos = 0
+    content_cap = 400  # dify 客户端展示用，截断防止超长
+    for ar in agent_results or []:
+        tool_calls = (ar or {}).get("result", {}).get("tool_calls", []) or []
+        for tc in tool_calls:
+            tool = (tc or {}).get("tool", "") or ""
+            if not tool.startswith("rag."):
+                continue
+            data = (tc.get("result") or {}).get("data") or {}
+            for ch in data.get("chunks") or []:
+                pos += 1
+                content = (ch.get("content") or "")
+                resources.append({
+                    "position": pos,
+                    "dataset_name": tool,                                # rag.faq / rag.game / ...
+                    "document_name": ch.get("source") or "",             # 相对路径#段号
+                    "score": float(ch.get("score") or 0.0),
+                    "content": content if len(content) <= content_cap else content[:content_cap] + "...",
+                })
+    return resources
+
+
 def validate_site_id(inputs: dict | None) -> None:
     """部署若配置了 UPSTREAM_AUTH_USERNAME，inputs 带的 site_id 必须一致。
 
@@ -120,7 +149,7 @@ async def handle_chat_blocking(
 
     meta: dict = {
         "usage": {},
-        "retriever_resources": [],
+        "retriever_resources": _build_retriever_resources(result.get("agent_results", [])),
         "intent": intent,
         "trace_id": _current_rid_get(),
     }
@@ -377,7 +406,7 @@ async def handle_chat_streaming(
         "task_id": task_id,
         "metadata": {
             "usage": {},
-            "retriever_resources": [],
+            "retriever_resources": _build_retriever_resources(accumulated.get("agent_results", [])),
             "trace_id": _current_rid_get(),
         },
     })
