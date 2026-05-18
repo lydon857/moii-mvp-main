@@ -350,7 +350,18 @@ def _facts_to_summary(facts: dict[str, list]) -> str:
                 continue
             if isinstance(val, list):
                 val = "、".join(str(v) for v in val)
-            if key == "played_games":
+            # demographics (T1 #96 4 key) — 修 [D4] PR #96 自审：T1 落库的 4 key chat 看不见
+            if key == "sex":
+                parts.append(f"性别: {val}")
+            elif key == "age_range":
+                parts.append(f"年龄段: {val}")
+            elif key == "account_level":
+                parts.append(f"会员等级: {val}")
+            elif key == "area_name":
+                # area_name 是用户上机所在区域（普通区/电竞区/VIP 区/楼层等），不是城市地址
+                parts.append(f"上机区域: {val}")
+            # food / game / style legacy 7 key
+            elif key == "played_games":
                 parts.append(f"常玩: {val}")
             elif key == "main_game":
                 parts.append(f"主玩: {val}")

@@ -65,7 +65,7 @@ INSERT INTO memory_facts (paper_id, category, key, value, value_type, confidence
     ('CARD_DEMO_A_M', 'demographics', 'sex',           'male',       'string', 1.0, 'explicit', 'local', '5009992233'),
     ('CARD_DEMO_A_M', 'demographics', 'age_range',     '18-24',      'string', 1.0, 'explicit', 'local', '5009992233'),
     ('CARD_DEMO_A_M', 'demographics', 'account_level', '金卡会员',   'string', 1.0, 'explicit', 'local', '5009992233'),
-    ('CARD_DEMO_A_M', 'demographics', 'area_name',     '上海',       'string', 1.0, 'explicit', 'local', '5009992233');
+    ('CARD_DEMO_A_M', 'demographics', 'area_name',     '电竞区',     'string', 1.0, 'explicit', 'local', '5009992233');
 
 -- game / food / style（T4/T6 演示驱动来源）
 INSERT INTO memory_facts (paper_id, category, key, value, value_type, confidence, source, scope, origin_site_id) VALUES
@@ -82,7 +82,7 @@ INSERT INTO memory_facts (paper_id, category, key, value, value_type, confidence
     ('CARD_DEMO_B_F', 'demographics', 'sex',           'female',     'string', 1.0, 'explicit', 'local', '5009992233'),
     ('CARD_DEMO_B_F', 'demographics', 'age_range',     '18-24',      'string', 1.0, 'explicit', 'local', '5009992233'),
     ('CARD_DEMO_B_F', 'demographics', 'account_level', '银卡会员',   'string', 1.0, 'explicit', 'local', '5009992233'),
-    ('CARD_DEMO_B_F', 'demographics', 'area_name',     '上海',       'string', 1.0, 'explicit', 'local', '5009992233');
+    ('CARD_DEMO_B_F', 'demographics', 'area_name',     'VIP 包间',   'string', 1.0, 'explicit', 'local', '5009992233');
 
 INSERT INTO memory_facts (paper_id, category, key, value, value_type, confidence, source, scope, origin_site_id) VALUES
     ('CARD_DEMO_B_F', 'game',  'main_game',         '原神',                               'string', 0.9, 'inferred', 'syncable', '5009992233'),

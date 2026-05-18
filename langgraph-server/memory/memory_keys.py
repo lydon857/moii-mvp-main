@@ -21,7 +21,7 @@ class MemoryKey(str, Enum):
     SEX             = "sex"                   # string enum: male / female（未知不写）
     AGE_RANGE       = "age_range"             # string: 16-17 / 18-24 / 25-34 / 35-44 / 45-54 / 55+
     ACCOUNT_LEVEL   = "account_level"         # string: 普通会员/银卡会员/金卡会员/钻石会员（LEVEL_CN 白名单内才写）
-    AREA_NAME       = "area_name"             # string: 上海 / 北京 / ...
+    AREA_NAME       = "area_name"             # string: 用户上机所在区域（普通区 / 电竞区 / VIP 区 / 楼层），**不是**城市/地址
 
     # ── food ──
     FAVORITE_DRINKS = "favorite_drinks"      # array
