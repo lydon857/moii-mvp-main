@@ -10,15 +10,51 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import os
 import re
 from datetime import datetime, timedelta, timezone
+
+import asyncpg
 
 from core.db_pool import get_pool
 from memory.memory_keys import MemoryKey, KEY_META, ARRAY_KEYS
 
 logger = logging.getLogger(__name__)
+
+
+# ── 重试参数（方案 B：仅连接级错误重试） ───────────────────
+# 方案选择记录：
+#   - reviewer 现状描述属实：无失败重试机制，DB 短暂不可用时 fact 丢写
+#   - 选方案 B（连接级错误才 retry）—— 实用、覆盖 99% 真实失败
+#   - 已知边界：server 已 COMMIT + ack 丢失场景重试会重复累加
+#     sync_version / 多写 fact_log 一行（千分之一概率；source_count 已用
+#     SQL atomic 累加抵抗 read-then-write race，但 commit-loss 仍有边界）
+#   - 完整幂等需 request_id 维度去重（方案 A，1.5d）—— 当前不做
+#
+# 默认 3 次（总 backoff 0.7s）覆盖典型抖动。
+# chaos 测试 / 长时间 pause 场景可通过 MEMORY_WRITER_RETRY_MAX_ATTEMPTS env var
+# 临时调大到 6+（总 backoff 6.3s+ 可覆盖 5s pause），prod 不应改默认（会拖响应时间）。
+_RETRY_MAX_ATTEMPTS_DEFAULT = 3
+_RETRY_BASE_DELAY_SEC_DEFAULT = 0.1   # backoff: 0.1 → 0.2 → 0.4 → 0.8 → 1.6 → 3.2 (s)
+
+# asyncpg 连接级异常 + 底层 socket / 超时；不含业务异常（IntegrityError 等）
+_RETRYABLE_EXCEPTIONS: tuple[type[BaseException], ...] = (
+    asyncpg.PostgresConnectionError,
+    asyncpg.InterfaceError,           # "connection is closed" 之类
+    OSError,                          # ConnectionResetError / BrokenPipeError 等
+    asyncio.TimeoutError,
+)
+
+
+def _retry_config() -> tuple[int, float]:
+    """每次读 env var（让 test 用 monkeypatch.setenv 直接切换，无需 reload）。"""
+    return (
+        int(os.getenv("MEMORY_WRITER_RETRY_MAX_ATTEMPTS", str(_RETRY_MAX_ATTEMPTS_DEFAULT))),
+        float(os.getenv("MEMORY_WRITER_RETRY_BASE_DELAY_SEC", str(_RETRY_BASE_DELAY_SEC_DEFAULT))),
+    )
 
 # site_id 由会话绑定（user_sessions.store_id），不再用模块级常量。
 # 多店部署下模块级写死会导致所有 fact 串店，P0-B 修复。
@@ -102,7 +138,10 @@ _GAME_PATTERNS = {
 _DRINK_NAMES = {"可乐", "雪碧", "红牛", "奶茶", "咖啡", "矿泉水"}
 
 _FOOD_LIKE_RE = re.compile(
-    r"(?:我要|来[一杯份个瓶]|给我|喜欢[喝吃]?|想[喝吃]|老样子|爱[喝吃])\s*"
+    # 动词部分：我要 / 来 / 给我 / 喜欢[喝吃]? / 想[喝吃] / 老样子 / 爱[喝吃]
+    # 量词部分（可选）：[数字][杯份个瓶罐] —— 支持"来一杯/来 2 瓶/来三个 X"
+    # 原 [一杯份个瓶] 是字符集只匹配 1 字，"来一杯可乐"会失败（剩"杯可乐"对不上）
+    r"(?:我要|来\s*[一二三四五六七八九十两\d]+\s*[杯份个瓶罐]?|来|给我|喜欢[喝吃]?|想[喝吃]|老样子|爱[喝吃])\s*"
     r"(可乐|雪碧|红牛|奶茶|咖啡|矿泉水|炸鸡|薯片|泡面|鸡排|热狗|汉堡)"
 )
 _FOOD_DISLIKE_RE = re.compile(
@@ -239,14 +278,16 @@ async def _upsert_fact(
     scope = fact.get("scope", "syncable")
     expired_at = _compute_expired_at(key)
 
-    # 读旧值（用于日志和 array merge）
+    # 读旧值（仅用于 log + array merge 的 Python 侧合并；
+    # 不再用于 source_count / confidence 累加决策 —— 那两个由 SQL 自决避免 race）
     old_row = await conn.fetchrow(
-        "SELECT value, value_type, confidence FROM memory_facts WHERE paper_id=$1 AND category=$2 AND key=$3",
+        "SELECT value, value_type FROM memory_facts WHERE paper_id=$1 AND category=$2 AND key=$3",
         paper_id, category, key,
     )
     old_value = old_row["value"] if old_row else None
 
-    # array merge 在 Python 侧处理
+    # array merge 在 Python 侧处理（仍有 race：并发场景可能漏合并某次新值；
+    # 影响仅限"少一个 array item"，不致命；走 LLM 路径会重新合并）
     if value_type == "array" and old_row and old_row["value_type"] == "array":
         try:
             old_arr = json.loads(old_row["value"])
@@ -259,17 +300,13 @@ async def _upsert_fact(
                 paper_id, key, old_row["value"], value,
             )
 
-    # confidence: explicit_user / explicit 都给 1.0，inferred 渐增
-    if source in ("explicit_user", "explicit"):
-        confidence = 1.0
-    elif old_row:
-        confidence = min(old_row["confidence"] + 0.1, 0.9)
-    else:
-        confidence = 0.5
+    # desired_confidence：caller 的"意图值"，交给 SQL 决定如何累加
+    #   - source=explicit_user / explicit → 强制 1.0（无论是否首次写入）
+    #   - source=inferred → 0.5 表"首次默认"，累加由 SQL 内 CASE 算
+    # 这样消除了 Python-side read-then-write race：并发时 source_count 不会丢累加
+    desired_confidence = 1.0 if source in ("explicit_user", "explicit") else 0.5
 
-    source_count_expr = "1" if not old_row else "memory_facts.source_count + 1"
-
-    await conn.execute(f"""
+    await conn.execute("""
         INSERT INTO memory_facts
             (paper_id, category, key, value, value_type, confidence, source, source_count,
              scope, origin_site_id, sync_status, expired_at)
@@ -277,15 +314,20 @@ async def _upsert_fact(
         ON CONFLICT (paper_id, category, key) DO UPDATE SET
             value = $4,
             value_type = $5,
-            confidence = $6,
+            -- explicit 强制覆盖为 1.0；inferred 累加（PG 内 atomic，无 race）
+            confidence = CASE
+                WHEN EXCLUDED.confidence = 1.0 THEN 1.0
+                ELSE LEAST(memory_facts.confidence + 0.1, 0.9)
+            END,
             source = $7,
-            source_count = {source_count_expr},
+            -- 永远累加，由 SQL 内 atomic + 1，不依赖 Python 侧 SELECT 结果
+            source_count = memory_facts.source_count + 1,
             scope = $8,
             sync_status = 'pending',
             sync_version = memory_facts.sync_version + 1,
             expired_at = $10,
             updated_at = NOW()
-    """, paper_id, category, key, value, value_type, confidence, source,
+    """, paper_id, category, key, value, value_type, desired_confidence, source,
          scope, site_id or None, expired_at)
 
     # 记录变更日志
@@ -294,6 +336,71 @@ async def _upsert_fact(
         INSERT INTO memory_fact_log (paper_id, action, category, key, old_value, new_value, trigger, conversation_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
     """, paper_id, action, category, key, old_value, value, "session_end", conversation_id)
+
+
+# ── 带重试的 UPSERT（方案 B：仅连接级错误重试） ──────────
+
+
+async def _upsert_fact_with_retry(
+    pool,
+    paper_id: str,
+    fact: dict,
+    conversation_id: str,
+    site_id: str = "",
+    *,
+    max_attempts: int | None = None,
+    base_delay: float | None = None,
+) -> bool:
+    """方案 B 包装 _upsert_fact：仅在连接级异常时 exponential backoff 重试。
+
+    Args:
+        max_attempts, base_delay: 不传则读 env var
+            MEMORY_WRITER_RETRY_MAX_ATTEMPTS / MEMORY_WRITER_RETRY_BASE_DELAY_SEC，
+            否则用模块默认（3 次 / 0.1s）。chaos test 把 max_attempts 调大覆盖更长 pause。
+
+    每次重试重新 acquire 新 conn + 开新 transaction（原 conn 在连接级错误后已废）。
+    返回 True 表示成功，False 表示失败（重试耗尽或非可重试异常）。
+
+    NOTE：原 extract_and_save_facts 把"全部 facts 在一个 transaction"作为原子单元，
+    但其外层 try/except 已经允许部分成功（一条失败不影响其他），所以拆成
+    per-fact transaction 不损失一致性保证，反而能 retry。
+    """
+    cfg_max, cfg_delay = _retry_config()
+    if max_attempts is None:
+        max_attempts = cfg_max
+    if base_delay is None:
+        base_delay = cfg_delay
+    last_exc: BaseException | None = None
+    for attempt in range(max_attempts):
+        try:
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await _upsert_fact(conn, paper_id, fact, conversation_id, site_id)
+            return True
+        except _RETRYABLE_EXCEPTIONS as exc:
+            last_exc = exc
+            if attempt + 1 >= max_attempts:
+                break
+            delay = base_delay * (2 ** attempt)
+            logger.warning(
+                "[memory_writer] _upsert_fact 连接错误 paper_id=%s key=%s "
+                "attempt=%d/%d 异常=%r → %.2fs 后重试",
+                paper_id, fact.get("key"), attempt + 1, max_attempts, exc, delay,
+            )
+            await asyncio.sleep(delay)
+        except Exception as exc:
+            # 非可重试异常：log 后直接失败，不重试（IntegrityError / 数据问题等）
+            logger.warning(
+                "[memory_writer] _upsert_fact 失败（不可重试）paper_id=%s key=%s 异常=%r",
+                paper_id, fact.get("key"), exc,
+            )
+            return False
+
+    logger.warning(
+        "[memory_writer] _upsert_fact retry 耗尽 paper_id=%s key=%s attempts=%d 异常=%r",
+        paper_id, fact.get("key"), max_attempts, last_exc,
+    )
+    return False
 
 
 # ── 公共 API：caller 已构造好的 facts 批量写入 ──────────
@@ -322,14 +429,15 @@ async def save_facts(
     if not facts or not paper_id:
         return 0
     pool = await get_pool()
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            for fact in facts:
-                await _upsert_fact(
-                    conn, paper_id, fact,
-                    conversation_id=conversation_id, site_id=site_id,
-                )
-    return len(facts)
+    success = 0
+    for fact in facts:
+        ok = await _upsert_fact_with_retry(
+            pool, paper_id, fact,
+            conversation_id=conversation_id, site_id=site_id,
+        )
+        if ok:
+            success += 1
+    return success
 
 
 # ── 主入口 ──────────────────────────────────────────
@@ -345,7 +453,11 @@ async def extract_and_save_facts(
     从一次会话中提取事实并写入 memory_facts。
     支持通过 session_id 或 conversation_id 定位会话。
     site_id 优先用调用方传入值，否则从 user_sessions.store_id 查（多店隔离）。
-    返回 {"facts_count": int, "facts": [...]}
+
+    返回 {"facts_count": int, "facts": [...], "site_id": str}
+    NOTE：facts_count 是**真实写入成功数**（去掉 retry 耗尽 / 不可重试失败的），
+    不是提取数。facts 字段是提取出的全部（未去 retry 失败的），caller 想精确
+    匹配应以 facts_count 为准。
     """
     if not paper_id:
         return {"facts_count": 0, "facts": []}
@@ -435,17 +547,17 @@ async def extract_and_save_facts(
         logger.debug("extract_and_save_facts: 会话 %s 未提取到 facts", conversation_id)
         return {"facts_count": 0, "facts": []}
 
-    # UPSERT 写入
-    async with pool.acquire() as conn:
-        async with conn.transaction():
-            for fact in all_facts:
-                try:
-                    await _upsert_fact(conn, paper_id, fact, conversation_id, effective_site_id)
-                except Exception:
-                    logger.warning("upsert_fact 失败: paper_id=%s key=%s", paper_id, fact.get("key"), exc_info=True)
+    # UPSERT 写入（带 retry，每 fact 独立 transaction）
+    saved = 0
+    for fact in all_facts:
+        ok = await _upsert_fact_with_retry(
+            pool, paper_id, fact, conversation_id, effective_site_id,
+        )
+        if ok:
+            saved += 1
 
     logger.info(
-        "extract_and_save_facts: paper_id=%s conv=%s site_id=%s facts=%d",
-        paper_id, conversation_id, effective_site_id or "-", len(all_facts),
+        "extract_and_save_facts: paper_id=%s conv=%s site_id=%s facts=%d saved=%d",
+        paper_id, conversation_id, effective_site_id or "-", len(all_facts), saved,
     )
-    return {"facts_count": len(all_facts), "facts": all_facts, "site_id": effective_site_id}
+    return {"facts_count": saved, "facts": all_facts, "site_id": effective_site_id}

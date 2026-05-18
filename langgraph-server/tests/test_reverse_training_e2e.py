@@ -53,6 +53,49 @@ async def test_s4_full_loop_explicit_trigger_to_user_memory():
 
 
 @pytest.mark.asyncio
+async def test_s4_partial_save_does_not_set_explicit_memory_written():
+    """PR #128 P1 fix：save_facts 返 written < len(facts) 时（DB 部分失败），
+    intake 不应 set explicit_memory_written / reverse_trained。
+    防止 dispatcher short-circuit 输出"已记下"假确认即使 DB 写失败。
+    """
+    turn_state = {"messages": [HumanMessage(content="记住我喜欢辣")]}
+    updates: dict = {}
+    # save_facts 期望写入 N 条，但 retry 耗尽 → 返 < N
+    save_mock = AsyncMock(return_value=0)   # 全部失败
+    with patch("engine.nodes.intake.save_facts", save_mock):
+        await _maybe_reverse_training("paper-fail", turn_state, updates, site_id="")
+
+    save_mock.assert_called_once()
+    # 关键：part-failed → 不 set 这两个 key
+    assert "explicit_memory_written" not in updates, \
+        "DB 写失败时不应 set explicit_memory_written（防止 dispatcher 输出假已记下）"
+    assert "reverse_trained" not in updates
+
+
+@pytest.mark.asyncio
+async def test_s4_full_save_sets_explicit_memory_written():
+    """对照组：save_facts 返 written == len(facts) → 正常 set。"""
+    turn_state = {"messages": [HumanMessage(content="记住我喜欢辣")]}
+    updates: dict = {}
+    # 模拟实际 facts 数：先跑一次拿到期望的 written 数
+    # 简化：mock 返一个"足够大"的数（实际 > 任何可能的 facts_to_write 长度），
+    # gate 是 written == len(facts_to_write)，所以要精确匹配
+    saved_calls = []
+
+    async def precise_save(**kwargs):
+        n = len(kwargs["facts"])
+        saved_calls.append(n)
+        return n   # 全部写入成功
+
+    with patch("engine.nodes.intake.save_facts", new=precise_save):
+        await _maybe_reverse_training("paper-ok", turn_state, updates, site_id="")
+
+    assert saved_calls and saved_calls[0] > 0   # 真的调了 save_facts 且写了 ≥1 条
+    assert updates.get("reverse_trained") is True
+    assert updates.get("explicit_memory_written") is not None
+
+
+@pytest.mark.asyncio
 async def test_s4_implicit_statement_through_llm_fallback():
     """端到端：用户用陈述句 "我超爱通宵打游戏"（无触发词）→ LLM 命中 → 写 facts"""
     from engine.reverse_training import ExtractedFact

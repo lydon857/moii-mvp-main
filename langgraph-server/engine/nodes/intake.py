@@ -303,16 +303,27 @@ async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, sit
         return
 
     # 持久化
+    # PR #128 P1 fix：save_facts 返 success count（不抛异常），retry 耗尽 / 非可重试失败
+    # 时 written < len(facts_to_write)。caller 必须 gate explicit_memory_written 到全部
+    # 写入成功，否则 dispatcher short-circuit 会输出"已记下"假确认即使 DB 写失败。
     try:
-        await save_facts(
+        written = await save_facts(
             paper_id=paper_id,
             facts=facts_to_write,
             conversation_id=state.get("conversation_id", "") or "",
             site_id=site_id,
         )
-        updates["explicit_memory_written"] = facts_to_write
-        updates["reverse_trained"] = True
-        logger.info("反向训练写入 %d 条 facts paper_id=%s", len(facts_to_write), paper_id)
+        if written == len(facts_to_write):
+            updates["explicit_memory_written"] = facts_to_write
+            updates["reverse_trained"] = True
+            logger.info("反向训练写入 %d 条 facts paper_id=%s", written, paper_id)
+        else:
+            # 部分失败 / 全部失败 → 不 set explicit_memory_written，避免 dispatcher
+            # short-circuit 输出"已记下"假确认；让 dispatcher 走正常 LLM 路径
+            logger.warning(
+                "反向训练部分写入失败：期望 %d 实际 %d paper_id=%s；不返 '已记下' 确认",
+                len(facts_to_write), written, paper_id,
+            )
     except Exception:
         logger.exception("反向训练 save_facts 失败 paper_id=%s", paper_id)
 
