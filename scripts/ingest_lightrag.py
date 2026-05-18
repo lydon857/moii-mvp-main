@@ -14,7 +14,7 @@ LightRAG 真上线后填充实现，从 knowledge-base/{game,faq}/*.md 同步索
     python scripts/ingest_lightrag.py --kb faq
     python scripts/ingest_lightrag.py --kb all
 
-详见 docs/knowledge-base/MIGRATION-LIGHTRAG.md
+详见 docs/architecture/rag/MIGRATION-LIGHTRAG.md
 """
 from __future__ import annotations
 

@@ -1,65 +1,109 @@
-# MOII 文档索引
+# MOII 项目文档索引
 
-> 最后更新: 2026-03-26
-
----
-
-## 一、项目规划
-
-| 文档 | 说明 | 状态 |
-|------|------|------|
-| [MVP 方案 V2.0](../MOII_方案_V2.0.md) | 总体方案：技术栈、团队、范围、4 周计划 | 基准文档 |
-| [W1-W3 任务清单](mvp-task-plan.md) | 4 人 × 3 周任务分解、里程碑、风险 | **当前执行** |
-| [外部需求清单](external-requirements.md) | 需要外部提供的信息（P0/P1/P2） | 待跟进 |
-
-## 二、技术验证（W0 产出）
-
-| 文档 | 说明 | 状态 |
-|------|------|------|
-| [W0 检查点汇报](w0-checkpoint-report.md) | W0 完成情况、问题修复、风险评估 | ✅ 已完成 |
-| [DeepSeek 模型测试报告](exploration-results/deepseek-model-test.md) | 57 条测试，98.2% 通过率，含 API 日志验证 | ✅ 已完成 |
-| [多轮对话探索报告](exploration-results/multiturn-context.md) | 多轮上下文保持、幻觉验证、summary 方案 | ✅ 已完成 |
-
-## 三、开发规范
-
-| 文档 | 说明 | 适用阶段 |
-|------|------|---------|
-| [Skill 开发规范](skill-development-guide.md) | Skill 标准流程 + 模板 + operationId 总表 | W1-W2 |
-| [Mock → Adapter 对接指南](adapter-development-guide.md) | 代码模板、字段映射表、Checklist | W1-W2（API 文档到手后） |
-| [意图分类增强方案](intent-enhancement-guide.md) | Code 节点 + Conversation Variable 操作指南 | W2 |
-
-## 四、框架选型（参考）
-
-| 文档 | 说明 |
-|------|------|
-| [编排框架对比 — Python](framework-comparison.md) | Dify / LangGraph / LlamaIndex / FastAPI / 混合方案 |
-| [编排框架对比 — Go](framework-comparison-go.md) | Eino / LangChainGo / go-openai / 纯 Go |
-
-> 决策结论：MVP 用 Dify，V2 切 LangGraph。骨架已搭建在 `MOII-langGraph/` 项目。
-
-## 五、架构与部署
-
-| 文档 | 说明 | 状态 |
-|------|------|------|
-| [架构演进路线图](architecture-roadmap.md) | 终态架构、MVP/V2/V3 分阶段演进、关键设计决策 | **架构基准** |
-| [服务器部署方案](server-deployment-guide.md) | 本地部署：硬件要求、Docker Compose、网络配置 | 参考 |
-| [云端部署方案](cloud-deployment-guide.md) | 全云方案：云服务器 + 云端模型（备选） | 参考 |
-
-## 六、团队协作
-
-| 文档 | 说明 |
-|------|------|
-| [GitHub 协同指南](github-collaboration-guide.md) | 分支策略、PR 流程、Issue 管理 |
+> 最后更新: 2026-05-15
+> MOII（原名 8claw）项目开发所需的全部文档。
+> 根项目 README 见 [../README.md](../README.md)。
 
 ---
 
-## 已归档（历史文档）
+## 一、战略方案 — `plans/`
 
-以下文档内容已被更新的文档覆盖，保留作历史参考：
+| 路径 | 内容 |
+|---|---|
+| [plans/current/](plans/current/) | 5/10-5/15 最新版战略方案：项目现状分析 / MOII / bot8p 平台化方案 / AI 底座评估 / 硬件采购规格 / 店长端 Agent 清单 |
+| [plans/archive/](plans/archive/) | 4 月旧版归档：MOII_方案_V2.0 (3/21) / V3.3 (4/10) / Agent化转向方案 / 8圈对接需求 |
 
-| 文档 | 被覆盖于 | 说明 |
-|------|---------|------|
-| ~~MOII-dev-plan.md~~ | [mvp-task-plan.md](mvp-task-plan.md) | 旧版开发计划，任务清单已更新 |
-| ~~MOII-v4-tech-report.md~~ | [w0-checkpoint-report.md](w0-checkpoint-report.md) | v4 技术验证报告，已升级到 v5 |
-| ~~agent-dev-exploration.md~~ | 多个文档 | 7 个探索课题，已完成的结论分散在各报告中 |
-| ~~product-leader-playbook.md~~ | [mvp-task-plan.md](mvp-task-plan.md) | 产品执行手册，任务已细化到周计划 |
+**最新项目当前状态** → [plans/current/项目现状分析_v1.0_2026-05-12.md](plans/current/项目现状分析_v1.0_2026-05-12.md)
+
+---
+
+## 二、工作计划 — `workplans/`
+
+| 路径 | 内容 |
+|---|---|
+| [workplans/long-term/](workplans/long-term/) | 长期规划：8claw 实施计划 v9 / MOII 版本计划 / 8P 店长端长期规划 |
+| [workplans/long-term/legacy/](workplans/long-term/legacy/) | 历史版本（v0.4-v1.0 实施计划） |
+| [workplans/2026-04/](workplans/2026-04/) | 4 月任务：W2/W3/W4 邓晖任务规划 + mvp-task-plan |
+| [workplans/2026-05/](workplans/2026-05/) | 5 月任务（T1-T11 / B1-B13 执行清单，待填） |
+| [workplans/references/](workplans/references/) | 参考资料：陈雪松交付清单等 |
+
+---
+
+## 三、日志 — `journal/`
+
+| 路径 | 内容 |
+|---|---|
+| [journal/decisions/](journal/decisions/) | 决策纪要（AI 底座选型等） |
+| [journal/checkpoint/](journal/checkpoint/) | 阶段 checkpoint（w0 报告等） |
+| [journal/integrations/](journal/integrations/) | 集成日志（issue_50 Agent 整合等） |
+| [journal/weekly-snapshots/](journal/weekly-snapshots/) | 每周项目快照（待填） |
+| [journal/需求日志.md](journal/需求日志.md) | 需求变更日志 |
+
+---
+
+## 四、技术架构 — `architecture/`
+
+按模块拆分：
+
+| 路径 | 内容 |
+|---|---|
+| [architecture/memory/](architecture/memory/) | 记忆系统设计（phase2_memory_system_v2 等） |
+| [architecture/voice/](architecture/voice/) | 语音架构（voice_proxy_design / room_and_guidance_protocol） |
+| [architecture/privacy/](architecture/privacy/) | 隐私设计（health-data-privacy） |
+| [architecture/platform/](architecture/platform/) | 平台管理设计 |
+| [architecture/moii/](architecture/moii/) | MOII 实现架构（云端平台架构稿 / L4 Agent 动作流架构稿） |
+| [architecture/rag/](architecture/rag/) | RAG 知识库设计与迁移（MIGRATION-LIGHTRAG / kb-templates / requirements 等） |
+| [architecture/decisions/](architecture/decisions/) | Architecture Decision Records (ADR) |
+| [architecture/archive/](architecture/archive/) | 老架构探索归档（framework-comparison / langgraph-optimization 等） |
+
+---
+
+## 五、API 设计 — `api/`
+
+接口设计文档（langgraph-integration / desktop-pet voice/livekit / billing / voice client）。
+
+---
+
+## 六、运维 — `ops/`
+
+| 路径 | 内容 |
+|---|---|
+| [ops/deployment/](ops/deployment/) | 部署指南（cloud / mvp / server / RTX3090 配置） |
+| [ops/runbooks/](ops/runbooks/) | 运维 SOP（#428 灰度发布 / #429 chaos 演练，待补） |
+
+---
+
+## 七、测试 — `testing/`
+
+测试报告与 e2e 验收计划（issue_50 / memory / v8 / v9 / test-report-100 等）。
+
+---
+
+## 八、各类 guide — `guides/`
+
+| 路径 | 内容 |
+|---|---|
+| [guides/development/](guides/development/) | 开发指南（含 MOII 技术栈手册 / Skill 开发指南 / Adapter 开发 / Intent 增强 / GitHub 协作） |
+| [guides/product-design/](guides/product-design/) | 产品设计（STT/TTS 决策 / 8quan 澄清 / 桌宠语音设计等） |
+| [guides/onboarding/](guides/onboarding/) | 新人入门 |
+
+---
+
+## 九、历史归档 — `archive/`
+
+| 路径 | 内容 |
+|---|---|
+| [archive/](archive/) | 早期方案 / 探索性技术报告 / Product Leader Playbook 等 |
+| [archive/exploration/](archive/exploration/) | 技术探索结论（DeepSeek 测试 / Dify→LangGraph 迁移 / 多轮对话 / v6/v7 测试报告） |
+| [archive/_backups-legacy/](archive/_backups-legacy/) | 旧 docs 自动备份 |
+
+---
+
+## 文档约定
+
+- **新增决策** → `journal/decisions/` 以日期命名
+- **每周项目快照** → `journal/weekly-snapshots/` 以周次命名
+- **新增 ADR** → `architecture/decisions/NNNN-title.md`（按编号递增）
+- **新增工作计划** → `workplans/YYYY-MM/` 按月组织
+- **新增方案文档** → `plans/current/`，老版进 `plans/archive/`
+- **历史项目里 4 月前的过时文档** → 已 archive，不动

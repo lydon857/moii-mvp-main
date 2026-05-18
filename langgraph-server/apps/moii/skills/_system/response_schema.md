@@ -1,7 +1,7 @@
 # MOII 响应协议（W4 v1）
 
 > **状态**：W4 定稿（2026-04-22）  
-> **关联**：W4 任务 §A1（`docs/project-management/W4_邓晖任务规划_2026-04-20.md` L160）  
+> **关联**：W4 任务 §A1（`docs/workplans/2026-04/W4_邓晖任务规划_2026-04-20.md` L160）  
 > **配套**：`room_and_guidance_protocol.md`（A2，Room/Session 生命周期 + `/v1/room/{id}/ack` 端点）
 
 ## 0. 设计目标

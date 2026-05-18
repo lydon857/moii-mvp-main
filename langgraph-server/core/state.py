@@ -1,7 +1,7 @@
 """
 MOII v8 — LangGraph State 定义（v8.1 拆类）
 
-拆类背景见 docs/adr/0001-agentstate-split.md（ADR-0001，task MOII-415）
+拆类背景见 docs/architecture/decisions/0001-agentstate-split.md（ADR-0001，task MOII-415）
 
   BaseState                ← 所有 app 共用通用状态
     ├── MoiiState           ← MOII C 端（网吧用户视角）

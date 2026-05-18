@@ -8,7 +8,7 @@ status: active
 # MOII 知识库总索引
 
 > 本文件是整个 `knowledge-base/` 的目录地图，列出所有 KB 文档及其用途。
-> 当前 RAG backend = **Dify**（过渡方案），未来迁 **LightRAG** — 见 [MIGRATION-LIGHTRAG.md](../docs/knowledge-base/MIGRATION-LIGHTRAG.md)。
+> 当前 RAG backend = **Dify**（过渡方案），未来迁 **LightRAG** — 见 [MIGRATION-LIGHTRAG.md](../docs/architecture/rag/MIGRATION-LIGHTRAG.md)。
 
 ## 文件元信息标准（所有 .md 文档遵循）
 
@@ -115,4 +115,4 @@ LangGraph 工具：`rag.faq`（Dify KB ID 见 .env `DIFY_FAQ_KB_ID`）
 ## 路由 backend 切换
 
 代码读取 KB 的入口在 `langgraph-server/apps/moii/tools/rag.py`。
-切换 backend 见 [MIGRATION-LIGHTRAG.md](../docs/knowledge-base/MIGRATION-LIGHTRAG.md)。
+切换 backend 见 [MIGRATION-LIGHTRAG.md](../docs/architecture/rag/MIGRATION-LIGHTRAG.md)。
