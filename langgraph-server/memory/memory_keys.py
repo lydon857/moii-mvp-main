@@ -28,6 +28,11 @@ class MemoryKey(str, Enum):
     FAVORITE_SNACKS = "favorite_snacks"      # array
     DISLIKE_FOODS   = "dislike_foods"         # array
     LAST_ORDER      = "last_order"            # string
+    # 纯口味偏好（辣/甜/清淡/油腻 等）— 用于个性化推荐
+    # **非健康敏感**：跟 DIETARY_PREF（health 维度，医嘱型饮食如糖尿病/低蛋白/过敏）区分
+    # health-data-privacy.md §2 line 22 明确：「纯偏好（素食、无辣）算一般个人信息」
+    # 即 TASTE_PREF 落 food 一般维度，不需要 opt-in / 加密 / 删除 API 等敏感特殊处理
+    TASTE_PREF      = "taste_pref"            # array
 
     # ── game ──
     MAIN_GAME       = "main_game"            # string
@@ -77,6 +82,7 @@ _m(MemoryKey.FAVORITE_DRINKS, value_type="array", category="food")
 _m(MemoryKey.FAVORITE_SNACKS, value_type="array", category="food")
 _m(MemoryKey.DISLIKE_FOODS,   value_type="array", category="food")
 _m(MemoryKey.LAST_ORDER,      category="food", expire_days=30)
+_m(MemoryKey.TASTE_PREF,      value_type="array", category="food")
 
 # game
 _m(MemoryKey.MAIN_GAME,       category="game")

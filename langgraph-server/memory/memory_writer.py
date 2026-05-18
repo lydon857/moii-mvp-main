@@ -180,7 +180,13 @@ def _extract_from_text(messages: list[dict]) -> list[dict]:
 # ── 去重合并 ──────────────────────────────────────────
 
 def _dedup_facts(facts: list[dict]) -> list[dict]:
-    """按 (category, key) 去重：explicit 优先于 inferred，array 值合并"""
+    """按 (category, key) 去重；source 优先级：explicit_user > explicit > inferred；array 值合并。
+
+    explicit_user：用户主动通过"记住 X"等触发词或隐式陈述句明说的偏好，置信度最高
+    explicit：    系统从工具结果直接读出的事实（如 user.init 返回的 sex/age）
+    inferred：    从对话文本归纳推断（如发现用户点过 3 次可乐 → 推断喜欢可乐）
+    """
+    priority = {"explicit_user": 3, "explicit": 2, "inferred": 1}
     merged: dict[tuple[str, str], dict] = {}
     for f in facts:
         ck = (f["category"], f["key"])
@@ -188,8 +194,9 @@ def _dedup_facts(facts: list[dict]) -> list[dict]:
             merged[ck] = f
         else:
             existing = merged[ck]
-            # explicit 优先
-            if f["source"] == "explicit" and existing["source"] != "explicit":
+            f_pri = priority.get(f["source"], 0)
+            ex_pri = priority.get(existing["source"], 0)
+            if f_pri > ex_pri:
                 merged[ck] = f
             elif f["value_type"] == "array" and existing["value_type"] == "array":
                 # 合并 array values
@@ -252,8 +259,8 @@ async def _upsert_fact(
                 paper_id, key, old_row["value"], value,
             )
 
-    # confidence
-    if source == "explicit":
+    # confidence: explicit_user / explicit 都给 1.0，inferred 渐增
+    if source in ("explicit_user", "explicit"):
         confidence = 1.0
     elif old_row:
         confidence = min(old_row["confidence"] + 0.1, 0.9)

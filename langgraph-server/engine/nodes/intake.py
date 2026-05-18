@@ -225,6 +225,19 @@ async def intake_node(state: AgentState) -> dict:
             if profile_text:
                 updates["user_memory"] = profile_text
 
+    # ── S4 反向训练（#426）：用户主动"记住 X" / 隐式陈述句声明偏好 ──
+    # 需要 paper_id（写 memory_facts 必须）；匿名用户 reverse training 不生效
+    if paper_id:
+        try:
+            await _maybe_reverse_training(
+                paper_id=paper_id,
+                state=state,
+                updates=updates,
+                site_id=site_id,
+            )
+        except Exception:
+            logger.exception("intake: 反向训练失败 paper_id=%s（不阻塞主流程）", paper_id)
+
     # ── 标记身份状态，供 dispatcher 决策 ──
     final_card = updates.get("paper_id", state.get("paper_id", ""))
     final_machine = updates.get("machine_id", state.get("machine_id", ""))
@@ -236,6 +249,95 @@ async def intake_node(state: AgentState) -> dict:
         updates["auth_level"] = "anonymous"         # 匿名：客户端未传 machine_id
 
     return updates
+
+
+# ── 反向训练辅助 (S4 #426) ─────────────────────────────
+
+async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, site_id: str) -> None:
+    """检测最新 user message 是否含反向训练触发；命中 → 抽 facts 写 memory_facts。
+
+    成功写入后在 updates 里加：
+      - explicit_memory_written: list[dict]  ← 给 dispatcher 看，short-circuit 确认话术
+      - reverse_trained: True
+    """
+    from engine.reverse_training import parse_reverse_training
+    from engine.reverse_training_llm import classify_implicit_preference
+    from core.state import get_last_user_message
+
+    last_msg = get_last_user_message(state)
+    if not last_msg:
+        return
+
+    # 1. 先 regex 触发词匹配（快，不调 LLM）
+    triggered, facts_obj = parse_reverse_training(last_msg)
+    facts_to_write: list[dict] = []
+
+    if triggered and facts_obj:
+        for f in facts_obj:
+            facts_to_write.append({
+                "category": f.category,
+                "key": f.key,
+                "value": _serialize_value(f.value, f.value_type),
+                "value_type": f.value_type,
+                "source": f.source,
+                "scope": _scope_for_key(f.key),
+            })
+    elif not triggered:
+        # 2. 没触发词 → 试 LLM 隐式判断（fast-path 内部跳过非偏好场景）
+        try:
+            _is_pref, llm_facts = await classify_implicit_preference(last_msg)
+            for f in llm_facts:
+                facts_to_write.append({
+                    "category": f.category,
+                    "key": f.key,
+                    "value": _serialize_value(f.value, f.value_type),
+                    "value_type": f.value_type,
+                    "source": f.source,
+                    "scope": _scope_for_key(f.key),
+                })
+        except Exception:
+            logger.exception("反向训练 LLM 隐式判定失败（不阻塞）")
+    # else: 触发词命中但 facts 空 — 上层 dispatcher 应该反问用户，本层不写
+
+    if not facts_to_write:
+        return
+
+    # 持久化
+    try:
+        await save_facts(
+            paper_id=paper_id,
+            facts=facts_to_write,
+            conversation_id=state.get("conversation_id", "") or "",
+            site_id=site_id,
+        )
+        updates["explicit_memory_written"] = facts_to_write
+        updates["reverse_trained"] = True
+        logger.info("反向训练写入 %d 条 facts paper_id=%s", len(facts_to_write), paper_id)
+    except Exception:
+        logger.exception("反向训练 save_facts 失败 paper_id=%s", paper_id)
+
+
+def _serialize_value(value, value_type: str) -> str:
+    """ExtractedFact.value → memory_facts.value 字符串格式。array 走 JSON。"""
+    import json as _json
+    if value_type == "array":
+        if isinstance(value, list):
+            return _json.dumps(value, ensure_ascii=False)
+        return _json.dumps([value], ensure_ascii=False)
+    return str(value)
+
+
+def _scope_for_key(key: str) -> str:
+    """从 KEY_META 派生 scope；未注册 key 兜底 'syncable'。
+
+    Codex review #121 P1 (5/15)：硬编码 'syncable' 会让 preferred_seat 等
+    本应 local 的偏好跨店同步，破坏多店数据隔离硬约束。
+    """
+    from memory.memory_keys import KEY_META, MemoryKey
+    try:
+        return KEY_META[MemoryKey(key)]["scope"]
+    except (KeyError, ValueError):
+        return "syncable"
 
 
 def _facts_to_summary(facts: dict[str, list]) -> str:
@@ -250,10 +352,17 @@ def _facts_to_summary(facts: dict[str, list]) -> str:
                 val = "、".join(str(v) for v in val)
             if key == "played_games":
                 parts.append(f"常玩: {val}")
+            elif key == "main_game":
+                parts.append(f"主玩: {val}")
             elif key == "favorite_drinks":
                 parts.append(f"爱喝: {val}")
             elif key == "favorite_snacks":
                 parts.append(f"爱吃: {val}")
+            elif key == "dislike_foods":
+                parts.append(f"不爱: {val}")
+            elif key == "taste_pref":
+                # #426 反向训练：口味偏好 — food skill 看到后可优先推此风味商品
+                parts.append(f"口味偏好: {val}")
             elif key == "preferred_time":
                 parts.append(f"偏好时段: {val}")
             elif key == "preferred_seat":

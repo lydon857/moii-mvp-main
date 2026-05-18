@@ -60,6 +60,76 @@ async def _capture_unresolved(state: AgentState, agent_results: list) -> None:
         except Exception as e:
             logger.warning("capture_unresolved write failed: %s", e)
 
+import re as _re
+
+# 复合任务连接词 — 命中即视为"非纯记忆指令"，short-circuit 退出让 skill agent 处理 actionable 部分
+# review #121 P1（5/18 feiyu）：原 regex 要求前置标点，导致 "记住我喜欢辣然后推荐点零食"
+# / "记住我喜欢辣 然后推荐点零食" / "记住我喜欢辣再来杯可乐" 被误判纯记忆吞掉后续。
+# 修法：不再要求前置标点。over-catch 副作用可接受：用户在 "记住X" 上下文里说出"然后/
+# 再/还/另外/..." 几乎 100% 是接下来要执行另一动作；偶尔单 statement 含"还/再"被
+# 误判复合，最差结果是走 dispatcher 而非 short-circuit ack，functional 不损失。
+_COMPOUND_TASK_RE = _re.compile(
+    r"(?:然后呢|另外问下|顺道|然后|另外|顺便|接着|并且|对了|帮我|再|还)"
+)
+
+
+def _is_pure_memory_command(msg: str) -> bool:
+    """判断 user message 是否是"只想让 AI 记住偏好"的纯记忆指令。
+
+    Codex review #121 P2: 复合任务（如"记住我喜欢辣，再推荐点零食"）不能 short-circuit，
+    否则 food 推荐请求被吞。
+
+    review #121 P1（5/18 feiyu）：连接词不要求前置标点 — 兼容
+    "记住我喜欢辣然后推荐点零食" / "记住我喜欢辣 然后推荐点零食" /
+    "记住我喜欢辣再来杯可乐" 三种无标点形式。
+    """
+    if not msg:
+        return True
+    return _COMPOUND_TASK_RE.search(msg) is None
+
+
+def _build_reverse_training_confirmation(facts: list[dict]) -> str:
+    """根据 intake 写入的 facts 生成自然的确认话术（不调 LLM）。
+
+    例：facts = [{food, taste_pref, ["辣"]}] → "好嘞，已记下你喜欢辣味~"
+        facts = [{food, favorite_drinks, ["可乐","红牛"]}] → "好嘞，已记下你喜欢喝可乐和红牛~"
+    """
+    import json as _json
+    if not facts:
+        return "好的，已记下~"
+    parts: list[str] = []
+    for f in facts:
+        category = f.get("category", "")
+        key = f.get("key", "")
+        raw_val = f.get("value", "")
+        value_type = f.get("value_type", "string")
+        try:
+            val = _json.loads(raw_val) if value_type == "array" and isinstance(raw_val, str) else raw_val
+        except (ValueError, TypeError):
+            val = raw_val
+        joined = "、".join(val) if isinstance(val, list) else str(val)
+
+        if key == "taste_pref":
+            parts.append(f"你喜欢{joined}味")
+        elif key == "favorite_drinks":
+            parts.append(f"你喜欢喝{joined}")
+        elif key == "favorite_snacks":
+            parts.append(f"你喜欢吃{joined}")
+        elif key == "dislike_foods":
+            parts.append(f"你不爱{joined}")
+        elif key == "preferred_time":
+            mapping = {"overnight": "通宵", "evening": "晚上来", "afternoon": "下午来"}
+            parts.append(f"你{mapping.get(joined, joined)}的习惯")
+        elif key == "main_game":
+            parts.append(f"你主玩 {joined}")
+        elif key == "preferred_seat":
+            parts.append(f"你喜欢坐 {joined}")
+        else:
+            parts.append(f"{category}.{key}={joined}")
+    body = "、".join(parts)
+    return f"好嘞，已记下{body}~下次给你针对性的推荐"
+
+
 def _personalized_greeting(base: str, user_memory: str) -> str:
     """根据记忆给 greeting 加一句个性化内容"""
     hints = []
@@ -164,6 +234,24 @@ async def _record_policy_history(context: dict, last_msg: str, policy_id: str) -
 async def dispatcher_node(state: AgentState) -> dict:
     intent = state.get("intent", "faq")
     last_msg = get_last_user_message(state)
+
+    # ── S4 反向训练 short-circuit（#426）：intake 已写 facts → 直接返回确认 ──
+    # intake 检测到"记住 X"等触发并成功写 memory_facts → state.explicit_memory_written 非空
+    # 直接生成确认话术，不走 skill agent（省一次 LLM）
+    #
+    # Codex review #121 P2 (5/15)：旧无条件 short-circuit 丢弃复合任务 —
+    # "记住我喜欢辣，再推荐点零食" 只 ack 不跑 food 推荐。
+    # 现仅在"纯记忆指令"（无 ，再/，然后/...等连接词）时 short-circuit；
+    # 复合任务继续 dispatch 让 skill agent 处理（写入仍持久化，ack 由 skill 顺带带）。
+    if state.get("explicit_memory_written") and _is_pure_memory_command(last_msg):
+        confirmation = _build_reverse_training_confirmation(state["explicit_memory_written"])
+        return {
+            "agent_results": [{
+                "intent": "reverse_training_ack",
+                "result": {"answer": confirmation, "tool_calls": [], "success": True},
+            }],
+            "last_intent": "reverse_training_ack",
+        }
 
     # 构建 Agent 上下文
     context = {
