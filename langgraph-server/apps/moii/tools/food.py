@@ -62,12 +62,40 @@ def _format_prices(obj):
 
 
 # ── 1. 获取分类 ────────────────────────────────────────
+#
+# 上游 /api/goods/categories 把"真实商品分类"和"内置促销规则"放在同一个列表返回
+# （按 API_OVERVIEW v 最新文档 type/type_value 枚举）：
+#   type=1: 创建分类（店家自建，如 饮料/零食/快餐）
+#   type=2: 内置分类（系统内置）
+#     type_value=-1 推荐         ← 可下单视图，保留
+#     type_value=1  限时促销    \
+#     type_value=2  买N件打折    } 纯促销规则，丢弃（不是用户能"选浏览"的分类）
+#     type_value=3  第N件打折    }
+#     type_value=4  满额立减    /
+#     type_value=5  商品套餐    ← 可下单实体，保留
+#     type_value=6  其他        ← 噪声，丢弃
+#
+# 不过滤会让 LLM 把"买N件打折"当商品分类问用户"你想看哪个"，体验错乱。
+_BUILTIN_NON_ORDERABLE_TYPE_VALUES = {1, 2, 3, 4, 6}
+
+
+def _is_orderable_category(cat: dict) -> bool:
+    """是否可作为"用户可浏览选购的分类"展示给 LLM。"""
+    t = cat.get("type")
+    if t == 2:
+        return cat.get("type_value") not in _BUILTIN_NON_ORDERABLE_TYPE_VALUES
+    return True
+
+
 @register_tool(
     "food.categories",
-    description="获取商品分类列表",
+    description="获取商品分类列表（已过滤纯促销规则，只返回可下单分类）",
 )
 async def goods_categories(args: dict, client) -> dict:
-    return await _get(client, "/api/goods/categories", {"site_id": _site_id()})
+    result = await _get(client, "/api/goods/categories", {"site_id": _site_id()})
+    if isinstance(result, dict) and isinstance(result.get("data"), list):
+        result["data"] = [c for c in result["data"] if _is_orderable_category(c)]
+    return result
 
 
 # ── 2. 获取库存 ────────────────────────────────────────

@@ -41,6 +41,48 @@ _FOLLOWUP_KW = [
     "怎么办", "咋办", "如何是好", "怎么处理", "怎么解决",
 ]
 
+
+# 跨 intent 模糊词：同一字面在多个 intent 下都常见 / 语义不冲突
+# 用途：reverse-cache-override 反检，命中模糊词不覆盖 last_intent
+# 结构：override 目标 intent → last_intent → 模糊词集合
+# 例：cache 把"套餐"标 billing（来自"时长套餐"），但 food 上下文里"套餐"=商品套餐 → 不覆盖
+_AMBIGUOUS_CROSS_INTENT_KW: dict[str, dict[str, set[str]]] = {
+    "billing": {
+        "food": {"套餐", "包夜", "包时", "时长", "充"},  # food 也用"商品套餐"/"通宵包夜"等
+    },
+}
+
+# 强 intent 信号：命中后**直接放行 cache override**，绕过 ambiguous 反检
+# review #117 P1（5/18 feiyu）：原 ambiguous 反检过宽 — 只要命中 `套餐/包夜/包时/时长/充`
+# 任一就阻止 cache override 回 billing，导致明确 billing 问法（"对，充值套餐多少钱"/
+# "对，包夜多少钱"）被误留 food。
+# 修法：先检查强信号词；命中则 ambiguous 反检失效（让 cache override 真生效）。
+_STRONG_INTENT_SIGNALS: dict[str, set[str]] = {
+    "billing": {
+        "多少钱", "余额", "充值", "账户", "扣费", "消费记录",
+        "账单", "流水", "欠费", "卡里", "还剩", "剩多少",
+    },
+}
+
+
+def _is_ambiguous_override(q: str, last_intent: str, override_target: str) -> bool:
+    """检查 cache override 是否落在跨 intent 模糊词上 — 是 → 不覆盖。
+
+    例外（review #117 P1）：q 含目标 intent 的强信号词时，强信号优先 —
+    返回 False 让 override 真生效。比如"对，充值套餐多少钱"虽然命中 ambiguous
+    "套餐"但也命中 billing 强信号"充值"/"多少钱"，应回 billing。
+    """
+    ambig_map = _AMBIGUOUS_CROSS_INTENT_KW.get(override_target, {}).get(last_intent, set())
+    if not ambig_map:
+        return False
+    if not any(kw in q for kw in ambig_map):
+        return False
+    # 强信号优先：命中目标 intent 的强信号 → ambiguous 反检失效
+    strong = _STRONG_INTENT_SIGNALS.get(override_target, set())
+    if any(kw in q for kw in strong):
+        return False
+    return True
+
 # ── 种子关键词（首次启动时写入 Redis，后续由 LLM 动态扩充） ──
 _SEED_KEYWORDS: list[tuple[str, list[str]]] = [
     ("greeting", [
@@ -334,9 +376,31 @@ async def _router_impl(state: AgentState) -> dict:
     # ── 阶段0e: 显式追问关键词 + last_intent（优先于 cache lookup）──
     # cache lookup 是子串匹配，老 LLM learnings 会让 "还有吗" 命中错误意图。
     # 显式 followup 词必须先判定，沿用上轮意图。
+    #
+    # 防御：如果 follow-up kw 命中但 cache 强烈认定不同 intent（非纠正语气）→
+    # 走 cache 不沿用 last_intent。防止历史上发生过的 bug——某条 feature 分支把
+    # "多少钱"/"多少" 这类泛化 kw 加进 _FOLLOWUP_KW，造成 last_intent=food 时
+    # "我还有多少钱" 被错路由到 food；此防御让即便 _FOLLOWUP_KW 含泛化 kw，
+    # cache 仍能覆盖跨意图误伤。
+    #
+    # Codex review #117 P2 (5/15)：reverse-cache 反向误伤 — food 上下文里
+    # "对，那个套餐"中 "套餐" 在 cache 标 billing，会强行覆盖到 billing。
+    # 加 ambiguous kw 反检：cache 命中的词如果跟 last_intent 有合理跨义解释
+    # （food 的"套餐" vs billing 的"时长套餐"），不覆盖。
     if last_intent:
         for kw in _FOLLOWUP_KW:
             if kw in q:
+                if not has_correction:
+                    await _ensure_seed_loaded()
+                    _override = intent_cache.lookup(q)
+                    if _override and _override != last_intent and not _is_ambiguous_override(
+                        q, last_intent, _override
+                    ):
+                        _log.info(
+                            "[router] 0e reverse-cache-override: kw=%r last_intent=%s → cache=%s",
+                            kw, last_intent, _override,
+                        )
+                        return {"intent": _override, "confidence": 0.9}
                 return {"intent": last_intent, "confidence": 0.85}
 
     # ── 阶段0f: 机器编号模式（PC017 / 17号机 / A12）──

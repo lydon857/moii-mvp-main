@@ -23,11 +23,5 @@
     "keywords": ["我的订单", "订单记录", "之前点了什么", "点过什么"],
     "tool": "food.order_list",
     "args": {"limit": 5}
-  },
-  {
-    "keywords": ["有什么优惠", "打折", "活动", "促销"],
-    "tool": "food.categories",
-    "args": {},
-    "result_type": "inject"
   }
 ]
