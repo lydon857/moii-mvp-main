@@ -471,13 +471,18 @@ async def dispatcher_node(state: AgentState) -> dict:
             "tool_calls": [], "success": True,
         }}]
     elif intent == "greeting":
-        user_name = state.get("user_name", "")
-        if user_name:
-            answer = r.get("greeting_named", "{user_name}来了~有什么需要帮的？").format(user_name=user_name)
-            # 老用户个性化问候 — [D3] 走结构化 facts dict（demographics + food + game + style 8 规则）
-            facts = await _fetch_user_facts(state.get("paper_id"))
-            if facts:
-                answer = _personalized_greeting(answer, facts)
+        # owner 5/19 feedback：不要 "小李/小王来了~" 这种"大小+姓"格式（像保安记录），
+        # 老用户直接 "你又来啦~" 更自然。
+        # 路由（rebase 后与 #130 D3 facts dict 路径合并）：
+        # - has facts（老用户，paper_id 有画像数据）→ greeting_returning 随机 + D3 8 规则 hint
+        # - else（无 facts，匿名 / 首次进店）→ greeting list 随机
+        # 用 facts 而不是 user_name 判定（与 #130 D3 8 规则信号一致）。
+        facts = await _fetch_user_facts(state.get("paper_id"))
+        if facts:
+            returning = r.get("greeting_returning", ["你又来啦~有什么需要帮的？"])
+            answer = random.choice(returning)
+            # D3 8 规则个性化 hint 加到末尾（"又来通宵啊~"等），用 facts dict 新签名
+            answer = _personalized_greeting(answer, facts)
         else:
             greetings = r.get("greeting", ["你好~有什么需要帮的？"])
             answer = random.choice(greetings)

@@ -58,28 +58,12 @@ def _reset_care_state():
 # ─────────────────────────────────────────────────
 # 纯函数
 # ─────────────────────────────────────────────────
-
-@pytest.mark.parametrize("user_memory,must_contain_one_of", [
-    ("用户爱喝可乐", ["可乐"]),
-    ("常点雪碧", ["雪碧"]),
-    ("红牛重度用户", ["红牛"]),
-    ("CS2 玩家", ["CS2"]),
-    ("LOL 玩家", ["LOL"]),
-    ("英雄联盟主玩", ["LOL"]),
-    ("overnight 通宵党", ["通宵"]),
-    ("通宵党", ["通宵"]),
-])
-def test_personalized_greeting_appends_hint(user_memory, must_contain_one_of):
-    out = _personalized_greeting("你好", user_memory)
-    # 应该 append 了某个提示
-    assert out != "你好"
-    assert any(kw in out for kw in must_contain_one_of)
-
-
-def test_personalized_greeting_no_memory_returns_base():
-    """无相关记忆 → 返回原 base"""
-    assert _personalized_greeting("你好", "") == "你好"
-    assert _personalized_greeting("你好", "这条记忆里啥关键词都没") == "你好"
+#
+# 注：原 test_personalized_greeting_appends_hint (parametrized 8 cases) +
+# test_personalized_greeting_no_memory_returns_base (1 case) 已删除 —
+# #130 把 _personalized_greeting 签名从 (str, user_memory_str) 改成
+# (str, facts: dict)，旧 substring 匹配版没了。等价覆盖在 #130 新建的
+# tests/test_dispatcher_greeting.py（13 个 case 全覆盖 D3 8 规则 + 边界）。
 
 
 # _extract_history
@@ -281,7 +265,9 @@ _FAKE_RESPONSES = {
     "security_denial": "抱歉，没有权限~",
     "negative_feedback": "好的，不推了~",
     "greeting": ["你好~"],
-    "greeting_named": "{user_name}来了~",
+    # owner 5/19 feedback：移除 "{user_name}来了~" 模板（"小李来了" 像保安记录）
+    # 老用户走 greeting_returning（"你又来啦~"），不带 user_name
+    "greeting_returning": ["你又来啦~"],
     "complaint": "非常抱歉，已记录~",
     "out_of_scope": ["这个我不擅长~"],
     "clarify_default": "说具体点我好帮你~",
@@ -298,31 +284,53 @@ def _state(text: str, **kwargs) -> dict:
     return state
 
 
-async def test_dispatch_greeting_no_user_name():
+async def test_dispatch_greeting_anonymous_uses_greeting_list():
+    """无 facts（匿名 / 首次进店）→ greeting list 随机（"你好~"，不带姓名）"""
     with patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
-         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()):
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.nodes.dispatcher._fetch_user_facts", AsyncMock(return_value={})):
         out = await dispatcher_node(_state("你好", intent="greeting"))
     assert "agent_results" in out
     assert out["agent_results"][0]["intent"] == "greeting"
     assert out["agent_results"][0]["result"]["answer"] == "你好~"
 
 
-async def test_dispatch_greeting_with_user_name():
+async def test_dispatch_greeting_returning_user_no_name_embedded():
+    """老用户（_fetch_user_facts 返非空）→ greeting_returning，**不带姓名**"""
     with patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
-         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()):
-        out = await dispatcher_node(_state("你好", intent="greeting", user_name="小明"))
-    assert "小明" in out["agent_results"][0]["result"]["answer"]
-
-
-async def test_dispatch_greeting_with_memory_appends_hint():
-    """老用户 + 有记忆 → 个性化问候"""
-    with patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
-         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()):
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.nodes.dispatcher._fetch_user_facts",
+               AsyncMock(return_value={"food": {"favorite_drinks": ["可乐"]}})):
         out = await dispatcher_node(_state(
-            "你好", intent="greeting", user_name="小明", user_memory="爱喝可乐",
+            "你好", intent="greeting", paper_id="P_OLD", user_name="小明",
         ))
     answer = out["agent_results"][0]["result"]["answer"]
-    assert "可乐" in answer
+    # "你又来啦~" 开头（不带 "小明" 名字）
+    assert "你又来啦" in answer
+    assert "小明" not in answer, "回复不应再嵌入用户姓名（owner 5/19 feedback）"
+
+
+async def test_dispatch_greeting_returning_user_appends_d3_hint():
+    """老用户 + facts 含 preferred_time=overnight → D3 8 规则 hint 追加到末尾"""
+    with patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.nodes.dispatcher._fetch_user_facts",
+               AsyncMock(return_value={"style": {"preferred_time": "overnight"}})):
+        out = await dispatcher_node(_state("你好", intent="greeting", paper_id="P_OLD"))
+    answer = out["agent_results"][0]["result"]["answer"]
+    assert "你又来啦" in answer  # base
+    assert "通宵" in answer  # D3 overnight rule hint
+
+
+async def test_dispatch_greeting_user_name_but_no_facts_falls_back_anonymous():
+    """user_name 存在但**无 facts**（首次进店）→ 走 greeting list，不嵌姓名"""
+    with patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.nodes.dispatcher._fetch_user_facts", AsyncMock(return_value={})):
+        out = await dispatcher_node(_state("你好", intent="greeting", user_name="小明"))
+    answer = out["agent_results"][0]["result"]["answer"]
+    assert "小明" not in answer
+    assert answer == "你好~"
 
 
 async def test_dispatch_billing_anonymous_returns_auth_required():
