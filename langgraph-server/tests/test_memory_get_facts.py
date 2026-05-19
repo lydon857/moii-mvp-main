@@ -141,3 +141,69 @@ async def test_empty_result():
     assert result["facts"] == {}
     assert result["facts_count"] == 0
     assert result["paper_id"] == "u6"
+
+
+# ── PR #128 codex 复审 P1: site_id 隔离 local scope ───────────
+
+
+@pytest.mark.asyncio
+async def test_site_id_passed_adds_isolation_where_in_sql():
+    """传 site_id → SQL 加 'AND (scope <> local OR ... origin_site_id = $N)'，最后 arg 是 site_id"""
+    pool, conn = _mock_pool([])
+    with patch("apps.moii.tools.memory_tool.get_pool", AsyncMock(return_value=pool)):
+        await memory_get_facts({"paper_id": "u7", "site_id": "siteA"}, client=None)
+    sql_call = conn.fetch.await_args
+    # 无 category/keys 路径：args[1]=paper_id, args[2]=site_id
+    assert sql_call.args[1] == "u7"
+    assert sql_call.args[2] == "siteA"
+    assert "origin_site_id" in sql_call.args[0]
+    assert "scope" in sql_call.args[0]
+
+
+@pytest.mark.asyncio
+async def test_site_id_passed_with_category_branch():
+    """site_id + category → SQL 走 category 分支，args[3]=site_id"""
+    pool, conn = _mock_pool([])
+    with patch("apps.moii.tools.memory_tool.get_pool", AsyncMock(return_value=pool)):
+        await memory_get_facts(
+            {"paper_id": "u8", "category": "demographics", "site_id": "siteB"}, client=None,
+        )
+    sql_call = conn.fetch.await_args
+    assert sql_call.args[1] == "u8"
+    assert sql_call.args[2] == "demographics"
+    assert sql_call.args[3] == "siteB"
+
+
+@pytest.mark.asyncio
+async def test_site_id_passed_with_keys_branch():
+    """site_id + keys → SQL 走 keys 分支，args[3]=site_id"""
+    pool, conn = _mock_pool([])
+    with patch("apps.moii.tools.memory_tool.get_pool", AsyncMock(return_value=pool)):
+        await memory_get_facts(
+            {"paper_id": "u9", "keys": ["preferred_seat"], "site_id": "siteC"}, client=None,
+        )
+    sql_call = conn.fetch.await_args
+    assert sql_call.args[1] == "u9"
+    assert sql_call.args[2] == ["preferred_seat"]
+    assert sql_call.args[3] == "siteC"
+
+
+@pytest.mark.asyncio
+async def test_no_site_id_falls_back_to_old_sql():
+    """不传 site_id → SQL 不含 origin_site_id 过滤（向后兼容）"""
+    pool, conn = _mock_pool([])
+    with patch("apps.moii.tools.memory_tool.get_pool", AsyncMock(return_value=pool)):
+        await memory_get_facts({"paper_id": "u10"}, client=None)
+    sql_call = conn.fetch.await_args
+    # 旧 SQL 不含这两个词
+    assert "origin_site_id" not in sql_call.args[0]
+
+
+@pytest.mark.asyncio
+async def test_empty_site_id_treated_as_unset():
+    """site_id="" 视为未传（不加过滤）"""
+    pool, conn = _mock_pool([])
+    with patch("apps.moii.tools.memory_tool.get_pool", AsyncMock(return_value=pool)):
+        await memory_get_facts({"paper_id": "u11", "site_id": ""}, client=None)
+    sql_call = conn.fetch.await_args
+    assert "origin_site_id" not in sql_call.args[0]

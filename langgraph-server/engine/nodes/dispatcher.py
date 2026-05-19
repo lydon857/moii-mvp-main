@@ -130,15 +130,23 @@ def _build_reverse_training_confirmation(facts: list[dict]) -> str:
     return f"好嘞，已记下{body}~下次给你针对性的推荐"
 
 
-async def _fetch_user_facts(paper_id: str | None) -> dict:
+async def _fetch_user_facts(paper_id: str | None, site_id: str | None = None) -> dict:
     """[D1+] 拉用户画像 facts dict {category: {key: value}}。
+
+    site_id 传给 memory.get_facts → local scope facts（preferred_seat /
+    preferred_zone / demographics）按 site 隔离，防 A 店 fact 泄漏到 B 店
+    （PR #128 codex 复审 P1 修复点）；不传则跳过过滤（兼容老 caller）。
+
     no-op 安全：paper_id 空 / DB 异常 → 返 {}。
     """
     if not paper_id:
         return {}
     try:
         from engine.tool_registry import execute_tool
-        result = await execute_tool("memory.get_facts", {"paper_id": paper_id})
+        args = {"paper_id": paper_id}
+        if site_id:
+            args["site_id"] = site_id
+        result = await execute_tool("memory.get_facts", args)
         if result.get("success"):
             return (result.get("data") or {}).get("facts") or {}
     except Exception as e:
@@ -197,11 +205,15 @@ async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
     - `_user_food_likes` / `_user_food_dislikes`: list，base.py inject_list 处理
       food.list 工具结果时硬 filter+排序用（下划线开头不暴露给 LLM）。
 
+    food 偏好属 syncable scope（跨店共享），site_id 主要影响 local scope facts
+    （preferred_seat 等）；这里传 site_id 不改变 food 行为，但保持调用一致。
+
     no-op 安全：facts 拉空 / 没 food 维度 → 返原 context 不动。
     """
     if not paper_id:
         return context
-    facts = await _fetch_user_facts(paper_id)
+    site_id = context.get("site_id", "") if isinstance(context, dict) else ""
+    facts = await _fetch_user_facts(paper_id, site_id)
     prefs_text = _format_food_prefs(facts)
     if not prefs_text:
         return context

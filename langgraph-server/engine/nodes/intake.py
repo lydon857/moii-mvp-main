@@ -203,7 +203,11 @@ async def intake_node(state: AgentState) -> dict:
                     )
 
             # 从 memory_facts 补充画像（user.init 可能没有新记忆数据）
-            mem_result = await execute_tool("memory.get", {"paper_id": paper_id})
+            # site_id 传给 memory.get 让 local scope facts（preferred_seat 等）
+            # 按当前 site 过滤，防跨店泄漏（PR #128 codex 复审 P1 修复点）
+            mem_result = await execute_tool(
+                "memory.get", {"paper_id": paper_id, "site_id": site_id}
+            )
             if mem_result["success"]:
                 mem_data = mem_result["data"]
                 mem_text = mem_data.get("profile") or ""
@@ -214,7 +218,11 @@ async def intake_node(state: AgentState) -> dict:
                     updates["user_memory"] = f"{old}；{mem_text}" if old else mem_text
     elif paper_id and not state.get("user_memory"):
         # 有 paper_id 有 session_id 但没 user_memory → 从 memory_facts/profiles 加载
-        result = await execute_tool("memory.get", {"paper_id": paper_id})
+        # site_id 同样传给 memory.get 做 local scope 隔离
+        site_id_fallback = state.get("site_id", "") or ""
+        result = await execute_tool(
+            "memory.get", {"paper_id": paper_id, "site_id": site_id_fallback}
+        )
         if result["success"]:
             data = result["data"]
             # 优先用 LLM 生成的画像文本
