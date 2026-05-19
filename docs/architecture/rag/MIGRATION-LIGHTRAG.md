@@ -132,6 +132,32 @@ async def ingest(kb_root: Path, lightrag_instance: LightRAG):
 - backend 代码（`tools/rag.py` / ingest 脚本）：**邓晖**
 - LightRAG 部署调优：**陈洪印**（per project memory：LightRAG 主线已转他）
 
+## 实际存储后端（2026-05-19 task #497 cleanup）
+
+LightRAG 1.4.15 在 naive 模式下默认使用本地文件存储，**docker-compose 早期声明的
+`VECTOR_STORAGE=PGVectorStorage` / `KV_STORAGE=PGKVStorage` /
+`DOC_STATUS_STORAGE=PGDocStatusStorage` 这些 env 被忽略**（PR #122 验证发现，
+`moii_rag` Postgres DB 始终空表）。
+
+实际运行的存储后端（看 lightrag 容器启动日志的 `Storage Configuration` 段）：
+
+| 类别 | 实际类 | 数据位置 |
+|---|---|---|
+| KV Storage | `JsonKVStorage` | `./volumes/lightrag/data/rag_storage/kv_store_*.json` |
+| Vector Storage | `NanoVectorDBStorage` | `./volumes/lightrag/data/rag_storage/vdb_*.json` |
+| Doc Status Storage | `JsonDocStatusStorage` | `./volumes/lightrag/data/rag_storage/kv_store_doc_status.json` |
+| Graph Storage | `NetworkXStorage` | `./volumes/lightrag/data/rag_storage/graph_chunk_entity_relation.graphml` |
+
+E4 cleanup 删除了：
+
+- `docker-compose.yaml` lightrag service 里的 `POSTGRES_*` / `*_STORAGE` env 共 8 行
+- `lightrag` 对 `db_postgres` 的 `depends_on`（实际无依赖）
+- `postgres-init/03-create-moii-rag-db.sql`（建空 DB 的 init 脚本）
+
+如未来切到 PG 后端（替换 NetworkXStorage 走真知识图谱 + pgvector 召回），按官方
+[Storages 文档](https://github.com/HKUDS/LightRAG/blob/main/docs/rerank_integration.md)
+重新声明 env，并重建 init 脚本 + DB。
+
 ---
 
 **TL;DR**：当前 Dify 不动，先把 KB 内容标准化（已完成），LightRAG 切换是 1-2 周的独立工程，等陈洪印这边推。

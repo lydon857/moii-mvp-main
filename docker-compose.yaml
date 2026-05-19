@@ -2227,9 +2227,10 @@ services:
     image: ${LIGHTRAG_IMAGE:-ghcr.io/hkuds/lightrag:1.4.15}
     container_name: moii-lightrag
     restart: unless-stopped
-    depends_on:
-      db_postgres:
-        condition: service_healthy
+    # 注：naive 模式下 LightRAG 1.4.15 默认走 JsonKVStorage / NanoVectorDBStorage /
+    # JsonDocStatusStorage / NetworkXStorage（数据全落本地 ./volumes/lightrag/data
+    # 的 JSON / GraphML 文件）。早期版本声明的 PG* 存储后端被忽略，moii_rag PG DB
+    # 始终空表 — 见 PR #122 / task #497。
     environment:
       # LLM（naive 模式不参与构建，但 LightRAG 启动要求声明一个最小可用的）
       LLM_BINDING: ollama
@@ -2240,17 +2241,6 @@ services:
       EMBEDDING_BINDING_HOST: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       EMBEDDING_MODEL: ${LIGHTRAG_EMBEDDING_MODEL:-bge-m3}
       EMBEDDING_DIM: ${LIGHTRAG_EMBEDDING_DIM:-1024}
-      # 存储：复用 db_postgres（pgvector/pgvector:pg15），独立 database
-      POSTGRES_HOST: db_postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-      POSTGRES_DATABASE: ${LIGHTRAG_DB_NAME:-moii_rag}
-      VECTOR_STORAGE: PGVectorStorage
-      KV_STORAGE: PGKVStorage
-      DOC_STATUS_STORAGE: PGDocStatusStorage
-      # naive 模式虽不用图，但 LightRAG 启动要求声明；用 NetworkX 文件占位
-      GRAPH_STORAGE: NetworkXStorage
       HOST: 0.0.0.0
       PORT: 9621
       # API 鉴权（本地内网用，生产按需收紧）
