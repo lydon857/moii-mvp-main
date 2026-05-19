@@ -50,6 +50,9 @@ async def lifespan(app: FastAPI):
     # 后台定时刷新商品缓存（每 5 分钟）
     import asyncio
     refresh_task = asyncio.create_task(_periodic_food_refresh())
+    # [Q9 task:#498 续作] 异步预热 LightRAG embedding（不阻塞 startup）
+    # bge-m3 首次加载 + embedding 计算容易超过 8s LIGHTRAG_TIMEOUT 退到兜底
+    lightrag_warmup_task = asyncio.create_task(_warm_lightrag())
     # 后台定时生成用户画像（每 10 分钟）
     profile_task = asyncio.create_task(_periodic_profile_generation())
     # v0.4.1 care 极简版无需 recovery hook（状态全协程局部，连接断 = 状态自动清理）
@@ -121,6 +124,7 @@ async def lifespan(app: FastAPI):
 
     refresh_task.cancel()
     profile_task.cancel()
+    lightrag_warmup_task.cancel()
     if gc_task is not None:
         gc_task.cancel()
     from core.tracing import flush as flush_tracing
@@ -158,6 +162,48 @@ async def _warm_food_cache():
         _log.info("预热[%s]: 预取 %d/%d 个分类商品成功", site_id, ok, len(tasks))
     except Exception:
         _log.warning("预热[%s] 失败，不影响服务启动", site_id, exc_info=True)
+
+
+async def _warm_lightrag():
+    """[Q9 续作 task:#498] 启动预热：调一次 rag.faq dummy query，让 LightRAG 加载
+    embedding 模型到 ollama 缓存，避免首次真实 user query 的 cold-start 超时
+    （8s LIGHTRAG_TIMEOUT 经常打不住 bge-m3 模型首次加载 + embedding 计算）。
+
+    现象（PR #136 Q9 e2e）：A 用户 4 次实测有 1 次首发 cold-start 触发 8s 超时，
+    退到 `网吧热门排行` 兜底 query → Q9 query 改写效果归零。
+
+    设计：
+    - 仅在 RAG_BACKEND=lightrag 或 dual 时跑（dify 不走 LightRAG）
+    - 非阻塞 startup（lifespan 用 asyncio.create_task 包，慢也不耽误服务接受请求）
+    - 失败静默（不影响主流程）
+    """
+    import time
+    import logging
+    from engine.tool_registry import execute_tool
+    from core.config import RAG_BACKEND
+
+    _log = logging.getLogger("warm_lightrag")
+    if RAG_BACKEND not in ("lightrag", "dual"):
+        _log.info("预热[lightrag]: RAG_BACKEND=%s，跳过", RAG_BACKEND)
+        return
+    try:
+        start = time.monotonic()
+        # 用 rag.faq 而非 rag.game：faq 更通用、命中率高、不会污染 game catalog cache
+        result = await execute_tool("rag.faq", {"query": "网吧服务"})
+        elapsed = time.monotonic() - start
+        if result.get("success"):
+            chunks = (result.get("data") or {}).get("chunks") or []
+            _log.info(
+                "预热[lightrag]: rag.faq 命中 %d chunks (%.2fs) — embedding 已加载",
+                len(chunks), elapsed,
+            )
+        else:
+            _log.warning(
+                "预热[lightrag]: rag.faq 调用失败 (%.2fs) — 首次真实 query 仍可能 cold-start",
+                elapsed,
+            )
+    except Exception:
+        _log.warning("预热[lightrag] 失败，不影响服务启动", exc_info=True)
 
 
 FOOD_CACHE_REFRESH_INTERVAL = int(os.getenv("FOOD_CACHE_REFRESH_SEC", "300"))  # 默认 5 分钟
