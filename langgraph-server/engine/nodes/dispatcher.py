@@ -226,24 +226,81 @@ async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
     }
 
 
-def _personalized_greeting(base: str, user_memory: str) -> str:
-    """根据记忆给 greeting 加一句个性化内容"""
-    hints = []
-    if "可乐" in user_memory:
-        hints.append("老样子来瓶可乐？")
-    elif "雪碧" in user_memory:
-        hints.append("来瓶雪碧？")
-    elif "红牛" in user_memory:
-        hints.append("来罐红牛？")
-    if "CS2" in user_memory:
-        hints.append("今天继续CS2？")
-    elif "LOL" in user_memory or "英雄联盟" in user_memory:
-        hints.append("今天来打LOL？")
-    if "overnight" in user_memory or "通宵" in user_memory:
+def _personalized_greeting(base: str, facts: dict) -> str:
+    """[D3] 按 demographics / food / game / style 画像 8 规则拼个性化开场。
+
+    facts 结构：{category: {key: value}}（同 memory.get_facts 返回）
+    no-op 安全：facts 空 → 原 base 返回。
+
+    8 规则（按命中优先级，最多取 2 条避免冗长）：
+    1. 通宵党（style.preferred_time=overnight）→ "又来通宵啊~"
+    2. 下午茶（style.preferred_time=afternoon）→ "下午茶时间~"
+    3. 喜欢饮料（food.favorite_drinks）→ "老样子来{drink}？"
+    4. 主玩游戏（game.main_game）→ "今天继续 {game}？"
+    5. 男+年轻+通宵（demographics.sex=male + age_range 18-34 + 通宵）→ 推能量饮料
+    6. 女+下午（sex=female + afternoon）→ 推奶茶
+    7. 金卡/钻石会员（account_level）→ 待遇问候
+    8. 电竞区/VIP 区（area_name）→ 区域专属问候
+    """
+    if not facts:
+        return base
+
+    demo = facts.get("demographics", {}) or {}
+    food = facts.get("food", {}) or {}
+    game = facts.get("game", {}) or {}
+    style = facts.get("style", {}) or {}
+
+    sex = demo.get("sex", "")
+    age_range = demo.get("age_range", "")
+    account_level = demo.get("account_level", "")
+    area_name = demo.get("area_name", "")
+    preferred_time = style.get("preferred_time", "")
+    main_game = game.get("main_game", "")
+    favorite_drinks = food.get("favorite_drinks") or []
+    if isinstance(favorite_drinks, str):
+        favorite_drinks = [favorite_drinks]
+
+    hints: list[str] = []
+
+    # 规则 1-2: 时段
+    if preferred_time == "overnight":
         hints.append("又来通宵啊~")
-    if hints:
-        return base + " " + random.choice(hints)
-    return base
+    elif preferred_time == "afternoon":
+        hints.append("下午茶时间~")
+
+    # 规则 3: 喜欢饮料（取第一个）
+    if favorite_drinks:
+        hints.append(f"老样子来{favorite_drinks[0]}？")
+
+    # 规则 4: 主玩游戏
+    if main_game:
+        hints.append(f"今天继续 {main_game}？")
+
+    # 规则 5: 男+年轻+通宵 → 能量饮料
+    if (sex == "male" and age_range in ("18-24", "25-34")
+            and preferred_time == "overnight" and not favorite_drinks):
+        hints.append("熬夜来罐红牛？")
+
+    # 规则 6: 女+下午 → 奶茶
+    if sex == "female" and preferred_time == "afternoon" and not favorite_drinks:
+        hints.append("下午来杯奶茶？")
+
+    # 规则 7: 高级会员
+    if "金卡" in account_level or "钻石" in account_level:
+        hints.append(f"{account_level}今天来玩点啥？")
+
+    # 规则 8: 区域
+    if "电竞" in area_name:
+        hints.append("电竞区开黑爽~")
+    elif "VIP" in area_name:
+        hints.append("VIP 包间已就绪~")
+
+    if not hints:
+        return base
+    # 最多取 2 条避免啰嗦；规则编号顺序天然就是优先级（时段 > 饮料 > 游戏 > 会员 > 区域）
+    # 用确定性切片避免 demo 录视频时同一用户同一句"你好"输出每次不一样
+    selected = hints[:2]
+    return base + " " + "，".join(selected)
 
 
 def _build_decompose_system() -> str:
@@ -415,12 +472,12 @@ async def dispatcher_node(state: AgentState) -> dict:
         }}]
     elif intent == "greeting":
         user_name = state.get("user_name", "")
-        user_memory = state.get("user_memory", "")
         if user_name:
             answer = r.get("greeting_named", "{user_name}来了~有什么需要帮的？").format(user_name=user_name)
-            # 老用户个性化问候
-            if user_memory:
-                answer = _personalized_greeting(answer, user_memory)
+            # 老用户个性化问候 — [D3] 走结构化 facts dict（demographics + food + game + style 8 规则）
+            facts = await _fetch_user_facts(state.get("paper_id"))
+            if facts:
+                answer = _personalized_greeting(answer, facts)
         else:
             greetings = r.get("greeting", ["你好~有什么需要帮的？"])
             answer = random.choice(greetings)
