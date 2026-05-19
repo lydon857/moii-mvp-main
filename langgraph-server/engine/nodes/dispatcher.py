@@ -226,6 +226,85 @@ async def _inject_food_prefs(context: dict, paper_id: str | None) -> dict:
     }
 
 
+# ── Q9 #498 game RAG 画像驱动 改写+重排 ─────────────────────
+
+
+def _format_game_prefs(facts: dict) -> str:
+    """[Q9] 把 game category facts 拼成短文本，给 game agent prompt 注入。
+
+    返回示例：'主玩: CS2；玩过: APEX、Valorant'
+    facts 空或无 game → 返空串。
+    """
+    game = facts.get("game", {}) or {}
+    if not game:
+        return ""
+    parts: list[str] = []
+    mapping = [
+        ("main_game", "主玩"),
+        ("played_games", "玩过"),
+        ("preferred_genre", "偏好类型"),
+    ]
+    for key, label in mapping:
+        val = game.get(key)
+        if not val:
+            continue
+        if isinstance(val, list):
+            val = "、".join(str(v) for v in val)
+        parts.append(f"{label}: {val}")
+    return "；".join(parts)
+
+
+def _extract_game_lists(facts: dict) -> tuple[list[str], list[str]]:
+    """[Q9] 从 facts 拆 (main_games, preferred_genres) — 给 base.py rag.game
+    query 改写 + chunk 重排用。
+
+    main_games 含 main_game + played_games（去重保序）；preferred_genres
+    含 preferred_genre 字段。每项保证 str。空 facts → ([], [])。
+    """
+    game = facts.get("game", {}) or {}
+
+    def _to_list(v) -> list[str]:
+        if not v:
+            return []
+        if isinstance(v, list):
+            return [str(x).strip() for x in v if str(x).strip()]
+        return [str(v).strip()] if str(v).strip() else []
+
+    main_games: list[str] = []
+    seen: set[str] = set()
+    for name in _to_list(game.get("main_game")) + _to_list(game.get("played_games")):
+        if name not in seen:
+            main_games.append(name)
+            seen.add(name)
+    genres = _to_list(game.get("preferred_genre"))
+    return main_games, genres
+
+
+async def _inject_game_prefs(context: dict, paper_id: str | None) -> dict:
+    """[Q9] 给 context 注入 game 画像驱动 query 改写 + chunk 重排所需字段。
+
+    - `user_game_prefs`: 字符串，base.py 拼进 `[上下文信息]` 段（软提示）。
+    - `_user_main_games` / `_user_preferred_genres`: list，base.py 在 rag.game
+      调用前拼到 query、拿到 chunks 后按 substring 重排（下划线开头不暴露给 LLM）。
+
+    no-op 安全：facts 拉空 / 没 game 维度 → 返原 context 不动。
+    """
+    if not paper_id:
+        return context
+    site_id = context.get("site_id", "") if isinstance(context, dict) else ""
+    facts = await _fetch_user_facts(paper_id, site_id)
+    prefs_text = _format_game_prefs(facts)
+    if not prefs_text:
+        return context
+    main_games, genres = _extract_game_lists(facts)
+    return {
+        **context,
+        "user_game_prefs": prefs_text,
+        "_user_main_games": main_games,
+        "_user_preferred_genres": genres,
+    }
+
+
 def _personalized_greeting(base: str, facts: dict) -> str:
     """[D3] 按 demographics / food / game / style 画像 8 规则拼个性化开场。
 
@@ -519,14 +598,22 @@ async def dispatcher_node(state: AgentState) -> dict:
         # ── 多意图：先分解，再并行分派 ──
         will_run_skill = True
         sub_tasks = await _decompose_intents(last_msg)
-        # [D2] multi 可能含 food sub_task — 提前 inject 一次给所有 sub agent 共用
+        # [D2] multi 可能含 food sub_task — 提前 inject food 偏好
+        # [Q9] multi 也可能含 game sub_task — 同时注入 game 偏好（同 paper_id 一次拉，两次写）
         enriched_context = await _inject_food_prefs(context, state.get("paper_id"))
+        enriched_context = await _inject_game_prefs(enriched_context, state.get("paper_id"))
         agent_results = await _run_agents_parallel(sub_tasks, enriched_context, history=history)
     else:
         # ── 单意图：直接分派，传入多轮历史 ──
         will_run_skill = True
-        # [D2] food 意图注入用户食物偏好；其他 intent no-op，context 不变
-        run_context = await _inject_food_prefs(context, state.get("paper_id")) if intent == "food" else context
+        # [D2] food 意图注入用户食物偏好
+        # [Q9] game 意图注入用户游戏偏好（main_games / preferred_genres）
+        if intent == "food":
+            run_context = await _inject_food_prefs(context, state.get("paper_id"))
+        elif intent == "game":
+            run_context = await _inject_game_prefs(context, state.get("paper_id"))
+        else:
+            run_context = context
         result = await run_skill_agent(intent, last_msg, run_context, history=history)
         agent_results = [{"intent": intent, "result": result}]
 

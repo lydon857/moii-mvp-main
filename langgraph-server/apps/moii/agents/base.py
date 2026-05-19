@@ -240,6 +240,58 @@ def _rewrite_rag_query(user_message: str, history: list | None, intent: str) -> 
     return msg
 
 
+def _personalize_game_query(query: str, main_games: list[str], genres: list[str]) -> str:
+    """[Q9 #498] 拼用户画像到 game RAG query，让 LightRAG embedding 命中
+    user 兴趣相关 chunks。
+
+    - 仅当 query 不含 main_games 任一 substring 时才拼（避免用户已说 "推荐 CS2 类游戏"
+      重复 noise）
+    - genres 拼 "喜欢 {genre1}{genre2}"
+    - main_games 截前 3 个 + genres 截前 2 个，避免 query 过长触发 LightRAG 500
+      字符截断
+    """
+    if not main_games and not genres:
+        return query
+    q = query or ""
+    fragments: list[str] = []
+    if main_games:
+        if not any(g and g in q for g in main_games):
+            fragments.append("主玩 " + " ".join(main_games[:3]))
+    if genres:
+        fragments.append("喜欢 " + "".join(genres[:2]))
+    if not fragments:
+        return query
+    return f"{q} " + " ".join(fragments)
+
+
+def _rerank_game_chunks(chunks: list[dict], main_games: list[str], genres: list[str]) -> list[dict]:
+    """[Q9 #498] 按用户画像稳定重排 rag.game 召回 chunks。
+
+    打分（越大越前）：
+      - 命中任一 main_games substring：+10
+      - 命中任一 genres substring：+1
+    chunks 顺序保留（同分按原顺序）。
+    """
+    if not chunks or (not main_games and not genres):
+        return chunks
+
+    def _score(c: dict) -> int:
+        text = (c.get("content") or "") + " " + (c.get("source") or "")
+        s = 0
+        if main_games:
+            if any(g and g in text for g in main_games):
+                s += 10
+        if genres:
+            if any(g and g in text for g in genres):
+                s += 1
+        return s
+
+    # 稳定 sort：Python sorted 默认稳定，按 -score 排
+    indexed = [(i, _score(c), c) for i, c in enumerate(chunks)]
+    indexed.sort(key=lambda x: (-x[1], x[0]))
+    return [c for _, _, c in indexed]
+
+
 def _detect_game_category(
     user_message: str, intent: str, history: list | None = None
 ) -> str | None:
@@ -968,11 +1020,29 @@ async def _prefetch_context(
     if rag_query != user_message.strip():
         logger.info(f"追问 query rewrite: {user_message!r} → {rag_query!r}")
 
+    # [Q9 #498] game RAG 画像驱动：用 user_memory 的 main_games / preferred_genres
+    # 改写 query，提升 LightRAG 召回 user 兴趣相关 chunks 的几率（典型例：
+    # 原 query "推荐个游戏" → "推荐个游戏 主玩 CS2 喜欢 FPS"）。
+    if rag_tool == "rag.game" and context:
+        rag_query = _personalize_game_query(
+            rag_query,
+            context.get("_user_main_games") or [],
+            context.get("_user_preferred_genres") or [],
+        )
+
     if rag_tool:
         result = await execute_tool(rag_tool, {"query": rag_query})
         chunks: list = []
         if result["success"]:
             chunks = result["data"].get("chunks", []) or []
+            # [Q9 #498] 拿到 chunks 后按用户兴趣硬重排：content 命中 main_games
+            # 或 preferred_genres 任一 substring → 排前（稳定排序）
+            if rag_tool == "rag.game" and chunks and context:
+                chunks = _rerank_game_chunks(
+                    chunks,
+                    context.get("_user_main_games") or [],
+                    context.get("_user_preferred_genres") or [],
+                )
 
         # 兜底：game 意图抽象 query（"推荐个游戏""有啥好玩的"等）原 query 无命中时，
         # 换广义 query 再查一次，让 single_shot 有内容可用，避免掉进 ReAct 返空。
