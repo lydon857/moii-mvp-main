@@ -117,10 +117,14 @@ async def test_upsert_explicit_user_sets_confidence_one():
     }
     await _upsert_fact(conn, "paper-1", fact, conversation_id="conv-1")
 
-    # _upsert_fact 会做 2 次 execute：(1) INSERT memory_facts (2) INSERT memory_fact_log
-    # 我们要看第一次（memory_facts 表的写入）
-    assert conn.execute.call_count == 2
-    args = conn.execute.call_args_list[0].args
+    # array 路径会做 3 次 execute：(1) pg_advisory_xact_lock (2) INSERT memory_facts (3) INSERT memory_fact_log
+    # 用 SQL prefix 搜 INSERT memory_facts 那次，对未来再加 execute 调用稳健
+    assert conn.execute.call_count == 3
+    insert_call = next(
+        c for c in conn.execute.call_args_list
+        if c.args and "INSERT INTO memory_facts" in c.args[0]
+    )
+    args = insert_call.args
     # INSERT memory_facts 参数：(query, paper_id, category, key, value, value_type, confidence, source, scope, site_id, expired_at)
     confidence_passed = args[6]
     source_passed = args[7]

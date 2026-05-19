@@ -262,6 +262,11 @@ def _compute_expired_at(key: str) -> datetime | None:
     return None
 
 
+# value 大小上限（字符数；UTF-8 中文约 30KB bytes）
+# 入口 + array merge 后都按此 cap 检查
+_MAX_VALUE_CHARS = 10000
+
+
 async def _upsert_fact(
     conn,
     paper_id: str,
@@ -269,25 +274,126 @@ async def _upsert_fact(
     conversation_id: str,
     site_id: str = "",
 ) -> None:
-    """写入单条 fact + 记录变更日志。site_id 由会话绑定，用于多店隔离。"""
+    """写入单条 fact + 记录变更日志。site_id 由会话绑定，用于多店隔离。
+
+    入口 validation（防 caller 传脏数据导致 silent 写空 / DB IntegrityError / 高基数等）：
+    - value=None 或 fact 缺 "value" key → raise ValueError（caller 应 try/except 兜底）
+    - value 非 str 类型 → raise ValueError（asyncpg 绑定到 TEXT 列要求 str）
+    - value_type=array 且 value 非合法 JSON list → raise ValueError（PR #137 2nd P2-B）
+      防御场景：首次插入若不验 JSON，无效 string 会被当 array 写库，下游消费时
+      json.loads 失败回退到 raw string，行为不可预期
+    - value 是 string 且 > 10000 字符 → 截断 + warn（保留前 9986 + "...[truncated]"）
+    - value 是 array 且 > 10000 字符（序列化后）→ raise ValueError（复杂截断不稳定）
+    - caller 传 fact["confidence"] 越界 [0,1] → clamp + warn（dead code 防御性；当前 _upsert_fact
+      用 source 推 desired_confidence，不读 fact["confidence"]——但 clamp 保留入参以防 future 误用）
+
+    Merge 路径并发保护（PR #137 2nd P2-A）：
+    - array merge 路径前用 pg_advisory_xact_lock(hashtext(paper_id:category:key)) 串行化
+      同 (paper_id, category, key) 的 SELECT-compute-UPSERT 三段，防 union 丢 item
+    - 锁在 conn.transaction 结束（commit/rollback）自动释放，跨 key 完全并发
+    - string / 首次插入路径不加锁（UPSERT ON CONFLICT 内置 row-lock 已够）
+
+    Merge 后 validation（PR #137 1st P2）：
+    - array merge 后 combined 仍超 10000 字符 → raise ValueError
+      （旧值 9KB + 新值 5KB 各自单独过入参 check，merge 后绕过的漏洞）
+    """
+    # ── validation (入口防御) ──────────────────────────────
+    if "value" not in fact or fact["value"] is None:
+        raise ValueError(
+            f"fact missing or null value: category={fact.get('category')!r} "
+            f"key={fact.get('key')!r} (use try/except to handle)"
+        )
+
+    value = fact["value"]
+    # value 必须 str（asyncpg 绑定到 TEXT 列；非 str 会在 SQL 层抛
+    # InvalidParameterValueError，比早期 ValueError 难定位）
+    if not isinstance(value, str):
+        raise ValueError(
+            f"fact value must be str, got {type(value).__name__}: "
+            f"category={fact.get('category')!r} key={fact.get('key')!r} "
+            f"(use json.dumps for array/dict before passing)"
+        )
+
+    value_type = fact.get("value_type", "string")
+
+    # array 必须是合法 JSON list（首次插入不走 merge → 之前无 JSON 验，会写脏数据）
+    if value_type == "array":
+        try:
+            _parsed = json.loads(value)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ValueError(
+                f"array value is not valid JSON: category={fact.get('category')!r} "
+                f"key={fact.get('key')!r} (use json.dumps(list) before passing)"
+            ) from exc
+        if not isinstance(_parsed, list):
+            raise ValueError(
+                f"array value must be a JSON list, got {type(_parsed).__name__}: "
+                f"category={fact.get('category')!r} key={fact.get('key')!r}"
+            )
+
+    # 大文本处理：string 截断；array refuse（复杂截断对 JSON 结构不安全）
+    if len(value) > _MAX_VALUE_CHARS:
+        if value_type == "array":
+            raise ValueError(
+                f"array value too large ({len(value)} chars, max {_MAX_VALUE_CHARS}): "
+                f"category={fact.get('category')!r} key={fact.get('key')!r}"
+            )
+        # string 截断保留前 9986 + "...[truncated]" (14 chars) = 10000
+        marker = "...[truncated]"
+        keep = _MAX_VALUE_CHARS - len(marker)
+        value = value[:keep] + marker
+        logger.warning(
+            "_upsert_fact: value 长度 > %d 字符 → 截断 paper_id=%s key=%s",
+            _MAX_VALUE_CHARS, paper_id, fact.get("key"),
+        )
+
+    # confidence 入参防御性 warn（v0a-warn-only）：
+    # 当前 _upsert_fact 不读 fact["confidence"]，desired_confidence 完全由 source 推
+    # （explicit/explicit_user → 1.0；inferred → 0.5）。这里只检测 caller 传入越界
+    # / 非数字并 warn，不真 clamp，因为反正后续不读——是纯防御性日志，保护未来如有人
+    # 改成读 fact["confidence"] 时能从日志找到历史 caller 误用。
+    caller_confidence = fact.get("confidence")
+    if caller_confidence is not None:
+        try:
+            cv = float(caller_confidence)
+        except (TypeError, ValueError):
+            logger.warning(
+                "_upsert_fact: confidence=%r 非数字，忽略 paper_id=%s key=%s",
+                caller_confidence, paper_id, fact.get("key"),
+            )
+        else:
+            if not 0.0 <= cv <= 1.0:
+                logger.warning(
+                    "_upsert_fact: confidence=%s 越界 [0,1] paper_id=%s key=%s "
+                    "（当前 desired_confidence 由 source 推，此值会被忽略）",
+                    cv, paper_id, fact.get("key"),
+                )
+
     category = fact["category"]
     key = fact["key"]
-    value = fact["value"]
-    value_type = fact.get("value_type", "string")
     source = fact.get("source", "inferred")
     scope = fact.get("scope", "syncable")
     expired_at = _compute_expired_at(key)
 
-    # 读旧值（仅用于 log + array merge 的 Python 侧合并；
-    # 不再用于 source_count / confidence 累加决策 —— 那两个由 SQL 自决避免 race）
+    # array merge 路径：并发同 key 写入会经典 read-modify-write race（SELECT 老值 → Python 算
+    # combined → UPSERT）—— 先拿 advisory_xact_lock 把同 (paper_id, category, key) 串行化。
+    # 事务 commit/rollback 自动释放；hashtext 是 PG 内置 int4 hash，跨 key 几乎不冲突。
+    # 首次插入 / string 路径走 UPSERT ON CONFLICT 原子语义，不需要这把锁。
+    if value_type == "array":
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            f"{paper_id}:{category}:{key}",
+        )
+
+    # 读旧值（用于 log + array merge 的 Python 侧合并；
+    # source_count / confidence 累加由 SQL 自决，不再依赖此读结果）
     old_row = await conn.fetchrow(
         "SELECT value, value_type FROM memory_facts WHERE paper_id=$1 AND category=$2 AND key=$3",
         paper_id, category, key,
     )
     old_value = old_row["value"] if old_row else None
 
-    # array merge 在 Python 侧处理（仍有 race：并发场景可能漏合并某次新值；
-    # 影响仅限"少一个 array item"，不致命；走 LLM 路径会重新合并）
+    # array merge 在 Python 侧处理（race 已由上方 advisory_xact_lock 串行化）
     if value_type == "array" and old_row and old_row["value_type"] == "array":
         try:
             old_arr = json.loads(old_row["value"])
@@ -298,6 +404,14 @@ async def _upsert_fact(
             logger.warning(
                 "upsert array merge 解析失败，用新值覆盖: paper_id=%s key=%s old=%r new=%r",
                 paper_id, key, old_row["value"], value,
+            )
+        # PR #137 P2 fix: merge 后再次校验
+        # 漏洞场景：旧 9KB + 新 5KB 各自单独过入参 check，合并后 ~14KB 绕过 10KB 上限
+        # 与入参 array 超限保持一致的拒绝语义（不截断 JSON 结构）
+        if len(value) > _MAX_VALUE_CHARS:
+            raise ValueError(
+                f"merged array value too large ({len(value)} chars, max {_MAX_VALUE_CHARS}): "
+                f"category={category!r} key={key!r}"
             )
 
     # desired_confidence：caller 的"意图值"，交给 SQL 决定如何累加

@@ -141,7 +141,12 @@ async def test_upsert_array_merge_dedup_and_cap():
     await _upsert_fact(conn, paper_id="u1", fact=fact,
                        conversation_id="c1", site_id="store_A")
 
-    insert_call = conn.execute.await_args_list[0]
+    # 找 INSERT 那次（args[0] 以 "INSERT INTO memory_facts" 开头）；
+    # 先于 INSERT 的是 advisory_xact_lock SELECT
+    insert_call = next(
+        c for c in conn.execute.await_args_list
+        if c.args and "INSERT INTO memory_facts" in c.args[0]
+    )
     value_arg = insert_call.args[4]
     merged = json.loads(value_arg)
     assert merged == ["可乐", "奶茶", "咖啡"]  # 保序 + 去重
@@ -194,8 +199,12 @@ async def test_upsert_array_merge_invalid_json_does_not_throw():
             "source": "inferred", "scope": "syncable"}
     await _upsert_fact(conn, paper_id="u1", fact=fact,
                        conversation_id="c1", site_id="store_A")
-    # 仍执行 INSERT + log，不抛
-    assert conn.execute.await_count == 2
+    # array 路径会先 advisory_xact_lock，再 INSERT + log → 共 3 次 execute
+    assert conn.execute.await_count == 3
+    sqls = [c.args[0] for c in conn.execute.await_args_list]
+    assert any("pg_advisory_xact_lock" in s for s in sqls)
+    assert any("INSERT INTO memory_facts" in s for s in sqls)
+    assert any("INSERT INTO memory_fact_log" in s for s in sqls)
 
 
 # ── 13. _extract_value（dot path） ─────────────────────
