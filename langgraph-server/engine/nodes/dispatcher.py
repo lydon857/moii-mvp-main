@@ -493,16 +493,6 @@ async def dispatcher_node(state: AgentState) -> dict:
         "user_memory": state.get("user_memory", ""),
     }
 
-    # ── S1 同问异答（#424/#425）：开关开 + skill intent → 选 1 个 policy_id 注入 ──
-    # review #111 P2（5/15 feiyu）：原代码在身份校验前就 record_policy_history，
-    # 匿名 billing / fault / guidance / security_denial / greeting 等不跑 skill 的
-    # 早返回路径会污染 #426 训练数据。改成 attach 在顶部（context 透传需要），
-    # record 延后到确认会调 run_skill_agent 的路径里。
-    policy_meta = await _maybe_attach_policy(context, last_msg, intent)
-    if policy_meta:
-        context["policy_id"] = policy_meta["policy_id"]
-    will_run_skill = False  # 见下方 elif/else 分支：跑 skill 才 record
-
     # A: 提取多轮历史，传给 agent
     history = _extract_history(state.get("messages", []))
 
@@ -538,6 +528,23 @@ async def dispatcher_node(state: AgentState) -> dict:
         guidance_result = await _try_start_guidance(state, last_msg, context)
         if guidance_result is not None:
             return {"agent_results": [{"intent": "fault", "result": guidance_result}]}
+
+    # ── S1 同问异答（#424/#425）：选 1 个 policy_id 注入 context，供 skill agent 用 ──
+    # review #111 P2：record_policy_history 延后到 will_run_skill 路径（见文件下方）。
+    # §七 E3（PR #126 P2 残留）：_maybe_attach_policy → select_policy 每次调用都写 policy
+    #   cache（刷 TTL，是 select_policy 的有意契约，见 test_multi_policy_selector）。所以本
+    #   调用必须放在所有早返回（billing 匿名 / fault 匿名 / guidance）之后 —— 否则早返回会
+    #   写下一个从未真正使用的 policy，重试拿到陈旧 policy，且与 record_policy_history 不对称
+    #   地污染 #426 实验数据。
+    #   第二道闸门：下方不跑 skill 的模板分支（security_denial/greeting/complaint/...）也会
+    #   经过本调用，靠 `_maybe_attach_policy` 内 `intent not in _SKILL_INTENTS → return None`
+    #   兜底不写 cache。若未来把某模板 intent 加进 _SKILL_INTENTS，会无声破防（写 cache 但
+    #   不跑 skill），届时需另行 gate。
+    #   ⚠️ 任何新增早返回必须加在本调用之上，否则重新污染 policy cache。
+    policy_meta = await _maybe_attach_policy(context, last_msg, intent)
+    if policy_meta:
+        context["policy_id"] = policy_meta["policy_id"]
+    will_run_skill = False  # 见下方 elif/else 分支：跑 skill 才 record + 写 cache
 
     if intent == "security_denial":
         agent_results = [{"intent": "security_denial", "result": {

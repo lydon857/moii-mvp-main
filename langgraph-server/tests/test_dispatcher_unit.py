@@ -653,6 +653,80 @@ async def test_anon_fault_does_not_record_policy_history():
     record_spy.assert_not_called()
 
 
+# §七 E3（PR #126 P2 残留）：policy cache 不污染早返回路径
+# ─────────────────────────────────────────────────
+# 与 codex #7 对称：#111 P2 收了 _record_policy_history，但漏了 select_policy 内部的
+# set_cached_policy。这三条**不 mock select_policy**（要让它真跑到 cache 层），只 spy
+# cache.set_cached_policy；并设 paper_id（否则 select_policy 的 `paper_id and qhash`
+# 守卫会跳过写入，测试变假绿）。
+
+async def test_anon_billing_does_not_write_policy_cache():
+    """§七 E3：S1 开启 + 匿名 billing 早返回 → 不能写 policy cache
+    （否则重试拿到从未实际使用的陈旧 policy）。"""
+    cache_spy = AsyncMock(return_value=True)
+    with patch("core.config.S1_MULTI_POLICY_ENABLED", True), \
+         patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.multi_policy.selector.cache.get_cached_policy", AsyncMock(return_value=None)), \
+         patch("engine.multi_policy.selector.cache.set_cached_policy", cache_spy):
+        out = await dispatcher_node(_state(
+            "我还剩多少钱", intent="billing", auth_level="anonymous", paper_id="u1",
+        ))
+    assert out["agent_results"][0]["result"]["answer"] == "请先确认身份~"
+    cache_spy.assert_not_called()
+
+
+async def test_anon_fault_does_not_write_policy_cache():
+    """§七 E3（fault 版本）：匿名 fault 早返回也不能写 policy cache。"""
+    cache_spy = AsyncMock(return_value=True)
+    with patch("core.config.S1_MULTI_POLICY_ENABLED", True), \
+         patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.multi_policy.selector.cache.get_cached_policy", AsyncMock(return_value=None)), \
+         patch("engine.multi_policy.selector.cache.set_cached_policy", cache_spy):
+        await dispatcher_node(_state(
+            "蓝屏了", intent="fault", auth_level="anonymous", paper_id="u1",
+        ))
+    cache_spy.assert_not_called()
+
+
+async def test_fault_guidance_early_return_does_not_write_policy_cache():
+    """§七 E3（guidance 版本）：fault + machine_id 起 guidance FSM 早返回也不写 cache。
+    identified 避开 fault-anon 早返回；mock _try_start_guidance 返回非 None 触发 guidance 早返回。"""
+    cache_spy = AsyncMock(return_value=True)
+    with patch("core.config.S1_MULTI_POLICY_ENABLED", True), \
+         patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.nodes.dispatcher._try_start_guidance",
+               AsyncMock(return_value={"answer": "诊断中~", "guidance_payload": {}})), \
+         patch("engine.multi_policy.selector.cache.get_cached_policy", AsyncMock(return_value=None)), \
+         patch("engine.multi_policy.selector.cache.set_cached_policy", cache_spy):
+        await dispatcher_node(_state(
+            "蓝屏了", intent="fault", auth_level="identified",
+            machine_id="PC017", paper_id="u1",
+        ))
+    cache_spy.assert_not_called()
+
+
+async def test_skill_path_still_attaches_and_writes_policy_cache():
+    """§七 E3 正向对照：会跑 skill 的路径（faq，无早返回）policy 照常 attach + 写 cache。
+    防止"把调用挪到早返回之后"误伤 happy path —— 负向测试只证早返回不写，这条证 skill 路径仍写。"""
+    cache_spy = AsyncMock(return_value=True)
+    with patch("core.config.S1_MULTI_POLICY_ENABLED", True), \
+         patch("engine.nodes.dispatcher.load_system_responses", return_value=_FAKE_RESPONSES), \
+         patch("engine.nodes.dispatcher._capture_unresolved", AsyncMock()), \
+         patch("engine.nodes.dispatcher._record_policy_history", AsyncMock()), \
+         patch("engine.nodes.dispatcher.run_skill_agent",
+               AsyncMock(return_value={"answer": "好的~", "tool_calls": [], "success": True})), \
+         patch("engine.multi_policy.selector.cache.get_cached_policy", AsyncMock(return_value=None)), \
+         patch("engine.multi_policy.selector.cache.set_cached_policy", cache_spy):
+        out = await dispatcher_node(_state(
+            "怎么充值有优惠", intent="faq", auth_level="identified", paper_id="u1",
+        ))
+    cache_spy.assert_called_once()
+    assert out.get("policy_id") in {"professional", "warm", "concise"}
+
+
 async def test_skill_intent_records_policy_history():
     """正面对照：跑 skill_agent 的 happy path 应该 record（防止 #7 测试反向退化为 noop）。"""
     record_spy = AsyncMock()
