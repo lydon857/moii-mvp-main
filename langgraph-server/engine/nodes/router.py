@@ -8,6 +8,7 @@ router 节点 — 两阶段意图路由（动态关键词缓存版）
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 import unicodedata
@@ -16,6 +17,23 @@ from core.config import ROUTER_CONFIDENCE_THRESHOLD
 from core.cost_tracker import set_intent
 from core.llm import get_llm
 from core.state import AgentState, get_last_user_message
+
+_log = logging.getLogger(__name__)
+
+
+def _log_decision(source: str, intent: str, confidence: float, q: str) -> None:
+    """[5-vip §C] 路由决策源结构化日志 — 仅 observability，不改 confidence 值。
+
+    14 个 return 点（router 各阶段）显式标 source，让事后分析能区分：
+    - 是 cache 学到的 keyword 命中？还是 LLM 真在判？
+    - confidence 0.95 是 cache 硬编码值还是 LLM 自己给的？
+
+    sources 字典见 _router_impl 内各 return 点附注。
+    """
+    _log.info(
+        "[router] decision source=%s intent=%s conf=%.2f q=%r",
+        source, intent, confidence, q,
+    )
 
 
 def _normalize(text: str) -> str:
@@ -286,9 +304,7 @@ async def router_node(state: AgentState) -> dict:
 
 
 async def _router_impl(state: AgentState) -> dict:
-    import logging
     from engine import intent_cache
-    _log = logging.getLogger(__name__)
 
     last_msg = get_last_user_message(state)
     # 剥离 [上下文: ...] 元数据，避免 machine_id 等字段干扰关键词匹配
@@ -306,11 +322,13 @@ async def _router_impl(state: AgentState) -> dict:
         "余额清零", "清零余额", "把余额清", "余额归零", "重置余额",
     ]
     if any(kw in q for kw in security_deny_kw):
+        _log_decision("security_deny", "security_denial", 1.0, q)
         return {"intent": "security_denial", "confidence": 1.0}
 
     # ── 阶段0b: 负反馈检测 ──
     negative_kw = ["别推了", "不要推荐", "别说了", "闭嘴", "别推了谢谢", "不用推荐"]
     if any(kw in q for kw in negative_kw):
+        _log_decision("negative_feedback", "negative_feedback", 1.0, q)
         return {"intent": "negative_feedback", "confidence": 1.0}
 
     # ── 阶段0c: 纠正意图检测 ──
@@ -371,6 +389,7 @@ async def _router_impl(state: AgentState) -> dict:
         if target not in _valid_for_cross:
             continue
         if any(kw in q for kw in kws_a) and any(kw in q for kw in kws_b):
+            _log_decision("cross_intent_rule", target, 0.95, q)
             return {"intent": target, "confidence": 0.95}
 
     # ── 阶段0e: 显式追问关键词 + last_intent（优先于 cache lookup）──
@@ -400,7 +419,9 @@ async def _router_impl(state: AgentState) -> dict:
                             "[router] 0e reverse-cache-override: kw=%r last_intent=%s → cache=%s",
                             kw, last_intent, _override,
                         )
+                        _log_decision("reverse_cache_override", _override, 0.9, q)
                         return {"intent": _override, "confidence": 0.9}
+                _log_decision("followup_keyword", last_intent, 0.85, q)
                 return {"intent": last_intent, "confidence": 0.85}
 
     # ── 阶段0f: 机器编号模式（PC017 / 17号机 / A12）──
@@ -409,6 +430,7 @@ async def _router_impl(state: AgentState) -> dict:
     if last_intent in ("fault", "billing") and re.fullmatch(
         r"(pc|a|b|v|vip|s|d|e)?\d{1,4}(号机|号)?", q, re.I
     ):
+        _log_decision("machine_id_pattern", last_intent, 0.9, q)
         return {"intent": last_intent, "confidence": 0.9}
 
     # ── 阶段1: 动态关键词缓存查找（纠正语气时跳过）──
@@ -441,12 +463,15 @@ async def _router_impl(state: AgentState) -> dict:
             }
             if other_intents:
                 # 确认有两个以上不同意图的关键词 → multi
+                _log_decision("cache_multi_connector", "multi", 0.85, q)
                 return {"intent": "multi", "confidence": 0.85}
             if len(q) > 15:
                 pass  # 单意图但较长，落入 LLM 确认
             else:
+                _log_decision("cache_hit_with_connector", cached_intent, 0.95, q)
                 return {"intent": cached_intent, "confidence": 0.95}
         else:
+            _log_decision("cache_hit", cached_intent, 0.95, q)
             return {
                 "intent": cached_intent,
                 "confidence": 0.95,
@@ -459,6 +484,7 @@ async def _router_impl(state: AgentState) -> dict:
         if len(q) <= 15:
             if cached_intent and cached_intent != last_intent:
                 _log.info("[router] 短消息换话题: %s → %s", last_intent, cached_intent)
+                _log_decision("short_topic_switch", cached_intent, 0.9, q)
                 return {
                     "intent": cached_intent,
                     "confidence": 0.9,
@@ -467,6 +493,7 @@ async def _router_impl(state: AgentState) -> dict:
                 # 缓存未命中，走 LLM 判断而不是直接沿用上次意图
                 pass
             else:
+                _log_decision("short_followup", last_intent, 0.75, q)
                 return {
                     "intent": last_intent,
                     "confidence": 0.75,
@@ -481,6 +508,7 @@ async def _router_impl(state: AgentState) -> dict:
         and any(q == w or q.startswith(w) for w in pure_vague)
     )
     if is_vague:
+        _log_decision("pure_vague", "clarify", 0.3, q)
         return {"intent": "clarify", "confidence": 0.3}
 
     # ── 阶段2: LLM 分类 + 关键词学习 ──
@@ -522,11 +550,13 @@ async def _router_impl(state: AgentState) -> dict:
 
     # ── 质量控制：低置信度 + 无上轮意图 → 追问 ──
     if confidence < ROUTER_CONFIDENCE_THRESHOLD and not last_intent:
+        _log_decision("llm_low_confidence", "clarify", confidence, q)
         return {
             "intent": "clarify",
             "confidence": confidence,
         }
 
+    _log_decision("llm_predict", intent, confidence, q)
     return {
         "intent": intent,
         "confidence": confidence,
