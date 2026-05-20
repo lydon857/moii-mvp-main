@@ -118,6 +118,9 @@ async def test_happy_path_returns_guidance_payload():
         "data": {"step": {"id": "step-1", "instruction": "按电源键"}},
     }
     with (
+        # GUIDANCE_ENABLED 默认 false（core/config.py），_try_start_guidance 会在
+        # 入口直接 return None —— 测 happy path 必须显式打开该 flag，否则非 hermetic。
+        patch("core.config.GUIDANCE_ENABLED", True),
         patch("engine.fault_router.match_fault", return_value="fault-01"),
         patch("engine.fault_yaml_loader.load_fault_yaml", return_value=fake_yaml),
         patch(
@@ -151,6 +154,7 @@ async def test_answer_fallback_when_no_instruction():
     fake_yaml = {"id": "fault-01", "steps": [{"id": "step-1"}]}
     fake_payload = {"type": "guidance.step", "data": {"step": {"id": "step-1"}}}
     with (
+        patch("core.config.GUIDANCE_ENABLED", True),
         patch("engine.fault_router.match_fault", return_value="fault-01"),
         patch("engine.fault_yaml_loader.load_fault_yaml", return_value=fake_yaml),
         patch(

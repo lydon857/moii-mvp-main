@@ -49,12 +49,22 @@ async def test_ensure_tables_idempotent(db_pool):
 
 
 async def test_audit_log_real_insert(db_conn):
-    """_write_rows 将审计数据写入 bot8p_audit_log，验证 JSONB 字段。"""
+    """_write_rows 将审计数据写入 bot8p_audit_log，验证 JSONB 字段。
+
+    覆盖 **schema 形态 A（moii ALTER 形）**：postgres-init/03 + 04 跑完后
+    `store_id` / `request_id` 是 nullable 加列，CI 自动建表（`_ensure_bot8p_audit_table`）
+    也走这一形。codex round-2 Finding #1：本测试断言这一形下 _write_rows 不违反约束、
+    且 store_id / request_id 正确落列（非 NULL）。
+    """
     from apps.bot8p.audit import _write_rows
 
+    # PR139 review #3 P1.1：tuple 顺序与 audit._write_rows INSERT 列对齐 ——
+    # (operator_id, store_id, request_id, intent, tool_name, params, result, status)
     rows = [
         (
             "operator-001",
+            "store-test-001",
+            "rid-test-001",
             "shift_report",
             "manager.shift",
             json.dumps({"date": "today"}),
@@ -71,10 +81,75 @@ async def test_audit_log_real_insert(db_conn):
     assert record["intent"] == "shift_report"
     assert record["tool_name"] == "manager.shift"
     assert record["status"] == "executed"
+    assert record["store_id"] == "store-test-001"
+    assert record["request_id"] == "rid-test-001"
     params = json.loads(record["params"])
     assert params == {"date": "today"}
     result = json.loads(record["result"])
     assert result["revenue"] == 1234.56
+
+
+async def test_audit_log_write_against_bot8p_notnull_schema(db_conn):
+    """覆盖 **schema 形态 B（bot8p 新库 NOT NULL 形）**：F7 cutover 后
+    bot8p 库走 `postgres-init/01-create-bot8p-tables.sql` 的 NOT NULL DDL
+    （`store_id` / `request_id` 都 NOT NULL）。codex round-2 Finding #1：必须
+    断言 `_write_rows` 在这一形下也不违反 NOT NULL、且字段正确落列。
+
+    实现做法：DROP 现有 moii ALTER 形表 → CREATE bot8p 01 NOT NULL 形 →
+    走真实 `_write_rows` 链路，try/finally 还原回 moii ALTER 形，让后续测试不爆。
+    """
+    from apps.bot8p.audit import _write_rows
+    from core.db_pool import _ensure_bot8p_audit_table
+
+    await db_conn.execute("DROP TABLE IF EXISTS bot8p_audit_log CASCADE")
+    # 1:1 复刻 postgres-init/01-create-bot8p-tables.sql 的 audit_log DDL
+    await db_conn.execute("""
+        CREATE TABLE bot8p_audit_log (
+            id              bigserial PRIMARY KEY,
+            operator_id     text NOT NULL,
+            store_id        text NOT NULL,
+            intent          text,
+            tool_name       text,
+            params          jsonb,
+            result          jsonb,
+            confirm_token   text,
+            status          text NOT NULL,
+            request_id      text NOT NULL,
+            created_at      timestamptz DEFAULT now(),
+            executed_at     timestamptz
+        )
+    """)
+    try:
+        rows = [
+            (
+                "operator-notnull",
+                "store-notnull-001",
+                "rid-notnull-001",
+                "shift_report",
+                "manager.shift",
+                json.dumps({"date": "today"}),
+                json.dumps({"revenue": 9999.99}),
+                "executed",
+            ),
+        ]
+        # 关键断言：NOT NULL 形下 _write_rows 不抛 NotNullViolation
+        await _write_rows(rows)
+
+        record = await db_conn.fetchrow(
+            "SELECT * FROM bot8p_audit_log WHERE operator_id = 'operator-notnull'"
+        )
+        assert record is not None, "NOT NULL schema 下 _write_rows 应当成功写入"
+        # store_id / request_id 必须非空（NOT NULL 列）
+        assert record["store_id"] == "store-notnull-001"
+        assert record["request_id"] == "rid-notnull-001"
+        assert record["store_id"] is not None
+        assert record["request_id"] is not None
+        assert record["status"] == "executed"
+        assert json.loads(record["result"])["revenue"] == 9999.99
+    finally:
+        # 还原成 moii ALTER 形 —— 后续测试预期这一形（_ensure_bot8p_audit_table 默认）
+        await db_conn.execute("DROP TABLE IF EXISTS bot8p_audit_log CASCADE")
+        await _ensure_bot8p_audit_table(db_conn)
 
 
 async def test_audit_log_empty_rows_noop(db_conn):

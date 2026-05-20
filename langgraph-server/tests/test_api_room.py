@@ -116,9 +116,12 @@ def test_ack_invalid_result_returns_400(client: TestClient):
                return_value={"id": "fault-01", "steps": [{"id": "step-1"}]}), \
          patch("apps.moii.api_room.guidance_fsm.handle_ack",
                new=AsyncMock(side_effect=InvalidAckResultError("bogus"))):
+        # AckRequest.result 现在是 Literal[...]，"bogus" 会先被 pydantic 拦成 422，
+        # 走不到 handler 的 InvalidAckResultError 分支。用合法值让请求进 handler，
+        # 由 patch 出的 handle_ack 抛错来验证 400 路径。
         r = client.post(
             "/v1/room/room-x/ack",
-            json={"step_id": "step-1", "attempt_id": "a", "result": "bogus"},
+            json={"step_id": "step-1", "attempt_id": "a", "result": "success"},
         )
     assert r.status_code == 400
     assert r.json()["error"] == "invalid_result"

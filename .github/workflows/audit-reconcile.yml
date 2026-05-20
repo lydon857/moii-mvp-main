@@ -1,0 +1,42 @@
+name: audit-log-reconcile
+on:
+  schedule:
+    - cron: "5 * * * *"           # 每小时第 5 分钟
+  workflow_dispatch:
+
+# review #139 P1.3：scheduled job 持有 DB DSN + INCIDENT_WEBHOOK secret，
+# 默认 GITHUB_TOKEN 可写权限过宽 —— 最小授权到 read。
+permissions:
+  contents: read
+
+jobs:
+  reconcile:
+    name: reconcile (F7 double-run check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # review #139 P1.3：本 job 不需要 push 任何东西；不在 working dir
+          # 留 credential helper，降低恶意脚本拿到 token 的面。
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install asyncpg
+      - name: Run reconcile
+        run: python tools/audit_log_reconcile.py --window=last-hour
+        env:
+          MOII_DB_URL: ${{ secrets.MOII_DB_URL }}
+          BOT8P_DB_URL: ${{ secrets.BOT8P_DB_URL }}
+          INCIDENT_WEBHOOK: ${{ secrets.INCIDENT_WEBHOOK }}
+          # 双跑启用后把仓库变量 RECONCILE_REQUIRED 置 true：缺 DB secret 时
+          # 直接 fail（exit 1），不再静默 exit 0。未置位 → 空串 → 维持空跑 exit 0。
+          RECONCILE_REQUIRED: ${{ vars.RECONCILE_REQUIRED }}
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reconcile-report-${{ github.run_id }}
+          path: docs/plans/current/F7_reconcile_reports/
+          if-no-files-found: warn

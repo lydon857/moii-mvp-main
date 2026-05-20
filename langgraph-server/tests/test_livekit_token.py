@@ -200,9 +200,11 @@ def test_returns_500_when_livekit_sdk_missing(monkeypatch):
     monkeypatch.setattr("core.config.LIVEKIT_ENABLED", True)
     monkeypatch.setattr("core.config.LIVEKIT_API_KEY", "k")
     monkeypatch.setattr("core.config.LIVEKIT_API_SECRET", "s")
-    # 移除桩；livekit.api import 必失败
-    sys.modules.pop("livekit", None)
-    sys.modules.pop("livekit.api", None)
+    # 让 `from livekit import api` 必失败：CI 现在装了 livekit-api，sys.modules.pop
+    # 之后 reload 又会从磁盘拉回真包。把 sys.modules[key] 设为 None 会让 import
+    # 机制直接 raise ModuleNotFoundError（"import of X halted; None in sys.modules"）。
+    monkeypatch.setitem(sys.modules, "livekit", None)
+    monkeypatch.setitem(sys.modules, "livekit.api", None)
 
     import importlib
     import apps.moii.api_livekit as livekit_mod

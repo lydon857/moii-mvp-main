@@ -1,0 +1,28 @@
+[importlinter]
+root_packages =
+    apps
+    engine
+    core
+    memory
+    providers
+    lightrag
+include_external_packages = True
+
+[importlinter:contract:bot8p-not-import-moii]
+name = bot8p must not import moii
+type = forbidden
+source_modules = apps.bot8p
+forbidden_modules = apps.moii
+
+[importlinter:contract:bot8p-no-direct-llm]
+name = bot8p must not import langchain_openai directly (use core.llm.get_llm)
+type = forbidden
+source_modules = apps.bot8p
+forbidden_modules = langchain_openai
+# core.llm 是架构钦定的 LLM 统一入口；bot8p → core.llm → langchain_openai 间接链合规，
+# 仅禁 bot8p 模块直连 langchain_openai。
+ignore_imports =
+    core.llm -> langchain_openai
+# 注：ChatOllama 在 langchain_community.chat_models 子包，import-linter 不支持
+# 外部包子包级 forbidden；ChatOllama 直连检测交给 pytest grep 测试（plan B14
+# tests/lint/test_no_direct_llm_import.py，PR4 落地）。

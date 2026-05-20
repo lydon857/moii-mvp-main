@@ -132,6 +132,7 @@ class TestLogToolCalls:
         from apps.bot8p.audit import log_tool_calls
         pool, conn = mock_get_pool
         state = {
+            "site_id": "s1",
             "agent_results": [
                 {
                     "result": {
@@ -146,7 +147,63 @@ class TestLogToolCalls:
         conn.executemany.assert_called_once()
         rows = conn.executemany.call_args[0][1]
         assert len(rows) == 1
-        assert rows[0][2] == "manager.shift"
+        # tuple 顺序：(operator_id, store_id, request_id, intent, tool_name, params, result, status)
+        op_id, store_id, rid, intent, tool_name = rows[0][:5]
+        assert op_id == "user1"
+        assert store_id == "s1"
+        assert rid  # 非空（middleware 或兜底 uuid）
+        assert intent == "report"
+        assert tool_name == "manager.shift"
+
+    @pytest.mark.asyncio
+    async def test_store_id_fallback_when_missing(self, mock_get_pool):
+        """P1（PR139 review）：site_id 缺失时 store_id 兜底 'unknown'，不写 NULL。"""
+        from apps.bot8p.audit import log_tool_calls
+        pool, conn = mock_get_pool
+        state = {
+            # 故意不放 site_id
+            "agent_results": [
+                {
+                    "result": {
+                        "tool_calls": [
+                            {"tool": "manager.shift", "args": {}, "result": {"success": True}}
+                        ]
+                    }
+                }
+            ]
+        }
+        await log_tool_calls("user1", "report", state)
+        conn.executemany.assert_called_once()
+        rows = conn.executemany.call_args[0][1]
+        # store_id 必须非空 — bot8p 库 NOT NULL，moii 库虽 nullable 但 reconcile 不能塌
+        assert rows[0][1] == "unknown"
+
+    @pytest.mark.asyncio
+    async def test_request_id_fallback_when_no_middleware(self, mock_get_pool):
+        """P1（PR139 review）：ContextVar 未设（如 fast_path 在 middleware 之外）兜底生成 uuid，不写 NULL。"""
+        from apps.bot8p.audit import log_tool_calls
+        from core.request_id import _current_rid
+
+        pool, conn = mock_get_pool
+
+        # 模拟 ContextVar 默认态 "-"
+        token = _current_rid.set("-")
+        try:
+            state = {
+                "site_id": "s1",
+                "agent_results": [
+                    {"result": {"tool_calls": [{"tool": "x", "args": {}, "result": {}}]}}
+                ],
+            }
+            await log_tool_calls("u", "report", state)
+        finally:
+            _current_rid.reset(token)
+
+        rows = conn.executemany.call_args[0][1]
+        rid = rows[0][2]
+        assert rid and rid != "-"
+        # 兜底是 uuid.uuid4().hex[:16]，长度 16
+        assert len(rid) == 16
 
     @pytest.mark.asyncio
     async def test_exception_swallowed(self, mock_get_pool):

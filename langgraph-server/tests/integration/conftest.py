@@ -27,19 +27,27 @@ async def _reset_db_pool():
 
 @pytest.fixture(autouse=True)
 async def _reset_redis():
-    """每个测试前重置 Redis 单例并清理 intent_cache keys。"""
+    """每个测试前/后重置 Redis 单例并清理 intent_cache keys。"""
     import core.redis_client
     import engine.intent_cache as ic
 
-    await core.redis_client.close_redis()
+    # setup：直接清引用，不 await close_redis()。pytest-asyncio function-scoped
+    # 每个测试是新 event loop —— 上一轮残留的 _pool 内部 writer 绑在已关闭的旧
+    # loop 上，跨 loop aclose() 会触发 "RuntimeError: Event loop is closed"。
+    # 丢引用让 GC 收回；asyncpg / redis 连接析构是 best-effort，无副作用。
+    core.redis_client._pool = None
     yield
-    # 清理 intent_cache 的 Redis keys，防止数据泄漏
+    # teardown 在当前测试的 loop 内执行，可以安全使用 redis 单例做清理后再关。
     try:
         r = await core.redis_client.get_redis()
         await r.delete(ic._REDIS_KW_KEY, ic._REDIS_TS_KEY)
     except Exception:
         pass
-    await core.redis_client.close_redis()
+    try:
+        await core.redis_client.close_redis()
+    except RuntimeError:
+        # 防御：pool 已被外部清掉 / loop 已关
+        core.redis_client._pool = None
 
 
 @pytest.fixture(autouse=True)

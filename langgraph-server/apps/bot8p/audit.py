@@ -13,9 +13,11 @@ import asyncio
 import json
 import logging
 import re
+import uuid
 from typing import Any, Iterable
 
 from core.db_pool import get_pool
+from core.request_id import get_rid
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +90,9 @@ async def _write_rows(rows: list[tuple]) -> None:
         await conn.executemany(
             """
             INSERT INTO bot8p_audit_log
-              (operator_id, intent, tool_name, params, result, status, executed_at)
-            VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, NOW())
+              (operator_id, store_id, request_id, intent, tool_name,
+               params, result, status, executed_at)
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, NOW())
             """,
             rows,
         )
@@ -110,6 +113,17 @@ async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> No
         # 服务端注入的 site_id 不在 LLM args 里，这里从 graph state 补进来，
         # 方便未来多店回溯（非 PII，不过脱敏白名单）。
         site_id = (final_state.get("site_id") or "").strip()
+        # store_id 列在 bot8p 库（01-create-bot8p-tables.sql）是 NOT NULL；
+        # moii 库 ALTER 后是 nullable，但写入侧统一兜底，保证 F7 切库不爆。
+        store_id = site_id or "unknown"
+
+        # request_id：从 FastAPI middleware 的 ContextVar 拿；fire-and-forget
+        # 走 asyncio.create_task 会保留 contextvar（Py3.7+）。reviewer 强调若
+        # 这里写 NULL，reconcile 按 request_id 分组会全部塌成一桶 —— 兜底生成
+        # uuid 而不是落空串。
+        rid = get_rid()
+        if not rid or rid == "-":
+            rid = uuid.uuid4().hex[:16]
 
         rows: list[tuple] = []
         for tc in calls:
@@ -122,6 +136,8 @@ async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> No
             rows.append(
                 (
                     operator_id or "",
+                    store_id,
+                    rid,
                     intent or "",
                     tool_name,
                     json.dumps(args_scrubbed, ensure_ascii=False, default=str),

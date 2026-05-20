@@ -1,0 +1,145 @@
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  pytest:
+    name: pytest (APP=${{ matrix.app }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # 两个 matrix 跑各自 APP 的测试范围 —— 不能让 bot8p matrix 跑 moii 测试：
+        # APP 环境变量会改运行时行为（如 moii API 在 APP=bot8p 下返回 422 而非 400）。
+        include:
+          - app: moii
+            # moii matrix：tests/ 全量，排除 bot8p 单测目录 + bot8p 集成测试
+            pytest_paths: "tests/ --ignore=tests/bot8p --ignore=tests/integration"
+          - app: bot8p
+            # bot8p matrix：bot8p 单测目录 + 集成测试（真实 PG/Redis）
+            pytest_paths: "tests/bot8p tests/integration"
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # pgvector 镜像：memory_facts 等表依赖 `CREATE EXTENSION vector`，
+        # 普通 postgres:15 没有该扩展会让 _ensure_database() 整体失败。
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ${{ matrix.app }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP: ${{ matrix.app }}
+      DB_NAME: ${{ matrix.app }}
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      # core/redis_client.py 读 REDIS_HOST/REDIS_PORT/REDIS_INTENT_DB（不是 REDIS_URL）
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      REDIS_INTENT_DB: "2"
+      # core/config.py 在 import 时读这些 flag 落到模块常量；测试 setdefault
+      # 受随机序影响（如果 core.config 先被别的测试链导入则 noop）。在 workflow
+      # 提前固定，让所有测试无论顺序都看到一致值。tests/test_care_handler.py
+      # 的 7 个非 hermetic 用例（每个推送都依赖 CARE_ENABLED=true + 加速重检）
+      # 在 main 上随机序下偶发 0==1，本 PR 一并修。
+      CARE_ENABLED: "true"
+      CARE_RECHECK_INTERVAL_MINUTES: "0.0167"
+      CARE_BUFFER_MINUTES: "99999"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install deps
+        run: |
+          pip install -r langgraph-server/requirements.txt
+          pip install -r langgraph-server/requirements-dev.txt
+      - name: Init DB schema
+        # GitHub Actions service container 不会跑 repo 里的 postgres-init/*.sql
+        # （repo 在 service 启动后才 checkout）。这里补建 user_sessions ——
+        # _ensure_database() 的 ALTER TABLE user_sessions 前置依赖；缺表会让
+        # 后续 escalate_events / bot8p_audit_log 等建表整体中断。
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/${{ matrix.app }}" \
+            -f langgraph-server/tests/integration/sql/01-init-test-tables.sql
+      - name: Run pytest
+        # 不带 -x：gate 首次启用，需要一次性暴露 main 历史套件里的非 hermetic /
+        # event-loop / 时序 flaky 全部欠账，避免 fail-fast 下"修一个冒一个"的拉锯。
+        # 锁 pytest-randomly seed：保留随机顺序（requirements-dev.txt 注明的
+        # codex review #13 初衷），但同一 seed 跨 run 可复现，便于诊断。
+        # --timeout=60：单测挂死保护（pytest-timeout）—— 任一测试卡 >60s 就被
+        # 杀掉、打栈，避免一个挂死把 GH Actions 整个 job 拖到 6h 默认上限。
+        timeout-minutes: 15
+        run: |
+          # --timeout=60：单测挂死兜底（pytest-timeout 在 requirements-dev.txt）
+          # --randomly-seed=20260519：保留随机序，但 CI 跑稳定可复现；本地不锁
+          # seed，能继续抓新的隐式顺序依赖
+          cd langgraph-server && pytest ${{ matrix.pytest_paths }} \
+            -q --tb=short --randomly-seed=20260519 \
+            --timeout=60 --timeout-method=thread
+
+  reconcile-unit:
+    name: reconcile canonicalize unit (P1.0d)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install pytest
+      - run: pytest tests/tools/ -v
+
+  import-linter:
+    name: import-linter (P1.0b)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: |
+          pip install -r langgraph-server/requirements.txt
+          pip install -r langgraph-server/requirements-dev.txt
+      # 软 gate：continue-on-error 放在 step 上 —— 失败只产出告警，job 仍 success、
+      # check 显示绿色，不会因 job 级失败阻塞分支保护。bot8p↛moii 契约修复后移除。
+      - name: lint-imports
+        continue-on-error: true
+        run: cd langgraph-server && lint-imports
+
+  mypy:
+    name: mypy --strict (P1.0c)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: |
+          pip install -r langgraph-server/requirements.txt
+          pip install -r langgraph-server/requirements-dev.txt
+      # 软 gate：同 import-linter，continue-on-error 放 step 级。F6 cleanup 后移除。
+      - name: mypy --strict
+        continue-on-error: true
+        run: cd langgraph-server && mypy --strict apps/bot8p/ core/state.py

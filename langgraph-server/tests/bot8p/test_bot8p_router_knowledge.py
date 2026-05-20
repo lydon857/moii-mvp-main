@@ -24,7 +24,8 @@ from apps.bot8p.config import (
 )
 
 
-BOT8P_SKILLS_DIR = Path(__file__).resolve().parent.parent / "apps" / "bot8p" / "skills"
+# tests/bot8p/ → langgraph-server/ 是 parents[2]（本文件在 tests/bot8p/ 下）
+BOT8P_SKILLS_DIR = Path(__file__).resolve().parents[2] / "apps" / "bot8p" / "skills"
 
 
 # ── 1. 静态层：包结构 ──────────────────────────────────────────

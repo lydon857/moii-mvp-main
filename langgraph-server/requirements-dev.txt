@@ -5,5 +5,11 @@ pytest-asyncio>=0.23.0
 pytest-cov>=5.0.0
 # codex review #13：跑随机顺序，挡测试间隐式依赖
 pytest-randomly>=3.15.0
+# 单测挂死保护 —— 给 CI 加 per-test wall-clock 超时，挂死时打栈不挂整个 job
+pytest-timeout>=2.3.0
 # main 上 PR #117 / phase 3.x 测试用的 httpx mock
 respx>=0.21.0
+
+# bot8p M1 / P1.0b+c：CI 强制层级隔离 + 类型检查
+import-linter>=2.0
+mypy>=1.11

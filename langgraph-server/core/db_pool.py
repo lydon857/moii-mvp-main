@@ -344,6 +344,8 @@ async def _ensure_bot8p_audit_table(conn: asyncpg.Connection) -> None:
         CREATE TABLE IF NOT EXISTS bot8p_audit_log (
             id             BIGSERIAL PRIMARY KEY,
             operator_id    VARCHAR(64)  NOT NULL,
+            store_id       TEXT,
+            request_id     TEXT,
             intent         VARCHAR(32)  NOT NULL,
             tool_name      VARCHAR(64)  NOT NULL,
             params         JSONB        NOT NULL,
@@ -354,11 +356,21 @@ async def _ensure_bot8p_audit_table(conn: asyncpg.Connection) -> None:
             executed_at    TIMESTAMPTZ
         )
     """)
+    # PR139 review #3 P1.1：老库存量行可能没这两列，ALTER 兜底（跟
+    # postgres-init/04-alter-bot8p-audit-cols.sql 等价）。两列在 moii 库保持
+    # nullable；F7 切到 bot8p 新库（01-create-bot8p-tables.sql）才 NOT NULL。
+    await conn.execute(
+        "ALTER TABLE bot8p_audit_log "
+        "ADD COLUMN IF NOT EXISTS store_id TEXT, "
+        "ADD COLUMN IF NOT EXISTS request_id TEXT"
+    )
     for stmt in [
         "CREATE INDEX IF NOT EXISTS idx_audit_operator_time "
         "ON bot8p_audit_log(operator_id, created_at DESC)",
         "CREATE INDEX IF NOT EXISTS idx_audit_tool_time "
         "ON bot8p_audit_log(tool_name, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_bot8p_audit_log_request_id "
+        "ON bot8p_audit_log(request_id)",
     ]:
         await conn.execute(stmt)
 

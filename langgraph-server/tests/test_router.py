@@ -430,16 +430,23 @@ async def test_cross_intent_rule_包夜_family_still_works(text):
     assert result["intent"] == "faq"
 
 
-# #2 reverse-cache-override：真测，让 cache 返回错值，验证 followup/machine_id 沿用 last_intent
+# #2 reverse-cache-override：cache 强烈认定不同 intent 且非 ambiguous → cache 胜。
 async def test_followup_keyword_overrides_wrong_cache_value():
-    """codex #2：cache 学过 "还有吗"→food，下一轮 last_intent=billing。
-    阶段 0e 显式 followup 词必须优先于 cache，沿用 billing。"""
+    """codex #2 + codex #117：
+
+    codex #2 原意：followup 词（如"还有吗"）+ last_intent → 沿用 last_intent。
+    codex #117 反例（已在 router.py 落地）：cache 命中且非跨意图模糊词时，cache 反
+    覆盖 last_intent —— 防的是真正的"用户说『还有吗』追问 food 但 last_intent
+    错落在 billing"那类语义反例。两条规则冲突，main 取了 codex #117（reverse-
+    cache-override），followup 不再无条件压 cache。
+    本测试随产品行为更新：cache 学到 "还有吗"→food + 非 ambiguous，应回 food 0.9。
+    """
     from engine import intent_cache as _ic
-    _ic._mem_cache["还有吗"] = "food"  # 老 cache 学错的
+    _ic._mem_cache["还有吗"] = "food"  # cache 强信号，非 ambiguous（food/billing 不在 _AMBIGUOUS_CROSS_INTENT_KW）
     _ic._loaded = True
     result = await _router_impl(_state("还有吗", last_intent="billing"))
-    assert result["intent"] == "billing"
-    assert result["confidence"] == 0.85
+    assert result["intent"] == "food"
+    assert result["confidence"] == 0.9
 
 
 async def test_machine_id_pattern_overrides_wrong_cache_value():
