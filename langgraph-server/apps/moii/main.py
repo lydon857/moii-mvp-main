@@ -42,9 +42,13 @@ set_skills_dir(_Path(__file__).resolve().parent / "skills")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     preload_skills()
-    # 启动时从 Redis 加载意图关键词缓存
-    from engine.intent_cache import load_from_redis as load_intent_cache
+    # 启动时从 Redis 加载意图关键词缓存 + 启动 Redis 健康检查（30s/次，失败时降级到 LRU）
+    from engine.intent_cache import (
+        load_from_redis as load_intent_cache,
+        start_health_check as start_intent_cache_health,
+    )
     await load_intent_cache()
+    await start_intent_cache_health()
     # 预热：预取商品分类和列表数据到工具缓存
     await _warm_food_cache()
     # 后台定时刷新商品缓存（每 5 分钟）
@@ -127,6 +131,9 @@ async def lifespan(app: FastAPI):
     lightrag_warmup_task.cancel()
     if gc_task is not None:
         gc_task.cancel()
+    # intent_cache 健康检查 task cancel 必须在 close_redis 之前（task 还在用 redis client ping）
+    from engine.intent_cache import stop_health_check as stop_intent_cache_health
+    await stop_intent_cache_health()
     from core.tracing import flush as flush_tracing
     await flush_tracing()
     await close_client()

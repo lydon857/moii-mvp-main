@@ -67,8 +67,13 @@ async def lifespan(app: FastAPI):
     )
 
     preload_skills()
-    from engine.intent_cache import load_from_redis as load_intent_cache
+    # intent_cache：从 Redis 加载 + 启动 30s 健康检查（与 moii lifespan 对称）
+    from engine.intent_cache import (
+        load_from_redis as load_intent_cache,
+        start_health_check as start_intent_cache_health,
+    )
     await load_intent_cache()
+    await start_intent_cache_health()
 
     # 显式触发 DB 初始化：_ensure_database 会在 postgres 系统库里 CREATE DATABASE moii
     # 并幂等建表（含 bot8p_audit_log）。失败只 warning，不阻断启动。
@@ -83,6 +88,9 @@ async def lifespan(app: FastAPI):
 
     _logger.info("%s 启动完成，skills 已预加载", PERSONA_NAME)
     yield
+    # intent_cache 健康检查 cancel 在 close_redis 之前（task 仍在用 redis client ping）
+    from engine.intent_cache import stop_health_check as stop_intent_cache_health
+    await stop_intent_cache_health()
     from core.tracing import flush as flush_tracing
     await flush_tracing()
     await close_client()
