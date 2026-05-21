@@ -268,7 +268,7 @@ class ChatResponse(BaseModel):
 async def api_chat(req: ChatRequest, request: Request):
     """店长端单轮同步对话。"""
     from core.config import UPSTREAM_AUTH_USERNAME
-    from core.state import AgentState
+    from core.state import Bot8pState
     from engine.graph import compiled_graph
     import uuid
 
@@ -292,7 +292,7 @@ async def api_chat(req: ChatRequest, request: Request):
             session_id=session_id,
         )
 
-    initial_state: AgentState = {
+    initial_state: Bot8pState = {
         "messages": [],
         "conversation_id": session_id,
         "session_id": 0,
@@ -410,7 +410,7 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
     4. done: 包含 usage / latency
     """
     import uuid
-    from core.state import AgentState
+    from core.state import Bot8pState
     from engine.graph import compiled_graph
     from langchain_core.messages import HumanMessage
 
@@ -444,7 +444,7 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
         return
 
     # 2) 标准 graph 路径
-    initial_state: AgentState = {
+    initial_state: Bot8pState = {
         "messages": [HumanMessage(content=req.query)],
         "conversation_id": session_id,
         "session_id": 0,

@@ -7,7 +7,7 @@ MOII v8 — LangGraph State 定义（v8.1 拆类）
     ├── MoiiState           ← MOII C 端（网吧用户视角）
     └── Bot8pState          ← bot8p B 端（店长视角）
 
-`AgentState = MoiiState` 兼容别名保留，followup PR 显式替换后删除。
+`AgentState = MoiiState` 兼容别名已删（F6/MOII-356，v8.1 拆类完成）。
 """
 
 from __future__ import annotations
@@ -70,6 +70,9 @@ class BaseState(TypedDict, total=False):
     intent: str               # billing / fault / food / game / faq / multi / unknown
     confidence: float         # 路由置信度 0~1
     last_intent: str          # 上一轮意图，用于追问检测
+    # [J1 / 5-vip §B] 上一轮 clarify 提问内容，让本轮"那个"/"对那个"能续接上轮 clarify
+    # 跨 app 共用 schema（D6 顺序锁：F6 后 J1 临时只写 MoiiState 端，F9 后切 PERSIST_FIELDS by app）
+    last_clarify_query: str
 
     # ── 规划与执行（每轮更新，兼容旧 planner+executor 模式） ──
     plan: list[PlanStep]
@@ -112,6 +115,32 @@ class MoiiState(BaseState, total=False):
     user_memory: str          # 自然语言画像摘要，从 user.init 加载
 
 
+class TimeRange(TypedDict, total=False):
+    """[D3] last_skill_params 嵌套 TypedDict — 时间范围参数（ISO-8601 字符串存 jsonb）。
+
+    read path 显式 deserialize（架构 v1.1 §2.4）。
+    """
+    start: str  # ISO-8601 起始（如 "2026-05-19T00:00:00+08:00"）
+    end: str    # ISO-8601 结束
+
+
+class PageAnchor(TypedDict, total=False):
+    """[D3] last_skill_params 嵌套 TypedDict — 翻页 anchor（架构 v1.1 §2.4）。"""
+    cursor: str
+    page: int
+
+
+class LastSkillParams(TypedDict, total=False):
+    """[D3] bot8p 最后一次 skill 调用参数集 — 4 字段锁定（架构 v1.1 §2.4）。
+
+    嵌套 TypedDict 以 ISO-8601 字符串存 jsonb，read path 显式 deserialize。
+    """
+    time_range: TimeRange | None
+    sku: str | None
+    operator_id_filter: str | None
+    page_anchor: PageAnchor | None
+
+
 class Bot8pState(BaseState, total=False):
     """
     bot8p B 端（店长视角）专属 state。
@@ -121,18 +150,27 @@ class Bot8pState(BaseState, total=False):
 
     L4-A v0（[MOII-451] 5/25-5/26）启用三表落库后，shop_facts 由
     `memory/shop_profile_generator.py`（待建）生成。
+
+    [F6 / D3] M1 PR2d/T1 接入需要 8 个新字段（架构 v1.1 §2.4 / PRD §14.1.1）：
+    - operator_id / store_id / store_ids: 当前 operator 上下文
+    - last_intent / last_query / last_skill_params: 持久化追问语义
+    - last_clarify_query / recent_turns: 多轮 clarify 上下文
     """
 
     shop_id: str              # 店铺 ID（多店隔离 discriminator）
     owner_id: str             # 店主 paper_id（用 8 圈系统老板账号）
     shop_facts: dict          # 缓存的 shop_facts 画像（v0 dict 形态，后续可结构化）
 
+    # [F6 / D3] 8 个新字段（M1 PR2d/T1 接入用）
+    operator_id: str          # 当前请求的 operator（M1-T1 auth_operator 写入）
+    store_id: str             # 当前 query 关联的 store（必须 ∈ operator.store_ids）
+    store_ids: list[str]      # 当前 operator 可访问的店铺列表
+    last_intent: str          # 上一轮路由意图（J1 持久化）
+    last_query: str           # 上一轮 user query（J1 持久化）
+    last_skill_params: LastSkillParams  # 上一轮 skill 调用参数（D3 锁 4 字段）
+    last_clarify_query: str   # 上一轮 clarify 提问内容（J6b sticky_intent）
+    recent_turns: list[dict]  # 最近 3 轮对话（J6b sticky_intent 上下文）
 
-# ── 兼容别名（deprecated）─────────────────────────────────────────
-# v8.1 拆类前所有 engine 节点 import 的是 `AgentState`。
-# 为最小化本 PR diff，保留别名指向 `MoiiState`（MOII 链路兼容）。
-# followup PR 把 engine/nodes/*.py 显式切到 BaseState（共用节点）
-# 或 MoiiState（MOII 专属逻辑）后，**删除此别名**。
-#
-# DO NOT 在新代码中用 AgentState — 用 MoiiState / Bot8pState / BaseState。
-AgentState = MoiiState
+
+# [F6 / D2] AgentState = MoiiState 别名已删（v8.1 拆类完成 task:MOII-356）
+# 共用节点 (engine/nodes/*) 全部显式用 MoiiState；新代码用 MoiiState / Bot8pState / BaseState

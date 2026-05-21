@@ -11,7 +11,7 @@ import json
 
 from core.config import MAX_PLAN_STEPS
 from core.llm import get_llm
-from core.state import AgentState, get_last_user_message
+from core.state import MoiiState, get_last_user_message
 
 # ── 可用工具清单（给 LLM 参考） ──────────────────────────
 
@@ -65,7 +65,7 @@ machine_id: "PC003"
 → [{{"step": 1, "action": "查询机器状态", "tool": "fault.status", "args": {{"machine_id": "PC003"}}}}]"""
 
 
-async def planner_node(state: AgentState) -> dict:
+async def planner_node(state: MoiiState) -> dict:
     intent = state.get("intent", "")
     paper_id = state.get("paper_id", "")
     machine_id = state.get("machine_id", "")
@@ -103,7 +103,7 @@ async def planner_node(state: AgentState) -> dict:
 
 
 def _make_simple_plan(
-    intent: str, paper_id: str, machine_id: str, state: AgentState
+    intent: str, paper_id: str, machine_id: str, state: MoiiState
 ) -> list[dict]:
     """单一意图的固定计划模板，无需 LLM"""
 

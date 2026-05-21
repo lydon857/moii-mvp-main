@@ -9,11 +9,11 @@ from __future__ import annotations
 import asyncio
 from collections import defaultdict
 
-from core.state import AgentState, ToolResult
+from core.state import MoiiState, ToolResult
 from engine.tool_registry import execute_tool
 
 
-async def executor_node(state: AgentState) -> dict:
+async def executor_node(state: MoiiState) -> dict:
     plan = state.get("plan", [])
     if not plan:
         return {"tool_results": []}

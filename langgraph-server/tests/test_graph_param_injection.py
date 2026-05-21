@@ -100,7 +100,7 @@ def test_build_graph_accepts_state_schema():
     from engine.graph import build_graph
     from core.state import Bot8pState, MoiiState
 
-    # 默认 = AgentState = MoiiState
+    # 默认 = MoiiState（F6/MOII-356 删 AgentState alias）
     g_default = build_graph()
     assert g_default is not None
 

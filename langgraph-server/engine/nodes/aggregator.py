@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage
 
 from core.config import VOICE_REPLY_MAX_CHARS
 from core.llm import get_llm
-from core.state import AgentState, get_last_user_message
+from core.state import MoiiState, get_last_user_message
 from engine.tool_registry import execute_tool
 from engine.post_process import post_process_pipeline
 from engine.food_hallucination_guard import validate_food_answer
@@ -55,7 +55,7 @@ _MERGE_SYSTEM = """你是小墨，网吧 AI 助手。现在你需要把多个回
 - 如果某个回复是"要求提供卡号"，放到最后统一说一次就行"""
 
 
-async def aggregator_node(state: AgentState) -> dict:
+async def aggregator_node(state: MoiiState) -> dict:
     agent_results = state.get("agent_results", [])
     user_memory = state.get("user_memory", "")
 

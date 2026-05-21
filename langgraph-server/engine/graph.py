@@ -27,7 +27,7 @@ from typing import Any, Awaitable, Callable
 
 from langgraph.graph import END, StateGraph
 
-from core.state import AgentState
+from core.state import MoiiState
 from engine.nodes.intake import intake_node as _default_intake_node
 from engine.nodes.router import router_node as _default_router_node
 from engine.nodes.dispatcher import dispatcher_node as _default_dispatcher_node
@@ -35,7 +35,7 @@ from engine.nodes.aggregator import aggregator_node as _default_aggregator_node
 from core.middleware import with_logging
 
 # Node 函数签名：接 state dict，返回 partial state dict
-NodeFn = Callable[[AgentState], Awaitable[dict[str, Any]]]
+NodeFn = Callable[[MoiiState], Awaitable[dict[str, Any]]]
 
 
 def build_graph(
@@ -65,7 +65,7 @@ def build_graph(
             bot8p_facts / shop_facts（陈洪印 review #143 P1 修 2026-05-20）
         aggregator_fn: 自定义 aggregator 节点；None → engine.nodes.aggregator.aggregator_node
             通常用默认即可，特殊场景（如 bot8p 加 audit hook）可覆盖
-        state_schema: 自定义 state TypedDict 类；None → AgentState (= MoiiState)
+        state_schema: 自定义 state TypedDict 类；None → MoiiState
             bot8p 调用方应传 Bot8pState，否则 LangGraph 只为 MoiiState 字段建
             channel，shop_id / owner_id / shop_facts 等 bot8p 专属字段被 drop
 
@@ -76,7 +76,7 @@ def build_graph(
     intake = intake_fn or _default_intake_node
     dispatcher = dispatcher_fn or _default_dispatcher_node
     aggregator = aggregator_fn or _default_aggregator_node
-    schema = state_schema if state_schema is not None else AgentState
+    schema = state_schema if state_schema is not None else MoiiState
 
     graph = StateGraph(schema)
 

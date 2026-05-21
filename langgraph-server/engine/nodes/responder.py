@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage
 
 from core.config import PERSONA_NAME
 from core.llm import get_llm
-from core.state import AgentState, get_last_user_message
+from core.state import MoiiState, get_last_user_message
 from engine.tool_registry import execute_tool
 
 logger = logging.getLogger("responder")
@@ -49,7 +49,7 @@ _DEFAULT_PROMPT = f"""你是{PERSONA_NAME}，墨一(MOOI)网吧的AI助手，说
 （有记忆就自然地用，没有就当新朋友）"""
 
 
-async def responder_node(state: AgentState) -> dict:
+async def responder_node(state: MoiiState) -> dict:
     intent = state.get("intent", "faq")
     tool_results = state.get("tool_results", [])
     user_memory = state.get("user_memory", "")

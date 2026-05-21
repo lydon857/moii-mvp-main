@@ -16,7 +16,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 import logging
 
 from engine.graph import compiled_graph
-from core.state import AgentState
+from core.state import MoiiState
 from core.config import UPSTREAM_AUTH_USERNAME
 from memory.conversation_store import (
     get_conversation_history,

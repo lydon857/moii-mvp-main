@@ -22,7 +22,7 @@ import asyncio
 import logging
 
 
-from core.state import AgentState, get_last_user_message
+from core.state import MoiiState, get_last_user_message
 from engine.tool_registry import execute_tool
 from memory.memory_writer import save_facts
 
@@ -122,7 +122,7 @@ def _build_demographics_facts(data: dict | None) -> list[dict]:
     return facts
 
 
-async def intake_node(state: AgentState) -> dict:
+async def intake_node(state: MoiiState) -> dict:
     updates: dict = {}
 
     # ── 身份来源:严格只信任 state(由 dify_compat 从 inputs/prior 注入) ──

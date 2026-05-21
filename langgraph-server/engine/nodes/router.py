@@ -16,7 +16,7 @@ import unicodedata
 from core.config import ROUTER_CONFIDENCE_THRESHOLD
 from core.cost_tracker import set_intent
 from core.llm import get_llm
-from core.state import AgentState, get_last_user_message
+from core.state import MoiiState, get_last_user_message
 
 _log = logging.getLogger(__name__)
 
@@ -297,13 +297,13 @@ def _build_router_system() -> str:
     return prompt
 
 
-async def router_node(state: AgentState) -> dict:
+async def router_node(state: MoiiState) -> dict:
     result = await _router_impl(state)
     set_intent(result.get("intent", ""))
     return result
 
 
-async def _router_impl(state: AgentState) -> dict:
+async def _router_impl(state: MoiiState) -> dict:
     from engine import intent_cache
 
     last_msg = get_last_user_message(state)

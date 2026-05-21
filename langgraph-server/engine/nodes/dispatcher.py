@@ -16,13 +16,13 @@ from langchain_core.messages import HumanMessage, AIMessage
 import random
 
 from core.llm import get_llm
-from core.state import AgentState, get_last_user_message
+from core.state import MoiiState, get_last_user_message
 from engine.skill_loader import run_skill_agent, list_skills, load_system_responses
 
 logger = logging.getLogger(__name__)
 
 
-async def _capture_unresolved(state: AgentState, agent_results: list) -> None:
+async def _capture_unresolved(state: MoiiState, agent_results: list) -> None:
     """Issue #50 末端兜底采集；任何异常只打日志不传导到主流程。"""
     try:
         from memory.unresolved_store import save_unresolved_question, should_capture
@@ -463,7 +463,7 @@ async def _record_policy_history(context: dict, last_msg: str, policy_id: str) -
         logger.warning("record_policy_history failed: %s", e)
 
 
-async def dispatcher_node(state: AgentState) -> dict:
+async def dispatcher_node(state: MoiiState) -> dict:
     intent = state.get("intent", "faq")
     last_msg = get_last_user_message(state)
 
@@ -639,7 +639,7 @@ async def dispatcher_node(state: AgentState) -> dict:
 
 
 async def _try_start_guidance(
-    state: AgentState, query: str, context: dict
+    state: MoiiState, query: str, context: dict
 ) -> dict | None:
     """C2 (#91): 命中 fault trigger → attach_room + start_guidance。
 

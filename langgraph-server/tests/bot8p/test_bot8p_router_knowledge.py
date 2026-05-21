@@ -186,8 +186,9 @@ class TestRouterKnowledgeEndToEnd:
         assert intent_cache.lookup("开发票") == "faq"
 
         # 但 _router_impl 应该在校验阶段把它过滤掉
-        from core.state import AgentState
-        state: AgentState = {
+        # [F6/MOII-356] AgentState alias 已删，bot8p 测试改用 Bot8pState
+        from core.state import Bot8pState
+        state: Bot8pState = {
             "messages": [{"role": "user", "content": "开发票"}],
             "intent": "",
             "last_intent": "",
