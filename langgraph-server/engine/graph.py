@@ -1,24 +1,17 @@
 """
-MOOI v8.1 — 多 Agent 协同编排图
+MOOI v8.2 — 多 Agent 协同编排图（含 L4 action_flow）
 
 流程:
-  intake → router → dispatcher → aggregator → END
-                       │
-              ┌────────┴─────────┐
-              │ 并行分派多个Agent  │
-              │ billing_agent    │
-              │ fault_agent      │
-              │ food_agent       │
-              │ game_agent       │
-              │ faq_agent        │
-              └──────────────────┘
+  intake → router → action_flow → dispatcher → aggregator → END
+                        ↑
+                  [Q1 / L4] 嗅探上下文 + 决定是否插入主动动作
+                            registry 空时 noop，moii 现路径不破
 
-与 v8.0 的区别:
-- v8.0: router → planner → executor(工具调用) → responder(LLM生成回复)
-  → 单执行器，按计划顺序调工具，最后统一生成回复
-- v8.1: router → dispatcher(分派Agent) → aggregator(融合结果)
-  → 每个 Agent 有独立的 ReAct 推理循环，自主决定调什么工具、调几次
-  → 多意图场景下多个 Agent 并行执行
+与 v8.1 的区别:
+- v8.1: intake → router → dispatcher → aggregator
+- v8.2: 加 action_flow 节点（task:MOII-320）
+  - Phase 1 (本 PR): registry 空，节点 noop
+  - Phase 2 (Q2-Q5): 注册 ActionDef 后开始主动推送
 """
 
 from __future__ import annotations
@@ -28,6 +21,7 @@ from typing import Any, Awaitable, Callable
 from langgraph.graph import END, StateGraph
 
 from core.state import MoiiState
+from engine.action_flow import action_flow_node as _default_action_flow_node
 from engine.nodes.intake import intake_node as _default_intake_node
 from engine.nodes.router import router_node as _default_router_node
 from engine.nodes.dispatcher import dispatcher_node as _default_dispatcher_node
@@ -44,17 +38,18 @@ def build_graph(
     intake_fn: NodeFn | None = None,
     dispatcher_fn: NodeFn | None = None,
     aggregator_fn: NodeFn | None = None,
+    action_flow_fn: NodeFn | None = None,
     state_schema: type | None = None,
 ) -> StateGraph:
-    """构建多 Agent 协同编排图。
+    """构建多 Agent 协同编排图（v8.2 含 action_flow）。
 
     [F3 / 架构 v1.1 D11] 改为参数注入，删 module-level globals（避免
     pytest matrix 同进程切 app 时污染）。
 
-    - 默认 None: 用 engine.nodes.{intake,router,dispatcher,aggregator} 现有实现
-      （**moii 路径**，保 moii 行为不破，向后兼容）
-    - bot8p / 未来 moii L3：lifespan 显式构造自己的 4 个节点（如 RouterBase /
-      IntakeBase 实例化 + bot8p 专属 dispatcher / aggregator），传给 build_graph
+    - 默认 None: 用 engine.nodes.{intake,router,dispatcher,aggregator} +
+      engine.action_flow 现有实现（moii 路径，向后兼容）
+    - bot8p / 未来 moii L3：lifespan 显式构造自己的节点（RouterBase / IntakeBase
+      实例化 + bot8p 专属 dispatcher / aggregator / action_flow），传给 build_graph
 
     Args:
         router_fn: 自定义 router 节点；None → engine.nodes.router.router_node
@@ -64,7 +59,9 @@ def build_graph(
             machine_id / site_id / user_memory，会丢 shop_id / owner_id /
             bot8p_facts / shop_facts（陈洪印 review #143 P1 修 2026-05-20）
         aggregator_fn: 自定义 aggregator 节点；None → engine.nodes.aggregator.aggregator_node
-            通常用默认即可，特殊场景（如 bot8p 加 audit hook）可覆盖
+        action_flow_fn: 自定义 action_flow 节点；None → engine.action_flow.action_flow_node
+            [Q1 / MOII-320] bot8p 或测试场景可注入自己的 action_flow（或显式
+            注入 noop 关闭该节点）。registry 空时默认实现也是 noop。
         state_schema: 自定义 state TypedDict 类；None → MoiiState
             bot8p 调用方应传 Bot8pState，否则 LangGraph 只为 MoiiState 字段建
             channel，shop_id / owner_id / shop_facts 等 bot8p 专属字段被 drop
@@ -76,6 +73,7 @@ def build_graph(
     intake = intake_fn or _default_intake_node
     dispatcher = dispatcher_fn or _default_dispatcher_node
     aggregator = aggregator_fn or _default_aggregator_node
+    action_flow = action_flow_fn or _default_action_flow_node
     schema = state_schema if state_schema is not None else MoiiState
 
     graph = StateGraph(schema)
@@ -83,13 +81,15 @@ def build_graph(
     # ── 添加节点（带日志中间件） ──
     graph.add_node("intake", with_logging("intake")(intake))
     graph.add_node("router", with_logging("router")(router))
+    graph.add_node("action_flow", with_logging("action_flow")(action_flow))
     graph.add_node("dispatcher", with_logging("dispatcher")(dispatcher))
     graph.add_node("aggregator", with_logging("aggregator")(aggregator))
 
     # ── 线性边 ──
     graph.set_entry_point("intake")
     graph.add_edge("intake", "router")
-    graph.add_edge("router", "dispatcher")
+    graph.add_edge("router", "action_flow")  # [Q1] 插入 action_flow 节点
+    graph.add_edge("action_flow", "dispatcher")
     graph.add_edge("dispatcher", "aggregator")
     graph.add_edge("aggregator", END)
 
