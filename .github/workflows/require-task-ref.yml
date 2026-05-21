@@ -1,6 +1,6 @@
 name: require-task-ref
 
-# PR 描述或标题必须含 `task:#N` 否则禁止合并
+# PR 描述或标题必须含 `task:MOII-<N>` 否则禁止合并（N = workspace_seq 整数）
 # 完整奖金规则见 https://rd.sdtads.com/bonus
 
 on:
@@ -15,14 +15,27 @@ jobs:
   check-task-ref:
     runs-on: ubuntu-latest
     steps:
-      - name: 校验 task:#N 引用
+      - name: 校验 task:MOII-N 引用（严格字面格式）
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -e
-          # 接受形式: task:#42 / task #42 / task: #42 / Closes #42 / 任务 #42
-          REGEX='([Tt]ask[:[:space:]]*#|[Cc]loses[[:space:]]*#|任务[[:space:]]*#)[0-9]+'
+          # 2026-05-21 owner 决策 v3-strict: 严格字面 task:MOII-<N>
+          # 本仓库（Michael00911/moii-mvp）属于 MOII workspace，只接受 MOII 前缀。
+          #
+          # 唯一接受形式: task:MOII-<整数>
+          #   ✓ task:MOII-320
+          #   ✓ feat: foo (task:MOII-353)
+          #
+          # 全部拒绝：
+          #   ✗ TASK:MOII-1 / Task:MOII-1     （task 必须小写）
+          #   ✗ task: MOII-1 / task :MOII-1   （冒号前后无空格）
+          #   ✗ task:moii-1 / task:Moii-1     （MOII 必须全大写）
+          #   ✗ task:#1 / Closes #1 / 任务 #1（旧格式，已弃用）
+          #   ✗ task:RD-1 / task:MOXIE-1     （其他 workspace 走对应仓库）
+          #   ✗ MOII-1                        （裸前缀，缺 task: 前导）
+          REGEX='task:MOII-[0-9]+'
 
           echo "::group::PR 元信息"
           echo "Title: $PR_TITLE"
@@ -36,15 +49,23 @@ jobs:
             exit 0
           fi
 
-          echo "::error::PR 描述或标题缺少 task:#N 引用"
+          echo "::error::PR 描述或标题缺少 task:MOII-<N> 引用（严格字面格式）"
           echo ""
-          echo "请在 PR 描述/标题里加上对应任务编号，例如："
-          echo "  task: #241"
-          echo "  Closes #241"
-          echo "  任务 #241"
+          echo "唯一接受形式（必须完全字面匹配，区分大小写）："
+          echo "  task:MOII-320"
+          echo "  feat: foo (task:MOII-353)"
           echo ""
-          echo "任务编号在 https://rd.sdtads.com 上查"
+          echo "下列形式全部拒绝："
+          echo "  TASK:MOII-1 / Task:MOII-1    （task 必须小写）"
+          echo "  task: MOII-1 / task :MOII-1  （冒号前后无空格）"
+          echo "  task:moii-1 / task:Moii-1    （MOII 必须全大写）"
+          echo "  task:#1 / Closes #1 / 任务 #1（旧格式，已弃用）"
+          echo "  task:RD-1 / task:MOXIE-1     （其他 workspace 走对应仓库）"
+          echo "  MOII-1                       （裸前缀，缺 task: 前导）"
+          echo ""
+          echo "N 是 rd.sdtads.com UI 显示的 MOII-N 数字（即 workspace_seq）"
+          echo "任务编号在 https://rd.sdtads.com 上查（选 MOII workspace）"
+          echo ""
           echo "不挂 task → 闸门 G-003 → outcome=void → 0 奖金"
-          echo ""
           echo "完整规则: https://rd.sdtads.com/bonus"
           exit 1
