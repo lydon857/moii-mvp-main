@@ -103,12 +103,18 @@ def _reset_care_state():
 `test_router.py` / `test_dispatcher_unit.py` / `test_intent_cache.py` 都用这个。
 codex review #10：空 `yield` 是隐形地雷——未来共享 fixture 加进来会被静默跳过。
 
-### 5.2 router 死代码
+### 5.2 router 死代码（已清除）
 
-`router.py` 有段"短消息换话题用 cache"路径在当前代码流下不可达：
-cache 命中无连接词时第一个 `if cached_intent:` 块直接 return 0.95；
-有连接词 + 无其他意图 + 长文本时虽然 fall-through，但后面 `if len(q) <= 15:`
-又过滤掉。建议下次 review 时确认 + 删除或修复。
+~~`router.py` 有段"短消息换话题用 cache"路径在当前代码流下不可达~~
+
+PR #144（删除 PR #124 P2 review 标记的死代码）已删除：进入 `if len(q) <= 15:` 分支时 `cached_intent` 恒 None
+（cache 命中的短消息都在阶段1 `if cached_intent:` 提前 return —— 无连接词 0.95 /
+有连接词+其他意图 multi / 有连接词+无其他+短 0.95；唯一 fall-through 路径要求
+`len > 15`，与 `len <= 15` 互斥）。原"短消息换话题"(0.9) 和"沿用 last_intent"(0.75)
+两个 return 分支均不可达，整块删除，短消息无显式 followup 词直接落 LLM 兜底。
+回归：merge origin/main（含 PR #141 `_log_decision` 决策源日志）后 `test_router.py` 84/84 PASS。
+解冲突时保留全部活路径 `_log_decision`，仅删死 fallback 块连带其 short_topic_switch /
+short_followup 两条不可达 `_log_decision`。（原 followup-vs-cache 的 pre-existing fail 已在 main 修复。）
 
 ## 六、新增测试统计
 

@@ -198,11 +198,12 @@ async def test_pure_vague_source(caplog):
     assert result["confidence"] == 0.3
 
 
-# ── source 标签集 sanity：14 个标签都被 _router_impl 引用 ────
+# ── source 标签集 sanity：12 个标签都被 _router_impl 引用 ────
 
 
 def test_all_decision_sources_referenced_in_source():
-    """检查 router.py 源码引用了全部 14 个 source 标签，防漏标。"""
+    """检查 router.py 源码引用了全部 12 个 source 标签，防漏标。
+    （原 14 个；PR #144 删死 fallback 块后移除 short_topic_switch / short_followup。）"""
     src = open(
         __import__("engine.nodes.router", fromlist=["__file__"]).__file__
     ).read()
@@ -210,7 +211,7 @@ def test_all_decision_sources_referenced_in_source():
         "security_deny", "negative_feedback", "cross_intent_rule",
         "reverse_cache_override", "followup_keyword", "machine_id_pattern",
         "cache_multi_connector", "cache_hit_with_connector", "cache_hit",
-        "short_topic_switch", "short_followup",
+        # short_topic_switch / short_followup 已随 PR #144 删死 fallback 块移除（不可达死代码）
         "pure_vague", "llm_low_confidence", "llm_predict",
     ]
     missing = [s for s in expected if f'"{s}"' not in src]

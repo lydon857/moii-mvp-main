@@ -477,27 +477,10 @@ async def _router_impl(state: MoiiState) -> dict:
                 "confidence": 0.95,
             }
 
-    # ── 追问 fallback ──
-    # 显式 followup 词已在 0e 阶段命中；这里只处理「短消息但没命中显式词」的情况
-    if last_intent:
-        # 短消息：如果关键词缓存命中了不同意图，优先用缓存（用户换话题了）
-        if len(q) <= 15:
-            if cached_intent and cached_intent != last_intent:
-                _log.info("[router] 短消息换话题: %s → %s", last_intent, cached_intent)
-                _log_decision("short_topic_switch", cached_intent, 0.9, q)
-                return {
-                    "intent": cached_intent,
-                    "confidence": 0.9,
-                }
-            if not cached_intent:
-                # 缓存未命中，走 LLM 判断而不是直接沿用上次意图
-                pass
-            else:
-                _log_decision("short_followup", last_intent, 0.75, q)
-                return {
-                    "intent": last_intent,
-                    "confidence": 0.75,
-                }
+    # 原"短消息追问 fallback"块已删（PR #144 / §七 E2）：那段在 `if len(q)<=15:` 内，
+    # 进入该分支时 cached_intent 恒 None（cache 命中的短消息都在阶段1 提前 return），原
+    # "换话题"(0.9)/"沿用 last_intent"(0.75) 两分支不可达，连同其 _log_decision
+    # （short_topic_switch / short_followup）一并删除。短消息无显式 followup 词 → 落下面 LLM 兜底。
 
     # ── 模糊问题检测 ──
     pure_vague = ["帮我", "看看", "有什么好的", "咋样", "啥", "能不能"]
