@@ -20,7 +20,7 @@ import httpx
 import pytest
 
 from engine import tool_registry as registry
-from apps.moii.tools.http_helper import request_upstream
+from core.upstream_http import request_upstream
 from engine.tool_registry import (
     BusinessError,
     ToolDef,

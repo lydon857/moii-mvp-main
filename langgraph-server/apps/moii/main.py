@@ -42,6 +42,11 @@ set_skills_dir(_Path(__file__).resolve().parent / "skills")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     preload_skills()
+    # [F2 + 5-vip H / PR2b] 启动时显式注册 APP，构建 namespaced Redis key
+    # 防容器漏配 APP 时 fallback 到默认值污染 cache（5-vip 根因 1）
+    import os as _os
+    from engine.intent_cache import init_app as _init_intent_app
+    _init_intent_app(_os.getenv("APP", "moii"))
     # 启动时从 Redis 加载意图关键词缓存 + 启动 Redis 健康检查（30s/次，失败时降级到 LRU）
     from engine.intent_cache import (
         load_from_redis as load_intent_cache,

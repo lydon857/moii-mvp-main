@@ -3,7 +3,7 @@
 import re
 
 from core.config import MAINTENANCE_API_URL
-from apps.moii.tools.http_helper import request_upstream
+from core.upstream_http import request_upstream
 from engine.tool_registry import register_tool, BusinessError
 
 

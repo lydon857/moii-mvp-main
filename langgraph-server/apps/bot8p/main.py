@@ -67,6 +67,11 @@ async def lifespan(app: FastAPI):
     )
 
     preload_skills()
+    # [F2 + 5-vip H / PR2b] 启动时显式注册 APP，构建 namespaced Redis key
+    # 防 bot8p 容器漏配 APP 时 fallback 到 moii 污染 cache（5-vip 根因 1）
+    import os as _os
+    from engine.intent_cache import init_app as _init_intent_app
+    _init_intent_app(_os.getenv("APP", "bot8p"))
     # intent_cache：从 Redis 加载 + 启动 30s 健康检查（与 moii lifespan 对称）
     from engine.intent_cache import (
         load_from_redis as load_intent_cache,

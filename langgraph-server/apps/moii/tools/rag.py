@@ -21,7 +21,7 @@ from core.config import (
     RAG_BACKEND, LIGHTRAG_BASE_URL, LIGHTRAG_MODE, LIGHTRAG_TOP_K,
     LIGHTRAG_TIMEOUT, LIGHTRAG_API_KEY,
 )
-from apps.moii.tools.http_helper import request_upstream
+from core.upstream_http import request_upstream
 from engine.tool_registry import register_tool, UpstreamError
 
 logger = logging.getLogger(__name__)

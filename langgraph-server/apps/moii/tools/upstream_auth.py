@@ -28,7 +28,7 @@ from core.config import (
     UPSTREAM_AUTH_PASSWORD,
     UPSTREAM_AUTH_USERNAME,
 )
-from apps.moii.tools.http_helper import request_upstream
+from core.upstream_http import request_upstream
 from engine.tool_registry import BusinessError, UpstreamError
 
 logger = logging.getLogger(__name__)

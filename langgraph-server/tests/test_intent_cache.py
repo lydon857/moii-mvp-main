@@ -16,7 +16,11 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _reset_intent_cache_state():
-    """每个 test 把所有 module-level 状态恢复到 fresh 启动态，防跨测污染。"""
+    """每个 test 把所有 module-level 状态恢复到 fresh 启动态，防跨测污染。
+
+    [PR2b] 加 init_app("moii") 调用 — PR2b 把 APP fallback 删了，所有 Redis
+    操作前要 _require_init 检查。测试 fixture 需要显式注入 APP（lifespan 模拟）。
+    """
     from engine import intent_cache as _ic
     _ic._mem_cache.clear()
     _ic._mem_ts.clear()
@@ -24,6 +28,8 @@ def _reset_intent_cache_state():
     _ic._loaded = False
     _ic._redis_healthy = True
     _ic._health_check_task = None
+    # [PR2b / F2] 显式 init_app — 模拟 lifespan 启动期
+    _ic.init_app("moii")
     yield
     # 清理测试期间起的 health check task（防泄漏到下一条）
     if _ic._health_check_task is not None and not _ic._health_check_task.done():
@@ -34,6 +40,10 @@ def _reset_intent_cache_state():
     _ic._loaded = False
     _ic._redis_healthy = True
     _ic._health_check_task = None
+    # 重置 APP（防 testcase 间相互污染）
+    _ic._APP_NAME = None
+    _ic._REDIS_KW_KEY = None
+    _ic._REDIS_TS_KEY = None
 
 
 def _fake_redis_for_learn():
@@ -629,3 +639,25 @@ async def test_size_helpers_reflect_state():
     assert _ic.cache_size() == 1
     assert _ic.pending_size() == 1
     assert _ic.is_redis_healthy() is False
+
+
+# ── init_app 切 app 时清空内存镜像（PR142 review #2 P1.2）──
+
+def test_init_app_switch_clears_mem_caches_and_resets_loaded():
+    """同一进程 init_app("moii") → init_app("bot8p") 必须清空 moii 残留：
+    _mem_cache / _mem_ts / _pending_persist 都空，_loaded 重置为 False。
+    否则跨 app cache 残留破坏 namespace 隔离目标。"""
+    from engine import intent_cache as _ic
+    _ic.init_app("moii")
+    _ic._mem_cache["薯片"] = "food"
+    _ic._mem_ts["薯片"] = 1234567890.0
+    _ic._pending_persist["可乐"] = "food"
+    _ic._loaded = True
+
+    _ic.init_app("bot8p")
+
+    assert _ic._mem_cache == {}, "切 app 后 _mem_cache 必须清空"
+    assert _ic._mem_ts == {}, "切 app 后 _mem_ts 必须清空"
+    assert len(_ic._pending_persist) == 0, "切 app 后 _pending_persist 必须清空"
+    assert _ic._loaded is False, "切 app 后 _loaded 必须重置"
+    assert _ic._REDIS_KW_KEY == "bot8p:router:kw_cache"

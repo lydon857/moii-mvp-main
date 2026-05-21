@@ -7,10 +7,10 @@
   bot8p 的 router 会把 "薯片库存" 误判成 food → BusinessError。
 
 设计：intent_cache 用 `f"{APP}:router:kw_cache"` 做 namespace，
-APP 由 env 决定，所以同一份 Redis 中两边互不可见。
+APP 由 lifespan 显式调 init_app(APP) 注册，不再读 env。
 
 本套测试验证：
-1. 不同 APP env 下的模块常量真的不同（防 hardcode 漏写）。
+1. init_app 不同 APP 产出不同的 Redis key 前缀（防 hardcode 漏写）。
 2. 用一个 in-memory FakeRedis 模拟两个 app 共享后端：
    - moii 写入的关键词不会污染 bot8p 的 lookup。
    - bot8p 写入的关键词不会污染 moii 的 lookup。
@@ -18,50 +18,37 @@ APP 由 env 决定，所以同一份 Redis 中两边互不可见。
 
 from __future__ import annotations
 
-import importlib
 from unittest.mock import AsyncMock, patch
 
 import pytest
+
+import engine.intent_cache as ic
 
 
 # ── 1. 静态校验：不同 APP 产出不同的 Redis key 前缀 ────────
 
 
 class TestRedisKeyPrefix:
-    def test_moii_prefix(self, monkeypatch):
-        monkeypatch.setenv("APP", "moii")
-        import engine.intent_cache as ic
-        importlib.reload(ic)
-        try:
-            assert ic._REDIS_KW_KEY == "moii:router:kw_cache"
-            assert ic._REDIS_TS_KEY == "moii:router:kw_ts"
-        finally:
-            # 还原成默认 moii，防止污染其他测试
-            monkeypatch.setenv("APP", "moii")
-            importlib.reload(ic)
+    def test_moii_prefix(self):
+        ic.init_app("moii")
+        assert ic._REDIS_KW_KEY == "moii:router:kw_cache"
+        assert ic._REDIS_TS_KEY == "moii:router:kw_ts"
 
-    def test_bot8p_prefix(self, monkeypatch):
-        monkeypatch.setenv("APP", "bot8p")
-        import engine.intent_cache as ic
-        importlib.reload(ic)
-        try:
-            assert ic._REDIS_KW_KEY == "bot8p:router:kw_cache"
-            assert ic._REDIS_TS_KEY == "bot8p:router:kw_ts"
-            assert ic._REDIS_KW_KEY != "moii:router:kw_cache"
-        finally:
-            monkeypatch.setenv("APP", "moii")
-            importlib.reload(ic)
+    def test_bot8p_prefix(self):
+        ic.init_app("bot8p")
+        assert ic._REDIS_KW_KEY == "bot8p:router:kw_cache"
+        assert ic._REDIS_TS_KEY == "bot8p:router:kw_ts"
+        assert ic._REDIS_KW_KEY != "moii:router:kw_cache"
 
-    def test_default_falls_back_to_moii(self, monkeypatch):
-        monkeypatch.delenv("APP", raising=False)
-        import engine.intent_cache as ic
-        importlib.reload(ic)
-        try:
-            # APP 未设置时默认 moii，避免裸 prefix 污染
-            assert ic._REDIS_KW_KEY.startswith("moii:")
-        finally:
-            monkeypatch.setenv("APP", "moii")
-            importlib.reload(ic)
+    def test_unset_app_requires_init(self):
+        """新契约：init_app 之前 _REDIS_KW_KEY 是 None，调 learn/lookup_from_redis
+        必须先调 init_app（lifespan 强制契约）。"""
+        ic._APP_NAME = None
+        ic._REDIS_KW_KEY = None
+        ic._REDIS_TS_KEY = None
+        assert ic._REDIS_KW_KEY is None
+        with pytest.raises(RuntimeError, match="未初始化"):
+            ic._require_init()
 
 
 # ── 2. 共享 Redis 后端的 FakeRedis ───────────────────────────
@@ -111,33 +98,24 @@ class TestCrossAppIsolation:
     async def _learn_under_app(
         self, app_name: str, kws: list[str], intent: str, shared: FakeRedis,
     ) -> None:
-        """切到指定 APP env，重新加载 intent_cache，写入 keywords。"""
-        with patch.dict("os.environ", {"APP": app_name}):
-            import engine.intent_cache as ic
-            importlib.reload(ic)
-            ic._mem_cache.clear()
-            ic._mem_ts.clear()
-            ic._loaded = True
-            with patch(
-                "core.redis_client.get_redis", AsyncMock(return_value=shared),
-            ):
-                await ic.learn(kws, intent)
+        """切到指定 APP，重新 init_app（自动清空内存镜像），写入 keywords。"""
+        ic.init_app(app_name)
+        ic._loaded = True
+        with patch(
+            "core.redis_client.get_redis", AsyncMock(return_value=shared),
+        ):
+            await ic.learn(kws, intent)
 
     async def _lookup_under_app(
         self, app_name: str, query: str, shared: FakeRedis,
     ) -> str | None:
-        """切到指定 APP env，从 Redis 加载缓存后做 lookup。"""
-        with patch.dict("os.environ", {"APP": app_name}):
-            import engine.intent_cache as ic
-            importlib.reload(ic)
-            ic._mem_cache.clear()
-            ic._mem_ts.clear()
-            ic._loaded = False
-            with patch(
-                "core.redis_client.get_redis", AsyncMock(return_value=shared),
-            ):
-                await ic.load_from_redis()
-                return ic.lookup(query)
+        """切到指定 APP，重新 init_app，从 Redis 加载缓存后做 lookup。"""
+        ic.init_app(app_name)
+        with patch(
+            "core.redis_client.get_redis", AsyncMock(return_value=shared),
+        ):
+            await ic.load_from_redis()
+            return ic.lookup(query)
 
     async def test_moii_food_keyword_not_visible_to_bot8p(self, shared_redis):
         """moii 学的 "薯片"→food 不能进 bot8p 的 cache。"""
@@ -201,11 +179,7 @@ class TestCrossAppIsolation:
 
 
 @pytest.fixture(autouse=True)
-def _restore_intent_cache_module(monkeypatch):
+def _restore_intent_cache_module():
     yield
-    monkeypatch.setenv("APP", "moii")
-    import engine.intent_cache as ic
-    importlib.reload(ic)
-    ic._mem_cache.clear()
-    ic._mem_ts.clear()
+    ic.init_app("moii")
     ic._loaded = False

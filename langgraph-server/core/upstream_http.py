@@ -1,4 +1,7 @@
-"""上游 HTTP 统一分诊 helper。
+"""[F1] 上游 HTTP 统一分诊 helper — 跨 app 共享层。
+
+原路径 `apps/moii/tools/http_helper.py`，因 bot8p 也用同函数（5-vip 根因 1
+"bot8p 跑 moii 的实现"），M1 PR2b 把它提升到 `core/`。
 
 所有工具调 mock-api-* 时走 request_upstream，把 HTTP 异常翻译成：
 

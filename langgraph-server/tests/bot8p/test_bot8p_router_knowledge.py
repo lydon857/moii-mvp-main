@@ -85,16 +85,15 @@ class TestBot8pConfig:
 @pytest.fixture
 def _reset_router_state():
     """每个 router 运行测试前后重置全局状态。"""
-    intent_cache._mem_cache.clear()
-    intent_cache._mem_ts.clear()
+    # 新契约：必须先 init_app 才能用 learn/load_from_redis（注：init_app 内部已 clear mem 镜像）
+    intent_cache.init_app("bot8p")
     intent_cache._loaded = True  # 跳过 load_from_redis
     router_mod._custom_seed_keywords = None
     router_mod._custom_system_header = None
     router_mod._seed_loaded = False
     router_mod._router_prompt_cache = None
     yield
-    intent_cache._mem_cache.clear()
-    intent_cache._mem_ts.clear()
+    intent_cache.init_app("moii")  # 还原 moii，防污染其他测试
     intent_cache._loaded = False
     router_mod._custom_seed_keywords = None
     router_mod._custom_system_header = None

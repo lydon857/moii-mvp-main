@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import time
 
 from cachetools import TTLCache
@@ -47,11 +46,53 @@ from cachetools import TTLCache
 _logger = logging.getLogger(__name__)
 
 # ── 配置常量 ──
-_APP_NAME = os.getenv("APP", "moii")
-_REDIS_KW_KEY = f"{_APP_NAME}:router:kw_cache"   # Hash: keyword → intent
-_REDIS_TS_KEY = f"{_APP_NAME}:router:kw_ts"       # Hash: keyword → timestamp(str)
+# [F2 + 5-vip H / PR2b] APP 硬断言 + Redis namespace 强制：
+# 不再 fallback 到 moii（防 bot8p 容器漏配 APP 导致读 moii cache 污染 — 5-vip 根因 1）
+# lifespan 启动时必须调 init_app(APP)，否则首次 load_from_redis/learn 抛 RuntimeError
+_VALID_APPS = frozenset({"moii", "bot8p"})
+
+_APP_NAME: str | None = None              # lifespan 必须调 init_app 设置
+_REDIS_KW_KEY: str | None = None          # init_app 后 = "{app}:router:kw_cache"
+_REDIS_TS_KEY: str | None = None          # init_app 后 = "{app}:router:kw_ts"
 _MAX_ENTRIES = 2000                    # mirror 上限
 _TTL_SECONDS = 30 * 24 * 3600         # mirror TTL：30 天
+
+
+def init_app(app: str) -> None:
+    """[F2 + 5-vip H] lifespan 启动时显式注册 APP，构建 namespaced Redis key。
+
+    必须由 apps/moii/main.py / apps/bot8p/main.py lifespan 在
+    load_from_redis() 之前调用。
+
+    切 app 时（同一进程先后 init_app("moii") → init_app("bot8p")）必须清空
+    上一 app 的内存镜像：_mem_cache / _mem_ts / _pending_persist / _loaded，
+    否则跨 app cache 残留破坏隔离目标。
+
+    raise: ValueError if app not in _VALID_APPS（防容器漏配 / 拼写错误）。
+    """
+    global _APP_NAME, _REDIS_KW_KEY, _REDIS_TS_KEY, _loaded
+    if app not in _VALID_APPS:
+        raise ValueError(
+            f"intent_cache.init_app: 非法 APP={app!r}，必须是 {sorted(_VALID_APPS)}。"
+            f"检查容器 env APP 是否正确设置。"
+        )
+    _mem_cache.clear()
+    _mem_ts.clear()
+    _pending_persist.clear()
+    _loaded = False
+    _APP_NAME = app
+    _REDIS_KW_KEY = f"{app}:router:kw_cache"
+    _REDIS_TS_KEY = f"{app}:router:kw_ts"
+    _logger.info("intent_cache 已绑定 APP=%s namespace=%s", app, _REDIS_KW_KEY)
+
+
+def _require_init() -> None:
+    """所有 Redis 操作前先调用，强制 lifespan 已正确 init。"""
+    if _REDIS_KW_KEY is None:
+        raise RuntimeError(
+            "intent_cache 未初始化：lifespan 必须先调 intent_cache.init_app(APP)。"
+            "若是单测，请用 conftest fixture 注入。"
+        )
 
 # 降级 LRU 配置（task 字面要求）
 _PENDING_LRU_MAX = 1000
@@ -86,6 +127,7 @@ _health_check_task: asyncio.Task | None = None
 async def load_from_redis() -> int:
     """启动时从 Redis 加载全量缓存到 mirror，返回加载条数。"""
     global _loaded
+    _require_init()
     from core.redis_client import get_redis
 
     try:
@@ -155,6 +197,7 @@ async def learn(keywords: list[str], intent: str) -> None:
     """
     if not keywords or not intent:
         return
+    _require_init()
 
     now = time.time()
     ts_str = str(now)
@@ -201,6 +244,7 @@ async def _evict(need: int) -> None:
     """mirror 满 _MAX_ENTRIES 时按最旧 ts 淘汰 need 条。"""
     if not _mem_ts:
         return
+    _require_init()
     oldest = sorted(_mem_ts, key=lambda k: _mem_ts[k])[:need]
 
     for kw in oldest:
