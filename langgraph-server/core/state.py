@@ -161,7 +161,20 @@ class Bot8pState(BaseState, total=False):
     owner_id: str             # 店主 paper_id（用 8 圈系统老板账号）
     shop_facts: dict          # 缓存的 shop_facts 画像（v0 dict 形态，后续可结构化）
 
-    # [F6 / D3] 8 个新字段（M1 PR2d/T1 接入用）
+    # ── bot8p 请求入口复用的会话字段（#149 P1.1）──
+    # main.py initial_state 写入、engine 共用 aggregator/audit 读取：
+    # - site_id: bot8p 审计 store_id 来源（audit.py）+ 响应缓存 key（agents/base.py）
+    # - paper_id: 响应缓存 key + aggregator memory 守卫（bot8p 设为 "manager"/user_id）
+    # - session_id: aggregator 会话学习守卫（bot8p 暂为 0）
+    # 不声明则 state_schema=Bot8pState 后被 LangGraph drop → 审计丢 store_id、缓存 key 串店。
+    # （这几个字段与 MoiiState 同名是 M1 复用现状；ADR-0001 后续可上提到 BaseState。）
+    site_id: str
+    paper_id: str
+    session_id: int
+
+    # ── [F6 / D3] 操作员鉴权 + 多轮上下文字段（M1 PR2d/T1 接入用）──
+    # intake.bot8p_auth_level 依赖 operator_id + store_id；M1-T1 接 bot8p_operators
+    # 表（bcrypt token → operator_id + store_ids）后由请求入口填充，dispatcher 再启用 auth_gate。
     operator_id: str          # 当前请求的 operator（M1-T1 auth_operator 写入）
     store_id: str             # 当前 query 关联的 store（必须 ∈ operator.store_ids）
     store_ids: list[str]      # 当前 operator 可访问的店铺列表

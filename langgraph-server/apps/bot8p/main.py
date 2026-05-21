@@ -37,6 +37,11 @@ from engine.skill_loader import (
     set_skills_dir,
 )
 from engine.tool_registry import close_client, BusinessError, UpstreamError
+from engine.graph import build_graph
+from apps.bot8p.nodes.router import bot8p_router_node
+from apps.bot8p.nodes.intake import bot8p_intake_node
+from apps.bot8p.nodes.dispatcher import bot8p_dispatcher_node
+from core.state import Bot8pState
 import httpx
 from apps.bot8p import audit as _audit
 from apps.bot8p import fast_path as _fast_path
@@ -90,6 +95,25 @@ async def lifespan(app: FastAPI):
         _logger.info("DB 初始化完成（moii 库 + bot8p_audit_log 就绪）")
     except Exception:
         _logger.exception("DB 初始化失败（审计落库将不可用，其他路径不受影响）")
+
+    # [F4 / 架构 v1.1 D11] L3 注入：用 bot8p 专属 RouterBase / IntakeBase 节点
+    # 构图，而非走 engine.graph._LazyGraph 默认单例（= moii 默认节点）。
+    # 节点已在 import 期实例化，这里只做 build_graph + compile，再覆盖
+    # engine.graph.compiled_graph —— endpoint 在调用时从 engine.graph 取此名，
+    # 故启动后端点自然用 bot8p 注入图；测试不跑 lifespan 时仍可 patch 此名。
+    # ⚠️ 不变量：endpoint 必须在 handler 内部 late-import `compiled_graph`（勿在
+    # 模块顶层 import），否则会绑定到这里被覆盖前的旧 _LazyGraph 单例。
+    import engine.graph as _engine_graph
+    # #149 P1.1：传 state_schema=Bot8pState，否则默认 MoiiState 只为 C 端字段建 channel，
+    #   shop_id/store_id/shop_facts 等店长字段被 drop（含 audit store_id 来源 site_id）。
+    # #149 P1.2：传 dispatcher_fn=bot8p_dispatcher_node，否则默认 MOII dispatcher 的
+    #   context builder 只塞 C 端字段，丢店长侧上下文。
+    _engine_graph.compiled_graph = build_graph(
+        router_fn=bot8p_router_node,
+        intake_fn=bot8p_intake_node,
+        dispatcher_fn=bot8p_dispatcher_node,
+        state_schema=Bot8pState,
+    ).compile()
 
     _logger.info("%s 启动完成，skills 已预加载", PERSONA_NAME)
     yield

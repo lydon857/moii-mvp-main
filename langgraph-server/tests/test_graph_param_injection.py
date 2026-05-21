@@ -225,3 +225,35 @@ async def test_bot8p_linked_graph_preserves_app_specific_fields(monkeypatch):
     # final state 也含 bot8p 字段
     assert result.get("shop_id") == "S100"
     assert result.get("bot8p_facts") == {"role": "operator"}
+
+
+@pytest.mark.asyncio
+async def test_bot8p_schema_keeps_reused_session_fields(monkeypatch):
+    """[#149] Bot8pState 必须保住 bot8p 复用的会话字段 site_id/paper_id/store_id —
+    否则切 schema 后 audit 丢 store_id、agents/base 缓存 key 串店。"""
+    from engine.graph import build_graph
+    from core.state import Bot8pState
+    from langchain_core.messages import HumanMessage
+
+    seen: dict[str, list] = {}
+
+    async def cap_dispatcher(state):
+        seen["keys"] = sorted(state.keys())
+        return {"agent_results": [{"intent": "x", "result": {"answer": "ok"}}]}
+
+    g = build_graph(
+        intake_fn=AsyncMock(return_value={}),
+        router_fn=AsyncMock(return_value={"intent": "revenue_query", "confidence": 0.9}),
+        dispatcher_fn=cap_dispatcher,
+        aggregator_fn=AsyncMock(return_value={"response": "ok"}),
+        state_schema=Bot8pState,
+    )
+    initial: Bot8pState = {
+        "messages": [HumanMessage(content="今天营收")],
+        "site_id": "STORE1",
+        "paper_id": "manager",
+        "store_id": "S100",
+    }
+    await g.compile().ainvoke(initial)
+    for f in ("site_id", "paper_id", "store_id"):
+        assert f in seen["keys"], f"Bot8pState 丢了复用字段 {f}（audit/缓存 key 会坏）"
