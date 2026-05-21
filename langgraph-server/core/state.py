@@ -13,7 +13,7 @@ MOII v8 — LangGraph State 定义（v8.1 拆类）
 from __future__ import annotations
 
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, Any, TypedDict
 
 from langchain_core.messages import BaseMessage, HumanMessage
 from langgraph.graph.message import add_messages
@@ -84,6 +84,15 @@ class BaseState(TypedDict, total=False):
 
     # ── 最终输出 ──
     response: str             # aggregator/responder 生成的最终回复
+
+    # ── [F3 / D10] IntakeBase 注入的 namespaced facts ──
+    # IntakeBase.intake() 用 facts_loader hook 拉的画像数据按 app 注入：
+    # - moii_facts: moii 顾客画像（M3 才接，M1 暂为空）
+    # - bot8p_facts: bot8p 店长画像（M3 shop_facts，M1 暂为空）
+    # 这两个 key 必须在 BaseState schema 里，否则 LangGraph 在 reducer
+    # merge 时 drop（Codex review P2-3 2026-05-20）。
+    moii_facts: dict[str, Any]
+    bot8p_facts: dict[str, Any]
 
 
 class MoiiState(BaseState, total=False):
