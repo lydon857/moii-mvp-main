@@ -19,10 +19,25 @@ from datetime import datetime, timedelta, timezone
 
 import asyncpg
 
+from core import fact_store
 from core.db_pool import get_pool
 from memory.memory_keys import MemoryKey, KEY_META, ARRAY_KEYS
 
 logger = logging.getLogger(__name__)
+
+
+# [M3-T0 / MOII-305] memory_facts 表的 fact_store 配置
+# 占位符顺序按 unique_key_columns + value_columns（共 12 个 $1-$12）
+_MEMORY_FACTS_CONFIG = fact_store.FactStoreConfig(
+    table_name="memory_facts",
+    log_table="memory_fact_log",
+    unique_key_columns=["paper_id", "category", "key"],
+    value_columns=[
+        "value", "value_type", "confidence", "source", "source_count",
+        "scope", "origin_site_id", "sync_status", "expired_at",
+    ],
+    log_value_columns=["old_value", "new_value", "trigger", "conversation_id"],
+)
 
 
 # ── 重试参数（方案 B：仅连接级错误重试） ───────────────────
@@ -380,10 +395,10 @@ async def _upsert_fact(
     # 事务 commit/rollback 自动释放；hashtext 是 PG 内置 int4 hash，跨 key 几乎不冲突。
     # 首次插入 / string 路径走 UPSERT ON CONFLICT 原子语义，不需要这把锁。
     if value_type == "array":
-        await conn.execute(
-            "SELECT pg_advisory_xact_lock(hashtext($1))",
-            f"{paper_id}:{category}:{key}",
-        )
+        lock_key = fact_store.compute_advisory_lock_key({
+            "paper_id": paper_id, "category": category, "key": key,
+        })
+        await conn.execute("SELECT pg_advisory_xact_lock(hashtext($1))", lock_key)
 
     # 读旧值（用于 log + array merge 的 Python 侧合并；
     # source_count / confidence 累加由 SQL 自决，不再依赖此读结果）
@@ -395,16 +410,7 @@ async def _upsert_fact(
 
     # array merge 在 Python 侧处理（race 已由上方 advisory_xact_lock 串行化）
     if value_type == "array" and old_row and old_row["value_type"] == "array":
-        try:
-            old_arr = json.loads(old_row["value"])
-            new_arr = json.loads(value)
-            combined = list(dict.fromkeys(old_arr + new_arr))[:20]
-            value = json.dumps(combined, ensure_ascii=False)
-        except (json.JSONDecodeError, TypeError):
-            logger.warning(
-                "upsert array merge 解析失败，用新值覆盖: paper_id=%s key=%s old=%r new=%r",
-                paper_id, key, old_row["value"], value,
-            )
+        value = fact_store.merge_array_values(old_row["value"], value, max_items=20)
         # PR #137 P2 fix: merge 后再次校验
         # 漏洞场景：旧 9KB + 新 5KB 各自单独过入参 check，合并后 ~14KB 绕过 10KB 上限
         # 与入参 array 超限保持一致的拒绝语义（不截断 JSON 结构）
@@ -420,36 +426,51 @@ async def _upsert_fact(
     # 这样消除了 Python-side read-then-write race：并发时 source_count 不会丢累加
     desired_confidence = 1.0 if source in ("explicit_user", "explicit") else 0.5
 
-    await conn.execute("""
-        INSERT INTO memory_facts
-            (paper_id, category, key, value, value_type, confidence, source, source_count,
-             scope, origin_site_id, sync_status, expired_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, 'pending', $10)
-        ON CONFLICT (paper_id, category, key) DO UPDATE SET
-            value = $4,
-            value_type = $5,
-            -- explicit 强制覆盖为 1.0；inferred 累加（PG 内 atomic，无 race）
-            confidence = CASE
-                WHEN EXCLUDED.confidence = 1.0 THEN 1.0
-                ELSE LEAST(memory_facts.confidence + 0.1, 0.9)
-            END,
-            source = $7,
-            -- 永远累加，由 SQL 内 atomic + 1，不依赖 Python 侧 SELECT 结果
-            source_count = memory_facts.source_count + 1,
-            scope = $8,
-            sync_status = 'pending',
-            sync_version = memory_facts.sync_version + 1,
-            expired_at = $10,
-            updated_at = NOW()
-    """, paper_id, category, key, value, value_type, desired_confidence, source,
-         scope, site_id or None, expired_at)
+    # [M3-T0] UPSERT 用 fact_store SQL 模板 + memory_facts 业务专属 update_clause
+    # 占位符顺序（按 _MEMORY_FACTS_CONFIG.unique_key_columns + value_columns）:
+    #   $1 paper_id   $2 category    $3 key
+    #   $4 value      $5 value_type  $6 confidence  $7 source     $8 source_count
+    #   $9 scope      $10 origin_site_id   $11 sync_status   $12 expired_at
+    # update_clause 引用 EXCLUDED.col 或 memory_facts.col；EXCLUDED.* 取首次插入的 $N 值
+    update_clause = """    value = EXCLUDED.value,
+    value_type = EXCLUDED.value_type,
+    -- explicit 强制覆盖为 1.0；inferred 累加（PG 内 atomic，无 race）
+    confidence = CASE
+        WHEN EXCLUDED.confidence = 1.0 THEN 1.0
+        ELSE LEAST(memory_facts.confidence + 0.1, 0.9)
+    END,
+    source = EXCLUDED.source,
+    -- 永远累加，由 SQL 内 atomic + 1，不依赖 Python 侧 SELECT 结果
+    source_count = memory_facts.source_count + 1,
+    scope = EXCLUDED.scope,
+    sync_status = 'pending',
+    sync_version = memory_facts.sync_version + 1,
+    expired_at = EXCLUDED.expired_at,
+    updated_at = NOW()"""
+    upsert_sql = fact_store.build_upsert_sql(_MEMORY_FACTS_CONFIG, update_clause)
+    await conn.execute(
+        upsert_sql,
+        paper_id, category, key,            # $1-$3 unique_keys
+        value, value_type,                  # $4-$5
+        desired_confidence,                 # $6
+        source,                             # $7
+        1,                                  # $8 source_count（首次插入 = 1）
+        scope,                              # $9
+        site_id or None,                    # $10 origin_site_id
+        "pending",                          # $11 sync_status
+        expired_at,                         # $12
+    )
 
-    # 记录变更日志
-    action = "create" if not old_row else ("merge" if value_type == "array" else "update")
-    await conn.execute("""
-        INSERT INTO memory_fact_log (paper_id, action, category, key, old_value, new_value, trigger, conversation_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    """, paper_id, action, category, key, old_value, value, "session_end", conversation_id)
+    # 记录变更日志（fact_store SQL 模板）
+    action = fact_store.infer_action(bool(old_row), value_type)
+    log_sql = fact_store.build_log_sql(_MEMORY_FACTS_CONFIG)
+    await conn.execute(
+        log_sql,
+        paper_id, category, key,            # $1-$3 unique_keys
+        action,                             # $4
+        old_value, value,                   # $5-$6 old/new
+        "session_end", conversation_id,     # $7-$8 trigger/conversation_id
+    )
 
 
 # ── 带重试的 UPSERT（方案 B：仅连接级错误重试） ──────────

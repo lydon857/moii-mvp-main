@@ -95,9 +95,14 @@ async def test_upsert_inferred_passes_default_confidence_to_sql(fetchrow_return)
     # 第一次 execute 是 INSERT ... ON CONFLICT ..., 第二次是日志
     assert conn.execute.await_count == 2
     insert_call = conn.execute.await_args_list[0]
-    # 参数顺序: (sql, paper_id, category, key, value, value_type, confidence, source, scope, site_id, expired_at)
+    # [M3-T0] 参数顺序按 _MEMORY_FACTS_CONFIG.unique_key_columns + value_columns（12 个）:
+    #   args[0]=sql
+    #   args[1]=paper_id  args[2]=category  args[3]=key
+    #   args[4]=value     args[5]=value_type  args[6]=confidence  args[7]=source
+    #   args[8]=source_count(=1)  args[9]=scope  args[10]=origin_site_id
+    #   args[11]=sync_status(='pending')  args[12]=expired_at
     confidence_arg = insert_call.args[6]
-    site_id_arg = insert_call.args[9]
+    site_id_arg = insert_call.args[10]
     # Python 侧不再算累加，固定 0.5（inferred 默认）；累加由 SQL CASE 在 conflict 时算
     assert confidence_arg == 0.5
     assert site_id_arg == "store_A"  # P0-B 修复：site_id 不再硬编码为空
