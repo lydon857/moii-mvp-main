@@ -97,6 +97,15 @@ class BaseState(TypedDict, total=False):
     moii_facts: dict[str, Any]
     bot8p_facts: dict[str, Any]
 
+    # ── [Q2 / MOII-321] L4 动作流 care_rules 引擎 ──
+    # 必须在 BaseState 否则 LangGraph reducer 时 drop（陈洪印 review #152 P1#2）。
+    # - action_flow_message: care rule 触发后 to_action_def 写入的 hint，
+    #   Phase 2 aggregator 消费拼到 response；Phase 1 仅写不读（registry 默认空）。
+    # - recent_queries: 最近 N 条 user query 滚动队列，behavior trigger 数据源。
+    #   生产方：intake_base 节点（每轮 append 最新 query 并保留最近 N=5 条）。
+    action_flow_message: str
+    recent_queries: list[str]
+
 
 class MoiiState(BaseState, total=False):
     """

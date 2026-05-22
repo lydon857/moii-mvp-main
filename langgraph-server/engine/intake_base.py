@@ -118,5 +118,18 @@ class IntakeBase:
                     "facts_loader failed: %s", e, exc_info=True,
                 )
 
+        # Step 5: [Q2 / MOII-321] 维护 recent_queries 滚动队列（behavior trigger 数据源）
+        # 每轮 append 最新 user query，保留最近 RECENT_QUERIES_MAX 条
+        from core.state import get_last_user_message
+        last_q = get_last_user_message(state).strip()
+        if last_q:
+            recent: list[str] = list(state.get("recent_queries") or [])
+            recent.append(last_q)
+            updates["recent_queries"] = recent[-_RECENT_QUERIES_MAX:]
+
         # 只返 partial updates（让 LangGraph 自己 merge 进 state，避免重复 reducer）
         return updates
+
+
+# care_rules behavior trigger 用 — 保留最近 N 条 user query 做 pattern 匹配
+_RECENT_QUERIES_MAX = 5

@@ -1,0 +1,61 @@
+# [Q2 / MOII-321] care rules 示例 YAML — 4 类触发各 1 条
+#
+# 本文件给开发 / 运营参考用，prod 多店各自 knowledge-base/care_rules/<site_id>.yaml
+# 由 lifespan 启动期读取，匹配店铺当下的实际规则。
+#
+# trigger_type 4 类：
+#   - time_window: 时段触发（饭点 / 早晚问候）
+#   - state:       状态触发（余额低 / 长时间未充值）
+#   - behavior:    行为触发（连续提某话题）
+#   - accumulator: 累计触发（4h 上机提醒休息）
+
+rules:
+  # ── 时段触发：午饭点饮食推送 ─────────────────────────
+  - name: lunch_push
+    trigger_type: time_window
+    trigger_config:
+      start_hour: 11
+      end_hour: 13
+    priority: 4
+    cooldown_sec: 7200      # 2h cooldown 同店同用户不重复推
+    message: "饭点到了~ 来份炒饭 / 鸡排饭 / 汉堡？菜单看一下"
+    intent_override: food
+
+  # ── 状态触发：余额低提醒 ───────────────────────────
+  - name: balance_low_push
+    trigger_type: state
+    trigger_config:
+      field: user_memory.balance
+      op: lt
+      value: 10
+    priority: 7              # 比时段高 — 余额低优先处理
+    cooldown_sec: 3600
+    message: "余额不足 10 元了，要不要充值续费？"
+    intent_override: billing
+
+  # ── 行为触发：连续提游戏话题 ─────────────────────────
+  - name: game_topic_push
+    trigger_type: behavior
+    trigger_config:
+      query_pattern: "游戏"
+      match_count_min: 2     # 最近 N 条 user query 中"游戏"出现 ≥2 次
+    priority: 3
+    cooldown_sec: 14400      # 4h cooldown，避免推荐疲劳
+    message: "最近 CS2 / Apex / 永劫无间挺热，要不要看看推荐？"
+    intent_override: game
+
+  # ── 累计触发：累计 N 次 heartbeat 提醒休息 ─────────────
+  # ⚠️ 语义说明（陈洪印 review #152 P2#1）：accumulator 是「窗口内事件数 ≥ threshold」，
+  # 不是「持续在线 X 小时」。要表达「已在线 4 小时」需要前端按周期产生 heartbeat
+  # 事件（如每 5min 一条），threshold = 48（5min × 48 = 4h）。如果只在登录时
+  # push 一条 login event，threshold=1 + window=14400 等价于「4h 内登录过」，
+  # 跟 deadline 4h 不重叠 — 改 threshold 才能逼近真实「在线时长」。
+  - name: long_session_rest_push
+    trigger_type: accumulator
+    trigger_config:
+      field: session_events    # state["session_events"] = [{"ts": ..., "type": "heartbeat"}, ...]
+      threshold: 48            # 48 条 heartbeat（5min × 48 = 4h 真实在线时长）
+      window_sec: 14400        # 4h 窗口；前端需保证每 5min 一条 heartbeat
+    priority: 6
+    cooldown_sec: 14400        # 跟窗口同步，4h 不重复提醒
+    message: "你已经在线 4 小时啦，要不要休息一下，喝点水？"
