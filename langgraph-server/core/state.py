@@ -106,6 +106,21 @@ class BaseState(TypedDict, total=False):
     action_flow_message: str
     recent_queries: list[str]
 
+    # ── [MOII-365 / fix #121] S4 反向训练字段 ──
+    # PR #121 review (2026-05-22) 漏的 P1：intake._maybe_reverse_training 写
+    # `explicit_memory_written` + `reverse_trained` 给 dispatcher 看，但 BaseState
+    # 没声明，LangGraph reducer 可能丢字段 → dispatcher short-circuit 拿不到。
+    # - explicit_memory_written: list[dict] — 命中触发词且 facts 全部写入成功时
+    #   intake 注入；dispatcher 在「纯记忆指令」时短路出 reverse_training_ack。
+    # - reverse_trained: bool — observability，标记本轮是否真的写了 fact（false 时
+    #   即便 explicit_memory_written 空也不算反向训练）。
+    # - awaiting_memory_fact: bool — P2 #1 触发词命中但 fact 抽不到（如「记住我家
+    #   有只猫」regex 触发但抽不出 category/key/value），intake 标记后由 dispatcher
+    #   走 clarify 反问而不是 short-circuit ack。
+    explicit_memory_written: list[dict[str, Any]]
+    reverse_trained: bool
+    awaiting_memory_fact: bool
+
 
 class MoiiState(BaseState, total=False):
     """

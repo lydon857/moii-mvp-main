@@ -485,6 +485,55 @@ async def dispatcher_node(state: MoiiState) -> dict:
             "last_intent": "reverse_training_ack",
         }
 
+    # ── [MOII-365 P2#1] 触发词命中但 fact 抽不到 → 反问澄清 ──
+    # intake 标记 awaiting_memory_fact = True 时（如"记住我家有只猫"匹配"记住"但
+    # 抽不出 category/key/value），dispatcher 直接走 clarify 反问，不进 skill agent
+    if state.get("awaiting_memory_fact"):
+        return {
+            "agent_results": [{
+                "intent": "clarify",
+                "result": {
+                    # [陈洪印 review #157 P1] 提示只用白名单内字段（food/game/seat/style），
+                    # 不提 pet/name 等当前不支持的场景，避免用户按提示回答后仍失败
+                    "answer": "我想记住，能再说清楚点吗？比如「我喜欢辣」「常玩 LOL」「喜欢坐角落」这样具体一点～",
+                    "tool_calls": [], "success": True,
+                },
+            }],
+            "last_intent": "clarify",
+            "last_clarify_query": last_msg,
+        }
+
+    # ── [MOII-365 P2#2] 复合任务同轮推荐立即用新写入的 memory ──
+    # 场景："记住我喜欢辣，再推荐点零食" → intake 写入「辣」偏好；本轮 dispatcher
+    # 应让 food skill 读到这条新 fact，而不是等下一轮。
+    # 实现：复合任务路径上 reload user_memory（intake 已 save_facts，DB 写完）
+    if state.get("explicit_memory_written") and not _is_pure_memory_command(last_msg):
+        paper_id_for_reload = state.get("paper_id", "")
+        if paper_id_for_reload:
+            try:
+                from engine.tool_registry import execute_tool
+                result = await execute_tool(
+                    "memory.get",
+                    {"paper_id": paper_id_for_reload, "site_id": state.get("site_id", "") or ""},
+                )
+                if result.get("success"):
+                    data = result.get("data") or {}
+                    fresh_memory = data.get("profile") or ""
+                    if not fresh_memory and data.get("facts"):
+                        from engine.nodes.intake import _facts_to_summary
+                        fresh_memory = _facts_to_summary(data["facts"])
+                    if fresh_memory:
+                        # 直接改 state，后续 context 构造时会读到新 user_memory
+                        state["user_memory"] = fresh_memory
+                        logger.info(
+                            "复合任务同轮 reload user_memory paper_id=%s (新写入 %d 条 fact)",
+                            paper_id_for_reload, len(state["explicit_memory_written"]),
+                        )
+            except Exception as e:
+                logger.warning(
+                    "复合任务 reload user_memory 失败（不阻塞，下一轮仍生效）: %s", e,
+                )
+
     # 构建 Agent 上下文
     context = {
         "paper_id": state.get("paper_id", ""),

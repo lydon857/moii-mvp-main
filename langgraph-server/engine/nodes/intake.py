@@ -270,6 +270,7 @@ async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, sit
     """
     from engine.reverse_training import parse_reverse_training
     from engine.reverse_training_llm import classify_implicit_preference
+    from engine.reverse_training_audit import emit_audit
     from core.state import get_last_user_message
 
     last_msg = get_last_user_message(state)
@@ -305,7 +306,61 @@ async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, sit
                 })
         except Exception:
             logger.exception("反向训练 LLM 隐式判定失败（不阻塞）")
-    # else: 触发词命中但 facts 空 — 上层 dispatcher 应该反问用户，本层不写
+
+    # [MOII-365 / fix #121 P2#1] 触发词命中但 facts 抽不到（如「记住我家有只猫」
+    # parse_reverse_training 返 (True, []) — 表示有"记住"语气但 regex 抽不出
+    # category/key/value 结构）→ 标记 awaiting_memory_fact，dispatcher 走 clarify
+    # 反问而不是 short-circuit ack。
+    if triggered and not facts_to_write:
+        updates["awaiting_memory_fact"] = True
+        logger.info(
+            "反向训练触发词命中但 fact 抽不到 paper_id=%s msg=%r → awaiting clarify",
+            paper_id, last_msg,
+        )
+        emit_audit(
+            paper_id=paper_id, path="triggered_no_fact",
+            facts=[], written=0, site_id=site_id,
+        )
+        return
+
+    # [MOII-365 A] sticky clarify 闭环：上一轮 awaiting_memory_fact + clarify，
+    # 本轮用户接着说，把 last_clarify_query + 本轮拼接重新 parse。
+    # 触发条件：(无本轮触发词命中) + (上轮 last_intent=clarify) +
+    # (上轮 last_clarify_query 含已知触发词字符串)。
+    # 检测用字符串包含而非 parse_reverse_training — 因为单"记住"会被 parse 判 False。
+    #
+    # **白名单约束**：fact 抽取仍走 parse_reverse_training，白名单字段是 food.taste_pref
+    # / game.main_game / seat.preferred_seat / style.preferred_time 等。pet/name
+    # 类目当前不支持（陈洪印 review #157 P1 — 不要给用户虚假承诺）。
+    # 典型可写场景：上轮单"记住"触发 awaiting → 本轮"我喜欢辣的"/"我常玩 LOL"。
+    _STICKY_TRIGGERS = ("记住", "别忘", "记下", "下次", "以后", "我喜欢", "我不喜欢", "我不吃", "我不要")
+    _sticky_hit = False  # [陈洪印 review #157 P2#2] 真实命中 sticky 时才标 audit_path
+    if not triggered:
+        last_intent = state.get("last_intent", "")
+        last_clarify_query = state.get("last_clarify_query", "")
+        last_has_trigger = bool(last_clarify_query) and any(
+            t in last_clarify_query for t in _STICKY_TRIGGERS
+        )
+        if last_intent == "clarify" and last_has_trigger:
+            # 拼接上轮 + 本轮重新 parse — 让 regex 有完整上下文
+            combined = f"{last_clarify_query} {last_msg}"
+            sticky_triggered, sticky_facts = parse_reverse_training(combined)
+            if sticky_triggered and sticky_facts:
+                facts_to_write = []  # 重置防 LLM 结果污染
+                for f in sticky_facts:
+                    facts_to_write.append({
+                        "category": f.category,
+                        "key": f.key,
+                        "value": _serialize_value(f.value, f.value_type),
+                        "value_type": f.value_type,
+                        "source": f.source,
+                        "scope": _scope_for_key(f.key),
+                    })
+                _sticky_hit = True
+                logger.info(
+                    "sticky clarify 反向训练命中 paper_id=%s last=%r curr=%r → %d facts",
+                    paper_id, last_clarify_query, last_msg, len(sticky_facts),
+                )
 
     if not facts_to_write:
         return
@@ -314,6 +369,16 @@ async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, sit
     # PR #128 P1 fix：save_facts 返 success count（不抛异常），retry 耗尽 / 非可重试失败
     # 时 written < len(facts_to_write)。caller 必须 gate explicit_memory_written 到全部
     # 写入成功，否则 dispatcher short-circuit 会输出"已记下"假确认即使 DB 写失败。
+    # 推断 audit path（用于 audit log）
+    # [陈洪印 review #157 P2#2] 修正：sticky_clarify 只在真命中 sticky 路径时标，
+    # 否则即使是 LLM inferred 结果也会被误归到 sticky 影响 observability
+    if triggered:
+        _audit_path = "regex_trigger"
+    elif _sticky_hit:
+        _audit_path = "sticky_clarify"
+    else:
+        _audit_path = "llm_inferred"
+
     try:
         written = await save_facts(
             paper_id=paper_id,
@@ -322,9 +387,19 @@ async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, sit
             site_id=site_id,
         )
         if written == len(facts_to_write):
-            updates["explicit_memory_written"] = facts_to_write
+            # [MOII-365 C + codex P2] 只 explicit source fact 进 explicit_memory_written
+            # （dispatcher 短路 gate）。inferred 来源（LLM 隐式判定 "我不吃香菜"）虽然
+            # 也 save_facts，但用户没说"记住" — 不应触发"已记下"短路。
+            # 否则 "我不吃香菜" 会被错误短路成 reverse_training_ack，skill agent 被跳过。
+            _EXPLICIT_SOURCES = ("explicit_user", "explicit")
+            explicit_facts = [f for f in facts_to_write if f.get("source") in _EXPLICIT_SOURCES]
             updates["reverse_trained"] = True
-            logger.info("反向训练写入 %d 条 facts paper_id=%s", written, paper_id)
+            if explicit_facts:
+                updates["explicit_memory_written"] = explicit_facts
+            logger.info(
+                "反向训练写入 %d 条 facts paper_id=%s (explicit %d / inferred %d)",
+                written, paper_id, len(explicit_facts), written - len(explicit_facts),
+            )
         else:
             # 部分失败 / 全部失败 → 不 set explicit_memory_written，避免 dispatcher
             # short-circuit 输出"已记下"假确认；让 dispatcher 走正常 LLM 路径
@@ -332,8 +407,16 @@ async def _maybe_reverse_training(paper_id: str, state: dict, updates: dict, sit
                 "反向训练部分写入失败：期望 %d 实际 %d paper_id=%s；不返 '已记下' 确认",
                 len(facts_to_write), written, paper_id,
             )
+        emit_audit(
+            paper_id=paper_id, path=_audit_path,
+            facts=facts_to_write, written=written, site_id=site_id,
+        )
     except Exception:
         logger.exception("反向训练 save_facts 失败 paper_id=%s", paper_id)
+        emit_audit(
+            paper_id=paper_id, path=_audit_path,
+            facts=facts_to_write, written=0, site_id=site_id,
+        )
 
 
 def _serialize_value(value, value_type: str) -> str:

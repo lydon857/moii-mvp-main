@@ -91,7 +91,9 @@ async def test_classify_positive_with_high_confidence():
     assert len(facts) == 1
     assert facts[0].category == "food"
     assert facts[0].key == "taste_pref"
-    assert facts[0].source == "explicit_user"
+    # [MOII-365 C] LLM 隐式判定属于"系统推测"，source=inferred 而非 explicit_user
+    # （区别于 regex 触发词 "记住X" 命中的用户主动声明）
+    assert facts[0].source == "inferred"
 
 
 @pytest.mark.asyncio

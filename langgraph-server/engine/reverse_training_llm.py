@@ -127,12 +127,15 @@ async def classify_implicit_preference(message: str) -> tuple[bool, list[Extract
             value = [value] if value else []
         if not value:
             continue
+        # [MOII-365 C] LLM 隐式判定属于"系统推测用户有此偏好"，不是用户主动说"记住"
+        # source=inferred → memory_writer._upsert_fact 推 desired_confidence=0.5
+        # 区别于 regex 触发词命中的 explicit_user（用户主动 → confidence=1.0）
         facts.append(ExtractedFact(
             category=cat,
             key=key,
             value=value,
             value_type=value_type,
-            confidence=1.0,
-            source="explicit_user",
+            confidence=0.5,
+            source="inferred",
         ))
     return bool(facts), facts
