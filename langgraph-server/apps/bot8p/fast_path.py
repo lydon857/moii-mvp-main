@@ -199,7 +199,11 @@ async def try_fast_path(
 
             args = _resolve_args(rule.get("args") or {}, ctx, query)
             t0 = time.monotonic()
-            result = await execute_tool(tool_name, args)
+            # 系统直达路径：显式声明 app + system_caller，准入由 bot8p allowlist 决定，
+            # 不依赖运行时环境变量 APP（避免环境错配时绕过或误拦）。
+            result = await execute_tool(
+                tool_name, args, app="bot8p", system_caller=True
+            )
             elapsed_ms = int((time.monotonic() - t0) * 1000)
 
             if not result.get("success"):
@@ -260,3 +264,26 @@ def build_audit_state(
             }
         ],
     }
+
+
+# ── F5：fast_path 系统直达工具白名单 ────────────────────────
+# try_fast_path 以 system_caller=True 调 execute_tool，须命中 SYSTEM_TOOL_ALLOWLIST["bot8p"]
+# 才放行；下列工具即 fast_paths.json 可能直达的高频查询工具。
+#
+# 注册不靠模块 import 副作用（否则 import 顺序决定安全策略，测试也得手工复刻时序），
+# 而由 main.py lifespan 显式调 register_fast_path_system_callers()。
+FAST_PATH_SYSTEM_TOOLS: tuple[str, ...] = (
+    "manager.revenue",
+    "manager.overview",
+    "manager.shift",
+    "goods.stock",
+    "goods.stock_by_name",
+)
+
+
+def register_fast_path_system_callers() -> None:
+    """把 fast_path 直达工具登记到 bot8p SYSTEM_TOOL_ALLOWLIST（显式 bootstrap）。"""
+    from engine.tool_registry import register_system_caller
+
+    for tool_name in FAST_PATH_SYSTEM_TOOLS:
+        register_system_caller("bot8p", tool_name)

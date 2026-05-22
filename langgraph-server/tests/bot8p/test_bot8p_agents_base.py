@@ -255,6 +255,103 @@ class TestRunReactAgent:
         assert len(result["tool_calls"]) == 2
 
     @pytest.mark.asyncio
+    async def test_tool_call_threads_intent_and_app(self, mock_get_llm):
+        """F5：单调工具时 execute_tool 须收到 intent + app="bot8p"（否则白名单误拦）。"""
+        from apps.bot8p.agents.base import run_react_agent
+
+        mock_get_llm.ainvoke = AsyncMock()
+        mock_get_llm.ainvoke.side_effect = [
+            MagicMock(
+                content=json.dumps({
+                    "action": "tool_call", "tool": "order.list", "args": {},
+                }),
+                response_metadata={"usage": {}}, model="test",
+            ),
+            MagicMock(
+                content=json.dumps({"action": "final_answer", "answer": "好的"}),
+                response_metadata={"usage": {}}, model="test",
+            ),
+        ]
+        tools = [{"name": "order.list", "description": "订单", "params": []}]
+        mock_exec = AsyncMock(return_value={"success": True, "data": {}})
+        with (
+            patch("engine.skill_loader.load_skill_config", return_value={}),
+            patch("apps.bot8p.agents.base.execute_tool", mock_exec),
+        ):
+            await run_react_agent("system", "查订单", tools, intent="order_query")
+
+        mock_exec.assert_awaited_once_with(
+            "order.list", {}, intent="order_query", app="bot8p"
+        )
+
+    @pytest.mark.asyncio
+    async def test_empty_intent_normalized_to_none(self, mock_get_llm):
+        """F5：intent="" 须归一成 None → legacy/internal 放行路径（与改造前一致）。"""
+        from apps.bot8p.agents.base import run_react_agent
+
+        mock_get_llm.ainvoke = AsyncMock()
+        mock_get_llm.ainvoke.side_effect = [
+            MagicMock(
+                content=json.dumps({
+                    "action": "tool_call", "tool": "manager.revenue", "args": {},
+                }),
+                response_metadata={"usage": {}}, model="test",
+            ),
+            MagicMock(
+                content=json.dumps({"action": "final_answer", "answer": "好的"}),
+                response_metadata={"usage": {}}, model="test",
+            ),
+        ]
+        tools = [{"name": "manager.revenue", "description": "营收", "params": []}]
+        mock_exec = AsyncMock(return_value={"success": True, "data": {}})
+        with (
+            patch("engine.skill_loader.load_skill_config", return_value={}),
+            patch("apps.bot8p.agents.base.execute_tool", mock_exec),
+        ):
+            await run_react_agent("system", "查营收", tools)  # intent 默认 ""
+
+        mock_exec.assert_awaited_once_with(
+            "manager.revenue", {}, intent=None, app="bot8p"
+        )
+
+    @pytest.mark.asyncio
+    async def test_parallel_calls_thread_intent_and_app(self, mock_get_llm):
+        """F5：并行调用每个 execute_tool 都须带 intent + app="bot8p"。"""
+        from apps.bot8p.agents.base import run_react_agent
+
+        mock_get_llm.ainvoke = AsyncMock()
+        mock_get_llm.ainvoke.side_effect = [
+            MagicMock(
+                content=json.dumps({
+                    "action": "parallel_tool_calls",
+                    "calls": [
+                        {"tool": "manager.revenue", "args": {}},
+                        {"tool": "manager.shift", "args": {}},
+                    ],
+                }),
+                response_metadata={"usage": {}}, model="test",
+            ),
+            MagicMock(
+                content=json.dumps({"action": "final_answer", "answer": "好的"}),
+                response_metadata={"usage": {}}, model="test",
+            ),
+        ]
+        tools = [
+            {"name": "manager.revenue", "description": "营收", "params": []},
+            {"name": "manager.shift", "description": "交班", "params": []},
+        ]
+        mock_exec = AsyncMock(return_value={"success": True, "data": {}})
+        with (
+            patch("engine.skill_loader.load_skill_config", return_value={}),
+            patch("apps.bot8p.agents.base.execute_tool", mock_exec),
+        ):
+            await run_react_agent("system", "查数据", tools, intent="revenue_query")
+
+        for call in mock_exec.await_args_list:
+            assert call.kwargs == {"intent": "revenue_query", "app": "bot8p"}
+        assert mock_exec.await_count == 2
+
+    @pytest.mark.asyncio
     async def test_unknown_tool_appends_correction(self, mock_get_llm, mock_execute_tool):
         """LLM 调了不存在的工具，系统追加纠正消息继续。"""
         from apps.bot8p.agents.base import run_react_agent

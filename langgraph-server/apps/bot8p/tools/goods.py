@@ -37,6 +37,7 @@ def _format_prices(obj):
 @register_tool(
     "goods.categories",
     description="获取门店商品分类列表",
+    intent_categories=["inventory_query"],
 )
 async def goods_categories(args: dict, client: httpx.AsyncClient) -> dict:
     return await _get(client, "/api/goods/categories", {"site_id": _site_id()})
@@ -51,6 +52,7 @@ async def goods_categories(args: dict, client: httpx.AsyncClient) -> dict:
     ),
     required_args=["goods_id"],
     optional_args=["type_id", "warehouse_id"],
+    intent_categories=["inventory_query"],
 )
 async def goods_stock(args: dict, client: httpx.AsyncClient) -> dict:
     raw_id = args.get("goods_id")
@@ -74,6 +76,7 @@ async def goods_stock(args: dict, client: httpx.AsyncClient) -> dict:
     description="获取某分类下商品列表（需传 category_id，不知道请先调 goods.categories）",
     required_args=["category_id"],
     optional_args=["area_id", "level_id"],
+    intent_categories=["inventory_query"],
 )
 async def goods_list(args: dict, client: httpx.AsyncClient) -> dict:
     params = {"site_id": _site_id(), "category_id": args["category_id"]}
@@ -95,6 +98,7 @@ async def goods_list(args: dict, client: httpx.AsyncClient) -> dict:
         "传 goods_name（如 '可乐'）。返回首个匹配商品的库存 + 候选数。"
     ),
     required_args=["goods_name"],
+    intent_categories=["inventory_query"],
 )
 async def goods_stock_by_name(args: dict, client: httpx.AsyncClient) -> dict:
     goods_name = str(args.get("goods_name") or "").strip()

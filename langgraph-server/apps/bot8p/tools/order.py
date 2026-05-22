@@ -61,6 +61,7 @@ def _format_prices(obj):
         "goods 为商品列表 [{goods_id, count, ...}]；packages 为套餐列表"
     ),
     optional_args=["goods", "packages", "level_id", "area_id"],
+    intent_categories=["order_query"],
 )
 async def order_calc_price(args: dict, client: httpx.AsyncClient) -> dict:
     body = dict(args)
@@ -85,6 +86,7 @@ async def order_calc_price(args: dict, client: httpx.AsyncClient) -> dict:
         "order_status 过滤状态（1=未完成 / 2=已完成 / 3=已取消，不传则全部）"
     ),
     optional_args=["limit", "order_status"],
+    intent_categories=["order_query"],
 )
 async def order_list(args: dict, client: httpx.AsyncClient) -> dict:
     limit = args.get("limit")
@@ -111,6 +113,7 @@ async def order_list(args: dict, client: httpx.AsyncClient) -> dict:
     "order.detail",
     description="按订单号查询订单详情（含商品明细、支付方式、操作员等）",
     required_args=["order_code"],
+    intent_categories=["order_query"],
 )
 async def order_detail(args: dict, client: httpx.AsyncClient) -> dict:
     _require(args, "order_code")

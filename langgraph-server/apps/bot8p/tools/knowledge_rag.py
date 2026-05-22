@@ -155,6 +155,7 @@ def _normalize_chunks(payload: dict) -> dict:
     ),
     required_args=["query"],
     retries=1,
+    intent_categories=["knowledge"],
 )
 async def knowledge_retrieve(args: dict, client) -> dict:
     if not LIGHTRAG_BOT8P_BASE_URL:

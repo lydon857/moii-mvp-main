@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Awaitable
@@ -87,6 +88,8 @@ class ToolDef:
     handler: Callable[..., Awaitable[dict]] = None  # async (args, client) -> dict
     retries: int = 1  # 失败重试次数（副作用 POST 必须显式置 0）
     domain: str = ""  # billing / fault / food / game / rag / memory / user
+    intent_categories: list[str] = field(default_factory=list)  # F5：意图白名单，空=不约束意图路径
+    system_only: bool = False  # P2-1：诊断/系统直达专用工具，禁止 LLM intent 路径直调
 
 
 # ── 重试 backoff 参数 ─────────────────────────────────────
@@ -97,6 +100,52 @@ RETRY_BACKOFF_MAX = 3.0    # Retry-After 上限（防恶意 header 卡死 agent�
 # ── 注册表 ───────────────────────────────────────────────
 
 TOOL_REGISTRY: dict[str, ToolDef] = {}
+
+# ── F5：系统调用白名单（app 隔离）─────────────────────────
+# execute_tool 不带 intent 的调用（fast_path 等系统直达路径）必须命中
+# SYSTEM_TOOL_ALLOWLIST[app] 才放行；不同 app 互不影响。
+SYSTEM_TOOL_ALLOWLIST: dict[str, set[str]] = {}
+
+# F5：仅对显式启用强制的 app 生效；其余 app（如 moii）原样放行，
+# 避免运行时强制误伤未注册 intent / 未注册 allowlist 的既有调用方。
+_ENFORCED_APPS: set[str] = {"bot8p"}
+
+
+def register_system_caller(app: str, tool_name: str) -> None:
+    """登记某 app 的系统直达工具（绕过 intent 校验的合法路径）。"""
+    SYSTEM_TOOL_ALLOWLIST.setdefault(app, set()).add(tool_name)
+
+
+def assert_allowlist_ready(app: str, required: set[str]) -> None:
+    """启动期断言：required 必须全部已 register_system_caller，否则启动失败。"""
+    got = SYSTEM_TOOL_ALLOWLIST.get(app, set())
+    missing = required - got
+    assert not missing, f"SYSTEM_TOOL_ALLOWLIST[{app}] missing: {missing}"
+
+
+def assert_intent_coverage(domains: set[str]) -> None:
+    """启动期断言（P2-2）：给定 domain 下所有已注册工具，必须显式声明
+    intent_categories 或标记 system_only，否则启动失败。
+
+    Why: bot8p 强制模式下，intent 路径对「空 intent_categories」是放行的。若新增
+    工具漏配分类，会在 LLM 路径默认全放行，绕过准入。把它拦在启动期而非运行期，
+    让漏配在部署时立刻暴露。
+    """
+    missing = sorted(
+        name for name, t in TOOL_REGISTRY.items()
+        if t.domain in domains and not t.system_only and not t.intent_categories
+    )
+    assert not missing, (
+        f"以下 bot8p 工具缺 intent_categories（或须标记 system_only）: {missing}"
+    )
+
+
+# 服务端注入字段：执行前 strip，禁止 LLM/调用方覆盖（store_id 走 ContextVar）
+_INJECTED_FIELDS = {"store_id", "site_id"}
+
+
+def _strip_server_fields(args: dict) -> dict:
+    return {k: v for k, v in args.items() if k not in _INJECTED_FIELDS}
 
 # ── 工具结果缓存（幂等工具，TTL 10 秒）──────────────────
 IDEMPOTENT_TOOLS = {
@@ -171,6 +220,8 @@ def register_tool(
     required_args: list[str] | None = None,
     optional_args: list[str] | None = None,
     retries: int = 1,
+    intent_categories: list[str] | None = None,
+    system_only: bool = False,
 ):
     """
     工具注册装饰器。用法：
@@ -188,6 +239,8 @@ def register_tool(
             handler=fn,
             retries=retries,
             domain=domain,
+            intent_categories=intent_categories or [],
+            system_only=system_only,
         )
         TOOL_REGISTRY[name] = tool
         return fn
@@ -215,17 +268,52 @@ from core.tracing import observe as _observe
 
 
 @_observe(name="tool:execute")
-async def execute_tool(tool_name: str, args: dict) -> dict:
+async def execute_tool(
+    tool_name: str, args: dict, *, intent: str | None = None, app: str | None = None,
+    system_caller: bool = False,
+) -> dict:
     """
     统一工具执行入口。生命周期：
+    0. F5 运行时准入校验（仅 enforced app，按调用方类型隔离）
     1. 查找工具
     2. 验证必填参数
     3. 带重试执行
     4. 结构化错误处理 + 日志
+
+    intent / app / system_caller 为 kw-only，准入校验仅对 _ENFORCED_APPS（bot8p）生效：
+    - system_caller=True → 系统直达路径（fast_path 等），须命中 SYSTEM_TOOL_ALLOWLIST[app]；
+    - 否则 intent=<str> → LLM/router 路径，按工具 intent_categories 校验；
+      system_only 工具禁止 LLM intent 直调。
+    - 否则（intent=None 且非 system_caller）→ legacy/internal 调用，放行（不强制）。
+    用显式 system_caller 区分「系统直达」与「legacy/内部」，不再用 intent is None 推断，
+    避免在 APP=bot8p 环境下误拦既有未传 intent 的普通工具调用。
+    app=None 时回退到环境变量 APP。
     """
     tool = TOOL_REGISTRY.get(tool_name)
     if not tool:
         return {"success": False, "error": f"未知工具: {tool_name}"}
+
+    # ── F5 运行时准入校验（仅 enforced app）──
+    if app is None:
+        app = os.environ.get("APP", "")
+    if app in _ENFORCED_APPS:
+        if system_caller:
+            # 系统直达路径：须命中 allowlist
+            if tool_name not in SYSTEM_TOOL_ALLOWLIST.get(app, set()):
+                return {"success": False, "error": "system_tool_not_in_allowlist"}
+        elif intent is not None:
+            # LLM/router 路径：诊断类 system_only 工具禁止直调；
+            # 其余按 intent_categories 白名单校验（漏配工具由 lifespan assert 拦在启动期）
+            if tool.system_only:
+                return {"success": False, "error": "tool_is_system_only"}
+            if tool.intent_categories and intent not in tool.intent_categories:
+                return {"success": False, "error": "tool_intent_mismatch"}
+        # else: intent=None 且非 system_caller → legacy/internal 调用，放行（不强制）
+
+        # 服务端注入字段执行前剥离（store_id 由 ContextVar 注入；防 LLM/调用方覆盖）。
+        # 仅 enforced app（bot8p 防注入路径）剥离，其余 app 原样透传，
+        # 不影响未启用 guard 的 app 或确需显式 site_id/store_id 的内部工具。
+        args = _strip_server_fields(args)
 
     # ── 参数验证 ──
     # 注意：用 None / "" 判定"缺失"，不能用 `not args.get(k)`，

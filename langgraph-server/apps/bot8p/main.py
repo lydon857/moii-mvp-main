@@ -115,6 +115,16 @@ async def lifespan(app: FastAPI):
         state_schema=Bot8pState,
     ).compile()
 
+    # [F5] 显式登记 fast_path 系统直达工具（不靠 import 副作用），再断言就绪：
+    # required 集合直接取自 fast_path 的单一来源，缺失即启动失败。
+    from engine.tool_registry import assert_allowlist_ready, assert_intent_coverage
+    _fast_path.register_fast_path_system_callers()
+    assert_allowlist_ready("bot8p", required=set(_fast_path.FAST_PATH_SYSTEM_TOOLS))
+
+    # [F5/P2-2] 强制配置断言：所有 bot8p LLM 可见工具必须显式声明 intent_categories
+    # 或标记 system_only，杜绝漏配工具在 intent 路径默认放行。
+    assert_intent_coverage({"manager", "goods", "order", "config", "knowledge"})
+
     _logger.info("%s 启动完成，skills 已预加载", PERSONA_NAME)
     yield
     # intent_cache 健康检查 cancel 在 close_redis 之前（task 仍在用 redis client ping）

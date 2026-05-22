@@ -234,7 +234,9 @@ JSON格式三选一:
                 continue
 
             _inject_context(tool_name, args, context)
-            result = await execute_tool(tool_name, args)
+            # F5：LLM 路径透传 intent 走 intent_categories 校验；intent="" 归一成 None
+            # → legacy/internal 放行（不强制，与改造前行为一致）。app 显式传不依赖 env。
+            result = await execute_tool(tool_name, args, intent=intent or None, app="bot8p")
             tool_calls_log.append({"tool": tool_name, "args": args, "result": result})
 
             messages.append({"role": "assistant", "content": raw})
@@ -259,7 +261,8 @@ JSON格式三选一:
 
             if valid:
                 results = await asyncio.gather(
-                    *(execute_tool(tn, ta) for tn, ta in valid)
+                    # F5：并行调用同样透传 intent（见上单调用注释）
+                    *(execute_tool(tn, ta, intent=intent or None, app="bot8p") for tn, ta in valid)
                 )
                 messages.append({"role": "assistant", "content": raw})
                 combined: list[str] = []

@@ -160,6 +160,8 @@ def _register_fake_tool(name: str, handler, retries: int = 1, required=None):
         retries=retries,
         domain=name.split(".")[0] if "." in name else "",
     )
+    # 这些测试走 execute_tool(intent=None, system_caller=False) 的 legacy/internal
+    # 路径，bot8p 强制模式下放行（不需登记白名单），直接触达 handler 的重试/缓存语义。
 
 
 @pytest.fixture(autouse=True)

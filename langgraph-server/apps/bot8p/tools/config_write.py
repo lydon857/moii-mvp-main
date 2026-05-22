@@ -49,6 +49,7 @@ def _block(tool_name: str) -> dict:
     ),
     required_args=["goods_id", "new_price", "confirm_token"],
     optional_args=["price_id", "operator"],
+    intent_categories=["config_modify"],
 )
 async def set_goods_price(args: dict, client: httpx.AsyncClient) -> dict:
     return _block("config.set_goods_price")
@@ -64,6 +65,7 @@ async def set_goods_price(args: dict, client: httpx.AsyncClient) -> dict:
     ),
     required_args=["goods_id", "status", "confirm_token"],
     optional_args=["operator"],
+    intent_categories=["config_modify"],
 )
 async def set_goods_status(args: dict, client: httpx.AsyncClient) -> dict:
     return _block("config.set_goods_status")
@@ -79,6 +81,7 @@ async def set_goods_status(args: dict, client: httpx.AsyncClient) -> dict:
     ),
     required_args=["account_level", "threshold_amount", "confirm_token"],
     optional_args=["operator"],
+    intent_categories=["config_modify"],
 )
 async def set_member_level_threshold(args: dict, client: httpx.AsyncClient) -> dict:
     return _block("config.set_member_level_threshold")
@@ -94,6 +97,7 @@ async def set_member_level_threshold(args: dict, client: httpx.AsyncClient) -> d
     ),
     required_args=["period_id", "start_time", "end_time", "rate", "confirm_token"],
     optional_args=["operator"],
+    intent_categories=["config_modify"],
 )
 async def set_billing_period(args: dict, client: httpx.AsyncClient) -> dict:
     return _block("config.set_billing_period")
@@ -109,6 +113,7 @@ async def set_billing_period(args: dict, client: httpx.AsyncClient) -> dict:
     ),
     required_args=["area_id", "rate", "confirm_token"],
     optional_args=["operator"],
+    intent_categories=["config_modify"],
 )
 async def set_area_rate(args: dict, client: httpx.AsyncClient) -> dict:
     return _block("config.set_area_rate")

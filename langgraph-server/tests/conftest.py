@@ -92,3 +92,15 @@ def env_site_id():
     """patch UPSTREAM_AUTH_USERNAME 为测试值。"""
     with patch("apps.bot8p.tools.utils.UPSTREAM_AUTH_USERNAME", "test-site-001"):
         yield "test-site-001"
+
+
+# ── F5：SYSTEM_TOOL_ALLOWLIST 隔离 ────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _reset_system_tool_allowlist():
+    """每个 test 后清空系统白名单，防 register_system_caller 跨用例泄漏。"""
+    from engine.tool_registry import SYSTEM_TOOL_ALLOWLIST
+
+    yield
+    SYSTEM_TOOL_ALLOWLIST.clear()

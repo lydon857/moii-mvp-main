@@ -57,6 +57,7 @@ def _enrich_fen_fields(payload: object) -> object:
 @register_tool(
     "manager.health",
     description="检查店长端上游 API 是否可达（诊断工具，正常对话中不用）",
+    system_only=True,  # P2-1：诊断探针，禁止 LLM intent 路径直调
 )
 async def manager_health(args: dict, client: httpx.AsyncClient) -> dict:
     return await _get(client, "/api/manager/health", {"site_id": _site_id()})
@@ -67,6 +68,7 @@ async def manager_health(args: dict, client: httpx.AsyncClient) -> dict:
 @register_tool(
     "manager.shift",
     description="查询当前班次汇总数据：营收、上机时长、餐饮收入、高峰时段、新增会员数",
+    intent_categories=["shift_report", "insight_query"],
 )
 async def shift_summary(args: dict, client: httpx.AsyncClient) -> dict:
     result = await _get(
@@ -84,6 +86,7 @@ async def shift_summary(args: dict, client: httpx.AsyncClient) -> dict:
 @register_tool(
     "manager.overview",
     description="查询门店当前上座率、空位数量、在线机器数",
+    intent_categories=["revenue_query", "insight_query"],
 )
 async def store_overview(args: dict, client: httpx.AsyncClient) -> dict:
     result = await _get(
@@ -106,6 +109,7 @@ async def store_overview(args: dict, client: httpx.AsyncClient) -> dict:
         "用于分时段对比（早/午/晚/夜各段、跨日区间等 insight 推理）"
     ),
     optional_args=["range_type", "start_datetime", "end_datetime"],
+    intent_categories=["revenue_query", "insight_query"],
 )
 async def revenue_stats(args: dict, client: httpx.AsyncClient) -> dict:
     range_type = args.get("range_type", "today")
@@ -138,6 +142,7 @@ async def revenue_stats(args: dict, client: httpx.AsyncClient) -> dict:
         "range_type=custom 时需传 start_datetime 和 end_datetime（YYYY-MM-DD HH:MM:SS）"
     ),
     optional_args=["range_type", "start_datetime", "end_datetime"],
+    intent_categories=["member_query", "insight_query"],
 )
 async def member_levels(args: dict, client: httpx.AsyncClient) -> dict:
     range_type = args.get("range_type", "month")
@@ -172,6 +177,7 @@ async def member_levels(args: dict, client: httpx.AsyncClient) -> dict:
         "range_type=custom 时需传 start_datetime 和 end_datetime（YYYY-MM-DD HH:MM:SS）"
     ),
     optional_args=["limit", "range_type", "start_datetime", "end_datetime"],
+    intent_categories=["member_query", "insight_query"],
 )
 async def recharge_ranking(args: dict, client: httpx.AsyncClient) -> dict:
     limit = int(args.get("limit") or 10)

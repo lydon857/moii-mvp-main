@@ -315,6 +315,9 @@ class TestApiChat:
 
 
 class TestLifespan:
+    # F5：lifespan 自身显式调 register_fast_path_system_callers() 再断言就绪，
+    # 不再依赖 import 副作用或测试预登记白名单。
+
     @pytest.mark.asyncio
     async def test_startup_calls_subsystems(self):
         """lifespan 启动时依次调用 register_router、preload_skills、load_intent_cache、get_pool。"""
