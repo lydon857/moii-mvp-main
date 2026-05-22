@@ -39,20 +39,20 @@
 "现金 / 在线 / 三方占比怎么样？"
 → `manager.shift` 取 `channel_summary`（cash/online/third_party_channel/member_account）
 → 算占比 → **阈值（来自 config.json）**：三方 > 40% 时主动提示
-  「三方占比偏高（X%），手续费成本要留意，可以推会员账户支付优惠」
+  「三方占比偏高（X%），手续费成本要留意」
 
 ### 3. 品类贡献度
 
 "网费 / 商品 / 团购各占多少？"
 → `manager.revenue(range_type=month)` 取 `sales_by_type`
-→ 排序占比 → 给"主力品类 + 次要品类 + 边缘品类"分层
+→ 排序占比 → 按占比高低给品类分层
 → **禁止凭空估算占比**，必须基于 `sales_by_type` 真实字段；该字段缺失就直说
 
 ### 4. 分时段对比
 
 "早 / 午 / 晚 / 夜哪个时段最赚？"
 → **一轮 parallel** 最多 3 段 `manager.revenue(range_type=custom, start_datetime, end_datetime)`
-→ 找峰值 + 给改进建议（"夜段营收占 60%，可以考虑加排夜班"）
+→ 找峰值 + 指出时段营收分布（如"夜段营收占 60%"）
 
 ### 5. 分区经营（每个区域上座率）
 

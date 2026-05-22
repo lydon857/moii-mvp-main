@@ -28,4 +28,4 @@
 
 **"X 多少钱""X 的价格"** → list(category_id=0) → 在结果里找商品名匹配 X → 报价格
 
-**"哪些商品库存低"** → categories() → 各分类 list() → 对每个商品 stock_by_name() → 筛 total_inventory_num < 10
+**"哪些商品库存低"** → categories() → 各分类 list() → 对每个商品 stock_by_name() → 按 total_inventory_num 从低到高列出（安全库存阈值由店长 / config 指定，不硬编）

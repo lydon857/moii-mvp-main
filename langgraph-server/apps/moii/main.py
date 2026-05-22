@@ -38,6 +38,12 @@ from core.request_id import install_tracing  # noqa: F811
 from pathlib import Path as _Path
 set_skills_dir(_Path(__file__).resolve().parent / "skills")
 
+# engine.post_process 不静态 import 任何 app（bot8p ↛ moii 边界契约）；moii 在导入期
+# 把自己的 suggestion 渲染器注入，保证请求前已就绪（mirror set_skills_dir）。
+from engine.post_process import register_suggestion_renderer as _register_suggestion_renderer
+from apps.moii.suggestion_templates import render_suggestions as _moii_render_suggestions
+_register_suggestion_renderer(_moii_render_suggestions)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

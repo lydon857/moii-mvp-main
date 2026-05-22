@@ -11,14 +11,27 @@ import asyncio
 import json
 import logging
 
+from typing import Callable
+
 from engine.reply_enhancer import enhance
 from engine.decision_engine import decide, DecisionContext, Suggestion
-from apps.moii.suggestion_templates import render_suggestions
 from engine.guardrail import guardrail_check, sanitize_core_answer
 from core.llm import get_llm
 from core.cost_tracker import track_suggestions
 
 logger = logging.getLogger("post_process")
+
+# app 注入的 suggestion 渲染器。engine 是 app-agnostic，不能静态 import 某个 app 的实现
+# （旧代码 `from apps.moii.suggestion_templates import render_suggestions` 违反
+# bot8p ↛ moii 边界契约）。moii 在 apps/moii/main.py 导入期注册自己的 render_suggestions；
+# 无 suggestion 的 app（如 bot8p 查询机器人）不注册 = 默认 no-op。
+_suggestion_renderer: Callable[[list], list[dict]] = lambda approved: []
+
+
+def register_suggestion_renderer(fn: Callable[[list], list[dict]]) -> None:
+    """app 注册自己的 suggestion 渲染器（list[Suggestion] -> list[dict]）。"""
+    global _suggestion_renderer
+    _suggestion_renderer = fn
 
 # ── LLM 润色 Prompt ──
 _RENDER_PROMPT = """你是小墨，网吧的搭子。用下面的信息回复用户。
@@ -69,8 +82,8 @@ async def post_process_pipeline(
         )
         approved = decide(enhanced.suggestions, ctx)
 
-        # ── 3. 模板渲染 ──
-        rendered = render_suggestions(approved)
+        # ── 3. 模板渲染 ──（app 注入；未注册的 app = no-op）
+        rendered = _suggestion_renderer(approved)
 
         # 埋点
         track_suggestions(

@@ -10,6 +10,12 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from apps.bot8p.main import app, _sse_event, _rate_counters
+from apps.bot8p.auth_operator import OperatorScope
+
+# M1-T1：共享 BOT8P_API_TOKEN 已被 per-operator 鉴权取代。测试通过 patch
+# apps.bot8p.main.resolve_operator 注入一个固定 operator 来通过中间件鉴权。
+# store_ids 含 "site-001"，与各测试里 patch 的 UPSTREAM_AUTH_USERNAME 对齐（过 D2）。
+_TEST_SCOPE = OperatorScope("op-test", ("site-001",), "manager")
 
 
 # ── _sse_event 纯函数测试 ───────────────────────────────────
@@ -58,55 +64,95 @@ class TestHealthEndpoint:
 
 class TestAuthMiddleware:
     @pytest.mark.asyncio
-    async def test_no_token_returns_401(self):
-        with patch("apps.bot8p.main.BOT8P_API_TOKEN", "secret-token"):
+    async def test_missing_credentials_returns_401(self):
+        """无 Authorization / X-Operator-Id → resolve_operator 返回 None → 401。"""
+        with patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=None)):
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 resp = await client.post("/api/chat", json={"query": "你好"})
         assert resp.status_code == 401
 
     @pytest.mark.asyncio
-    async def test_wrong_token_returns_401(self):
-        with patch("apps.bot8p.main.BOT8P_API_TOKEN", "secret-token"):
+    async def test_invalid_operator_returns_401(self):
+        """token / operator_id 无效 → resolve_operator 返回 None → 401。"""
+        with patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=None)):
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 resp = await client.post(
                     "/api/chat",
                     json={"query": "你好"},
-                    headers={"Authorization": "Bearer wrong-token"},
+                    headers={"Authorization": "Bearer wrong-token", "X-Operator-Id": "op-x"},
                 )
         assert resp.status_code == 401
 
     @pytest.mark.asyncio
-    async def test_valid_token_passes_auth(self):
-        """有效 token 不返回 401（可能返回其他业务错误）。"""
-        with patch("apps.bot8p.main.BOT8P_API_TOKEN", "secret-token"):
+    async def test_valid_operator_passes_auth(self):
+        """有效 operator 不返回 401（可能返回其他业务错误）。"""
+        with (
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
+            patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
+            patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
+            patch("engine.graph.compiled_graph"),
+        ):
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 resp = await client.post(
                     "/api/chat",
                     json={"query": "你好"},
-                    headers={"Authorization": "Bearer secret-token"},
+                    headers={"Authorization": "Bearer ok", "X-Operator-Id": "op-test"},
                 )
         assert resp.status_code != 401
 
     @pytest.mark.asyncio
-    async def test_health_skips_auth(self):
-        """/health 不需要认证。"""
-        with patch("apps.bot8p.main.BOT8P_API_TOKEN", "secret-token"):
+    async def test_store_mismatch_returns_403(self):
+        """中间件：query 带 store_id 且不在 operator 授权门店 → 403。"""
+        with patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)):
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
-                resp = await client.get("/health")
-        assert resp.status_code != 401  # OPTIONS skips auth
+                resp = await client.post(
+                    "/api/chat?store_id=other-store",
+                    json={"query": "你好"},
+                    headers={"Authorization": "Bearer ok", "X-Operator-Id": "op-test"},
+                )
+        assert resp.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_health_skips_auth(self):
+        """/health 不需要认证。"""
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.get("/health")
+        assert resp.status_code != 401
 
     @pytest.mark.asyncio
     async def test_options_skips_auth(self):
         """OPTIONS 请求跳过认证。"""
-        with patch("apps.bot8p.main.BOT8P_API_TOKEN", "secret-token"):
-            transport = ASGITransport(app=app)
-            async with AsyncClient(transport=transport, base_url="http://test") as client:
-                resp = await client.options("/api/chat")
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.options("/api/chat")
         assert resp.status_code != 401  # OPTIONS skips auth
+
+    @pytest.mark.asyncio
+    async def test_cors_preflight_allows_operator_id_header(self):
+        """真实浏览器 preflight：带 X-Operator-Id 的跨域请求必须通过。
+
+        per-operator 鉴权要求请求带 X-Operator-Id，CORS allow_headers 不放行则
+        preflight 被 CORSMiddleware 判为 disallowed header（400），店长端入口不可用。
+        """
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            resp = await client.options(
+                "/api/chat",
+                headers={
+                    "Origin": "http://localhost:3001",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "authorization,x-operator-id,content-type",
+                },
+            )
+        # 任一被请求头不在 allow_headers → CORSMiddleware 返回 400 "Disallowed CORS headers"
+        assert resp.status_code == 200
+        allowed = resp.headers.get("access-control-allow-headers", "").lower()
+        assert "x-operator-id" in allowed
 
 
 # ── 速率限制测试 ────────────────────────────────────────────
@@ -115,46 +161,62 @@ class TestAuthMiddleware:
 class TestRateLimit:
     @pytest.mark.asyncio
     async def test_rate_limit_exceeded(self):
-        """超过速率限制返回 429。"""
+        """同一 operator 超过速率限制返回 429（限流 key = operator_id）。"""
+        from apps.bot8p.fast_path import FastPathHit
+
         _rate_counters.clear()
+        hit = FastPathHit(intent="chitchat", reply="ok", tool_name="t",
+                          args={}, result={"success": True}, latency_ms=1)
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main.RATE_LIMIT_CHAT", 2),
+            patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=hit),
+            patch("apps.bot8p.main._audit.schedule_audit"),
+            patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
         ):
+            hdr = {"Authorization": "Bearer ok", "X-Operator-Id": "op-test"}
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
                 # 前 2 次应该通过
                 for _ in range(2):
-                    await client.post("/api/chat", json={"query": "test"})
+                    await client.post("/api/chat", json={"query": "test"}, headers=hdr)
                 # 第 3 次应被限流
-                resp = await client.post("/api/chat", json={"query": "test"})
+                resp = await client.post("/api/chat", json={"query": "test"}, headers=hdr)
         assert resp.status_code == 429
         assert "频繁" in resp.json()["error"]
         _rate_counters.clear()
 
     @pytest.mark.asyncio
-    async def test_rate_limit_different_ips(self):
-        """不同 IP 独立计数（PR-3.3 起 X-Real-IP 仅当来自可信代理才认；
-        测试通过 mock _is_trusted_peer 全部返回 True 模拟内网部署）。"""
+    async def test_rate_limit_different_operators(self):
+        """不同 operator 独立计数（限流 key 改为 operator_id 后的等价回归）。"""
+        from apps.bot8p.fast_path import FastPathHit
+
         _rate_counters.clear()
+        hit = FastPathHit(intent="chitchat", reply="ok", tool_name="t",
+                          args={}, result={"success": True}, latency_ms=1)
+
+        async def _resolve(token, operator_id):
+            # 按请求头的 operator_id 造 scope，使不同 operator 落到不同限流桶
+            return OperatorScope(operator_id or "anon", ("site-001",), "manager")
+
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(side_effect=_resolve)),
             patch("apps.bot8p.main.RATE_LIMIT_CHAT", 1),
-            patch("apps.bot8p.main._is_trusted_peer", return_value=True),
+            patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=hit),
+            patch("apps.bot8p.main._audit.schedule_audit"),
+            patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
         ):
             transport = ASGITransport(app=app)
             async with AsyncClient(transport=transport, base_url="http://test") as client:
-                # IP 1
+                # operator A 用满配额
                 await client.post(
-                    "/api/chat",
-                    json={"query": "test"},
-                    headers={"X-Real-IP": "10.0.0.1"},
+                    "/api/chat", json={"query": "test"},
+                    headers={"Authorization": "Bearer a", "X-Operator-Id": "op-A"},
                 )
-                # IP 2 应该不受 IP 1 的限制
+                # operator B 不受 A 的限制
                 resp = await client.post(
-                    "/api/chat",
-                    json={"query": "test"},
-                    headers={"X-Real-IP": "10.0.0.2"},
+                    "/api/chat", json={"query": "test"},
+                    headers={"Authorization": "Bearer b", "X-Operator-Id": "op-B"},
                 )
         assert resp.status_code != 429
         _rate_counters.clear()
@@ -178,7 +240,7 @@ class TestApiChat:
             latency_ms=50,
         )
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=fake_hit),
             patch("apps.bot8p.main._audit.schedule_audit"),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
@@ -199,7 +261,7 @@ class TestApiChat:
         import httpx as httpx_mod
 
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -218,7 +280,7 @@ class TestApiChat:
         from engine.tool_registry import UpstreamError
 
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -237,7 +299,7 @@ class TestApiChat:
         from engine.tool_registry import BusinessError
 
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -254,7 +316,7 @@ class TestApiChat:
     async def test_all_tools_failed_site_id_error(self):
         """全部工具失败且错误含 site_id → 部署配置提示。"""
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -284,7 +346,7 @@ class TestApiChat:
     async def test_all_tools_failed_timeout(self):
         """全部工具失败且错误含超时 → 超时提示。"""
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -309,6 +371,41 @@ class TestApiChat:
 
         assert resp.status_code != 401  # OPTIONS skips auth
         assert "超时" in resp.json()["reply"]
+
+    @pytest.mark.asyncio
+    async def test_initial_state_carries_operator_context(self):
+        """D1/D2：初始 state 必须带 operator_id/store_id/store_ids，而非只设 paper_id。
+
+        后续 dispatcher 启用 auth_gate / 上下文权限判断时依赖这三字段；只填 paper_id
+        会让 operator 上下文在图内丢失。store_id 取当前 site_id（已过 D2 ∈ store_ids）。
+        """
+        scope = OperatorScope("op-test", ("site-001", "site-002"), "manager")
+        captured: dict = {}
+
+        async def _capture(state):
+            captured.update(state)
+            return {**state, "response": "ok", "intent": "knowledge", "agent_results": []}
+
+        with (
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=scope)),
+            patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
+            patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
+            patch("engine.graph.compiled_graph") as mock_graph,
+            patch("apps.bot8p.main._audit.schedule_audit"),
+        ):
+            mock_graph.ainvoke = AsyncMock(side_effect=_capture)
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                resp = await client.post(
+                    "/api/chat",
+                    json={"query": "你好"},
+                    headers={"Authorization": "Bearer ok", "X-Operator-Id": "op-test"},
+                )
+
+        assert resp.status_code == 200
+        assert captured["operator_id"] == "op-test"
+        assert captured["store_id"] == "site-001"
+        assert captured["store_ids"] == ["site-001", "site-002"]
 
 
 # ── lifespan 启动/关闭测试 ─────────────────────────────────
@@ -381,7 +478,7 @@ class TestApiChatStream:
             latency_ms=30,
         )
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=fake_hit),
             patch("apps.bot8p.main._audit.schedule_audit"),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
@@ -412,7 +509,7 @@ class TestApiChatStream:
         import httpx as httpx_mod
 
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -436,7 +533,7 @@ class TestApiChatStream:
     async def test_sse_graph_success_with_tools(self):
         """graph 正常返回时 SSE 事件序列：intent → tool_call_start/result → token → done。"""
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -480,7 +577,7 @@ class TestApiChatStream:
     async def test_sse_graph_success_empty_response_fallback(self):
         """response 为空时从 agent_results 取 answer 作为 token 输出。"""
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,
@@ -516,7 +613,7 @@ class TestApiChatStream:
     async def test_sse_generic_exception(self):
         """graph 抛 RuntimeError 时 SSE 输出 error intent + 友好提示。"""
         with (
-            patch("apps.bot8p.main.BOT8P_API_TOKEN", ""),
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
             patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
             patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
             patch("engine.graph.compiled_graph") as mock_graph,

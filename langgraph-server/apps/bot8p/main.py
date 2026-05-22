@@ -6,7 +6,6 @@ Port: 8200  APP=bot8p
 
 from __future__ import annotations
 
-import hmac
 import ipaddress
 import json
 import logging
@@ -45,6 +44,9 @@ from core.state import Bot8pState
 import httpx
 from apps.bot8p import audit as _audit
 from apps.bot8p import fast_path as _fast_path
+from apps.bot8p.auth_operator import resolve_operator, set_operator, reset_operator
+from apps.bot8p.responder import responder_post_hook, collect_tool_results
+from engine.nodes.aggregator import aggregator_node as _aggregator_node
 import apps.bot8p.tools  # noqa: F401 — 触发所有 @register_tool 装饰器
 
 # 指定 bot8p 专属 skills 目录（必须在 preload_skills 之前）
@@ -57,6 +59,29 @@ register_app_persona(
 )
 
 _logger = logging.getLogger(__name__)
+
+
+async def _bot8p_aggregator_with_post(state: dict) -> dict:
+    """M1 简化方案：aggregator 之后接 responder 4 重后置（schema/数字/PII/chitchat）。
+
+    build_graph 的图形是 ...→aggregator→END，无独立 responder 节点；此处包一层，
+    跑完默认 aggregator 再过 responder_post_hook，把后置结果写回 response。
+    同步更新 AIMessage 内容，避免 PII 脱敏后 response 已脱敏但 messages 仍含明文。
+    """
+    from langchain_core.messages import AIMessage
+
+    partial = await _aggregator_node(state)
+    # v8.1 图无 executor 节点，state["tool_results"] 恒空；工具结果在 agent_results
+    # 里（agent_results[].result.tool_calls）。抽成 responder 需要的 [{tool, data}]，
+    # 否则 schema 校验 / 数字幻觉校验拿不到数据形同虚设（验收门 §11 要求实跑）。
+    tool_results = collect_tool_results(state.get("agent_results", []))
+    merged = {**state, **partial, "tool_results": tool_results}  # 给 hook 完整视图
+    post = await responder_post_hook(merged)
+    new_resp = post.get("response", partial.get("response", ""))
+    partial["response"] = new_resp
+    if partial.get("messages"):
+        partial["messages"] = [AIMessage(content=new_resp)]
+    return partial
 
 
 @asynccontextmanager
@@ -112,6 +137,7 @@ async def lifespan(app: FastAPI):
         router_fn=bot8p_router_node,
         intake_fn=bot8p_intake_node,
         dispatcher_fn=bot8p_dispatcher_node,
+        aggregator_fn=_bot8p_aggregator_with_post,
         state_schema=Bot8pState,
     ).compile()
 
@@ -152,13 +178,6 @@ app = FastAPI(
 )
 
 ALLOWED_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:3001,http://localhost").split(",")
-BOT8P_API_TOKEN = os.getenv("BOT8P_API_TOKEN", "")
-
-if not BOT8P_API_TOKEN:
-    if _is_production:
-        raise RuntimeError("BOT8P_API_TOKEN 未设置，生产环境禁止启动")
-    else:
-        logging.warning("⚠️  BOT8P_API_TOKEN 未设置 — 所有接口无认证保护！仅限开发环境")
 
 # ── 速率限制 ──────────────────────────────────────────────
 # OrderedDict 维护插入/活跃顺序，超出硬上限时从最旧的 key 淘汰（LRU）。
@@ -216,7 +235,9 @@ app.add_middleware(
     allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    # X-Operator-Id 是 per-operator 鉴权必带头（auth_and_rate_limit 读取）；不放行
+    # 则浏览器跨域 preflight 拦掉带该头的请求，店长端 /api/chat 入口不可用。
+    allow_headers=["Authorization", "Content-Type", "X-Operator-Id"],
 )
 
 
@@ -235,28 +256,28 @@ async def auth_and_rate_limit(request: Request, call_next):
     if not _is_production:
         skip_auth.update({"/docs", "/openapi.json"})
     if path not in skip_auth:
-        if BOT8P_API_TOKEN:
-            auth = request.headers.get("Authorization", "")
-            # 用 hmac.compare_digest 做常量时间比较，避免基于响应时延的 token 字节探测。
-            if not auth.startswith("Bearer ") or not hmac.compare_digest(auth[7:], BOT8P_API_TOKEN):
-                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+        # ── per-operator 鉴权（决策 A：取代旧的全局共享 token）──
+        # 调用方须带 Authorization: Bearer <operator_token> + X-Operator-Id。
+        # resolve_operator 内部 dummy hash 拉平所有 401 路径 timing（防 operator 枚举）。
+        token = request.headers.get("Authorization", "").removeprefix("Bearer ").encode()
+        operator_id = request.headers.get("X-Operator-Id", "")
+        scope = await resolve_operator(token, operator_id)
+        if scope is None:
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        # store 越权 403：GET 类端点经 query 传 store_id 时生效（POST /api/chat 入口另有 D2 校验）
+        requested_store = request.query_params.get("store_id")
+        if requested_store and requested_store not in scope.store_ids:
+            return JSONResponse({"error": "forbidden"}, status_code=403)
+        ctx_token = set_operator(scope)
+        request.state.operator = scope
 
-        peer_host = (request.client.host if request.client else "") or ""
-        if _is_trusted_peer(peer_host):
-            client_ip = (
-                request.headers.get("X-Real-IP")
-                or request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
-                or peer_host
-                or "unknown"
-            )
-        else:
-            # 不在可信代理白名单 → 忽略 XFF/X-Real-IP，用 socket 来源
-            client_ip = peer_host or "unknown"
+        # ── 限流：key 改为 operator_id（auth 成功后同函数内直接取，无需 IP 兜底）──
+        client_key = scope.operator_id
 
         now = time.monotonic()
         cutoff = now - RATE_LIMIT_WINDOW
 
-        # 主动 GC：定时 OR 超过软上限（防 IP flood 把内存撑爆）
+        # 主动 GC：定时 OR 超过软上限（防 key flood 把内存撑爆）
         global _rate_last_gc
         if (
             now - _rate_last_gc > _RATE_GC_INTERVAL
@@ -266,17 +287,22 @@ async def auth_and_rate_limit(request: Request, call_next):
             _gc_rate_counters(cutoff)
 
         # 取/建桶；存在则 move_to_end 做 LRU 触摸
-        bucket = _rate_counters.get(client_ip)
+        bucket = _rate_counters.get(client_key)
         if bucket is None:
             bucket = []
-            _rate_counters[client_ip] = bucket
+            _rate_counters[client_key] = bucket
         else:
-            _rate_counters.move_to_end(client_ip)
+            _rate_counters.move_to_end(client_key)
             bucket[:] = [t for t in bucket if t > cutoff]
 
-        if len(bucket) >= RATE_LIMIT_CHAT:
-            return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
-        bucket.append(now)
+        try:
+            if len(bucket) >= RATE_LIMIT_CHAT:
+                return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
+            bucket.append(now)
+            return await call_next(request)
+        finally:
+            # ContextVar 必须在同 task scope reset，避免泄漏到下个请求
+            reset_operator(ctx_token)
 
     return await call_next(request)
 
@@ -309,13 +335,21 @@ async def api_chat(req: ChatRequest, request: Request):
     session_id = req.session_id or str(uuid.uuid4())
     site_id = (UPSTREAM_AUTH_USERNAME or "").strip()
 
+    # ── D1：operator 身份唯一可信来源是鉴权 scope，不信请求体 req.user_id ──
+    operator = request.state.operator          # auth_and_rate_limit 已注入
+    operator_id = operator.operator_id
+
+    # ── D2：单店部署下，配置 site_id 必须属于该 operator 授权门店 ──
+    if site_id and operator.store_ids and site_id not in operator.store_ids:
+        return ChatResponse(reply="无权访问该门店数据。", session_id=session_id)
+
     # ── Phase 3.2 §5：预路由级 fast_path 直达（绕过 router/LLM）──
     fast_hit = await _fast_path.try_fast_path(
-        req.query, ctx={"site_id": site_id, "paper_id": req.user_id or ""}
+        req.query, ctx={"site_id": site_id, "paper_id": operator_id}
     )
     if fast_hit is not None:
         _audit.schedule_audit(
-            req.user_id or "",
+            operator_id,
             fast_hit.intent,
             _fast_path.build_audit_state(fast_hit, site_id),
         )
@@ -330,10 +364,15 @@ async def api_chat(req: ChatRequest, request: Request):
         "messages": [],
         "conversation_id": session_id,
         "session_id": 0,
-        "paper_id": req.user_id or "manager",
+        "paper_id": operator_id,
         "machine_id": "",
         "user_name": req.user_id or "店长",
         "site_id": site_id,
+        # operator 上下文同步入 state：dispatcher 启用 auth_gate / 上下文权限判断时依赖
+        # operator_id + store_id ∈ store_ids，仅设 paper_id 不够（D2 已校验 site_id ∈ store_ids）。
+        "operator_id": operator_id,
+        "store_id": site_id,
+        "store_ids": list(operator.store_ids),
         "user_memory": "",
         "auth_level": "identified",
         "input_modality": "text",
@@ -415,7 +454,7 @@ async def api_chat(req: ChatRequest, request: Request):
             reply = "暂时没有获取到数据，请稍后重试。"
         # else: all_tools_failed 但 error 不匹配任一类，保留 LLM 的 reply 兜底
 
-    _audit.schedule_audit(req.user_id or "", intent, final_state)
+    _audit.schedule_audit(operator_id, intent, final_state)
 
     return ChatResponse(
         reply=reply,
@@ -434,7 +473,13 @@ def _sse_event(event: str, data: dict) -> bytes:
     return f"event: {event}\ndata: {payload}\n\n".encode("utf-8")
 
 
-async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
+async def _stream_chat(
+    req: ChatRequest,
+    session_id: str,
+    site_id: str,
+    operator_id: str,
+    store_ids: tuple[str, ...] = (),
+):
     """SSE 事件流生成器。
 
     事件序列（满足规划契约）：
@@ -451,7 +496,7 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
     # 1) fast_path 优先
     t0 = time.monotonic()
     fast_hit = await _fast_path.try_fast_path(
-        req.query, ctx={"site_id": site_id, "paper_id": req.user_id or ""}
+        req.query, ctx={"site_id": site_id, "paper_id": operator_id}
     )
     if fast_hit is not None:
         yield _sse_event("intent", {"intent": fast_hit.intent, "confidence": 1.0, "fast_path": True})
@@ -471,7 +516,7 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
         elapsed = int((time.monotonic() - t0) * 1000)
         yield _sse_event("done", {"latency_ms": elapsed, "session_id": session_id, "fast_path": True})
         _audit.schedule_audit(
-            req.user_id or "",
+            operator_id,
             fast_hit.intent,
             _fast_path.build_audit_state(fast_hit, site_id),
         )
@@ -482,10 +527,14 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
         "messages": [HumanMessage(content=req.query)],
         "conversation_id": session_id,
         "session_id": 0,
-        "paper_id": req.user_id or "manager",
+        "paper_id": operator_id,
         "machine_id": "",
         "user_name": req.user_id or "店长",
         "site_id": site_id,
+        # 与 /api/chat 同步：operator 上下文入 state（auth_gate / 上下文权限判断依赖）
+        "operator_id": operator_id,
+        "store_id": site_id,
+        "store_ids": list(store_ids),
         "user_memory": "",
         "auth_level": "identified",
         "input_modality": "text",
@@ -569,7 +618,7 @@ async def _stream_chat(req: ChatRequest, session_id: str, site_id: str):
         },
     )
 
-    _audit.schedule_audit(req.user_id or "", intent, final_state)
+    _audit.schedule_audit(operator_id, intent, final_state)
 
 
 @app.post("/api/chat/stream")
@@ -581,8 +630,21 @@ async def api_chat_stream(req: ChatRequest, request: Request):
     session_id = req.session_id or str(uuid.uuid4())
     site_id = (UPSTREAM_AUTH_USERNAME or "").strip()
 
+    # ── D1：operator 身份取自鉴权 scope（auth_and_rate_limit 已注入）──
+    operator = request.state.operator
+    operator_id = operator.operator_id
+
+    # ── D2：site_id 必须属于该 operator 授权门店 ──
+    if site_id and operator.store_ids and site_id not in operator.store_ids:
+        async def _denied():
+            yield _sse_event("intent", {"intent": "error", "confidence": 0.0})
+            for ch in "无权访问该门店数据。":
+                yield _sse_event("token", {"token": ch})
+            yield _sse_event("done", {"error": "forbidden", "session_id": session_id})
+        return StreamingResponse(_denied(), media_type="text/event-stream")
+
     return StreamingResponse(
-        _stream_chat(req, session_id, site_id),
+        _stream_chat(req, session_id, site_id, operator_id, operator.store_ids),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

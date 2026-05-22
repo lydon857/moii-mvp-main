@@ -319,11 +319,12 @@ async def run_skill_agent(
         agent_module = import_module(f"apps.{app_name}.agents.base")
         run_react_agent = agent_module.run_react_agent
     except (ImportError, AttributeError) as e:
-        logger.error(
-            f"skill_loader: 无法加载 apps.{app_name}.agents.base.run_react_agent ({e})；"
-            f"回退到 moii 实现"
-        )
-        from apps.moii.agents.base import run_react_agent  # type: ignore[no-redef]
+        # 不回退到某个具体 app（旧代码静态 `from apps.moii.agents.base import ...`
+        # 违反 bot8p ↛ moii 边界契约，且对非 moii app 会静默跑错实现）。每个 app 都自带
+        # agents.base.run_react_agent；加载不到 = 部署/配置错，应 fail-loud。
+        raise RuntimeError(
+            f"skill_loader: 无法加载 apps.{app_name}.agents.base.run_react_agent ({e})"
+        ) from e
     from engine.multi_policy.templates import apply_policy
 
     # 未知意图兜底：优先 faq → knowledge → chitchat → list_skills 第一个
