@@ -59,7 +59,11 @@ def mock_execute_tool():
 
 @pytest.fixture
 def mock_get_pool():
-    """patch apps.bot8p.audit.get_pool 为 async 函数返回 mock pool。"""
+    """patch apps.bot8p.audit.get_pool_for_dual_write 为 async 函数返回 mock pool。
+
+    F7：audit 双写 moii + bot8p 两库，故 executemany 每批被调 len(DUAL_WRITE_DBS) 次；
+    两库返回同一 mock pool/conn，断言用 call_count 而非 assert_called_once。
+    """
     mock_conn = AsyncMock()
 
     class _FakeAcquire:
@@ -70,12 +74,12 @@ def mock_get_pool():
             return False
 
     mock_pool = MagicMock()
-    mock_pool.acquire.return_value = _FakeAcquire()
+    mock_pool.acquire.side_effect = lambda: _FakeAcquire()
 
-    async def _fake_get_pool():
+    async def _fake_get_pool(target_db=None):
         return mock_pool
 
-    with patch("apps.bot8p.audit.get_pool", side_effect=_fake_get_pool):
+    with patch("apps.bot8p.audit.get_pool_for_dual_write", side_effect=_fake_get_pool):
         yield mock_pool, mock_conn
 
 

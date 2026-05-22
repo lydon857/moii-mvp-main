@@ -1933,12 +1933,15 @@ services:
       MENU_API_URL: ${MENU_API_URL:?MENU_API_URL is required}
       MEMORY_API_URL: http://api-server-memory:8004
       USER_API_URL: http://api-server-user:8005
-      # ── DB（moii 库 + bot8p_audit_log 由 lifespan 自建）──
+      # ── DB（F7 切库：主库 = bot8p，5 张表由 postgres-init/01-create-bot8p-tables.sql 建）──
+      # 双跑期审计在 apps/bot8p/audit.py 硬编码双写 moii + bot8p 两库的 bot8p_audit_log，
+      # reconcile（.github/workflows/audit-reconcile.yml）逐小时比对一致性。
+      # 同 host/port/user/password，仅库名切到 bot8p；moii 库仍由 get_pool_for_dual_write 连。
       DB_HOST: db_postgres
       DB_PORT: 5432
       DB_USER: ${DB_USERNAME:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-      DB_NAME: moii
+      DB_NAME: bot8p
       # ── Redis（intent_cache / session / rate limit）─────
       REDIS_HOST: redis
       REDIS_PORT: 6379

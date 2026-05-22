@@ -25,7 +25,24 @@ from typing import Any
 # 注意：asyncpg 在 fetch_audit_log() 内惰性 import —— 让纯函数 canonicalize()
 # 不依赖 DB driver 即可单测（tests/tools/test_audit_log_reconcile.py）。
 
-REPORTS_DIR = Path(__file__).resolve().parent.parent / "docs" / "plans" / "current" / "F7_reconcile_reports"
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+REPORTS_DIR = _REPO_ROOT / "docs" / "plans" / "current" / "F7_reconcile_reports"
+
+# B11：双跑不一致冷却状态机文件（运行时态，不入 git）。
+#
+# ⚠️ M1 已知限制（接受，见任务拆解 §M1-F7 B11"降级为手动决策"）：
+# 本脚本的 GitHub Actions 形态（audit-reconcile.yml）每小时在全新 ephemeral
+# runner 上跑，_local/ 不跨运行保留 —— 故 CI 形态下 cooldown 不生效，每个不一致
+# 小时都会重发 INCIDENT（fail-closed = exit 1 + stderr 仍成立，不会漏报）。
+# cooldown 仅在「持久主机 / 挂持久卷」跑 reconcile 时才真正抑制重复告警；
+# 此类部署可用 F7_COOLDOWN_FILE 指向持久路径。M1.1+ 若需 CI 内生效，再升级为
+# Actions cache 或 DB 持久化（review C1）。
+COOLDOWN_FLAG = Path(os.getenv("F7_COOLDOWN_FILE") or (_REPO_ROOT / "_local" / "F7_cooldown.flag"))
+COOLDOWN_HOURS = 24
+
+# B15：除 audit_log 逐行比对外，也按窗口比对这些表的行数；
+# 双端行数不等 → 一边写丢了（即便 audit_log 恰好对得上）→ 触发 incident。
+ROW_COUNT_TABLES: tuple[str, ...] = ("bot8p_messages", "bot8p_route_logs")
 
 
 # 浮点 round 精度：消除 jsonb numeric ↔ Python float 表示差异（如 0.1+0.2）
@@ -93,6 +110,56 @@ async def fetch_audit_log(dsn: str, window_start: datetime, window_end: datetime
         return [dict(r) for r in rows]
     finally:
         await conn.close()
+
+
+async def fetch_row_counts(
+    dsn: str, tables: tuple[str, ...], window_start: datetime, window_end: datetime
+) -> dict[str, int]:
+    """B15：按 [window_start, window_end) 窗口取各表行数。
+
+    表不存在的库（如切库前 moii 库只有 bot8p_audit_log）用 to_regclass 探测后跳过，
+    不让 'relation does not exist' 把整个 reconcile 炸成 exit 1。跳过的表不进结果，
+    diff_row_counts 只比对两库都存在的表。
+    """
+    import asyncpg  # 惰性 import：纯函数单测不需要 DB driver
+
+    conn = await asyncpg.connect(dsn)
+    try:
+        out: dict[str, int] = {}
+        for table in tables:
+            exists = await conn.fetchval("SELECT to_regclass($1)", table)
+            if exists is None:
+                continue
+            out[table] = await conn.fetchval(
+                f"SELECT count(*) FROM {table} "  # noqa: S608 — table 来自固定常量白名单
+                "WHERE created_at >= $1 AND created_at < $2",
+                window_start, window_end,
+            )
+        return out
+    finally:
+        await conn.close()
+
+
+def diff_row_counts(
+    moii_counts: dict[str, int], bot8p_counts: dict[str, int]
+) -> dict:
+    """B15：纯函数比对两库行数。只比对两库都报了数的表（交集）。
+
+    某表仅一库存在（切库前 moii 缺 messages/route_logs）→ 不在交集 → 不误报；
+    两库都有该表但行数不等 → 记入 mismatch，row_count_consistent=False。
+    """
+    common = set(moii_counts) & set(bot8p_counts)
+    mismatch = {
+        t: {"moii": moii_counts[t], "bot8p": bot8p_counts[t]}
+        for t in sorted(common)
+        if moii_counts[t] != bot8p_counts[t]
+    }
+    return {
+        "row_count_moii": moii_counts,
+        "row_count_bot8p": bot8p_counts,
+        "row_count_mismatch": mismatch,
+        "row_count_consistent": not mismatch,
+    }
 
 
 def _parse_jsonb(v: Any) -> Any:
@@ -267,9 +334,21 @@ async def reconcile_one_hour(
 ) -> dict:
     moii_rows = await fetch_audit_log(moii_dsn, window_start, window_end)
     bot8p_rows = await fetch_audit_log(bot8p_dsn, window_start, window_end)
-
     report = diff_audit_rows(moii_rows, bot8p_rows)
-    return {"window": [window_start.isoformat(), window_end.isoformat()], **report}
+
+    # B15：叠加 messages / route_logs 行数比对
+    moii_counts = await fetch_row_counts(moii_dsn, ROW_COUNT_TABLES, window_start, window_end)
+    bot8p_counts = await fetch_row_counts(bot8p_dsn, ROW_COUNT_TABLES, window_start, window_end)
+    rc = diff_row_counts(moii_counts, bot8p_counts)
+
+    overall_consistent = report["consistent"] and rc["row_count_consistent"]
+    return {
+        "window": [window_start.isoformat(), window_end.isoformat()],
+        **report,
+        "audit_consistent": report["consistent"],   # audit_log 逐行比对（B15 前的口径）
+        **rc,
+        "consistent": overall_consistent,            # audit + 行数 综合判定
+    }
 
 
 def save_report(report: dict) -> Path:
@@ -282,6 +361,59 @@ def save_report(report: dict) -> Path:
     path = REPORTS_DIR / safe_name
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
+
+
+# ── B11：不一致冷却状态机（_local/F7_cooldown.flag）──────────────────────
+#
+# 双跑期 reconcile 若每小时都不一致，不应每小时都重复告警刷屏。第一次不一致
+# 写 flag 并告警；24h 内的后续不一致只 exit 1（让 CI 红着），不重复 INCIDENT 投递；
+# oncall 处理后跑 `--ack` 标记已确认，下次不一致重新视为新事件再次告警。
+
+
+def _load_cooldown() -> dict | None:
+    if not COOLDOWN_FLAG.exists():
+        return None
+    try:
+        return json.loads(COOLDOWN_FLAG.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+
+
+def cooldown_active(now: datetime, state: dict | None = None) -> bool:
+    """flag 存在、未 ack、且距上次告警 < 24h → True（抑制重复告警）。"""
+    state = state if state is not None else _load_cooldown()
+    if not state or state.get("acked"):
+        return False
+    last = state.get("last_alert")
+    if not last:
+        return False
+    try:
+        last_dt = datetime.fromisoformat(last)
+    except ValueError:
+        return False
+    return (now - last_dt) < timedelta(hours=COOLDOWN_HOURS)
+
+
+def record_incident(now: datetime) -> None:
+    """记录一次告警：复用同一未 ack 事件的 first_seen，刷新 last_alert。"""
+    prev = _load_cooldown()
+    first_seen = (
+        prev.get("first_seen") if prev and not prev.get("acked") else None
+    ) or now.isoformat()
+    state = {"first_seen": first_seen, "last_alert": now.isoformat(), "acked": False}
+    COOLDOWN_FLAG.parent.mkdir(parents=True, exist_ok=True)
+    COOLDOWN_FLAG.write_text(json.dumps(state, indent=2), encoding="utf-8")
+
+
+def ack_cooldown(now: datetime | None = None) -> bool:
+    """oncall 一次性确认：把 flag 标记 acked，下次不一致重新告警。返回是否有 flag 可 ack。"""
+    state = _load_cooldown()
+    if not state:
+        return False
+    state["acked"] = True
+    state["acked_at"] = (now or datetime.now(timezone.utc)).isoformat()
+    COOLDOWN_FLAG.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    return True
 
 
 def _resolve_window(now: datetime, window: str) -> tuple[datetime, datetime]:
@@ -314,13 +446,22 @@ async def main(window: str) -> int:
     print(f"[reconcile] window={start.isoformat()} consistent={report['consistent']} report={path}")
 
     if not report["consistent"]:
-        # B11 note：webhook 投递 / 24h cooldown / docker-compose 自动回滚 留给运维手动决策
+        # B11：24h 内已就同一事件告警过 → 仍 exit 1（CI 红），但不重复 INCIDENT 投递。
+        now = datetime.now(timezone.utc)
+        if cooldown_active(now):
+            print(
+                "[reconcile] inconsistent but within 24h cooldown — 告警已抑制"
+                "（oncall 处理后跑 `--ack` 重置）",
+                file=sys.stderr,
+            )
+            return 1
         webhook = os.environ.get("INCIDENT_WEBHOOK")
         print(
             f"[INCIDENT] reconcile inconsistent (webhook={'set' if webhook else 'unset'}): "
             f"{json.dumps(report)[:500]}",
             file=sys.stderr,
         )
+        record_incident(now)
         return 1
     return 0
 
@@ -328,7 +469,18 @@ async def main(window: str) -> int:
 def _cli() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--window", default="last-hour")
+    ap.add_argument(
+        "--ack",
+        action="store_true",
+        help="B11：oncall 确认已处理本轮双跑不一致，重置冷却（下次不一致重新告警）",
+    )
     args = ap.parse_args()
+    if args.ack:
+        ok = ack_cooldown()
+        print(
+            "[reconcile] cooldown flag 已 ack" if ok else "[reconcile] 无 cooldown flag 可 ack"
+        )
+        return 0
     return asyncio.run(main(args.window))
 
 

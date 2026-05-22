@@ -20,6 +20,11 @@ DB_NAME = os.getenv("DB_NAME", "moii")
 _pool: asyncpg.Pool | None = None
 _pool_lock = asyncio.Lock()
 
+# F7 双跑：除主库（DB_NAME）外，audit 还要写另一库（moii ↔ bot8p）。
+# 按目标库名缓存独立连接池，避免每次双写都新建连接。
+_dual_pools: dict[str, asyncpg.Pool] = {}
+_dual_pool_lock = asyncio.Lock()
+
 
 async def _ensure_database() -> None:
     """升级场景兜底:已有 dify 数据卷但缺 moii 库时,自动创建。
@@ -391,10 +396,43 @@ async def get_pool() -> asyncpg.Pool:
     return _pool
 
 
+async def get_pool_for_dual_write(target_db: str) -> asyncpg.Pool:
+    """F7 双跑：取指向 target_db 的连接池（host/port/user/password 复用主库配置）。
+
+    - target_db == DB_NAME（主库）：直接复用 get_pool()，不重复建池
+    - 其它库：按库名缓存独立池（双重检查锁）；池较小（min=1/max=5），
+      只承载 audit 双写的低频写入，不与主库 min=2/max=10 抢连接
+
+    Why: F7 切库后主库 = bot8p，但双跑期审计要同时落 moii.bot8p_audit_log
+    与 bot8p.bot8p_audit_log，reconcile 才能逐小时比对两库一致性。
+    """
+    if target_db == DB_NAME:
+        return await get_pool()
+
+    pool = _dual_pools.get(target_db)
+    if pool is not None and not pool._closed:
+        return pool
+    async with _dual_pool_lock:
+        pool = _dual_pools.get(target_db)
+        if pool is None or pool._closed:
+            pool = await asyncpg.create_pool(
+                host=DB_HOST, port=DB_PORT,
+                user=DB_USER, password=DB_PASSWORD,
+                database=target_db, min_size=1, max_size=5,
+            )
+            _dual_pools[target_db] = pool
+            logger.info("F7 双写连接池已创建: %s", target_db)
+    return _dual_pools[target_db]
+
+
 async def close_pool():
-    """关闭共享连接池"""
+    """关闭共享连接池（含 F7 双写池）"""
     global _pool
     if _pool and not _pool._closed:
         await _pool.close()
         _pool = None
         logger.info("共享连接池已关闭")
+    for name, pool in list(_dual_pools.items()):
+        if pool and not pool._closed:
+            await pool.close()
+        _dual_pools.pop(name, None)

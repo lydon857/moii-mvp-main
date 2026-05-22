@@ -60,6 +60,43 @@ register_app_persona(
 
 _logger = logging.getLogger(__name__)
 
+# F7 双跑切库后，bot8p 库须含这 5 张表（postgres-init/01-create-bot8p-tables.sql 建）。
+_BOT8P_REQUIRED_TABLES: tuple[str, ...] = (
+    "bot8p_operators",
+    "bot8p_sessions",
+    "bot8p_messages",
+    "bot8p_route_logs",
+    "bot8p_audit_log",
+)
+
+
+async def _ensure_bot8p_tables() -> None:
+    """F7：启动时幂等校验 bot8p 库 5 张表齐全，缺失即 raise（fail-fast）。
+
+    切库（DB_NAME=bot8p）后，建表靠 postgres-init 的 01-create-bot8p-tables.sql；
+    若该 SQL 没跑（如旧数据卷升级绕过 init），缺表会让审计/会话静默写失败 ——
+    宁可启动期立刻炸出来，也不要双跑期 reconcile 才发现一库数据全丢。
+    仅在 DB_NAME=bot8p 时强制（DB_NAME=moii 的切库前形态不含这 5 张全表）。
+    """
+    if os.getenv("DB_NAME", "moii") != "bot8p":
+        return
+    from core.db_pool import get_pool
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(
+            "SELECT tablename FROM pg_tables "
+            "WHERE schemaname = 'public' AND tablename = ANY($1::text[])",
+            list(_BOT8P_REQUIRED_TABLES),
+        )
+    present = {r["tablename"] for r in rows}
+    missing = [t for t in _BOT8P_REQUIRED_TABLES if t not in present]
+    if missing:
+        raise RuntimeError(
+            f"bot8p 库缺表，启动中止（请确认 postgres-init/01-create-bot8p-tables.sql 已执行）: {missing}"
+        )
+    _logger.info("F7：bot8p 库 5 张表齐全")
+
 
 async def _bot8p_aggregator_with_post(state: dict) -> dict:
     """M1 简化方案：aggregator 之后接 responder 4 重后置（schema/数字/PII/chitchat）。
@@ -117,9 +154,13 @@ async def lifespan(app: FastAPI):
     from core.db_pool import get_pool
     try:
         await get_pool()
-        _logger.info("DB 初始化完成（moii 库 + bot8p_audit_log 就绪）")
+        _logger.info("DB 初始化完成（主库 + bot8p_audit_log 就绪）")
     except Exception:
         _logger.exception("DB 初始化失败（审计落库将不可用，其他路径不受影响）")
+
+    # [F7] 切库（DB_NAME=bot8p）后强制校验 5 张表齐全；缺表 fail-fast。
+    # 故意不吞异常 —— 缺表是部署事故，必须挡在启动期。
+    await _ensure_bot8p_tables()
 
     # [F4 / 架构 v1.1 D11] L3 注入：用 bot8p 专属 RouterBase / IntakeBase 节点
     # 构图，而非走 engine.graph._LazyGraph 默认单例（= moii 默认节点）。

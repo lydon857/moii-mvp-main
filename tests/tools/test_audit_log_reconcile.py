@@ -8,11 +8,21 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 # 让测试不依赖项目根 conftest，直接从 tools/ 取
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from tools.audit_log_reconcile import canonicalize, diff_audit_rows  # noqa: E402
+from tools.audit_log_reconcile import (  # noqa: E402
+    canonicalize,
+    diff_audit_rows,
+    diff_row_counts,
+    cooldown_active,
+    record_incident,
+    ack_cooldown,
+)
+import tools.audit_log_reconcile as reconcile_mod  # noqa: E402
 
 
 def test_canonicalize_empty_dict():
@@ -345,6 +355,99 @@ def test_drift_breakdown_empty_when_consistent():
                    "tool_drift", "result_drift", "confirm_token_drift",
                    "params_only_drift"):
         assert out["drift_breakdown"][bucket] == []
+
+
+# ── B15：messages / route_logs 行数比对（diff_row_counts 纯函数）──────────
+
+
+def test_row_counts_equal_is_consistent():
+    out = diff_row_counts(
+        {"bot8p_messages": 10, "bot8p_route_logs": 7},
+        {"bot8p_messages": 10, "bot8p_route_logs": 7},
+    )
+    assert out["row_count_consistent"] is True
+    assert out["row_count_mismatch"] == {}
+
+
+def test_row_counts_mismatch_caught():
+    """一库 messages 比另一库少 → 写丢，必须报 mismatch、判不一致。"""
+    out = diff_row_counts(
+        {"bot8p_messages": 10, "bot8p_route_logs": 7},
+        {"bot8p_messages": 9, "bot8p_route_logs": 7},
+    )
+    assert out["row_count_consistent"] is False
+    assert out["row_count_mismatch"] == {
+        "bot8p_messages": {"moii": 10, "bot8p": 9}
+    }
+
+
+def test_row_counts_table_only_one_side_ignored():
+    """表仅一库存在（切库前 moii 无 messages）→ 不在交集 → 不误报。"""
+    out = diff_row_counts(
+        {},                                # moii 库没这两张表
+        {"bot8p_messages": 5, "bot8p_route_logs": 3},
+    )
+    assert out["row_count_consistent"] is True
+    assert out["row_count_mismatch"] == {}
+
+
+# ── B11：不一致冷却状态机（_local/F7_cooldown.flag）──────────────────────
+
+
+@pytest.fixture
+def cooldown_tmp(tmp_path, monkeypatch):
+    """把 COOLDOWN_FLAG 指到临时文件，隔离每个用例。"""
+    flag = tmp_path / "_local" / "F7_cooldown.flag"
+    monkeypatch.setattr(reconcile_mod, "COOLDOWN_FLAG", flag)
+    return flag
+
+
+def _now():
+    from datetime import datetime, timezone
+    return datetime(2026, 5, 28, 12, 0, 0, tzinfo=timezone.utc)
+
+
+def test_cooldown_inactive_when_no_flag(cooldown_tmp):
+    assert cooldown_active(_now()) is False
+    assert ack_cooldown(_now()) is False  # 无 flag 可 ack
+
+
+def test_cooldown_active_after_incident(cooldown_tmp):
+    now = _now()
+    record_incident(now)
+    assert cooldown_tmp.exists()
+    assert cooldown_active(now) is True
+
+
+def test_cooldown_expires_after_24h(cooldown_tmp):
+    from datetime import timedelta
+    now = _now()
+    record_incident(now)
+    assert cooldown_active(now + timedelta(hours=23)) is True
+    assert cooldown_active(now + timedelta(hours=25)) is False
+
+
+def test_ack_clears_cooldown(cooldown_tmp):
+    now = _now()
+    record_incident(now)
+    assert cooldown_active(now) is True
+    assert ack_cooldown(now) is True
+    assert cooldown_active(now) is False  # ack 后不再抑制
+
+
+def test_incident_after_ack_realerts(cooldown_tmp):
+    """ack 后再次不一致 → 视为新事件重新告警（cooldown 重新生效，first_seen 刷新）。"""
+    from datetime import timedelta
+    import json
+    now = _now()
+    record_incident(now)
+    ack_cooldown(now)
+    later = now + timedelta(hours=30)
+    record_incident(later)
+    assert cooldown_active(later) is True
+    state = json.loads(cooldown_tmp.read_text(encoding="utf-8"))
+    assert state["acked"] is False
+    assert state["first_seen"] == later.isoformat()
 
 
 def test_drift_breakdown_multi_rids_per_bucket():

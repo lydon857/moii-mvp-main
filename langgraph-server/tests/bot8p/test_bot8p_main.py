@@ -424,6 +424,9 @@ class TestLifespan:
             patch("apps.bot8p.main.preload_skills") as mock_preload,
             patch("engine.intent_cache.load_from_redis", new_callable=AsyncMock) as mock_load_cache,
             patch("core.db_pool.get_pool", new_callable=AsyncMock) as mock_get_pool,
+            # F7：表校验逻辑由 test_lifespan_ensure_tables.py 专测；此处只验子系统被调用，
+            # 故 patch 掉，避免 CI（DB_NAME=bot8p）下走真实 acquire 路径碰 mock 池报错。
+            patch("apps.bot8p.main._ensure_bot8p_tables", new_callable=AsyncMock),
             patch("core.tracing.flush", new_callable=AsyncMock),
             patch("apps.bot8p.main.close_client", new_callable=AsyncMock),
             patch("core.db_pool.close_pool", new_callable=AsyncMock),
@@ -445,6 +448,8 @@ class TestLifespan:
             patch("apps.bot8p.main.preload_skills"),
             patch("engine.intent_cache.load_from_redis", new_callable=AsyncMock),
             patch("core.db_pool.get_pool", new_callable=AsyncMock),
+            # F7：见 test_startup_calls_subsystems —— 表校验另有专测，此处 patch 掉。
+            patch("apps.bot8p.main._ensure_bot8p_tables", new_callable=AsyncMock),
             patch("core.tracing.flush", new_callable=AsyncMock) as mock_flush,
             patch("apps.bot8p.main.close_client", new_callable=AsyncMock) as mock_close_client,
             patch("core.db_pool.close_pool", new_callable=AsyncMock) as mock_close_pool,

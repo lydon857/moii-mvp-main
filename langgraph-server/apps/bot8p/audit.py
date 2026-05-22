@@ -14,12 +14,28 @@ import json
 import logging
 import re
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Iterable
 
-from core.db_pool import get_pool
+from core.db_pool import get_pool_for_dual_write
 from core.request_id import get_rid
 
 logger = logging.getLogger(__name__)
+
+# F7 双跑：审计同时落 moii.bot8p_audit_log + bot8p.bot8p_audit_log，
+# reconcile 逐小时比对两库一致性（D4）。两库写入完全相同的已脱敏行 ——
+# canonicalize 后 hash 必然相等，差异只可能来自写入丢失，正是要监控的目标。
+DUAL_WRITE_DBS: tuple[str, ...] = ("moii", "bot8p")
+
+# F7 P1（PR158 review）：created_at / executed_at 由应用层生成一次（$9），双写
+# 两库绑同一时间值，禁止各库走自己的 NOW()。否则同一条审计卡在整点边界时，
+# moii / bot8p 可能落进相邻两个小时，被 reconcile 的小时窗口切开误报 missing。
+_INSERT_SQL = """
+    INSERT INTO bot8p_audit_log
+      (operator_id, store_id, request_id, intent, tool_name,
+       params, result, status, created_at, executed_at)
+    VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9, $9)
+"""
 
 # 不落审计的意图：纯对话，无工具调用
 # 注意：不包含 "unknown" —— 一旦真出现 unknown intent 又带 tool_calls，
@@ -83,18 +99,29 @@ def _status_of(tc: dict) -> str:
 
 
 async def _write_rows(rows: list[tuple]) -> None:
+    """把同一批已脱敏审计行双写到 DUAL_WRITE_DBS 的每个库。
+
+    单库写失败不应连累另一库（双跑的意义就是抓"一边写成功一边没"）：
+    逐库 try，失败记日志继续下一库。注意每库异常已在此就地吞掉，全部失败
+    也不会抛到上层 log_tool_calls —— 故这里统计成功库数，success_count==0
+    时单独打 error 告警，避免两库都没写还静默无声（reconcile 此时也无从发现）。
+    """
     if not rows:
         return
-    pool = await get_pool()
-    async with pool.acquire() as conn:
-        await conn.executemany(
-            """
-            INSERT INTO bot8p_audit_log
-              (operator_id, store_id, request_id, intent, tool_name,
-               params, result, status, executed_at)
-            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, NOW())
-            """,
-            rows,
+    success_count = 0
+    for target_db in DUAL_WRITE_DBS:
+        try:
+            pool = await get_pool_for_dual_write(target_db)
+            async with pool.acquire() as conn:
+                await conn.executemany(_INSERT_SQL, rows)
+            success_count += 1
+        except Exception:
+            logger.exception("bot8p 审计双写失败 db=%s rows=%d", target_db, len(rows))
+    if success_count == 0:
+        logger.error(
+            "bot8p 审计双写全部失败 dbs=%s rows=%d —— 两库均未落库，reconcile 无法发现",
+            DUAL_WRITE_DBS,
+            len(rows),
         )
 
 
@@ -125,6 +152,9 @@ async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> No
         if not rid or rid == "-":
             rid = uuid.uuid4().hex[:16]
 
+        # F7 P1：本批所有行共用一个 app 层时间戳，双写两库绑同一值（见 _INSERT_SQL $9）。
+        created_at = datetime.now(timezone.utc)
+
         rows: list[tuple] = []
         for tc in calls:
             tool_name = tc.get("tool", "")
@@ -143,6 +173,7 @@ async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> No
                     json.dumps(args_scrubbed, ensure_ascii=False, default=str),
                     json.dumps(result_scrubbed, ensure_ascii=False, default=str),
                     _status_of(tc),
+                    created_at,
                 )
             )
         await _write_rows(rows)

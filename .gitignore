@@ -5,6 +5,9 @@ __pycache__/
 .venv/
 venv/
 
+# F7 双跑 reconcile 冷却状态机（运行时态，不入 git）
+_local/
+
 # 各 build context 自动生成的 VERSION（release.sh / release-push.sh 写入）
 api-server/VERSION
 langgraph-server/VERSION

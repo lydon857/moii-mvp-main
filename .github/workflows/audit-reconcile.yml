@@ -24,6 +24,11 @@ jobs:
           python-version: "3.11"
           cache: "pip"
       - run: pip install asyncpg
+      # ⚠️ M1 已知限制（接受）：runner 是 ephemeral，_local/F7_cooldown.flag
+      # 不跨运行保留 → B11 cooldown 在 CI 形态下不生效，每个不一致小时都会
+      # 重发 INCIDENT + exit 1（不会漏报）。如需抑制重复告警，把 reconcile 跑在
+      # 持久主机并用 F7_COOLDOWN_FILE 指向持久路径；CI 内生效留待 M1.1+（Actions
+      # cache / DB 持久化，见 review C1）。
       - name: Run reconcile
         run: python tools/audit_log_reconcile.py --window=last-hour
         env:

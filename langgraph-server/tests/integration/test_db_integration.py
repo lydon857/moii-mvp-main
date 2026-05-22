@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -58,8 +59,10 @@ async def test_audit_log_real_insert(db_conn):
     """
     from apps.bot8p.audit import _write_rows
 
-    # PR139 review #3 P1.1：tuple 顺序与 audit._write_rows INSERT 列对齐 ——
-    # (operator_id, store_id, request_id, intent, tool_name, params, result, status)
+    # PR139 review #3 P1.1 / PR158 P1：tuple 顺序与 audit._write_rows INSERT 列对齐 ——
+    # (operator_id, store_id, request_id, intent, tool_name, params, result, status, created_at)
+    # 第 9 个 created_at 由 app 层生成，同绑 created_at/executed_at（$9）。
+    created_at = datetime.now(timezone.utc)
     rows = [
         (
             "operator-001",
@@ -70,6 +73,7 @@ async def test_audit_log_real_insert(db_conn):
             json.dumps({"date": "today"}),
             json.dumps({"revenue": 1234.56}),
             "executed",
+            created_at,
         ),
     ]
     await _write_rows(rows)
@@ -87,6 +91,9 @@ async def test_audit_log_real_insert(db_conn):
     assert params == {"date": "today"}
     result = json.loads(record["result"])
     assert result["revenue"] == 1234.56
+    # PR158 P1：created_at 由 app 层落库，且与 executed_at 同值（同绑 $9）
+    assert record["created_at"] == record["executed_at"]
+    assert record["created_at"] == created_at
 
 
 async def test_audit_log_write_against_bot8p_notnull_schema(db_conn):
@@ -130,6 +137,7 @@ async def test_audit_log_write_against_bot8p_notnull_schema(db_conn):
                 json.dumps({"date": "today"}),
                 json.dumps({"revenue": 9999.99}),
                 "executed",
+                datetime.now(timezone.utc),
             ),
         ]
         # 关键断言：NOT NULL 形下 _write_rows 不抛 NotNullViolation
