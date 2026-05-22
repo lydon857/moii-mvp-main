@@ -85,6 +85,12 @@ class BaseState(TypedDict, total=False):
     # ── S1 同问异答（#424/#425） ──
     policy_id: str            # 本轮 dispatcher 选中的 prompt 风格 ID（professional/warm/concise）
 
+    # ── S4 反向训练（#426） ──
+    # intake 成功写入的"记住X"facts；dispatcher 据此 short-circuit 确认话术。
+    # 必须在此声明：state 是 TypedDict，未声明的 channel 会被 LangGraph 丢弃 →
+    # dispatcher 永远读不到 → 确认话术从不触发（用户收到 clarify 兜底）。
+    explicit_memory_written: list[dict]
+
     # ── 最终输出 ──
     response: str             # aggregator/responder 生成的最终回复
 

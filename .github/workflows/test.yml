@@ -14,8 +14,9 @@ jobs:
         # APP 环境变量会改运行时行为（如 moii API 在 APP=bot8p 下返回 422 而非 400）。
         include:
           - app: moii
-            # moii matrix：tests/ 全量，排除 bot8p 单测目录 + bot8p 集成测试
-            pytest_paths: "tests/ --ignore=tests/bot8p --ignore=tests/integration"
+            # moii matrix：tests/ 全量，排除 bot8p 单测目录 + bot8p 集成测试 + e2e 套
+            # （e2e 需专属库 schema + 不混进单测污染，由后续 e2e.yml 专门 CI 跑 — 陈洪印 5/25 task）
+            pytest_paths: "tests/ --ignore=tests/bot8p --ignore=tests/integration --ignore=tests/e2e"
           - app: bot8p
             # bot8p matrix：bot8p 单测目录 + 集成测试（真实 PG/Redis）
             pytest_paths: "tests/bot8p tests/integration"

@@ -1,0 +1,79 @@
+name: e2e
+
+# E2E 验收套（S1/S2/S3/S4 + demo 闭环）专属 workflow。
+# 与主 test.yml 分开：e2e 需真 PG/Redis + 专属 env（DB_PASSWORD / UPSTREAM_AUTH / CARE_*），
+# 且 test.yml 的 moii job 已用 --ignore=tests/e2e 排除，避免重复跑 + 单测污染牵连。
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  e2e:
+    name: e2e (S1-S4 + demo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # pgvector：memory_facts 等表依赖 CREATE EXTENSION vector
+        image: pgvector/pgvector:pg15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: moii
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # conftest setdefault 不会覆盖这里显式 export 的值 → CI 指向 service 容器（绝不碰生产库）
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: postgres        # service 容器密码；conftest 无 DB_PASSWORD 会 skip 整套
+      DB_NAME: moii
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+      REDIS_INTENT_DB: "2"
+      # food/billing 工具门槛 + payload site_id 校验
+      UPSTREAM_AUTH_USERNAME: e2e
+      UPSTREAM_AUTH_PASSWORD: e2e-pass
+      LANGGRAPH_API_TOKEN: e2e-test-token
+      # S3/S2 care 主动关怀：加速重检 + buffer 把 delay 夹到下限
+      CARE_ENABLED: "true"
+      CARE_RECHECK_INTERVAL_MINUTES: "0.0167"
+      CARE_BUFFER_MINUTES: "99999"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install deps
+        run: |
+          pip install -r langgraph-server/requirements.txt
+          pip install -r langgraph-server/requirements-dev.txt
+      - name: Init DB schema
+        # 灌全套 moii 表（users/user_profiles/user_sessions/conversation_messages/... ）——
+        # e2e 的 auto-extract 用例要 seed 这些表，精简版 01-init 只有 user_sessions，CI 会缺表挂。
+        # memory_facts(+vector) 由 core/db_pool.py 运行时自动建；
+        # langgraph_sessions / distill_log 由 session_store / distill_logger 运行时 IF NOT EXISTS 自建。
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/moii" \
+            -f postgres-init/02-create-moii-tables.sql
+      - name: Run e2e
+        # flaky reruns=2 + timeout(60,thread) 由 conftest marker 提供（验收风险项）
+        run: |
+          cd langgraph-server && pytest tests/e2e -q --tb=short -p no:cacheprovider
