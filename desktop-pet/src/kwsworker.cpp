@@ -1,9 +1,14 @@
 #include "kwsworker.h"
 
+#ifdef Q_OS_WIN
+#include "wasapi_aec.h"
+#endif
+
 #ifndef SHERPA_ONNX_ENABLED
 KwsWorker::KwsWorker(const QString &modelDir, const QString &wakeWord, QObject *parent)
     : QObject(parent), m_modelDir(modelDir), m_wakeWord(wakeWord) {}
 KwsWorker::~KwsWorker() {}
+void KwsWorker::setAecEnabled(bool) {}
 void KwsWorker::startListening() { qDebug() << "[KWS] sherpa-onnx 未启用"; }
 void KwsWorker::stopListening()  {}
 void KwsWorker::startDialogue(bool)  {}
@@ -13,8 +18,8 @@ bool KwsWorker::matchWakeWord(const QString &) const { return false; }
 #else
 
 // ── ASR 配置参数（修改这里即可）──────────────────────────
-constexpr float KWS_RULE1_TRAILING_SILENCE = 0.8f;   // 唤醒词场景：说完后快速响应
-constexpr float KWS_RULE2_TRAILING_SILENCE = 0.6f;   // 已有文本时更短
+constexpr float KWS_RULE1_TRAILING_SILENCE = 1.2f;   // 无文本时的尾部静音（唤醒词/对话通用）
+constexpr float KWS_RULE2_TRAILING_SILENCE = 1.5f;   // 已有文本时的尾部静音（防止说话停顿被截断）
 constexpr float KWS_RULE3_MIN_UTTERANCE    = 20.0f;  // 连续说话超过多少秒强制触发
 constexpr int   DIALOGUE_TIMEOUT_MS        = 6000;    // 唤醒后无语音超时（ms）
 constexpr float KWS_ENERGY_THRESHOLD       = 30.0f;  // 音频能量门槛，低于此值视为静音不处理
@@ -51,8 +56,10 @@ static QStringList buildWakeVariants() {
 static const QStringList WAKE_VARIANTS = buildWakeVariants();
 
 #include <QDebug>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QTimer>
 #include <QVector>
@@ -69,6 +76,12 @@ KwsWorker::~KwsWorker()
         SherpaOnnxDestroyOnlineRecognizer(m_recognizer);
         m_recognizer = nullptr;
     }
+}
+
+void KwsWorker::setAecEnabled(bool enabled)
+{
+    m_aecEnabled = enabled;
+    qDebug() << "[KWS] AEC" << (enabled ? "启用" : "禁用");
 }
 
 void KwsWorker::startListening()
@@ -119,7 +132,9 @@ void KwsWorker::startListening()
             cfg.model_config.bpe_vocab     = bpeS.c_str();
             cfg.model_config.modeling_unit = "bpe";
         }
-        cfg.model_config.num_threads        = 1;
+        // 小模型（<50MB）1线程够用，中/大模型需要2线程保证实时
+        cfg.model_config.num_threads = (QFileInfo(enc).size() > 50 * 1024 * 1024) ? 2 : 1;
+        qDebug() << "[KWS] encoder:" << QFileInfo(enc).size() / 1024 / 1024 << "MB → threads:" << cfg.model_config.num_threads;
         cfg.decoding_method                 = "greedy_search";
         cfg.enable_endpoint                 = 1;
         cfg.rule1_min_trailing_silence      = KWS_RULE1_TRAILING_SILENCE;
@@ -141,6 +156,36 @@ void KwsWorker::startListening()
     m_stream = SherpaOnnxCreateOnlineStream(m_recognizer);
 
     // ── 启动麦克风 ───────────────────────────────────────────────────
+#ifdef Q_OS_WIN
+    // Windows：优先使用 WASAPI 通信模式（系统级 AEC）
+    if (m_aecEnabled) {
+        m_wasapiAec = new WasapiAecCapture(this);
+
+        connect(m_wasapiAec, &WasapiAecCapture::audioDataReady, this, [this](const QByteArray &pcm) {
+            if (!m_running) return;
+            processAudio(pcm);
+        });
+
+        // AEC 采集失败时回退到 QAudioSource
+        connect(m_wasapiAec, &WasapiAecCapture::captureError, this, [this]() {
+            qWarning() << "[KWS] WASAPI AEC 失败，回退到 QAudioSource";
+            delete m_wasapiAec;
+            m_wasapiAec = nullptr;
+            m_usingWasapiAec = false;
+            m_aecEnabled = false;   // 禁用 AEC，防止回退后再次进入 WASAPI 分支
+            m_running = false;
+            // 用 QAudioSource 重新启动
+            startListening();
+        });
+
+        m_wasapiAec->start();
+        m_usingWasapiAec = true;
+        m_running = true;
+        qDebug() << "[KWS] 开始监听 (WASAPI AEC)";
+        return;
+    }
+#endif
+
     QAudioFormat fmt;
     fmt.setSampleRate(16000);
     fmt.setChannelCount(1);
@@ -180,6 +225,17 @@ void KwsWorker::stopListening()
     if (!m_running) return;
     m_running = false;
 
+#ifdef Q_OS_WIN
+    if (m_wasapiAec) {
+        m_wasapiAec->stop();
+        delete m_wasapiAec;
+        m_wasapiAec = nullptr;
+        m_usingWasapiAec = false;
+        qDebug() << "[KWS] 停止监听，WASAPI AEC 已释放";
+        return;
+    }
+#endif
+
     if (m_source) {
         m_source->stop();
         delete m_source;
@@ -195,6 +251,7 @@ void KwsWorker::startDialogue(bool withTimeout)
     if (!m_running) return;
     m_dialogueMode = true;
     m_lastText.clear();
+    m_dialogueStartMs = QDateTime::currentMSecsSinceEpoch();
     // 重置 stream，清掉唤醒词残余
     if (m_recognizer && m_stream)
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
@@ -252,14 +309,7 @@ void KwsWorker::processAudio(const QByteArray &pcm)
     const auto *samples = reinterpret_cast<const int16_t *>(pcm.constData());
     int count = pcm.size() / 2;
 
-    // ── 能量检测 ──────────────────────────────────────────────
-    float energy = 0;
-    for (int i = 0; i < count; ++i)
-        energy += std::abs(samples[i]);
-    energy /= count;
-    bool lowEnergy = (!m_dialogueMode && energy < KWS_ENERGY_THRESHOLD);
-
-    // 始终将音频喂给识别器（包括静音帧），否则 endpoint 无法触发
+    // ── 喂音频 + 解码（唤醒词和对话模式统一处理）──────────────
     QVector<float> floatSamples(count);
     for (int i = 0; i < count; ++i)
         floatSamples[i] = samples[i] / 32768.0f;
@@ -270,61 +320,55 @@ void KwsWorker::processAudio(const QByteArray &pcm)
         SherpaOnnxDecodeOnlineStream(m_recognizer, m_stream);
     }
 
-    // 低能量帧只用于 endpoint 检测，跳过唤醒词匹配（防止噪音误触发）
-    if (lowEnergy) goto check_endpoint;
+    // ── 获取识别结果 ──────────────────────────────────────────
+    const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
+    if (result && result->text) {
+        QString text = QString::fromUtf8(result->text).trimmed();
 
-    {
-        const auto *result = SherpaOnnxGetOnlineStreamResult(m_recognizer, m_stream);
-        if (result && result->text) {
-            QString text = QString::fromUtf8(result->text).trimmed();
-
+        if (!text.isEmpty() && text != m_lastText) {
             if (m_dialogueMode) {
-                // ── 对话模式：endpoint 触发时把整句发给 web ──
-                if (!text.isEmpty() && text != m_lastText) {
-                    m_lastText = text;
-                    // 有语音输入，取消超时计时器
-                    if (m_dialogueTimer) m_dialogueTimer->stop();
-                    qDebug() << "[KWS][对话] 识别中：" << text;
+                if (m_dialogueTimer) m_dialogueTimer->stop();
+                if (m_lastText.isEmpty()) {
+                    emit speechStarted();
+                    qDebug() << "[KWS][对话] 用户开始说话";
                 }
+                qDebug() << "[KWS][对话] 识别中：" << text;
             } else {
-                // ── 唤醒词模式（模糊匹配）──
-                if (!text.isEmpty() && matchWakeWord(text)) {
+                qDebug() << "[KWS] 识别：" << text;
+                // 唤醒词匹配
+                if (matchWakeWord(text)) {
                     qDebug() << "[KWS] 检测到唤醒词：" << text;
                     SherpaOnnxDestroyOnlineRecognizerResult(result);
-                    // 重置 stream，清掉唤醒词残余文本
                     m_lastText.clear();
                     SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
                     emit keywordDetected();
                     return;
                 }
-                if (text.isEmpty()) {
-                    m_lastText.clear();
-                } else if (text != m_lastText) {
-                    m_lastText = text;
-                    qDebug() << "[KWS] 识别：" << text;
-                }
             }
+            m_lastText = text;
+        } else if (text.isEmpty()) {
+            m_lastText.clear();
         }
-        if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
     }
+    if (result) SherpaOnnxDestroyOnlineRecognizerResult(result);
 
-check_endpoint:
-    // endpoint 触发（说完话后的静音自动重置 stream）
+    // ── endpoint 检测（统一处理）──────────────────────────────
     if (SherpaOnnxOnlineStreamIsEndpoint(m_recognizer, m_stream)) {
         if (m_dialogueMode) {
-            // 对话模式：endpoint = 一句话说完，发送并重置
-            if (!m_lastText.isEmpty()) {
+            qint64 elapsed = QDateTime::currentMSecsSinceEpoch() - m_dialogueStartMs;
+            if (elapsed < 1000) {
+                qDebug() << "[KWS][对话] 忽略残余 endpoint (" << elapsed << "ms)";
+            } else if (!m_lastText.isEmpty()) {
                 qDebug() << "[KWS][对话] 一句话结束：" << m_lastText;
                 emit asrTextReady(m_lastText);
             }
+        } else if (!m_lastText.isEmpty() && matchWakeWord(m_lastText)) {
+            qDebug() << "[KWS] endpoint 检测到唤醒词：" << m_lastText;
             m_lastText.clear();
             SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
+            emit keywordDetected();
+            return;
         }
-        // 唤醒词模式：不在 endpoint 时重置，让文本跨停顿累加以匹配完整唤醒词
-    }
-
-    // 唤醒词模式：文本过长时重置，防止无限累加
-    if (!m_dialogueMode && m_lastText.size() > 30) {
         m_lastText.clear();
         SherpaOnnxOnlineStreamReset(m_recognizer, m_stream);
     }

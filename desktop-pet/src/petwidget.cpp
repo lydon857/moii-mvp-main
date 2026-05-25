@@ -5,7 +5,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
-#include <QContextMenuEvent>
+#include <QMenu>
 #include <QScreen>
 #include <QApplication>
 #include <QtMath>
@@ -16,10 +16,13 @@
 #include <QMoveEvent>
 #include <QShowEvent>
 #include <QFile>
+#include <QDir>
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageBox>
 #include <QPushButton>
+#include <algorithm>
 
 // ── 唤醒词配置（修改这里即可）──────────────────────────
 static const QString KWS_WAKE_WORD = QStringLiteral("你好小墨");
@@ -82,8 +85,17 @@ PetWidget::PetWidget(QWidget *parent)
     setFixedSize(130, 130);
     setCursor(Qt::PointingHandCursor);
 
-    for (int i = 0; i < 6; ++i)
-        m_frames[i] = QPixmap(QStringLiteral(":/sprites/blink_%1.png").arg(i, 3, 10, QChar('0')));
+    // 加载 5 套颜色帧
+    for (int i = 0; i < 6; ++i) {
+        QString num = QStringLiteral("%1").arg(i, 3, 10, QChar('0'));
+        m_framesBlue[i]   = QPixmap(QStringLiteral(":/sprites/blink_%1.png").arg(num));
+        m_framesGrey[i]   = QPixmap(QStringLiteral(":/sprites/grey/blink_%1.png").arg(num));
+        m_framesYellow[i] = QPixmap(QStringLiteral(":/sprites/yellow/blink_%1.png").arg(num));
+        m_framesGreen[i]  = QPixmap(QStringLiteral(":/sprites/green/blink_%1.png").arg(num));
+        m_framesRed[i]    = QPixmap(QStringLiteral(":/sprites/red/blink_%1.png").arg(num));
+    }
+    // 默认使用 grey 帧
+    std::copy(std::begin(m_framesGrey), std::end(m_framesGrey), std::begin(m_frames));
 
     // 动画定时器：50ms 刷一次（光圈平滑 + 眨眼）
     connect(&m_frameTimer, &QTimer::timeout, this, [this]() {
@@ -98,10 +110,9 @@ PetWidget::PetWidget(QWidget *parent)
 
     // ── 系统托盘图标（右键退出）──────────────────────────────
     m_tray = new QSystemTrayIcon(QIcon(QStringLiteral(":/moii_logo.png")), this);
-    m_menu = new QMenu(this);
-    m_menu->addAction(QStringLiteral("隐藏"), this, &PetWidget::hidePet);
-    m_menu->addAction(QStringLiteral("退出"), qApp, &QApplication::quit);
-    m_tray->setContextMenu(m_menu);
+    auto *trayMenu = new QMenu(this);
+    trayMenu->addAction(QStringLiteral("退出"), qApp, &QApplication::quit);
+    m_tray->setContextMenu(trayMenu);
     m_tray->setToolTip(QStringLiteral("小墨"));
     m_tray->show();
 
@@ -152,6 +163,9 @@ PetWidget::PetWidget(QWidget *parent)
     m_chat = new WebChatWindow(this, 800, chatH);
     connect(m_chat, &WebChatWindow::dialogClosed, this, [this]() {
         m_chatVisible = false;
+        m_lightState = QStringLiteral("grey");
+        std::copy(std::begin(m_framesGrey), std::end(m_framesGrey), std::begin(m_frames));
+        update();  // 光圈 + logo 恢复灰色
         // 退出对话模式，重新启动唤醒词监听（Vue 关窗前会 stopListening，需要恢复）
         QMetaObject::invokeMethod(m_kwsWorker, "stopDialogue", Qt::QueuedConnection);
         QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
@@ -159,6 +173,15 @@ PetWidget::PetWidget(QWidget *parent)
     });
     connect(m_chat, &WebChatWindow::actionTriggered, this, [this](const QString &action) {
         if (action == QStringLiteral("quit")) { QApplication::quit(); return; }
+    });
+
+    // Vue 请求自动关闭（对话超时，由 Vue 端 setTimeout 管理）
+    connect(m_chat->bridge(), &ChatBridge::autoCloseRequested, this, [this]() {
+        qDebug() << "[PetWidget] Vue 请求自动关闭聊天窗口";
+        if (m_chatVisible && m_chat && !m_manualOpen) {
+            m_chat->hideWithAnimation();
+            m_chatVisible = false;
+        }
     });
 
     // 启动时不展示聊天窗口，点击 logo 后再弹出
@@ -246,8 +269,44 @@ PetWidget::PetWidget(QWidget *parent)
     }
 
     // ── 唤醒词监听（sherpa-onnx，后台线程）─────────────────────────
-    QString modelDir = QCoreApplication::applicationDirPath() + QStringLiteral("/kws");
+    // kwsModel: 1=kws（14M小模型）, 2=kws2（中模型）, 3=kws3（xlarge大模型）
+    int kwsModel = 1;
+    {
+        QStringList cfgPaths;
+        cfgPaths << QCoreApplication::applicationDirPath() + QStringLiteral("/config.json")
+                 << QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/config.json");
+        for (const QString &p : cfgPaths) {
+            QFile f(p);
+            if (f.open(QIODevice::ReadOnly)) {
+                QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+                kwsModel = obj.value("kwsModel").toInt(1);
+                break;
+            }
+        }
+    }
+    QString kwsSuffix = kwsModel == 3 ? QStringLiteral("/kws3")
+                      : kwsModel == 2 ? QStringLiteral("/kws2")
+                      : QStringLiteral("/kws");
+    QString modelDir = QCoreApplication::applicationDirPath() + kwsSuffix;
+    qDebug() << "[PetWidget] kwsModel =" << kwsModel << "modelDir =" << modelDir;
     m_kwsWorker = new KwsWorker(modelDir, KWS_WAKE_WORD);
+
+    // 读取 aecEnabled 配置（默认 false，仅 Windows 生效）
+    {
+        QStringList cfgPaths;
+        cfgPaths << QCoreApplication::applicationDirPath() + QStringLiteral("/config.json")
+                 << QCoreApplication::applicationDirPath() + QStringLiteral("/../Resources/config.json");
+        for (const QString &p : cfgPaths) {
+            QFile f(p);
+            if (f.open(QIODevice::ReadOnly)) {
+                QJsonObject obj = QJsonDocument::fromJson(f.readAll()).object();
+                m_aecEnabled = obj.value("aecEnabled").toBool(false);
+                m_kwsWorker->setAecEnabled(m_aecEnabled);
+                break;
+            }
+        }
+    }
+
     m_kwsThread = new QThread(this);
     m_kwsWorker->moveToThread(m_kwsThread);
 
@@ -266,7 +325,20 @@ PetWidget::PetWidget(QWidget *parent)
             m_chatVisible = true;
         }
         m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), KWS_WAKE_WORD);
-        // 唤醒词只弹窗，用户手动点麦克风开始录音（两种 voiceMode 统一行为）
+        // voiceMode=1：唤醒后进入对话模式（唤醒词文本已发给服务端，先不超时，等回复播完后再计时）
+        if (m_voiceMode == 1) {
+            QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                                      Qt::QueuedConnection, Q_ARG(bool, false));
+        }
+        // voiceMode=2：不启动 KWS 对话超时，由 Vue 端 setTimeout 管理
+    });
+
+    // 对话模式下检测到用户开始说话 → 推送给 Vue（触发蓝灯）
+    connect(m_kwsWorker, &KwsWorker::speechStarted, this, [this]() {
+        qDebug() << "[PetWidget] 用户开始说话";
+        if (m_chatVisible) {
+            m_chat->bridge()->pushToJS(QStringLiteral("speechStarted"), QString());
+        }
     });
 
     // 对话模式下识别完一句话 → 仅在聊天窗口打开时推送给 Vue
@@ -287,28 +359,73 @@ PetWidget::PetWidget(QWidget *parent)
 
     // Vue 请求暂停/恢复 KWS（type:4）
     connect(m_chat->bridge(), &ChatBridge::kwsPauseRequested, this, [this](bool pause) {
-        if (m_voiceMode == 1) {
-            // 本地模型模式：pause=true → 停止监听，pause=false → 启动监听并进入对话模式
-            if (pause) {
-                qDebug() << "[PetWidget] voiceMode=1: 停止本地 ASR";
-                QMetaObject::invokeMethod(m_kwsWorker, "stopListening", Qt::QueuedConnection);
+        // AEC 启用时（voiceMode=1），TTS 播放期间无需关麦，系统 AEC 已处理回声
+        if (m_aecEnabled && m_voiceMode == 1) {
+            if (!pause) {
+                // TTS 播完，重启对话超时（等待用户下一句话）
+                qDebug() << "[PetWidget] AEC 模式：TTS 播完，重启对话超时";
+                QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                                          Qt::QueuedConnection, Q_ARG(bool, true));
             } else {
-                qDebug() << "[PetWidget] voiceMode=1: 启动本地 ASR 对话模式";
-                QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
-                // startListening 完成后进入对话模式（不设超时，用户手动停止）
+                // TTS 开始播放，停止对话超时计时器（防止播放中途触发关闭）
+                qDebug() << "[PetWidget] AEC 模式：TTS 播放中，暂停对话超时";
                 QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
                                           Qt::QueuedConnection, Q_ARG(bool, false));
+            }
+            return;
+        }
+
+        if (m_voiceMode == 1) {
+            // 本地模型模式（AEC 未启用）：暂停/恢复监听防 TTS 回声
+            if (pause) {
+                qDebug() << "[PetWidget] voiceMode=1: 暂停 KWS 监听";
+                QMetaObject::invokeMethod(m_kwsWorker, "stopListening", Qt::QueuedConnection);
+            } else {
+                qDebug() << "[PetWidget] voiceMode=1: 恢复 KWS 监听 + 重启对话超时";
+                QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
+                QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                                          Qt::QueuedConnection, Q_ARG(bool, true));
             }
         } else {
             // 讯飞模式：仅用于 TTS 播放防回声（暂停/恢复唤醒词监听）
             if (pause) {
-                qDebug() << "[PetWidget] voiceMode=2: 暂停 KWS（防回声）";
+                qDebug() << "[PetWidget] voiceMode=2: 暂停 KWS";
                 QMetaObject::invokeMethod(m_kwsWorker, "stopListening", Qt::QueuedConnection);
             } else {
                 qDebug() << "[PetWidget] voiceMode=2: 恢复 KWS";
                 QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
             }
         }
+    });
+
+    // 讯飞连接失败 → Vue 通知切换 voiceMode，回退到本地模型
+    connect(m_chat->bridge(), &ChatBridge::voiceModeChanged, this, [this](int mode) {
+        qDebug() << "[PetWidget] voiceMode 切换:" << m_voiceMode << "→" << mode;
+        m_voiceMode = mode;
+        if (mode == 1 && m_chatVisible) {
+            // 回退到本地模型：视为语音会话，允许自动关闭
+            m_manualOpen = false;
+            // 先恢复麦克风监听，再进入对话模式
+            // （之前 voiceMode=2 点击麦克风时已 stopListening，m_running=false，
+            //   必须先 startListening 才能让 startDialogue 生效）
+            QMetaObject::invokeMethod(m_kwsWorker, "startListening", Qt::QueuedConnection);
+            QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                                      Qt::QueuedConnection, Q_ARG(bool, true));
+        }
+    });
+
+    // 5 灯 UI 状态变更 → 切换桌宠光圈颜色 + logo 颜色
+    connect(m_chat->bridge(), &ChatBridge::lightStateChanged, this, [this](const QString &state) {
+        qDebug() << "[PetWidget] lightState:" << state;
+        m_lightState = state;
+        // 切换帧集
+        const QPixmap *src = m_framesGrey;
+        if (state == QLatin1String("blue"))        src = m_framesBlue;
+        else if (state == QLatin1String("yellow")) src = m_framesYellow;
+        else if (state == QLatin1String("green"))  src = m_framesGreen;
+        else if (state == QLatin1String("red"))    src = m_framesRed;
+        std::copy(src, src + 6, std::begin(m_frames));
+        update();
     });
 
     // 对话模式超时无语音 → 关闭聊天窗口，回到唤醒词监听
@@ -335,22 +452,50 @@ void PetWidget::paintEvent(QPaintEvent *)
     // ── 白圆半径 ─────────────────────
     const int circleR = cx - 15;   // 130px widget → 白圆直径 100px
 
-    // ── 紫色多层发光光圈 ──────────────────────────────────
+    // ── 5 灯光圈颜色 ──────────────────────────────────────
+    // grey=灰(默认紫), blue=蓝, yellow=黄, green=绿, red=红
+    QColor ringOuter, ringMid, ringCore;
+    if (m_lightState == QLatin1String("blue")) {
+        ringOuter = QColor(59, 130, 246);   // #3b82f6
+        ringMid   = QColor(96, 165, 250);
+        ringCore  = QColor(147, 197, 253);
+    } else if (m_lightState == QLatin1String("yellow")) {
+        ringOuter = QColor(234, 179, 8);    // #eab308
+        ringMid   = QColor(250, 204, 21);
+        ringCore  = QColor(253, 224, 71);
+    } else if (m_lightState == QLatin1String("green")) {
+        ringOuter = QColor(34, 197, 94);    // #22c55e
+        ringMid   = QColor(74, 222, 128);
+        ringCore  = QColor(134, 239, 172);
+    } else if (m_lightState == QLatin1String("red")) {
+        ringOuter = QColor(239, 68, 68);    // #ef4444
+        ringMid   = QColor(248, 113, 113);
+        ringCore  = QColor(252, 165, 165);
+    } else {
+        // grey / 默认：灰色
+        ringOuter = QColor(120, 120, 120);
+        ringMid   = QColor(150, 150, 150);
+        ringCore  = QColor(180, 180, 180);
+    }
+
     const qreal breathe = qSin(m_ringPhase);              // -1 ~ 1
     const qreal ringBase = circleR + 5 + breathe * 3;    // 基础半径随呼吸脉动
 
     p.setBrush(Qt::NoBrush);
 
     // 最外层：最淡、最宽（营造大范围光晕）
-    p.setPen(QPen(QColor(108, 63, 200, int(25 + breathe * 15)), 10));
+    ringOuter.setAlpha(int(25 + breathe * 15));
+    p.setPen(QPen(ringOuter, 10));
     p.drawEllipse(QPointF(cx, cy), ringBase + 5, ringBase + 5);
 
     // 中间层
-    p.setPen(QPen(QColor(120, 70, 215, int(70 + breathe * 40)), 5));
+    ringMid.setAlpha(int(70 + breathe * 40));
+    p.setPen(QPen(ringMid, 5));
     p.drawEllipse(QPointF(cx, cy), ringBase + 2, ringBase + 2);
 
     // 核心光圈：最亮、最细
-    p.setPen(QPen(QColor(140, 90, 230, int(200 + breathe * 55)), 2));
+    ringCore.setAlpha(int(200 + breathe * 55));
+    p.setPen(QPen(ringCore, 2));
     p.drawEllipse(QPointF(cx, cy), ringBase, ringBase);
     p.setPen(Qt::NoPen);
     p.setBrush(Qt::white);
@@ -405,7 +550,7 @@ void PetWidget::mouseReleaseEvent(QMouseEvent *event)
 
 void PetWidget::contextMenuEvent(QContextMenuEvent *event)
 {
-    m_menu->exec(event->globalPos());
+    event->ignore();
 }
 
 void PetWidget::toggleChat()
@@ -423,10 +568,13 @@ void PetWidget::toggleChat()
     m_chat->showAt(QPoint(chatX, chatY));
     m_chatVisible = true;
     m_manualOpen  = true;
-    // 手动打开，通知 Vue 开始录音（不自动关闭）
+    // 手动打开，通知 Vue
     m_chat->bridge()->pushToJS(QStringLiteral("wakeUp"), QStringLiteral("click"));
-    QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
-                              Qt::QueuedConnection, Q_ARG(bool, false));
+    // voiceMode=1 需要进入对话模式（不设超时）
+    if (m_voiceMode == 1) {
+        QMetaObject::invokeMethod(m_kwsWorker, "startDialogue",
+                                  Qt::QueuedConnection, Q_ARG(bool, false));
+    }
 }
 
 // ── 隐藏按钮位置同步（贴在 logo 左侧）──────────────────────
@@ -496,3 +644,4 @@ bool PetWidget::eventFilter(QObject *obj, QEvent *event)
     }
     return QWidget::eventFilter(obj, event);
 }
+

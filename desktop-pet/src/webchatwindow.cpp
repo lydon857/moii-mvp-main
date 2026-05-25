@@ -70,6 +70,26 @@ void ChatBridge::sendData(const QString &jsonStr)
         emit kwsPauseRequested(pause);
         break;
     }
+    case 5: {
+        // Vue 请求自动关闭聊天窗口（对话超时）
+        qDebug() << "[sendData] type=5 autoClose";
+        emit autoCloseRequested();
+        break;
+    }
+    case 6: {
+        // 讯飞连接失败，Vue 端请求切换 voiceMode
+        int mode = data.value("voiceMode").toInt(1);
+        qDebug() << "[sendData] type=6 voiceMode fallback to" << mode;
+        emit voiceModeChanged(mode);
+        break;
+    }
+    case 7: {
+        // 5 灯 UI 状态变更：grey / blue / yellow / green / red
+        QString state = data.value("lightState").toString();
+        qDebug() << "[sendData] type=7 lightState:" << state;
+        emit lightStateChanged(state);
+        break;
+    }
     default:
         qDebug() << "[sendData] unknown type:" << type;
         break;

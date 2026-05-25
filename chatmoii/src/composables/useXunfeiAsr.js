@@ -19,8 +19,9 @@
 import { ref } from 'vue'
 
 // ── VAD 配置 ─────────────────────────────────────────────
-const VAD_THRESHOLD = 0.015        // RMS 能量阈值，低于此值视为静音（可根据环境调整）
-const VAD_HOLD_MS   = 300          // 语音结束后保持发送的时间（ms），避免截断尾音
+const VAD_THRESHOLD    = 0.015     // RMS 能量阈值，低于此值视为静音（可根据环境调整）
+const VAD_HOLD_MS      = 300       // 语音结束后保持发送的时间（ms），避免截断尾音
+const SILENCE_STOP_MS  = 3000      // 持续静音超过此时间自动停止录音（省计费）
 
 // ── 响应式状态 ───────────────────────────────────────────
 export const asrState = ref('idle') // idle | recording | recognizing
@@ -73,7 +74,6 @@ export function useXunfeiAsr() {
   let sendTimer = null
   let finalizeTimer = null         // stop() 后等待最终结果的超时
   let sessionId = ''
-  let segmentMap = {}
   let stopping = false             // 防止 stop() 重入
   let _onResult = null
   let _onInterim = null
@@ -97,7 +97,6 @@ export function useXunfeiAsr() {
     _onStart = callbacks.onStart || null
     _onEnd = callbacks.onEnd || null
 
-    segmentMap = {}
     sessionId = ''
     stopping = false
     asrText.value = ''
@@ -187,6 +186,11 @@ export function useXunfeiAsr() {
         lastVoiceTime = now
       } else if (now - lastVoiceTime > VAD_HOLD_MS) {
         // 静音超过 hold time → 不入缓冲区，跳过这帧
+        // 持续静音超过 SILENCE_STOP_MS → 自动停止录音，节省讯飞计费
+        if (now - lastVoiceTime > SILENCE_STOP_MS) {
+          console.log('[XunfeiASR] 静音超过', SILENCE_STOP_MS, 'ms，自动停止录音')
+          stop()
+        }
         return
       }
       // hold time 内的静音帧仍然发送，避免截断尾音
@@ -253,7 +257,6 @@ export function useXunfeiAsr() {
     const data = msg.data
     if (!data?.cn?.st) return
 
-    const segId = data.seg_id
     const st = data.cn.st
     const isConfirmed = st.type === '0'  // 0=确定结果, 1=中间结果
 
@@ -267,17 +270,13 @@ export function useXunfeiAsr() {
       }
     }
 
-    segmentMap[segId] = segText
-
-    // 拼接全部句子
-    const keys = Object.keys(segmentMap).map(Number).sort((a, b) => a - b)
-    const fullText = keys.map(k => segmentMap[k]).join('')
-    asrText.value = fullText
-    _onInterim?.(fullText)
+    // 每个新 seg_id 是同一段语音的渐进式结果（包含之前内容），直接覆盖
+    asrText.value = segText
+    _onInterim?.(segText)
 
     // ls=true → 最后一个片段，识别结束
     if (data.ls === true) {
-      console.log('[XunfeiASR] final:', fullText)
+      console.log('[XunfeiASR] final:', segText)
       finalize()
     }
   }
@@ -394,7 +393,6 @@ export function useXunfeiAsr() {
     stopping = false
     closeWs()
     releaseAudio()
-    segmentMap = {}
     sessionId = ''
     asrState.value = 'idle'
     asrText.value = ''

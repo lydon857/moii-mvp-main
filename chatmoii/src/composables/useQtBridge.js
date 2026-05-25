@@ -28,8 +28,11 @@ export function useQtBridge() {
           console.log('[Qt Bridge] computerName =', data)
         } else if (event === 'wakeUp') {
           isDialogueMode.value = true
-          console.log('[Qt Bridge] 唤醒词触发，进入对话模式')
-          _asrCallbacks.forEach(cb => cb({ event: 'wakeUp', text: '' }))
+          console.log('[Qt Bridge] 唤醒词触发，进入对话模式，文本:', data)
+          _asrCallbacks.forEach(cb => cb({ event: 'wakeUp', text: data || '' }))
+        } else if (event === 'speechStarted') {
+          console.log('[Qt Bridge] 用户开始说话')
+          _asrCallbacks.forEach(cb => cb({ event: 'speechStarted', text: '' }))
         } else if (event === 'asrText') {
           asrText.value = data
           console.log('[Qt Bridge] ASR 文本:', data)

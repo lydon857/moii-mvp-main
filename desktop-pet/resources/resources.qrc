@@ -7,5 +7,29 @@
         <file>sprites/blink_003.png</file>
         <file>sprites/blink_004.png</file>
         <file>sprites/blink_005.png</file>
+        <file>sprites/grey/blink_000.png</file>
+        <file>sprites/grey/blink_001.png</file>
+        <file>sprites/grey/blink_002.png</file>
+        <file>sprites/grey/blink_003.png</file>
+        <file>sprites/grey/blink_004.png</file>
+        <file>sprites/grey/blink_005.png</file>
+        <file>sprites/yellow/blink_000.png</file>
+        <file>sprites/yellow/blink_001.png</file>
+        <file>sprites/yellow/blink_002.png</file>
+        <file>sprites/yellow/blink_003.png</file>
+        <file>sprites/yellow/blink_004.png</file>
+        <file>sprites/yellow/blink_005.png</file>
+        <file>sprites/green/blink_000.png</file>
+        <file>sprites/green/blink_001.png</file>
+        <file>sprites/green/blink_002.png</file>
+        <file>sprites/green/blink_003.png</file>
+        <file>sprites/green/blink_004.png</file>
+        <file>sprites/green/blink_005.png</file>
+        <file>sprites/red/blink_000.png</file>
+        <file>sprites/red/blink_001.png</file>
+        <file>sprites/red/blink_002.png</file>
+        <file>sprites/red/blink_003.png</file>
+        <file>sprites/red/blink_004.png</file>
+        <file>sprites/red/blink_005.png</file>
     </qresource>
 </RCC>

@@ -4,11 +4,11 @@
 #include <QWidget>
 #include <QPixmap>
 #include <QTimer>
-#include <QMenu>
 #include <QShortcut>
 #include <QThread>
 #include <QSystemTrayIcon>
 #include <QPushButton>
+#include <QColor>
 
 class WebChatWindow;
 class KwsWorker;
@@ -41,8 +41,12 @@ private:
     void toggleChat();
     void hidePet();
     void showPet();
-
-    QPixmap m_frames[6];
+    QPixmap m_frames[6];           // 当前使用的帧（按 lightState 切换）
+    QPixmap m_framesBlue[6];       // blue (原始蓝色)
+    QPixmap m_framesGrey[6];       // grey (紫色)
+    QPixmap m_framesYellow[6];     // yellow
+    QPixmap m_framesGreen[6];      // green
+    QPixmap m_framesRed[6];        // red
 
     // 动画帧索引（0-5，用于眨眼动画）
     int    m_frameIdx  = 0;
@@ -59,8 +63,6 @@ private:
     bool   m_wasDragged = false;
     QPoint m_dragOffset;
 
-    QMenu *m_menu = nullptr;
-
     // 系统托盘
     QSystemTrayIcon *m_tray = nullptr;
 
@@ -68,11 +70,14 @@ private:
     KwsWorker *m_kwsWorker = nullptr;
     QThread   *m_kwsThread = nullptr;
     int        m_voiceMode = 1;       // 1=本地模型, 2=科大讯飞
+    bool       m_aecEnabled = false;  // AEC 启用时 TTS 播放期间不关麦
+    QString    m_lightState = QStringLiteral("grey");  // 5 灯 UI 状态
 
     // 隐藏/显示
     QWidget *m_hideBtn     = nullptr; // logo 左侧的隐藏按钮
     QWidget *m_showBtn     = nullptr; // 屏幕边缘的显示按钮
     QPoint   m_savedPos;              // 隐藏前的位置
+
 };
 
 #endif // PETWIDGET_H

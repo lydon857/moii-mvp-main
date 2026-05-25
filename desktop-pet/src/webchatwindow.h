@@ -73,6 +73,12 @@ signals:
     void recordingEnded();
     // type=4：暂停/恢复 KWS 监听（TTS 播放期间防止回声循环）
     void kwsPauseRequested(bool pause);
+    // type=5：Vue 请求自动关闭聊天窗口（对话超时）
+    void autoCloseRequested();
+    // type=6：讯飞连接失败，Vue 请求切换 voiceMode（回退到本地模型）
+    void voiceModeChanged(int mode);
+    // type=7：5 灯 UI 状态变更（grey/blue/yellow/green/red）
+    void lightStateChanged(const QString &state);
 
 public slots:
     // Vue 调用
