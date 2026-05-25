@@ -209,6 +209,13 @@ class RouterBase:
             if r is not None:
                 return self._validate_intent(r, "correction_hook")
 
+        # Stage 3.5: sticky_clarify（J6/5-vip）——clarify 多轮复用上一轮 intent。
+        # 置于 correction（Stage 3）之后：用户在 clarify 中显式纠正意图时，correction 先生效，
+        # 不被 sticky 短路；普通澄清回答则走 sticky 复用。
+        r = self._run_sticky_clarify(state)
+        if r is not None:
+            return self._validate_intent(r, "sticky_clarify")
+
         # Stage 4: cross_intent_rules
         r = await self._run_cross_rules(query)
         if r is not None:
@@ -221,6 +228,12 @@ class RouterBase:
 
         # 所有 stage 都返 None → L3 继续走 cache + LLM（base 不介入）
         return {"intent": "", "confidence": 0.0, "_continue": True}
+
+    def _run_sticky_clarify(self, state: BaseState) -> RouterResult | None:
+        """J6/5-vip：clarify 多轮——澄清挂起且有上一轮 intent 时直接复用，不再分类。"""
+        if state.get("clarify_pending") and state.get("last_intent"):
+            return {"intent": state["last_intent"], "confidence": 0.85}
+        return None
 
     async def _run_security_deny(self, query: str) -> RouterResult | None:
         cfg = self.config

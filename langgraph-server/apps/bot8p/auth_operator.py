@@ -2,7 +2,7 @@
 from __future__ import annotations
 import bcrypt, contextvars
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Optional
 
 _CURRENT_OPERATOR: contextvars.ContextVar[Optional["OperatorScope"]] = \
     contextvars.ContextVar("operator", default=None)
@@ -19,7 +19,7 @@ class OperatorScope:
     store_ids: tuple[str, ...]
     role: str
 
-async def fetch_operator(operator_id: str):
+async def fetch_operator(operator_id: str) -> Any:
     from core.db_pool import get_pool
     pool = await get_pool()                        # B8：get_pool 是 async，必须 await
     async with pool.acquire() as conn:
@@ -41,10 +41,10 @@ async def resolve_operator(token: bytes, operator_id: str) -> Optional[OperatorS
         return None
     return OperatorScope(operator["operator_id"], tuple(operator["store_ids"]), operator["role"])
 
-def set_operator(scope: OperatorScope):
+def set_operator(scope: OperatorScope) -> contextvars.Token[Optional["OperatorScope"]]:
     return _CURRENT_OPERATOR.set(scope)            # 返回 ctx token 供 reset
 
-def reset_operator(ctx_token) -> None:
+def reset_operator(ctx_token: contextvars.Token[Optional["OperatorScope"]]) -> None:
     _CURRENT_OPERATOR.reset(ctx_token)
 
 def current_operator() -> OperatorScope:

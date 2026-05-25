@@ -22,7 +22,7 @@ revenue_query 命中 manager.overview 被误杀）。
 """
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Optional
 
 from pydantic import BaseModel, RootModel
 
@@ -51,8 +51,8 @@ class RevenueStatsOut(BaseModel):
     sales_count: Optional[int] = None
     expend_count: Optional[int] = None
     business_type_count: Optional[int] = None
-    sales_by_type: list[dict] = []
-    expend_by_type: list[dict] = []
+    sales_by_type: list[dict[str, Any]] = []
+    expend_by_type: list[dict[str, Any]] = []
 
 
 # ── #9 当班概况 /api/manager/current-shift-summary ─────────────
@@ -63,12 +63,12 @@ class ShiftSummaryOut(BaseModel):
     四个汇总块（结算/收入分类/支付渠道/支付来源）是该接口的稳定骨架，require 之；
     `current_shifts` 班次列表与 `shift_count` 放宽（无进行中班次时可能为空/缺）。
     """
-    settlement_summary: dict
-    income_summary: dict
-    channel_summary: dict
-    payment_source_summary: dict
+    settlement_summary: dict[str, Any]
+    income_summary: dict[str, Any]
+    channel_summary: dict[str, Any]
+    payment_source_summary: dict[str, Any]
     shift_count: Optional[int] = None
-    current_shifts: list[dict] = []
+    current_shifts: list[dict[str, Any]] = []
 
 
 # ── #12 会员等级统计 /api/manager/member-level-stats ───────────
@@ -80,7 +80,7 @@ class MemberLevelsOut(BaseModel):
     """
     total_member_count: int
     new_member_count: int
-    levels: list[dict]
+    levels: list[dict[str, Any]]
 
 
 # ── #13 会员充值排行 /api/manager/member-recharge-ranking ──────
@@ -93,7 +93,7 @@ class RechargeRankOut(BaseModel):
     total_recharge_amount: int
     recharge_user_count: int
     total_recharge_count: Optional[int] = None
-    rankings: list[dict]
+    rankings: list[dict[str, Any]]
 
 
 # ── #5 订单列表 /api/order/list ───────────────────────────────
@@ -107,8 +107,8 @@ class OrderListItem(BaseModel):
     金额字段被 _format_prices 转成"元"字符串，明细 goods/packages 放宽。"""
     order_code: str
     order_status: int
-    goods: list[dict] = []
-    packages: list[dict] = []
+    goods: list[dict[str, Any]] = []
+    packages: list[dict[str, Any]] = []
 
 
 class OrderListOut(RootModel[list[OrderListItem]]):
@@ -123,13 +123,13 @@ class KnowledgeOut(BaseModel):
 
     注意：理想契约里的 {steps, references} 与真实形态完全不符，已纠正。
     """
-    chunks: list[dict]
+    chunks: list[dict[str, Any]]
     total: int
 
 
 # 按 tool_name 映射（工具名见各 tool 的 @register_tool）。
 # 原则：仅映射"schema 已确认匹配真实返回形态"的工具；其余不映射 = 放行（保守，不误杀）。
-SCHEMA_BY_TOOL = {
+SCHEMA_BY_TOOL: dict[str, type[BaseModel]] = {
     "manager.revenue":       RevenueStatsOut,
     "manager.shift":         ShiftSummaryOut,
     "manager.member_levels": MemberLevelsOut,

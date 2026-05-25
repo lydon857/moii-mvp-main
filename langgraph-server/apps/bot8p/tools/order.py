@@ -14,6 +14,8 @@ site_id 不暴露给 LLM：唯一可信源是部署 env (UPSTREAM_AUTH_USERNAME)
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 
 from core.config import MENU_API_URL
@@ -22,24 +24,24 @@ from apps.bot8p.tools.utils import site_id as _site_id, fen_to_yuan as _fen_to_y
 from engine.tool_registry import register_tool, BusinessError
 
 
-def _require(args: dict, *keys: str) -> None:
+def _require(args: dict[str, Any], *keys: str) -> None:
     missing = [k for k in keys if args.get(k) in (None, "")]
     if missing:
         raise BusinessError(f"缺少必填参数: {missing}", tool_name="order")
 
 
-async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
+async def _get(client: httpx.AsyncClient, path: str, params: dict[str, Any]) -> dict[str, Any]:
     return await auth_request(client, "GET", MENU_API_URL, path, params=params)
 
 
-async def _post(client: httpx.AsyncClient, path: str, body: dict) -> dict:
+async def _post(client: httpx.AsyncClient, path: str, body: dict[str, Any]) -> dict[str, Any]:
     return await auth_request(client, "POST", MENU_API_URL, path, json=body)
 
 
-def _format_prices(obj):
+def _format_prices(obj: Any) -> Any:
     """递归把 sale_price/total_price/pay_amount 等 *_price 字段从分转成 '元' 字符串。"""
     if isinstance(obj, dict):
-        out: dict = {}
+        out: dict[str, Any] = {}
         for k, v in obj.items():
             if (k.endswith("_price") or k in ("pay_amount", "total_amount")) and isinstance(v, (int, float)):
                 out[k] = _fen_to_yuan(v)
@@ -63,7 +65,7 @@ def _format_prices(obj):
     optional_args=["goods", "packages", "level_id", "area_id"],
     intent_categories=["order_query"],
 )
-async def order_calc_price(args: dict, client: httpx.AsyncClient) -> dict:
+async def order_calc_price(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     body = dict(args)
     body["site_id"] = _site_id()
     # 店长视角只关心金额，清掉 LLM 容易误填的身份/客户机字段
@@ -88,7 +90,7 @@ async def order_calc_price(args: dict, client: httpx.AsyncClient) -> dict:
     optional_args=["limit", "order_status"],
     intent_categories=["order_query"],
 )
-async def order_list(args: dict, client: httpx.AsyncClient) -> dict:
+async def order_list(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     limit = args.get("limit")
     if limit is None:
         limit = 10
@@ -97,7 +99,7 @@ async def order_list(args: dict, client: httpx.AsyncClient) -> dict:
     except (TypeError, ValueError):
         limit = 10
 
-    params: dict = {"site_id": _site_id(), "limit": limit}
+    params: dict[str, Any] = {"site_id": _site_id(), "limit": limit}
     if args.get("order_status") is not None:
         params["order_status"] = args["order_status"]
 
@@ -115,7 +117,7 @@ async def order_list(args: dict, client: httpx.AsyncClient) -> dict:
     required_args=["order_code"],
     intent_categories=["order_query"],
 )
-async def order_detail(args: dict, client: httpx.AsyncClient) -> dict:
+async def order_detail(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     _require(args, "order_code")
     result = await _get(
         client,

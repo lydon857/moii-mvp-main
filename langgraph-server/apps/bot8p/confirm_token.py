@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 import base64, hashlib, hmac, json, os, secrets, time
-from typing import Optional
+from typing import Any, Optional
 
 _SECRET = os.environ.get("BOT8P_CONFIRM_SECRET", "").encode()
 TTL_S = 60
@@ -21,10 +21,10 @@ def _require_secret() -> bytes:
         )
     return _SECRET
 
-def _canonicalize(params: dict) -> str:
+def _canonicalize(params: dict[str, Any]) -> str:
     return json.dumps(params, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
-def issue_confirm_token(*, operator_id: str, store_id: str, tool_name: str, params: dict) -> tuple[str, int]:
+def issue_confirm_token(*, operator_id: str, store_id: str, tool_name: str, params: dict[str, Any]) -> tuple[str, int]:
     nonce = secrets.token_hex(8)
     exp = int(time.time()) + TTL_S
     payload_hash = hashlib.sha256(_canonicalize(params).encode()).hexdigest()
@@ -33,7 +33,7 @@ def issue_confirm_token(*, operator_id: str, store_id: str, tool_name: str, para
     token = base64.urlsafe_b64encode(msg + b"." + sig).decode().rstrip("=")
     return token, exp
 
-def verify_confirm_token(token: str, *, operator_id: str) -> Optional[dict]:
+def verify_confirm_token(token: str, *, operator_id: str) -> Optional[dict[str, Any]]:
     """无状态 HMAC + exp 校验（不含重放防护，重放由 consume 侧 CAS 兜底）"""
     _require_secret()  # fail-closed：空 secret 直接 raise，不退化成可伪造校验
     try:
@@ -59,7 +59,7 @@ def verify_confirm_token(token: str, *, operator_id: str) -> Optional[dict]:
     return {"operator_id": op_id, "store_id": store_id, "tool_name": tool_name,
             "payload_hash": payload_hash, "nonce": nonce, "exp": int(exp_s)}
 
-async def consume_confirm_token(token: str, *, operator_id: str) -> Optional[dict]:
+async def consume_confirm_token(token: str, *, operator_id: str) -> Optional[dict[str, Any]]:
     """B13：原子消费——先 HMAC 校验，再 DB CAS。
     bot8p_confirm_tokens(nonce TEXT PRIMARY KEY, operator_id, store_id, tool_name,
                           consumed_at TIMESTAMPTZ NULL)

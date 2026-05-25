@@ -90,6 +90,18 @@ async def _check_ollama() -> bool:
     return False
 
 
+async def _health_probe() -> str:
+    """B16：Ollama → DeepSeek 健康探针。
+    Ollama 可用 → 'ollama'；不可用且 DeepSeek 配置存在 → 'deepseek'（降级）。
+    无 DeepSeek 配置时仍返回 'ollama'（保留试探路径，与 get_llm 一致）。"""
+    if await _check_ollama():
+        return "ollama"
+    if DEEPSEEK_API_KEY:
+        logger.warning("⚠️ Ollama 探针失败，降级 DeepSeek（B16）")
+        return "deepseek"
+    return "ollama"
+
+
 def _get_deepseek_llm(
     temperature: float | None = None,
     json_mode: bool = False,

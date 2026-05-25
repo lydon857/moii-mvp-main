@@ -70,6 +70,22 @@ def test_bot8pstate_has_8_new_fields():
     assert not missing, f"Bot8pState 缺 D3 新字段: {missing}"
 
 
+def test_bot8pstate_has_session_reuse_fields():
+    """[mypy P0] Bot8pState 必须声明 main.py initial_state 写入的会话字段。
+
+    main.py:404/567 往 initial_state: Bot8pState 写 machine_id/user_name/user_memory，
+    但 state_schema=Bot8pState 后 LangGraph 只为 schema 声明的字段建 channel，
+    未声明的字段在 reducer merge 时被 drop（同 BaseState 历次 review 教训）。
+    这 3 个字段被 engine/nodes（dispatcher/intake/planner/responder/aggregator）读取，
+    故必须在 Bot8pState 显式声明。
+    """
+    from core.state import Bot8pState
+    annotations = Bot8pState.__annotations__
+    expected = ["machine_id", "user_name", "user_memory"]
+    missing = [f for f in expected if f not in annotations]
+    assert not missing, f"Bot8pState 缺会话复用字段（会被 LangGraph drop）: {missing}"
+
+
 def test_bot8pstate_inherits_base_fields():
     """Bot8pState 继承 BaseState 后 messages / conversation_id 等仍可用"""
     from core.state import Bot8pState
@@ -130,6 +146,6 @@ def test_engine_graph_imports_moiistate():
 def test_persist_fields_includes_last_clarify_query():
     """[F6 / J1] PERSIST_FIELDS 必须含 last_clarify_query"""
     from memory.session_store import PERSIST_FIELDS
-    assert "last_clarify_query" in PERSIST_FIELDS, \
+    assert "last_clarify_query" in PERSIST_FIELDS["bot8p"], \
         "F6 / J1 要求 PERSIST_FIELDS 含 last_clarify_query"
-    assert "last_intent" in PERSIST_FIELDS  # 老字段也应仍在
+    assert "last_intent" in PERSIST_FIELDS["bot8p"]  # 共有字段，moii/bot8p 都在

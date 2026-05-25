@@ -200,6 +200,7 @@ async def aggregator_node(state: MoiiState) -> dict:
     out: dict = {
         "response": answer,
         "last_intent": next_last_intent,
+        "clarify_pending": intent == "clarify",
         "messages": [AIMessage(content=answer)],
     }
     if state.get("policy_id"):

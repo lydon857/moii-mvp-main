@@ -313,6 +313,77 @@ class TestApiChat:
         assert "未配置" in resp.json()["reply"]
 
     @pytest.mark.asyncio
+    async def test_sticky_clarify_persists_across_two_rounds(self):
+        """[J6] 同 session_id 两轮请求：第一轮 clarify 后，第二轮初始 state 恢复
+        上一轮业务 last_intent + clarify_pending（证明 load/save_session 真正接入
+        bot8p endpoint，sticky clarify 跨请求闭环，而非仅节点内部逻辑）。"""
+        # 用内存 dict 模拟 langgraph_sessions 持久化（含 bot8p 字段过滤语义）
+        store: dict[str, dict] = {}
+
+        async def fake_load(cid):
+            return dict(store.get(cid) or {})
+
+        async def fake_save(cid, state):
+            # 模拟 save_session 只持久化 bot8p PERSIST_FIELDS 中的多轮字段
+            store[cid] = {
+                k: state.get(k)
+                for k in ("last_intent", "clarify_pending", "last_clarify_query")
+                if state.get(k) is not None
+            }
+
+        captured: list[dict] = []
+
+        async def fake_ainvoke(initial_state):
+            captured.append(dict(initial_state))
+            if len(captured) == 1:
+                # 第一轮触发 clarify：clarify 是 transient intent，last_intent 保留业务意图
+                return {
+                    **initial_state,
+                    "intent": "clarify",
+                    "last_intent": "order_query",
+                    "clarify_pending": True,
+                    "response": "你要查哪天的订单？",
+                }
+            # 第二轮正常应答
+            return {
+                **initial_state,
+                "intent": "order_query",
+                "last_intent": "order_query",
+                "clarify_pending": False,
+                "response": "好的",
+            }
+
+        with (
+            patch("apps.bot8p.main.resolve_operator", new=AsyncMock(return_value=_TEST_SCOPE)),
+            patch("apps.bot8p.main._fast_path.try_fast_path", new_callable=AsyncMock, return_value=None),
+            patch("apps.bot8p.main._audit.schedule_audit"),
+            patch("core.config.UPSTREAM_AUTH_USERNAME", "site-001"),
+            patch("memory.session_store.load_session", new=fake_load),
+            patch("memory.session_store.save_session", new=fake_save),
+            patch("engine.graph.compiled_graph") as mock_graph,
+        ):
+            mock_graph.ainvoke = AsyncMock(side_effect=fake_ainvoke)
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                r1 = await client.post(
+                    "/api/chat", json={"query": "查订单", "session_id": "sess-j6"}
+                )
+                r2 = await client.post(
+                    "/api/chat", json={"query": "今天的", "session_id": "sess-j6"}
+                )
+
+        assert r1.status_code != 401 and r2.status_code != 401
+        assert len(captured) == 2
+        # 第一轮初始 state 还没有上下文
+        assert captured[0].get("clarify_pending") in (None, False)
+        # 关键断言：第二轮恢复了上一轮业务 intent + clarify_pending（load 真正接入）
+        assert captured[1]["clarify_pending"] is True
+        assert captured[1]["last_intent"] == "order_query"
+        # 第二轮非 clarify → clarify_pending 落库时已 reset 为 False（True→False 闭环）
+        assert store["sess-j6"]["clarify_pending"] is False
+        assert store["sess-j6"]["last_intent"] == "order_query"
+
+    @pytest.mark.asyncio
     async def test_all_tools_failed_site_id_error(self):
         """全部工具失败且错误含 site_id → 部署配置提示。"""
         with (

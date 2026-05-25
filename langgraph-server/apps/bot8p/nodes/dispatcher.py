@@ -13,10 +13,12 @@ auth_gate=None：M1 操作员鉴权（M1-T1, 5/25-5/28）未接，operator_id/st
 intake.bot8p_auth_level 当前恒返 "unauth"；此时启用 auth_gate 会拒掉所有店长查询。接入
 操作员鉴权后再传 bot8p_auth_gate（DispatcherBase 已支持，含 multi 子意图重跑防绕过）。
 """
+from typing import Any
+
 from engine.dispatcher_base import DispatcherBase, DispatcherConfig
 
 
-def build_bot8p_context(state: dict) -> dict:
+def build_bot8p_context(state: dict[str, Any]) -> dict[str, Any]:
     return {
         # engine 共用 aggregator/audit + agents/base 缓存 key 依赖（勿删）
         "site_id": state.get("site_id", ""),

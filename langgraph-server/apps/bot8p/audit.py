@@ -75,12 +75,12 @@ def _scrub(value: Any) -> Any:
     return value
 
 
-def _extract_tool_calls(final_state: dict) -> list[dict]:
+def _extract_tool_calls(final_state: dict[str, Any]) -> list[dict[str, Any]]:
     """从 graph final_state.agent_results 扁平化出所有 tool_calls。
 
     形如 {"tool": "manager.shift", "args": {...}, "result": {...}}。
     """
-    calls: list[dict] = []
+    calls: list[dict[str, Any]] = []
     for agent_result in final_state.get("agent_results") or []:
         result_obj = agent_result.get("result") if isinstance(agent_result, dict) else None
         tcs = (result_obj or {}).get("tool_calls") if isinstance(result_obj, dict) else None
@@ -91,14 +91,14 @@ def _extract_tool_calls(final_state: dict) -> list[dict]:
     return calls
 
 
-def _status_of(tc: dict) -> str:
+def _status_of(tc: dict[str, Any]) -> str:
     result = tc.get("result")
     if isinstance(result, dict) and result.get("success") is False:
         return "failed"
     return "executed"
 
 
-async def _write_rows(rows: list[tuple]) -> None:
+async def _write_rows(rows: list[tuple[Any, ...]]) -> None:
     """把同一批已脱敏审计行双写到 DUAL_WRITE_DBS 的每个库。
 
     单库写失败不应连累另一库（双跑的意义就是抓"一边写成功一边没"）：
@@ -125,7 +125,7 @@ async def _write_rows(rows: list[tuple]) -> None:
         )
 
 
-async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> None:
+async def log_tool_calls(operator_id: str, intent: str, final_state: dict[str, Any]) -> None:
     """将本次 /api/chat 里所有工具调用写入审计表。
 
     永远不抛异常 — 审计失败不能影响对话回复。
@@ -155,7 +155,7 @@ async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> No
         # F7 P1：本批所有行共用一个 app 层时间戳，双写两库绑同一值（见 _INSERT_SQL $9）。
         created_at = datetime.now(timezone.utc)
 
-        rows: list[tuple] = []
+        rows: list[tuple[Any, ...]] = []
         for tc in calls:
             tool_name = tc.get("tool", "")
             args = dict(tc.get("args") or {})
@@ -181,14 +181,14 @@ async def log_tool_calls(operator_id: str, intent: str, final_state: dict) -> No
         logger.exception("bot8p 审计落库失败 operator=%s intent=%s", operator_id, intent)
 
 
-def schedule_audit(operator_id: str, intent: str, final_state: dict) -> None:
+def schedule_audit(operator_id: str, intent: str, final_state: dict[str, Any]) -> None:
     """主流程里 fire-and-forget 入口；挂到当前 loop。"""
     try:
         task = asyncio.create_task(
             log_tool_calls(operator_id, intent, final_state)
         )
         # 避免 "Task was destroyed but it is pending" 警告
-        def _on_audit_done(t: asyncio.Task) -> None:
+        def _on_audit_done(t: asyncio.Task[Any]) -> None:
             if t.exception():
                 logger.error("bot8p 审计任务异常: %s", t.exception())
 

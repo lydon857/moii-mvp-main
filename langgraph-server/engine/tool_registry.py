@@ -11,7 +11,10 @@ import logging
 import os
 import time
 from dataclasses import dataclass, field
-from typing import Any, Callable, Awaitable
+from typing import Any, Callable, Awaitable, TypeVar
+
+# 工具处理函数类型变量：装饰器原样返回 fn，保持签名不变（消 untyped-decorator）
+_ToolFn = TypeVar("_ToolFn", bound=Callable[..., Awaitable[dict[str, Any]]])
 
 import httpx
 
@@ -222,14 +225,14 @@ def register_tool(
     retries: int = 1,
     intent_categories: list[str] | None = None,
     system_only: bool = False,
-):
+) -> Callable[[_ToolFn], _ToolFn]:
     """
     工具注册装饰器。用法：
     @register_tool("billing.balance", required_args=["paper_id"])
     async def balance_query(args, client):
         ...
     """
-    def decorator(fn: Callable[..., Awaitable[dict]]):
+    def decorator(fn: _ToolFn) -> _ToolFn:
         domain = name.split(".")[0] if "." in name else ""
         tool = ToolDef(
             name=name,

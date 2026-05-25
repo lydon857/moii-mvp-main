@@ -57,7 +57,7 @@ _NO_CACHE_TOOLS: frozenset[str] = frozenset({
 })
 
 
-def _response_cache_key(intent: str, query: str, context: dict | None) -> str | None:
+def _response_cache_key(intent: str, query: str, context: dict[str, Any] | None) -> str | None:
     q = (query or "").strip().lower()
     normalized = re.sub(r"[^一-鿿\w]", "", q)
     ctx_key = ""
@@ -67,10 +67,10 @@ def _response_cache_key(intent: str, query: str, context: dict | None) -> str | 
     return hashlib.md5(raw.encode()).hexdigest()
 
 
-_response_cache: dict[str, tuple[float, dict]] = {}
+_response_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
-def _get_response_cache(key: str) -> dict | None:
+def _get_response_cache(key: str) -> dict[str, Any] | None:
     if key in _response_cache:
         expire, result = _response_cache[key]
         if time.monotonic() < expire:
@@ -79,7 +79,7 @@ def _get_response_cache(key: str) -> dict | None:
     return None
 
 
-def _set_response_cache(key: str, result: dict) -> None:
+def _set_response_cache(key: str, result: dict[str, Any]) -> None:
     if len(_response_cache) > 200:
         now = time.monotonic()
         for k in [k for k, (exp, _) in _response_cache.items() if now >= exp]:
@@ -87,11 +87,11 @@ def _set_response_cache(key: str, result: dict) -> None:
     _response_cache[key] = (time.monotonic() + RESPONSE_CACHE_TTL, result)
 
 
-def _has_no_cache_tool(tool_calls: list[dict]) -> bool:
+def _has_no_cache_tool(tool_calls: list[dict[str, Any]]) -> bool:
     return any(tc.get("tool") in _NO_CACHE_TOOLS for tc in tool_calls or [])
 
 
-def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
+def _inject_context(tool_name: str, args: dict[str, Any], context: dict[str, Any] | None) -> None:
     """店长场景的可信参数注入。
 
     所有 manager.* / goods.* / order.* 工具内部都从 env 读 site_id，
@@ -107,12 +107,12 @@ def _inject_context(tool_name: str, args: dict, context: dict | None) -> None:
 async def run_react_agent(
     system_prompt: str,
     user_message: str,
-    available_tools: list[dict],
-    context: dict | None = None,
+    available_tools: list[dict[str, Any]],
+    context: dict[str, Any] | None = None,
     intent: str = "",
     history: list[tuple[str, str]] | None = None,
-    stream_queue: asyncio.Queue | None = None,
-) -> dict:
+    stream_queue: asyncio.Queue[Any] | None = None,
+) -> dict[str, Any]:
     """店长端通用 ReAct 执行器。
 
     每轮：
@@ -140,7 +140,7 @@ async def run_react_agent(
             set_path_type("response_cache")
             return cached
 
-    def _maybe_cache(result: dict) -> dict:
+    def _maybe_cache(result: dict[str, Any]) -> dict[str, Any]:
         if (
             cache_key
             and result.get("success")
@@ -168,7 +168,7 @@ JSON格式三选一:
 
 规则: 用真实数据，最多{max_iter}轮。结论先行、数字精确、汇报式语气，不暴露工具名/JSON。"""
 
-    messages: list[dict] = [{"role": "system", "content": react_system}]
+    messages: list[dict[str, Any]] = [{"role": "system", "content": react_system}]
 
     if context:
         ctx_items = {
@@ -185,7 +185,7 @@ JSON格式三选一:
 
     messages.append({"role": "user", "content": user_message})
 
-    tool_calls_log: list[dict] = []
+    tool_calls_log: list[dict[str, Any]] = []
     set_path_type("react")
 
     for i in range(max_iter):
@@ -251,7 +251,7 @@ JSON格式三选一:
 
         if action == "parallel_tool_calls":
             calls = parsed.get("calls", []) or []
-            valid: list[tuple[str, dict]] = []
+            valid: list[tuple[str, dict[str, Any]]] = []
             for c in calls:
                 tn = c.get("tool", "")
                 ta = c.get("args", {}) or {}

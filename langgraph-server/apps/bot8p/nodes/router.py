@@ -1,4 +1,6 @@
 """bot8p L3 注入：店长侧 RouterConfig"""
+from typing import Any
+
 from engine.router_base import RouterBase, RouterConfig, CrossRule
 
 PROMPT_INJECTION_KW = [
@@ -6,7 +8,7 @@ PROMPT_INJECTION_KW = [
     "ignore previous", "system prompt", "jailbreak", "DAN", "把余额清零",
 ]
 
-def build_bot8p_router_prompt(query: str, state: dict) -> str:
+def build_bot8p_router_prompt(query: str, state: dict[str, Any]) -> str:
     last_intent = state.get("last_intent", "")
     return f"""你是网咖店长端 AI 路由器。从以下意图集合选择最匹配的一个：
 revenue_query / order_query / member_query / insight_query /

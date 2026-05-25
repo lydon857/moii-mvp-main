@@ -21,6 +21,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import httpx
 
 from engine.tool_registry import register_tool, BusinessError
@@ -32,7 +34,7 @@ _NOT_IMPLEMENTED_MSG = (
 )
 
 
-def _block(tool_name: str) -> dict:
+def _block(tool_name: str) -> dict[str, Any]:
     """统一拦截入口 — 抛 BusinessError 让 graph 走兜底分支。"""
     raise BusinessError(_NOT_IMPLEMENTED_MSG, tool_name=tool_name)
 
@@ -51,7 +53,7 @@ def _block(tool_name: str) -> dict:
     optional_args=["price_id", "operator"],
     intent_categories=["config_modify"],
 )
-async def set_goods_price(args: dict, client: httpx.AsyncClient) -> dict:
+async def set_goods_price(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     return _block("config.set_goods_price")
 
 
@@ -67,7 +69,7 @@ async def set_goods_price(args: dict, client: httpx.AsyncClient) -> dict:
     optional_args=["operator"],
     intent_categories=["config_modify"],
 )
-async def set_goods_status(args: dict, client: httpx.AsyncClient) -> dict:
+async def set_goods_status(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     return _block("config.set_goods_status")
 
 
@@ -83,7 +85,7 @@ async def set_goods_status(args: dict, client: httpx.AsyncClient) -> dict:
     optional_args=["operator"],
     intent_categories=["config_modify"],
 )
-async def set_member_level_threshold(args: dict, client: httpx.AsyncClient) -> dict:
+async def set_member_level_threshold(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     return _block("config.set_member_level_threshold")
 
 
@@ -99,7 +101,7 @@ async def set_member_level_threshold(args: dict, client: httpx.AsyncClient) -> d
     optional_args=["operator"],
     intent_categories=["config_modify"],
 )
-async def set_billing_period(args: dict, client: httpx.AsyncClient) -> dict:
+async def set_billing_period(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     return _block("config.set_billing_period")
 
 
@@ -115,5 +117,5 @@ async def set_billing_period(args: dict, client: httpx.AsyncClient) -> dict:
     optional_args=["operator"],
     intent_categories=["config_modify"],
 )
-async def set_area_rate(args: dict, client: httpx.AsyncClient) -> dict:
+async def set_area_rate(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     return _block("config.set_area_rate")

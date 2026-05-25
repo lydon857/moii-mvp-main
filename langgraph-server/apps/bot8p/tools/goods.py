@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import httpx
 
@@ -19,11 +20,11 @@ from engine.tool_registry import register_tool, BusinessError
 logger = logging.getLogger(__name__)
 
 
-async def _get(client: httpx.AsyncClient, path: str, params: dict) -> dict:
+async def _get(client: httpx.AsyncClient, path: str, params: dict[str, Any]) -> dict[str, Any]:
     return await auth_request(client, "GET", MENU_API_URL, path, params=params)
 
 
-def _format_prices(obj):
+def _format_prices(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {
             k: _fen_to_yuan(v) if k == "sale_price" and isinstance(v, (int, float)) else _format_prices(v)
@@ -39,7 +40,7 @@ def _format_prices(obj):
     description="获取门店商品分类列表",
     intent_categories=["inventory_query"],
 )
-async def goods_categories(args: dict, client: httpx.AsyncClient) -> dict:
+async def goods_categories(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     return await _get(client, "/api/goods/categories", {"site_id": _site_id()})
 
 
@@ -54,9 +55,16 @@ async def goods_categories(args: dict, client: httpx.AsyncClient) -> dict:
     optional_args=["type_id", "warehouse_id"],
     intent_categories=["inventory_query"],
 )
-async def goods_stock(args: dict, client: httpx.AsyncClient) -> dict:
+async def goods_stock(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     raw_id = args.get("goods_id")
     # 严格校验：goods_id 必须是整数（拒绝 "可乐" 等中文名，避免 LLM 误传）
+    # 先显式拦 None（args.get 返回 Any | None），再 int()——既消 mypy arg-type，
+    # 又保持原「非整数 → BusinessError」语义不变。
+    if raw_id is None:
+        raise BusinessError(
+            "缺少 goods_id。如要按商品名查询，请改用 goods.stock_by_name",
+            tool_name="goods.stock",
+        )
     try:
         goods_id_int = int(raw_id)
     except (TypeError, ValueError):
@@ -78,7 +86,7 @@ async def goods_stock(args: dict, client: httpx.AsyncClient) -> dict:
     optional_args=["area_id", "level_id"],
     intent_categories=["inventory_query"],
 )
-async def goods_list(args: dict, client: httpx.AsyncClient) -> dict:
+async def goods_list(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     params = {"site_id": _site_id(), "category_id": args["category_id"]}
     for k in ("area_id", "level_id"):
         if args.get(k) is not None:
@@ -100,7 +108,7 @@ async def goods_list(args: dict, client: httpx.AsyncClient) -> dict:
     required_args=["goods_name"],
     intent_categories=["inventory_query"],
 )
-async def goods_stock_by_name(args: dict, client: httpx.AsyncClient) -> dict:
+async def goods_stock_by_name(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     goods_name = str(args.get("goods_name") or "").strip()
     if not goods_name:
         raise BusinessError("缺少 goods_name", tool_name="goods.stock_by_name")

@@ -73,6 +73,7 @@ class BaseState(TypedDict, total=False):
     # [J1 / 5-vip §B] 上一轮 clarify 提问内容，让本轮"那个"/"对那个"能续接上轮 clarify
     # 跨 app 共用 schema（D6 顺序锁：F6 后 J1 临时只写 MoiiState 端，F9 后切 PERSIST_FIELDS by app）
     last_clarify_query: str
+    clarify_pending: bool     # [J6/5-vip] 上一轮是否发了 clarify；本轮 router 据此复用 last_intent (task:MOII-357)
 
     # ── 规划与执行（每轮更新，兼容旧 planner+executor 模式） ──
     plan: list[PlanStep]
@@ -201,6 +202,13 @@ class Bot8pState(BaseState, total=False):
     site_id: str
     paper_id: str
     session_id: int
+    # main.py initial_state 还写入下列 3 字段（mypy P0 / 2026-05-24）：bot8p 侧 machine_id /
+    # user_memory 暂为占位空串、user_name 取 req.user_id or "店长"。共用 engine/nodes
+    # (dispatcher/intake/planner/responder/aggregator) 用 state.get(...) 读取；不声明则
+    # state_schema=Bot8pState 后被 LangGraph drop（同上 #149 P1.1 教训）。
+    machine_id: str
+    user_name: str
+    user_memory: str
 
     # ── [F6 / D3] 操作员鉴权 + 多轮上下文字段（M1 PR2d/T1 接入用）──
     # intake.bot8p_auth_level 依赖 operator_id + store_id；M1-T1 接 bot8p_operators

@@ -31,7 +31,7 @@ _lc_handler = None
 
 if _enabled:
     try:
-        from langfuse import Langfuse  # type: ignore
+        from langfuse import Langfuse
         _langfuse = Langfuse(
             public_key=LANGFUSE_PUBLIC_KEY,
             secret_key=LANGFUSE_SECRET_KEY,
@@ -42,10 +42,10 @@ if _enabled:
         # LangChain CallbackHandler — langfuse 3.x 路径优先,2.x 回退
         try:
             try:
-                from langfuse.langchain import CallbackHandler  # type: ignore (3.x)
+                from langfuse.langchain import CallbackHandler  # langfuse 3.x
                 _lc_handler = CallbackHandler()
             except ImportError:
-                from langfuse.callback import CallbackHandler  # type: ignore (2.x)
+                from langfuse.callback import CallbackHandler  # type: ignore[no-redef]  # langfuse 2.x 回退
                 _lc_handler = CallbackHandler(
                     public_key=LANGFUSE_PUBLIC_KEY,
                     secret_key=LANGFUSE_SECRET_KEY,
@@ -57,6 +57,12 @@ if _enabled:
     except Exception as e:
         logger.warning("Langfuse 初始化失败,降级 no-op: %s", e)
         _enabled = False
+
+
+def _service_name() -> str:
+    """服务名 = langgraph-{app}（bot8p 容器即 langgraph-bot8p）。
+    Langfuse 无 OTel service.name，用作 trace metadata 的 service 归因。"""
+    return f"langgraph-{os.getenv('APP', 'moii') or 'moii'}"
 
 
 def is_enabled() -> bool:
@@ -75,9 +81,9 @@ def observe(name: str | None = None, as_type: str | None = None) -> Callable:
             return fn
         try:
             try:
-                from langfuse import observe as _lf_observe  # type: ignore (3.x)
+                from langfuse import observe as _lf_observe  # langfuse 3.x
             except ImportError:
-                from langfuse.decorators import observe as _lf_observe  # type: ignore (2.x)
+                from langfuse.decorators import observe as _lf_observe  # type: ignore[no-redef]  # langfuse 2.x 回退
             return _lf_observe(name=name or fn.__name__, as_type=as_type)(fn)
         except Exception as e:
             logger.warning("observe 装饰失败 %s: %s", fn.__name__, e)
@@ -120,8 +126,8 @@ def request_span(
                     update_kwargs["session_id"] = session_id
                 if paper_id:
                     update_kwargs["paper_id"] = paper_id
-                if metadata:
-                    update_kwargs["metadata"] = metadata
+                merged_metadata = {"service": _service_name(), **metadata}
+                update_kwargs["metadata"] = merged_metadata
                 if update_kwargs and hasattr(span, "update_trace"):
                     span.update_trace(**update_kwargs)
             except Exception as e:

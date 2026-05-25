@@ -12,6 +12,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+from typing import Any
+
+import httpx
 
 from core.config import (
     LIGHTRAG_BOT8P_BASE_URL,
@@ -25,7 +28,7 @@ from engine.tool_registry import register_tool, UpstreamError
 logger = logging.getLogger(__name__)
 
 
-def _parse_response_markdown(response_text: str, ref_map: dict[str, str]) -> list[dict]:
+def _parse_response_markdown(response_text: str, ref_map: dict[str, str]) -> list[dict[str, Any]]:
     """LightRAG 1.4.x 在 only_need_context=True 时返回的 response 是
     包含三段 ```json 的 markdown：
 
@@ -37,7 +40,7 @@ def _parse_response_markdown(response_text: str, ref_map: dict[str, str]) -> lis
     chunk 行只带 reference_id，真实 file_path 在 payload['references'] 里，
     通过 ref_map (reference_id → file_path) 还原 source。
     """
-    chunks: list[dict] = []
+    chunks: list[dict[str, Any]] = []
     if not response_text:
         return chunks
 
@@ -74,7 +77,7 @@ def _parse_response_markdown(response_text: str, ref_map: dict[str, str]) -> lis
     return chunks
 
 
-def _normalize_chunks(payload: dict) -> dict:
+def _normalize_chunks(payload: dict[str, Any]) -> dict[str, Any]:
     """LightRAG 返回结构变体很多，统一压成 {chunks, total}。
 
     1.4.x（当前）：only_need_context=True 时返回
@@ -82,7 +85,7 @@ def _normalize_chunks(payload: dict) -> dict:
       —— 从 markdown 的 Document Chunks 段抠 JSON。
     老版本兼容：仍处理 `context` / `data` / `records` / `results` 数组。
     """
-    chunks: list[dict] = []
+    chunks: list[dict[str, Any]] = []
 
     # 老版本：直接是 chunk 列表
     for key in ("context", "data", "records", "results"):
@@ -157,7 +160,7 @@ def _normalize_chunks(payload: dict) -> dict:
     retries=1,
     intent_categories=["knowledge"],
 )
-async def knowledge_retrieve(args: dict, client) -> dict:
+async def knowledge_retrieve(args: dict[str, Any], client: httpx.AsyncClient) -> dict[str, Any]:
     if not LIGHTRAG_BOT8P_BASE_URL:
         raise UpstreamError(
             "LIGHTRAG_BOT8P_BASE_URL 未配置，knowledge.retrieve 不可用",

@@ -13,6 +13,7 @@ import os
 import time
 from collections import OrderedDict
 from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
 # 必须最先 import，在任何业务 import 之前注入 LogRecordFactory
@@ -22,7 +23,7 @@ logging.basicConfig(
 )
 import core.request_id as _request_id  # noqa: E402,F401
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
@@ -98,7 +99,7 @@ async def _ensure_bot8p_tables() -> None:
     _logger.info("F7：bot8p 库 5 张表齐全")
 
 
-async def _bot8p_aggregator_with_post(state: dict) -> dict:
+async def _bot8p_aggregator_with_post(state: dict[str, Any]) -> dict[str, Any]:
     """M1 简化方案：aggregator 之后接 responder 4 重后置（schema/数字/PII/chitchat）。
 
     build_graph 的图形是 ...→aggregator→END，无独立 responder 节点；此处包一层，
@@ -107,7 +108,8 @@ async def _bot8p_aggregator_with_post(state: dict) -> dict:
     """
     from langchain_core.messages import AIMessage
 
-    partial = await _aggregator_node(state)
+    # langgraph 运行期传 dict，_aggregator_node 形参标 MoiiState（共用节点）；bot8p 复用现状
+    partial = await _aggregator_node(state)  # type: ignore[arg-type]
     # v8.1 图无 executor 节点，state["tool_results"] 恒空；工具结果在 agent_results
     # 里（agent_results[].result.tool_calls）。抽成 responder 需要的 [{tool, data}]，
     # 否则 schema 校验 / 数字幻觉校验拿不到数据形同虚设（验收门 §11 要求实跑）。
@@ -122,7 +124,7 @@ async def _bot8p_aggregator_with_post(state: dict) -> dict:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from engine.nodes.router import register_app_router_config
     from apps.bot8p.config import BOT8P_SEED_KEYWORDS, BOT8P_ROUTER_SYSTEM_HEADER
     # bot8p 没有 faq 技能（已替换为 knowledge），LLM 解析失败/输出非法意图时
@@ -133,7 +135,7 @@ async def lifespan(app: FastAPI):
         default_intent="knowledge",
     )
 
-    preload_skills()
+    preload_skills()  # type: ignore[no-untyped-call]  # 上游 engine.skill_loader.preload_all 未注解（存量 326）
     # [F2 + 5-vip H / PR2b] 启动时显式注册 APP，构建 namespaced Redis key
     # 防 bot8p 容器漏配 APP 时 fallback 到 moii 污染 cache（5-vip 根因 1）
     import os as _os
@@ -174,11 +176,14 @@ async def lifespan(app: FastAPI):
     #   shop_id/store_id/shop_facts 等店长字段被 drop（含 audit store_id 来源 site_id）。
     # #149 P1.2：传 dispatcher_fn=bot8p_dispatcher_node，否则默认 MOII dispatcher 的
     #   context builder 只塞 C 端字段，丢店长侧上下文。
-    _engine_graph.compiled_graph = build_graph(
-        router_fn=bot8p_router_node,
-        intake_fn=bot8p_intake_node,
-        dispatcher_fn=bot8p_dispatcher_node,
-        aggregator_fn=_bot8p_aggregator_with_post,
+    # 下面这组忽略 —— bot8p 复用共用图的 dict-state 模式：节点 fn 形参是 dict，
+    # build_graph 签名标 Callable[[MoiiState], ...]，运行期一致、静态不符（langgraph 现状）；
+    # 末行 compiled_graph 字段标 _LazyGraph，赋 CompiledStateGraph 同属该复用模式。
+    _engine_graph.compiled_graph = build_graph(  # type: ignore[assignment]
+        router_fn=bot8p_router_node,  # type: ignore[arg-type]
+        intake_fn=bot8p_intake_node,  # type: ignore[arg-type]
+        dispatcher_fn=bot8p_dispatcher_node,  # type: ignore[arg-type]
+        aggregator_fn=_bot8p_aggregator_with_post,  # type: ignore[arg-type]
         state_schema=Bot8pState,
     ).compile()
 
@@ -199,9 +204,9 @@ async def lifespan(app: FastAPI):
     await stop_intent_cache_health()
     from core.tracing import flush as flush_tracing
     await flush_tracing()
-    await close_client()
+    await close_client()  # type: ignore[no-untyped-call]  # 上游 engine.tool_registry.close_client 未注解（存量）
     from core.db_pool import close_pool as close_db_pool
-    await close_db_pool()
+    await close_db_pool()  # type: ignore[no-untyped-call]  # 上游 core.db_pool.close_pool 未注解（存量）
     from core.redis_client import close_redis
     await close_redis()
 
@@ -236,7 +241,7 @@ RATE_LIMIT_CHAT = int(os.getenv("RATE_LIMIT_CHAT", "30"))
 # 否则忽略这些头，直接用 socket.peer 做限流 key，防止伪造头绕过。
 # 部署示例: TRUSTED_PROXIES=172.16.0.0/12,10.0.0.0/8（docker 内部 + 私网）
 TRUSTED_PROXIES_RAW = os.getenv("TRUSTED_PROXIES", "")
-_TRUSTED_PROXY_NETS: list = []
+_TRUSTED_PROXY_NETS: list[Any] = []
 for _cidr in (s.strip() for s in TRUSTED_PROXIES_RAW.split(",") if s.strip()):
     try:
         _TRUSTED_PROXY_NETS.append(ipaddress.ip_network(_cidr, strict=False))
@@ -283,7 +288,9 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def auth_and_rate_limit(request: Request, call_next):
+async def auth_and_rate_limit(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     # 把当前 app 名注入 ContextVar，让 engine.skill_loader.run_skill_agent
     # 走 apps.bot8p.agents.base.run_react_agent，而非 moii 的实现。
     # FastAPI middleware 与 endpoint 同 task scope，ContextVar 自然透传。
@@ -363,10 +370,48 @@ class ChatResponse(BaseModel):
     session_id: str = ""
 
 
+# ── J6/F9：bot8p 跨请求 session 持久化（多轮 sticky clarify 依赖）─────
+# 上一轮 aggregator 写出的 clarify_pending / last_intent 必须在下一轮请求恢复，
+# 否则 router 的 sticky clarify 永远拿不到上一轮业务意图（图每轮 state 全新）。
+# 仅恢复多轮 clarify 链所需字段；身份字段（site_id / operator_id / paper_id）唯一
+# 可信源是鉴权 scope，绝不从 prior 覆盖。
+async def _restore_session_carry(session_id: str, state: Bot8pState) -> None:
+    """加载并把上一轮多轮 clarify 字段写回 initial state（best-effort，失败不阻断对话）。
+
+    用显式 key 赋值而非 dict.update：仅这 3 个字段允许跨请求恢复，显式写法既保持
+    Bot8pState 的 TypedDict 类型安全，也自文档化哪些字段才真正穿越请求边界。
+    """
+    if not session_id:
+        return
+    try:
+        from memory.session_store import load_session
+        prior = await load_session(session_id) or {}
+    except Exception:
+        _logger.warning("加载会话状态失败 session=%s", session_id, exc_info=True)
+        return
+    if "last_intent" in prior:
+        state["last_intent"] = prior["last_intent"]
+    if "clarify_pending" in prior:
+        state["clarify_pending"] = prior["clarify_pending"]
+    if "last_clarify_query" in prior:
+        state["last_clarify_query"] = prior["last_clarify_query"]
+
+
+async def _save_session_final(session_id: str, final_state: dict[str, Any]) -> None:
+    """图跑完后持久化 final_state（best-effort，失败仅告警，不影响已生成的回复）。"""
+    if not session_id:
+        return
+    try:
+        from memory.session_store import save_session
+        await save_session(session_id, final_state)
+    except Exception:
+        _logger.warning("会话状态持久化失败 session=%s", session_id, exc_info=True)
+
+
 # ── 核心对话接口 ──────────────────────────────────────────
 
 @app.post("/api/chat", response_model=ChatResponse)
-async def api_chat(req: ChatRequest, request: Request):
+async def api_chat(req: ChatRequest, request: Request) -> ChatResponse:
     """店长端单轮同步对话。"""
     from core.config import UPSTREAM_AUTH_USERNAME
     from core.state import Bot8pState
@@ -425,6 +470,9 @@ async def api_chat(req: ChatRequest, request: Request):
         "agent_results": [],
         "response": "",
     }
+
+    # J6/F9：恢复上一轮多轮 clarify 上下文（sticky clarify 跨请求闭环）
+    await _restore_session_carry(session_id, initial_state)
 
     # 注入用户消息
     from langchain_core.messages import HumanMessage
@@ -495,6 +543,9 @@ async def api_chat(req: ChatRequest, request: Request):
             reply = "暂时没有获取到数据，请稍后重试。"
         # else: all_tools_failed 但 error 不匹配任一类，保留 LLM 的 reply 兜底
 
+    # J6/F9：持久化 final_state，下一轮同 session 才能恢复 clarify 上下文
+    await _save_session_final(session_id, final_state)
+
     _audit.schedule_audit(operator_id, intent, final_state)
 
     return ChatResponse(
@@ -508,7 +559,7 @@ async def api_chat(req: ChatRequest, request: Request):
 # ── SSE 流式接口（Phase 3.2 §4）──────────────────────────
 
 
-def _sse_event(event: str, data: dict) -> bytes:
+def _sse_event(event: str, data: dict[str, Any]) -> bytes:
     """SSE 帧序列化：`event: <name>\\ndata: <json>\\n\\n`。"""
     payload = json.dumps(data, ensure_ascii=False, default=str)
     return f"event: {event}\ndata: {payload}\n\n".encode("utf-8")
@@ -520,7 +571,7 @@ async def _stream_chat(
     site_id: str,
     operator_id: str,
     store_ids: tuple[str, ...] = (),
-):
+) -> AsyncIterator[bytes]:
     """SSE 事件流生成器。
 
     事件序列（满足规划契约）：
@@ -587,6 +638,9 @@ async def _stream_chat(
         "agent_results": [],
         "response": "",
     }
+
+    # J6/F9：恢复上一轮多轮 clarify 上下文（与 /api/chat 同步）
+    await _restore_session_carry(session_id, initial_state)
 
     try:
         final_state = await compiled_graph.ainvoke(initial_state)
@@ -659,11 +713,14 @@ async def _stream_chat(
         },
     )
 
+    # J6/F9：持久化 final_state（done 事件已下发，不阻断流式响应体验）
+    await _save_session_final(session_id, final_state)
+
     _audit.schedule_audit(operator_id, intent, final_state)
 
 
 @app.post("/api/chat/stream")
-async def api_chat_stream(req: ChatRequest, request: Request):
+async def api_chat_stream(req: ChatRequest, request: Request) -> StreamingResponse:
     """店长端流式 SSE 对话。事件序列：intent → tool_call_start/result → token... → done。"""
     from core.config import UPSTREAM_AUTH_USERNAME
     import uuid
@@ -677,7 +734,7 @@ async def api_chat_stream(req: ChatRequest, request: Request):
 
     # ── D2：site_id 必须属于该 operator 授权门店 ──
     if site_id and operator.store_ids and site_id not in operator.store_ids:
-        async def _denied():
+        async def _denied() -> AsyncIterator[bytes]:
             yield _sse_event("intent", {"intent": "error", "confidence": 0.0})
             for ch in "无权访问该门店数据。":
                 yield _sse_event("token", {"token": ch})
@@ -698,7 +755,7 @@ async def api_chat_stream(req: ChatRequest, request: Request):
 # ── 健康检查 ──────────────────────────────────────────────
 
 @app.get("/health")
-async def health():
+async def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "app": "langgraph-bot8p",

@@ -6,11 +6,12 @@
 """
 from __future__ import annotations
 import re
+from typing import Any
 from core.pii import mask_pii_for_reply
 
 _NUMBER_RE = re.compile(r"-?\d+(?:[\.,]\d+)?%?")
 
-def _unwrap_upstream(payload):
+def _unwrap_upstream(payload: Any) -> Any:
     """剥掉 bot8p 工具 handler 的上游包裹 ``{code, msg, data}``，交出业务内层。
 
     manager.* / order.* 工具 handler 直接返回上游原始包裹 ``{code, msg, data: <内层>}``
@@ -27,7 +28,7 @@ def _unwrap_upstream(payload):
     return payload
 
 
-def collect_tool_results(agent_results: list[dict] | None) -> list[dict]:
+def collect_tool_results(agent_results: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     """从 agent_results[].result.tool_calls 抽出 responder 需要的 [{tool, data}]。
 
     v8.1 图无 executor 节点，state["tool_results"] 恒为 []；真实工具结果在
@@ -35,7 +36,7 @@ def collect_tool_results(agent_results: list[dict] | None) -> list[dict]:
     其中 result["data"] 是 handler 返回值（manager/order 为上游包裹 {code,msg,data}）。
     这里统一剥一层上游包裹，让下游 schema / 数字校验拿到业务内层数据。
     """
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     for r in agent_results or []:
         for tc in (r.get("result") or {}).get("tool_calls", []) or []:
             handler_ret = (tc.get("result") or {}).get("data")
@@ -47,7 +48,7 @@ def truncate_chitchat(text: str, intent: str) -> str:
         return text[:57] + "..."
     return text
 
-def validate_numbers(rendered: str, tool_results: list[dict]) -> bool:
+def validate_numbers(rendered: str, tool_results: list[dict[str, Any]]) -> bool:
     """关键数字必须出现在 tool_results.data 里"""
     nums_in_reply = set(_extract_normalized_numbers(rendered))
     if not nums_in_reply:
@@ -57,7 +58,7 @@ def validate_numbers(rendered: str, tool_results: list[dict]) -> bool:
         nums_in_results.update(_extract_normalized_numbers(_flatten(tr.get("data", {}))))
     return nums_in_reply.issubset(nums_in_results)
 
-def _flatten(v) -> str:
+def _flatten(v: Any) -> str:
     if isinstance(v, dict):
         return " ".join(_flatten(x) for x in v.values())
     if isinstance(v, list):
@@ -83,11 +84,12 @@ def _extract_normalized_numbers(text: str) -> list[str]:
         out.append(norm + ("%" if pct else ""))
     return out
 
-def validate_tool_outputs(tool_results: list[dict]) -> bool:
+def validate_tool_outputs(tool_results: list[dict[str, Any]]) -> bool:
     """逐条按 tool_name 选 schema 校验；无契约的工具放行。"""
     from apps.bot8p.skills.schemas import SCHEMA_BY_TOOL
     for tr in tool_results:
-        schema = SCHEMA_BY_TOOL.get(tr.get("tool"))
+        # tr.get("tool") 默认 "" 而非 None：缺 tool 名时按"未映射"放行（同 None 语义），同时满足 .get(str)
+        schema = SCHEMA_BY_TOOL.get(tr.get("tool", ""))
         if schema is None:
             continue                       # 未映射工具 → 放行（保守，不误杀）
         data = tr.get("data")
@@ -99,7 +101,7 @@ def validate_tool_outputs(tool_results: list[dict]) -> bool:
             return False
     return True
 
-async def responder_post_hook(state: dict) -> dict:
+async def responder_post_hook(state: dict[str, Any]) -> dict[str, Any]:
     """挂在 aggregator 之后；apps/bot8p/main.py 在 build_graph 后注入"""
     intent = state.get("intent", "")
     rendered = state.get("response", "")

@@ -19,6 +19,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from typing import Any
 
 from engine.skill_loader import list_skills, load_fast_paths
 from engine.tool_registry import execute_tool
@@ -31,8 +32,8 @@ class FastPathHit:
     intent: str           # skill 名（用于审计/state.intent 写入）
     reply: str            # 直接返回给店长的文本
     tool_name: str
-    args: dict
-    result: dict
+    args: dict[str, Any]
+    result: dict[str, Any]
     latency_ms: int
 
 
@@ -51,11 +52,11 @@ def _is_correction_or_multi(query: str) -> bool:
     return False
 
 
-def _resolve_args(template: dict, ctx: dict, msg: str) -> dict:
+def _resolve_args(template: dict[str, Any], ctx: dict[str, Any], msg: str) -> dict[str, Any]:
     """模板变量替换：以 `$` 开头的字符串值会被替换。
     `$msg` → 用户消息原文；其他 `$key` → ctx[key]。
     """
-    out: dict = {}
+    out: dict[str, Any] = {}
     for k, v in template.items():
         if isinstance(v, str) and v.startswith("$"):
             field = v[1:]
@@ -65,7 +66,7 @@ def _resolve_args(template: dict, ctx: dict, msg: str) -> dict:
     return out
 
 
-def _render_template(template: str, data: dict, args: dict) -> str:
+def _render_template(template: str, data: dict[str, Any], args: dict[str, Any]) -> str:
     """简单模板渲染：支持 `{path.to.field}` 取值，缺字段保留占位。"""
 
     def _lookup(path: str) -> str:
@@ -169,7 +170,7 @@ def _summarize_default(tool_name: str, data: object, label: str = "") -> str:
 
 
 async def try_fast_path(
-    query: str, ctx: dict | None = None
+    query: str, ctx: dict[str, Any] | None = None
 ) -> FastPathHit | None:
     """尝试预路由级 fast_path 命中。
 
@@ -243,7 +244,7 @@ async def try_fast_path(
 
 def build_audit_state(
     hit: FastPathHit, site_id: str
-) -> dict:
+) -> dict[str, Any]:
     """把 fast_path 命中包装成 audit.schedule_audit 期望的 state 结构。"""
     return {
         "site_id": site_id,

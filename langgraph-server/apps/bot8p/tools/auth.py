@@ -18,6 +18,7 @@ import hmac
 import json
 import logging
 import time
+from typing import Any
 
 import httpx
 
@@ -59,7 +60,7 @@ def _xor_bytes(left: bytes, right: bytes) -> bytes:
 
 
 def decrypt_response(
-    envelope: dict, token: str, site_id: str, path: str, method: str,
+    envelope: dict[str, Any], token: str, site_id: str, path: str, method: str,
 ) -> object:
     """解密业务接口返回的密文信封。"""
     if envelope.get("alg") != "HMAC-SHA256-STREAM-V1":
@@ -193,8 +194,8 @@ async def auth_request(
     method: str,
     base_url: str,
     path: str,
-    **kwargs,
-) -> dict:
+    **kwargs: Any,
+) -> dict[str, Any]:
     """bot8p 专用的带认证 + 自动解密上游请求。
 
     auth 未启用时直接透传给 request_upstream（兼容 mock-api-menu）。

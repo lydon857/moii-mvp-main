@@ -27,6 +27,22 @@ class TestGoodsTools:
             assert params["goods_id"] == 1001
 
     @pytest.mark.asyncio
+    async def test_stock_rejects_none_goods_id(self, mock_auth_request):
+        """[mypy P0] goods_id 为 None（LLM 漏传）时必须抛 BusinessError、不发 HTTP。
+
+        特征测试：锁定「None/缺失 goods_id → BusinessError」行为，
+        保护 goods.py:61 的类型安全改动不改变运行期语义。
+        """
+        from engine.tool_registry import BusinessError
+        with patch("apps.bot8p.tools.goods._site_id", return_value="s1"):
+            from apps.bot8p.tools.goods import goods_stock
+            with pytest.raises(BusinessError):
+                await goods_stock({"goods_id": None}, MagicMock())
+            with pytest.raises(BusinessError):
+                await goods_stock({}, MagicMock())  # 完全缺失 goods_id
+            mock_auth_request.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_stock_optional_params(self, mock_auth_request):
         mock_auth_request.return_value = {"code": 200, "data": {}}
         with patch("apps.bot8p.tools.goods._site_id", return_value="s1"):

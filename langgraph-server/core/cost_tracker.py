@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from dataclasses import dataclass, field
 from contextvars import ContextVar
@@ -47,6 +48,7 @@ class RequestTracker:
     path_type: str = ""          # fast_path / faq_instant / game_instant / single_shot / react / react_prefetch
     intent: str = ""
     conversation_id: str = ""
+    app: str = ""                # 按 app 切成本（F8）
 
     # LLM
     llm_calls: list[LLMCall] = field(default_factory=list)
@@ -77,6 +79,7 @@ class RequestTracker:
     def to_dict(self) -> dict:
         total_ms = int((self.end_time - self.start_time) * 1000) if self.end_time else 0
         return {
+            "app": self.app,
             "path_type": self.path_type,
             "intent": self.intent,
             "total_ms": total_ms,
@@ -106,7 +109,8 @@ class RequestTracker:
 
 def start_tracking(conversation_id: str = "") -> RequestTracker:
     """开始追踪一次请求"""
-    tracker = RequestTracker(start_time=time.time(), conversation_id=conversation_id)
+    app = os.getenv("APP", "moii") or "moii"
+    tracker = RequestTracker(start_time=time.time(), conversation_id=conversation_id, app=app)
     _current_tracker.set(tracker)
     return tracker
 
@@ -136,7 +140,7 @@ def finish_tracking() -> dict | None:
 
     llm_data = data["llm"]
     logger.info(
-        f"[cost] {path} | {total_s:.1f}s | "
+        f"[cost][{data['app']}] {path} | {total_s:.1f}s | "
         f"LLM: {llm_data['calls']}次 {llm_s:.1f}s "
         f"(local={llm_data['local_calls']}/{llm_data['local_tokens']}tk "
         f"cloud={llm_data['cloud_calls']}/{llm_data['cloud_tokens']}tk) | "
