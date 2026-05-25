@@ -216,7 +216,11 @@ async def handle_chat_streaming(
         try:
             async for chunk in compiled_graph.astream(state, stream_mode="updates"):
                 for node_name, node_output in chunk.items():
-                    accumulated.update(node_output)
+                    # stream_mode="updates" 把"空更新"（如 action_flow 无 care 动作时返 {}）
+                    # 规范化成 None；不挡掉会 accumulated.update(None) → TypeError → 整个流式
+                    # 降级成"系统开小差了"兜底（每个 streaming 请求都中招，blocking 不受影响）。
+                    if node_output:
+                        accumulated.update(node_output)
         except Exception as e:
             graph_error.append(e)
         finally:

@@ -166,6 +166,7 @@ class FakeLLM:
         self._default = self.router_default
         self._queue: list[str] = []
         self.calls: list = []          # 记录每次收到的 messages（S4 闭环验偏好流入 prompt）
+        self.latency: float = 0.0      # ainvoke 返回前 sleep（SSE 测试模拟 LLM 出整段答案的耗时）
         self.ainvoke = self._ainvoke  # langchain Runnable.ainvoke
 
     def queue(self, contents: list[str]) -> None:
@@ -183,6 +184,9 @@ class FakeLLM:
 
     async def _ainvoke(self, messages=None, *a, **k):
         self.calls.append(messages)
+        if self.latency:
+            import asyncio as _aio
+            await _aio.sleep(self.latency)
         content = self._queue.pop(0) if self._queue else self._default
         return SimpleNamespace(content=content)
 
