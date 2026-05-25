@@ -1,0 +1,20 @@
+# EdgeOne Pages / Netlify-style security headers
+# 适用于静态 export 部署（next.config.headers() 静态 export 模式不生效）
+
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-DNS-Prefetch-Control: on
+  Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+
+# CSP 暂松（允许 jsdelivr / google fonts / 腾讯游戏 KV CDN）
+# 后续 alpha 上线确定 CDN 后收窄
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data: https://game.gtimg.cn; connect-src 'self'; frame-ancestors 'self'
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate

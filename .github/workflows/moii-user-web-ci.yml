@@ -1,0 +1,61 @@
+name: moii-user-web CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "moii-user-web/**"
+      - ".github/workflows/moii-user-web-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "moii-user-web/**"
+
+jobs:
+  build:
+    name: typecheck + lint + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: moii-user-web
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: pnpm
+          cache-dependency-path: moii-user-web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript check
+        run: pnpm typecheck
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: Build (静态 export)
+        run: pnpm build
+
+      - name: Verify out/ artifact
+        run: |
+          test -f out/index.html || (echo "❌ out/index.html 缺失" && exit 1)
+          test -f out/404.html || (echo "❌ out/404.html 缺失" && exit 1)
+          test -d out/_next || (echo "❌ out/_next 缺失" && exit 1)
+          echo "✅ out/ 产物完整 ($(du -sh out/ | cut -f1))"
+
+      - name: Upload build artifact
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: moii-user-web-out-pr-${{ github.event.pull_request.number }}
+          path: moii-user-web/out
+          retention-days: 7

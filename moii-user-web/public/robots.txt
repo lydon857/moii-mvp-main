@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /404
+
+# alpha 期暂不接 sitemap 索引（5/31 上线后域名定了再加）
+# Sitemap 由 Next.js app/sitemap.ts 动态生成（NEXT_PUBLIC_SITE_URL env 注入）
+# 启用时取消注释下行：
+# Sitemap: <NEXT_PUBLIC_SITE_URL>/sitemap.xml
