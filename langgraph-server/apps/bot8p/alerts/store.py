@@ -10,6 +10,7 @@ base.AlertCandidate / AlertEvent 由 Task C 创建，这里用 TYPE_CHECKING +
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -90,4 +91,15 @@ async def list_opt_in_stores(conn: Any) -> list[str]:  # 门#1
 async def upsert_rule(
     conn: Any, store_id: str, rule_type: str, enabled: bool, threshold_json: dict[str, Any]
 ) -> None:
-    raise NotImplementedError
+    # threshold 热加载 upsert（ON CONFLICT(store_id,rule_type)）。JSONB 经 $n::jsonb + json.dumps
+    # 序列化，与 audit.py 写法一致。
+    await conn.execute(
+        "INSERT INTO bot8p_alert_rules (store_id, rule_type, enabled, threshold_json, updated_at) "
+        "VALUES ($1, $2, $3, $4::jsonb, NOW()) "
+        "ON CONFLICT (store_id, rule_type) DO UPDATE SET "
+        "enabled = EXCLUDED.enabled, threshold_json = EXCLUDED.threshold_json, updated_at = NOW()",
+        store_id,
+        rule_type,
+        enabled,
+        json.dumps(threshold_json, ensure_ascii=False, default=str),
+    )

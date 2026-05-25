@@ -4,8 +4,8 @@ C8（DEC-A）：背景告警链路经共享 operator_scope 设单店 system scop
 禁 asyncio.gather 跨店（N3 —— 防 ctxvar 跨店串台）。本文件只做编排：取店→设 scope→
 评估规则→dedup→落 pending；数据访问在 store.py，业务在 dedup/threshold_cache/storm。
 
-M2-T1 仅 device_offline；M2-T2 追加 revenue_drop / occupancy_anomaly。
-DB pipeline 全路径在 M2-T3 测试（threshold_cache.load 当前 skeleton 抛 NotImplementedError）。
+M2-T1 仅 device_offline；M2-T2 追加 revenue_drop / occupancy_anomaly + threshold 热加载。
+DB pipeline 全路径在 M2-T3 测试（threshold_cache.load 读本地 rules 缓存，依赖 store.get_conn）。
 """
 
 from __future__ import annotations
@@ -18,13 +18,15 @@ from apps.bot8p.alerts import snapshot as snap_mod
 from apps.bot8p.alerts import storm
 from apps.bot8p.alerts import store as store_mod
 from apps.bot8p.alerts import threshold_cache
-from apps.bot8p.alerts.rules.base import RuleError
+from apps.bot8p.alerts.rules.base import Rule, RuleError
 from apps.bot8p.alerts.rules.device_offline import DeviceOfflineRule
+from apps.bot8p.alerts.rules.occupancy_anomaly import OccupancyAnomalyRule
+from apps.bot8p.alerts.rules.revenue_drop import RevenueDropRule
 from apps.bot8p.auth_operator import OperatorScope
 from apps.bot8p.scope import operator_scope
 
-# M2-T1 仅 device_offline；M2-T2 追加 revenue_drop / occupancy_anomaly
-_RULES = [DeviceOfflineRule()]
+# 3 类规则纯函数；load_snapshot 按 enabled 集按需拉对应上游（U1/U2-h）。
+_RULES: list[Rule] = [DeviceOfflineRule(), RevenueDropRule(), OccupancyAnomalyRule()]
 
 
 def _new_tick_id(now: datetime) -> str:
@@ -57,7 +59,7 @@ async def _process_store(conn: Any, store_id: str, tick_id: str, now: datetime) 
     if not enabled:
         return
     # 门#1/#2 通过后才付 threshold 加载成本（两道门是廉价前置过滤，N3）
-    thresholds = threshold_cache.load(store_id)
+    thresholds = await threshold_cache.load(store_id)
     snapshot = await snap_mod.load_snapshot(store_id, site_id, enabled,
                                             in_business_hours=True, now=now)
     pending = []

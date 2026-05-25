@@ -1,0 +1,8 @@
+{
+  "site_id": "mock",
+  "thresholds": [
+    {"rule_type": "device_offline",   "enabled": true, "offline_minutes": 120},
+    {"rule_type": "revenue_drop",      "enabled": true, "drop_ratio": 0.10, "revenue_floor": 200},
+    {"rule_type": "occupancy_anomaly", "enabled": true, "drop_pp": 11, "occupancy_floor": 10}
+  ]
+}

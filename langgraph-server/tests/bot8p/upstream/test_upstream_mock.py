@@ -2,6 +2,8 @@ from datetime import datetime
 
 from apps.bot8p.upstream.auth_client import exchange_store_tokens
 from apps.bot8p.upstream.device_client import get_devices_realtime
+from apps.bot8p.upstream.kpi_hourly_client import get_kpi_hourly
+from apps.bot8p.upstream.threshold_client import get_thresholds
 
 
 async def test_u1_mock_returns_parsed_devices():
@@ -31,3 +33,23 @@ async def test_u9_mock_one_token_per_store():
     assert site_ids == {"S1", "S2", "S3"}
     for t in resp["tokens"]:
         assert t["scope"] == ["read"]
+
+
+async def test_u2h_mock_returns_hourly_rows():
+    resp = await get_kpi_hourly("site-7")
+    assert resp["site_id"] == "site-7"  # site_id echoed
+    assert isinstance(resp["hourly"], list) and len(resp["hourly"]) > 0
+    for row in resp["hourly"]:
+        # U2-h 行契约：规则消费的字段齐备
+        for key in ("date", "hour", "revenue_cents", "occupancy_rate", "machine_count", "is_complete"):
+            assert key in row
+
+
+async def test_u3_mock_returns_three_rules_with_drop_pp_not_zscore():
+    resp = await get_thresholds("site-9")
+    assert resp["site_id"] == "site-9"  # site_id echoed
+    types = {t["rule_type"] for t in resp["thresholds"]}
+    assert types == {"device_offline", "revenue_drop", "occupancy_anomaly"}
+    occ = next(t for t in resp["thresholds"] if t["rule_type"] == "occupancy_anomaly")
+    assert "drop_pp" in occ and not any("zscore" in k.lower() for k in occ)  # 口径回归
+

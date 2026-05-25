@@ -1,0 +1,12 @@
+{
+  "site_id": "mock",
+  "date_range": "7d",
+  "hourly": [
+    {"date": "2026-05-15", "hour": 12, "revenue_cents": 100000, "occupancy_rate": 0.71, "machine_count": 120, "is_complete": true},
+    {"date": "2026-05-15", "hour": 13, "revenue_cents": 110000, "occupancy_rate": 0.74, "machine_count": 120, "is_complete": true},
+    {"date": "2026-05-15", "hour": 14, "revenue_cents": 120000, "occupancy_rate": 0.78, "machine_count": 120, "is_complete": true},
+    {"date": "2026-05-22", "hour": 12, "revenue_cents": 98000, "occupancy_rate": 0.70, "machine_count": 120, "is_complete": true},
+    {"date": "2026-05-22", "hour": 13, "revenue_cents": 80000, "occupancy_rate": 0.55, "machine_count": 120, "is_complete": true},
+    {"date": "2026-05-22", "hour": 14, "revenue_cents": 60000, "occupancy_rate": 0.40, "machine_count": 120, "is_complete": false}
+  ]
+}
