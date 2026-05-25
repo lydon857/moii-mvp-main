@@ -1,45 +1,55 @@
 import type { Config } from "tailwindcss";
 
-// DESIGN.md §5.1 视觉风格 tokens
+// 视觉 token 跟 index.html 的 :root 变量对齐，颜色用 hex 而非 RGB tuple
 const config: Config = {
   content: [
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
   ],
-  darkMode: "class",
+  // 暗色主题默认开启（不再切换主题）
   theme: {
     extend: {
       colors: {
-        primary: {
-          DEFAULT: "#5B5BD6", // 紫蓝主色（DESIGN.md §5.1，待运营确认）
-          hover: "#4848C2",
+        bg: {
+          DEFAULT: "#060812",
+          1: "#0A0E1C",
+          2: "#0F1428",
         },
-        accent: {
-          DEFAULT: "#FF6B6B", // 暖红强调（CTA）
-          hover: "#E55858",
+        // 设计 token 取 index.html
+        blue: {
+          DEFAULT: "#4D8BFF",
+          light: "#7AABFF",
         },
-        // 直接用 Tailwind 自带 gray-50/950 + slate 系列做 light/dark 文字
-        success: "#10B981",
-        error: "#EF4444",
+        violet: {
+          DEFAULT: "#8B5CF6",
+          light: "#B794FF",
+        },
+        cyan: {
+          DEFAULT: "#00E5FF",
+        },
+        gold: {
+          DEFAULT: "#FFB020",
+        },
+        orange: {
+          DEFAULT: "#FF6B35",
+        },
+        red: {
+          DEFAULT: "#FF3B5C",
+        },
       },
       fontFamily: {
         sans: [
-          "Inter",
+          "HarmonyOS Sans SC",
+          "Space Grotesk",
+          "-apple-system",
           "PingFang SC",
-          "Microsoft YaHei",
-          "ui-sans-serif",
-          "system-ui",
           "sans-serif",
         ],
-      },
-      borderRadius: {
-        // DESIGN.md §5.4
-        xl: "12px",
-        lg: "8px",
+        mono: ["JetBrains Mono", "ui-monospace", "monospace"],
       },
       maxWidth: {
-        content: "672px", // max-w-2xl
-        page: "1280px",   // max-w-7xl
+        content: "672px",  // max-w-2xl
+        page: "1280px",    // max-w-7xl  对应 index.html 的 .max-w-7xl
       },
     },
   },
