@@ -10,6 +10,8 @@ asyncpg>=0.30.0
 pydantic>=2.10.0
 # M1-T1 (D7) — per-operator token bcrypt 校验
 bcrypt>=4.0.0
+# M2-T1 (DEC-H) — store credentials AES-256-GCM 加密（arch §3.3）；credentials.py 用 AESGCM
+cryptography>=42.0
 sse-starlette>=2.2.0
 cachetools>=5.3.0
 pyyaml>=6.0

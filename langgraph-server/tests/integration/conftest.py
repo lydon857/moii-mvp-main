@@ -52,14 +52,12 @@ async def _reset_redis():
 
 @pytest.fixture(autouse=True)
 def _reset_auth_token():
-    """每个测试前重置 auth token 缓存。"""
+    """每个测试前重置 auth token 缓存（M2-T1.E：单槽 → 按店分槽）。"""
     import apps.bot8p.tools.auth as auth_mod
 
-    auth_mod._token = None
-    auth_mod._token_expires_at = 0.0
+    auth_mod._token_cache.clear()
     yield
-    auth_mod._token = None
-    auth_mod._token_expires_at = 0.0
+    auth_mod._token_cache.clear()
 
 
 @pytest.fixture(autouse=True)

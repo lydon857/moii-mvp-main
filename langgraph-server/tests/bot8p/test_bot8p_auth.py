@@ -103,20 +103,23 @@ class TestTokenManagement:
     async def test_get_token_returns_cached(self):
         import apps.bot8p.tools.auth as auth_mod
 
-        auth_mod._token = "cached-token"
-        auth_mod._token_expires_at = time.monotonic() + 3600
-        with patch.object(auth_mod, "_login", new_callable=AsyncMock) as mock_login:
+        # M2-T1.E：无 scope → 缓存键 = env username（M1 单店槽）
+        auth_mod._token_cache[auth_mod.UPSTREAM_AUTH_USERNAME] = (
+            "cached-token", time.monotonic() + 3600,
+        )
+        with patch.object(auth_mod, "_acquire_token", new_callable=AsyncMock) as mock_acq:
             result = await get_token(MagicMock())
             assert result == "cached-token"
-            mock_login.assert_not_called()
+            mock_acq.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_get_token_refreshes_when_expired(self):
         import apps.bot8p.tools.auth as auth_mod
 
-        auth_mod._token = "old-token"
-        auth_mod._token_expires_at = time.monotonic() - 100
-        with patch.object(auth_mod, "_login", new_callable=AsyncMock, return_value=("new-token", time.monotonic() + 3600)):
+        auth_mod._token_cache[auth_mod.UPSTREAM_AUTH_USERNAME] = (
+            "old-token", time.monotonic() - 100,
+        )
+        with patch.object(auth_mod, "_acquire_token", new_callable=AsyncMock, return_value=("new-token", time.monotonic() + 3600)):
             result = await get_token(MagicMock())
             assert result == "new-token"
 
@@ -124,11 +127,11 @@ class TestTokenManagement:
     async def test_invalidate_token_clears_cache(self):
         import apps.bot8p.tools.auth as auth_mod
 
-        auth_mod._token = "some-token"
-        auth_mod._token_expires_at = time.monotonic() + 3600
+        auth_mod._token_cache[auth_mod.UPSTREAM_AUTH_USERNAME] = (
+            "some-token", time.monotonic() + 3600,
+        )
         invalidate_token()
-        assert auth_mod._token is None
-        assert auth_mod._token_expires_at == 0.0
+        assert auth_mod.UPSTREAM_AUTH_USERNAME not in auth_mod._token_cache
 
 
 # ── auth_request 集成测试 ────────────────────────────────────
@@ -159,8 +162,7 @@ class TestAuthRequest:
             patch.object(auth_mod, "UPSTREAM_AUTH_PASSWORD", "pass"),
             patch("apps.bot8p.tools.auth.request_upstream", new_callable=AsyncMock, return_value=mock_result) as mock_req,
         ):
-            auth_mod._token = "my-token"
-            auth_mod._token_expires_at = time.monotonic() + 3600
+            auth_mod._token_cache["site-001"] = ("my-token", time.monotonic() + 3600)
             result = await auth_mod.auth_request(MagicMock(), "GET", "http://api", "/test")
             assert result == mock_result
             call_kwargs = mock_req.call_args
@@ -182,8 +184,6 @@ class TestAuthRequest:
             patch.object(auth_mod, "invalidate_token") as mock_inv,
             patch.object(auth_mod, "get_token", new_callable=AsyncMock, return_value="new-token"),
         ):
-            auth_mod._token = "expired"
-            auth_mod._token_expires_at = time.monotonic() + 3600
             result = await auth_mod.auth_request(MagicMock(), "GET", "http://api", "/test")
             assert result == mock_success
             mock_inv.assert_called_once()
@@ -202,8 +202,6 @@ class TestAuthRequest:
             patch("apps.bot8p.tools.auth.request_upstream", new_callable=AsyncMock, side_effect=error_403),
             patch.object(auth_mod, "get_token", new_callable=AsyncMock, return_value="tok"),
         ):
-            auth_mod._token = "tok"
-            auth_mod._token_expires_at = time.monotonic() + 3600
             with pytest.raises(BusinessError):
                 await auth_mod.auth_request(MagicMock(), "GET", "http://api", "/test")
 
@@ -223,8 +221,7 @@ class TestAuthRequest:
             patch.object(auth_mod, "UPSTREAM_AUTH_USERNAME", site),
             patch("apps.bot8p.tools.auth.request_upstream", new_callable=AsyncMock, return_value=mock_result),
         ):
-            auth_mod._token = token
-            auth_mod._token_expires_at = time.monotonic() + 3600
+            auth_mod._token_cache[site] = (token, time.monotonic() + 3600)
             result = await auth_mod.auth_request(MagicMock(), "GET", "http://api", path)
             assert result["data"] == plaintext
 
@@ -311,7 +308,6 @@ class TestLoginErrors:
             patch.object(auth_mod, "UPSTREAM_AUTH_USERNAME", site),
             patch("apps.bot8p.tools.auth.request_upstream", new_callable=AsyncMock, return_value=mock_result),
         ):
-            auth_mod._token = token
-            auth_mod._token_expires_at = time.monotonic() + 3600
+            auth_mod._token_cache[site] = (token, time.monotonic() + 3600)
             with pytest.raises(UpstreamError, match="解密失败"):
                 await auth_mod.auth_request(MagicMock(), "GET", "http://api", path)

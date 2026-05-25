@@ -26,3 +26,23 @@ ignore_imports =
 # 注：ChatOllama 在 langchain_community.chat_models 子包，import-linter 不支持
 # 外部包子包级 forbidden；ChatOllama 直连检测交给 pytest grep 测试（plan B14
 # tests/lint/test_no_direct_llm_import.py，PR4 落地）。
+
+[importlinter:contract:scheduler-no-apps]
+name = engine.scheduler must not import apps
+type = forbidden
+source_modules = engine.scheduler
+forbidden_modules = apps
+
+[importlinter:contract:alerts-no-skills]
+name = bot8p alerts must not import skills
+type = forbidden
+source_modules = apps.bot8p.alerts
+forbidden_modules = apps.bot8p.skills
+
+[importlinter:contract:alerts-no-direct-http]
+name = bot8p alerts must not import httpx/requests directly
+type = forbidden
+source_modules = apps.bot8p.alerts
+forbidden_modules =
+    httpx
+    requests

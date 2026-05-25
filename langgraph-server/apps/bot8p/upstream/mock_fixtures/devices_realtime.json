@@ -1,0 +1,845 @@
+{
+  "site_id": "mock",
+  "devices": [
+    {
+      "device_id": "PC001",
+      "device_no": "PC001号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:28:00+00:00"
+    },
+    {
+      "device_id": "PC002",
+      "device_no": "PC002号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:27:00+00:00"
+    },
+    {
+      "device_id": "PC003",
+      "device_no": "PC003号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:26:00+00:00"
+    },
+    {
+      "device_id": "PC004",
+      "device_no": "PC004号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:25:00+00:00"
+    },
+    {
+      "device_id": "PC005",
+      "device_no": "PC005号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC006",
+      "device_no": "PC006号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:23:00+00:00"
+    },
+    {
+      "device_id": "PC007",
+      "device_no": "PC007号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:22:00+00:00"
+    },
+    {
+      "device_id": "PC008",
+      "device_no": "PC008号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:21:00+00:00"
+    },
+    {
+      "device_id": "PC009",
+      "device_no": "PC009号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:20:00+00:00"
+    },
+    {
+      "device_id": "PC010",
+      "device_no": "PC010号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC011",
+      "device_no": "PC011号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:18:00+00:00"
+    },
+    {
+      "device_id": "PC012",
+      "device_no": "PC012号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:17:00+00:00"
+    },
+    {
+      "device_id": "PC013",
+      "device_no": "PC013号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:16:00+00:00"
+    },
+    {
+      "device_id": "PC014",
+      "device_no": "PC014号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:15:00+00:00"
+    },
+    {
+      "device_id": "PC015",
+      "device_no": "PC015号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC016",
+      "device_no": "PC016号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:13:00+00:00"
+    },
+    {
+      "device_id": "PC017",
+      "device_no": "PC017号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:12:00+00:00"
+    },
+    {
+      "device_id": "PC018",
+      "device_no": "PC018号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:11:00+00:00"
+    },
+    {
+      "device_id": "PC019",
+      "device_no": "PC019号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:10:00+00:00"
+    },
+    {
+      "device_id": "PC020",
+      "device_no": "PC020号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC021",
+      "device_no": "PC021号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:08:00+00:00"
+    },
+    {
+      "device_id": "PC022",
+      "device_no": "PC022号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:07:00+00:00"
+    },
+    {
+      "device_id": "PC023",
+      "device_no": "PC023号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:06:00+00:00"
+    },
+    {
+      "device_id": "PC024",
+      "device_no": "PC024号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:05:00+00:00"
+    },
+    {
+      "device_id": "PC025",
+      "device_no": "PC025号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC026",
+      "device_no": "PC026号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:03:00+00:00"
+    },
+    {
+      "device_id": "PC027",
+      "device_no": "PC027号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:02:00+00:00"
+    },
+    {
+      "device_id": "PC028",
+      "device_no": "PC028号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:01:00+00:00"
+    },
+    {
+      "device_id": "PC029",
+      "device_no": "PC029号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:00:00+00:00"
+    },
+    {
+      "device_id": "PC030",
+      "device_no": "PC030号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC031",
+      "device_no": "PC031号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:58:00+00:00"
+    },
+    {
+      "device_id": "PC032",
+      "device_no": "PC032号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:57:00+00:00"
+    },
+    {
+      "device_id": "PC033",
+      "device_no": "PC033号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:56:00+00:00"
+    },
+    {
+      "device_id": "PC034",
+      "device_no": "PC034号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:55:00+00:00"
+    },
+    {
+      "device_id": "PC035",
+      "device_no": "PC035号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC036",
+      "device_no": "PC036号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:53:00+00:00"
+    },
+    {
+      "device_id": "PC037",
+      "device_no": "PC037号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:52:00+00:00"
+    },
+    {
+      "device_id": "PC038",
+      "device_no": "PC038号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:51:00+00:00"
+    },
+    {
+      "device_id": "PC039",
+      "device_no": "PC039号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:50:00+00:00"
+    },
+    {
+      "device_id": "PC040",
+      "device_no": "PC040号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC041",
+      "device_no": "PC041号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:48:00+00:00"
+    },
+    {
+      "device_id": "PC042",
+      "device_no": "PC042号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:47:00+00:00"
+    },
+    {
+      "device_id": "PC043",
+      "device_no": "PC043号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:46:00+00:00"
+    },
+    {
+      "device_id": "PC044",
+      "device_no": "PC044号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:45:00+00:00"
+    },
+    {
+      "device_id": "PC045",
+      "device_no": "PC045号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC046",
+      "device_no": "PC046号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:43:00+00:00"
+    },
+    {
+      "device_id": "PC047",
+      "device_no": "PC047号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:42:00+00:00"
+    },
+    {
+      "device_id": "PC048",
+      "device_no": "PC048号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:41:00+00:00"
+    },
+    {
+      "device_id": "PC049",
+      "device_no": "PC049号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:40:00+00:00"
+    },
+    {
+      "device_id": "PC050",
+      "device_no": "PC050号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC051",
+      "device_no": "PC051号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:38:00+00:00"
+    },
+    {
+      "device_id": "PC052",
+      "device_no": "PC052号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:37:00+00:00"
+    },
+    {
+      "device_id": "PC053",
+      "device_no": "PC053号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:36:00+00:00"
+    },
+    {
+      "device_id": "PC054",
+      "device_no": "PC054号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:35:00+00:00"
+    },
+    {
+      "device_id": "PC055",
+      "device_no": "PC055号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC056",
+      "device_no": "PC056号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:33:00+00:00"
+    },
+    {
+      "device_id": "PC057",
+      "device_no": "PC057号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:32:00+00:00"
+    },
+    {
+      "device_id": "PC058",
+      "device_no": "PC058号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:31:00+00:00"
+    },
+    {
+      "device_id": "PC059",
+      "device_no": "PC059号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:30:00+00:00"
+    },
+    {
+      "device_id": "PC060",
+      "device_no": "PC060号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC061",
+      "device_no": "PC061号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:28:00+00:00"
+    },
+    {
+      "device_id": "PC062",
+      "device_no": "PC062号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:27:00+00:00"
+    },
+    {
+      "device_id": "PC063",
+      "device_no": "PC063号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:26:00+00:00"
+    },
+    {
+      "device_id": "PC064",
+      "device_no": "PC064号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:25:00+00:00"
+    },
+    {
+      "device_id": "PC065",
+      "device_no": "PC065号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC066",
+      "device_no": "PC066号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:23:00+00:00"
+    },
+    {
+      "device_id": "PC067",
+      "device_no": "PC067号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:22:00+00:00"
+    },
+    {
+      "device_id": "PC068",
+      "device_no": "PC068号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:21:00+00:00"
+    },
+    {
+      "device_id": "PC069",
+      "device_no": "PC069号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:20:00+00:00"
+    },
+    {
+      "device_id": "PC070",
+      "device_no": "PC070号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC071",
+      "device_no": "PC071号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:18:00+00:00"
+    },
+    {
+      "device_id": "PC072",
+      "device_no": "PC072号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:17:00+00:00"
+    },
+    {
+      "device_id": "PC073",
+      "device_no": "PC073号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:16:00+00:00"
+    },
+    {
+      "device_id": "PC074",
+      "device_no": "PC074号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:15:00+00:00"
+    },
+    {
+      "device_id": "PC075",
+      "device_no": "PC075号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC076",
+      "device_no": "PC076号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:13:00+00:00"
+    },
+    {
+      "device_id": "PC077",
+      "device_no": "PC077号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:12:00+00:00"
+    },
+    {
+      "device_id": "PC078",
+      "device_no": "PC078号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:11:00+00:00"
+    },
+    {
+      "device_id": "PC079",
+      "device_no": "PC079号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:10:00+00:00"
+    },
+    {
+      "device_id": "PC080",
+      "device_no": "PC080号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC081",
+      "device_no": "PC081号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:08:00+00:00"
+    },
+    {
+      "device_id": "PC082",
+      "device_no": "PC082号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:07:00+00:00"
+    },
+    {
+      "device_id": "PC083",
+      "device_no": "PC083号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:06:00+00:00"
+    },
+    {
+      "device_id": "PC084",
+      "device_no": "PC084号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:05:00+00:00"
+    },
+    {
+      "device_id": "PC085",
+      "device_no": "PC085号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC086",
+      "device_no": "PC086号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:03:00+00:00"
+    },
+    {
+      "device_id": "PC087",
+      "device_no": "PC087号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:02:00+00:00"
+    },
+    {
+      "device_id": "PC088",
+      "device_no": "PC088号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:01:00+00:00"
+    },
+    {
+      "device_id": "PC089",
+      "device_no": "PC089号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T09:00:00+00:00"
+    },
+    {
+      "device_id": "PC090",
+      "device_no": "PC090号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC091",
+      "device_no": "PC091号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:28:00+00:00"
+    },
+    {
+      "device_id": "PC092",
+      "device_no": "PC092号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:27:00+00:00"
+    },
+    {
+      "device_id": "PC093",
+      "device_no": "PC093号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:26:00+00:00"
+    },
+    {
+      "device_id": "PC094",
+      "device_no": "PC094号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:25:00+00:00"
+    },
+    {
+      "device_id": "PC095",
+      "device_no": "PC095号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC096",
+      "device_no": "PC096号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:23:00+00:00"
+    },
+    {
+      "device_id": "PC097",
+      "device_no": "PC097号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:22:00+00:00"
+    },
+    {
+      "device_id": "PC098",
+      "device_no": "PC098号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:21:00+00:00"
+    },
+    {
+      "device_id": "PC099",
+      "device_no": "PC099号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:20:00+00:00"
+    },
+    {
+      "device_id": "PC100",
+      "device_no": "PC100号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC101",
+      "device_no": "PC101号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:18:00+00:00"
+    },
+    {
+      "device_id": "PC102",
+      "device_no": "PC102号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:17:00+00:00"
+    },
+    {
+      "device_id": "PC103",
+      "device_no": "PC103号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:16:00+00:00"
+    },
+    {
+      "device_id": "PC104",
+      "device_no": "PC104号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:15:00+00:00"
+    },
+    {
+      "device_id": "PC105",
+      "device_no": "PC105号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC106",
+      "device_no": "PC106号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:13:00+00:00"
+    },
+    {
+      "device_id": "PC107",
+      "device_no": "PC107号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:12:00+00:00"
+    },
+    {
+      "device_id": "PC108",
+      "device_no": "PC108号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:11:00+00:00"
+    },
+    {
+      "device_id": "PC109",
+      "device_no": "PC109号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:10:00+00:00"
+    },
+    {
+      "device_id": "PC110",
+      "device_no": "PC110号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC111",
+      "device_no": "PC111号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:08:00+00:00"
+    },
+    {
+      "device_id": "PC112",
+      "device_no": "PC112号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:07:00+00:00"
+    },
+    {
+      "device_id": "PC113",
+      "device_no": "PC113号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:06:00+00:00"
+    },
+    {
+      "device_id": "PC114",
+      "device_no": "PC114号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:05:00+00:00"
+    },
+    {
+      "device_id": "PC115",
+      "device_no": "PC115号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    },
+    {
+      "device_id": "PC116",
+      "device_no": "PC116号机",
+      "category": "VR",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:03:00+00:00"
+    },
+    {
+      "device_id": "PC117",
+      "device_no": "PC117号机",
+      "category": "SWITCH",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:02:00+00:00"
+    },
+    {
+      "device_id": "PC118",
+      "device_no": "PC118号机",
+      "category": "RACING",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:01:00+00:00"
+    },
+    {
+      "device_id": "PC119",
+      "device_no": "PC119号机",
+      "category": "MASSAGE",
+      "status": "online",
+      "last_heartbeat_at": "2026-05-22T10:00:00+00:00"
+    },
+    {
+      "device_id": "PC120",
+      "device_no": "PC120号机",
+      "category": "PC",
+      "status": "online",
+      "last_heartbeat_at": "2020-01-01T00:00:00+00:00"
+    }
+  ]
+}

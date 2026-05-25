@@ -22,6 +22,7 @@ from typing import Any
 
 import httpx
 
+from apps.bot8p.auth_operator import _CURRENT_OPERATOR
 from core.config import (
     MENU_API_URL,
     UPSTREAM_AUTH_ENABLED,
@@ -84,11 +85,42 @@ def decrypt_response(
     return json.loads(plaintext.decode("utf-8"))
 
 
-# ── Token 管理（bot8p 独立缓存） ──────────────────────────
+# ── Token 管理（bot8p 独立缓存，按 site_id 分槽） ──────────
+#
+# M2-T1.E：单 token 槽 → per-store dict（键 = site_id）。
+# - 无 operator scope（moii / 单店调试）：键 = UPSTREAM_AUTH_USERNAME，行为同 M1。
+# - system operator scope（背景告警）：键 = scope.store_ids[0]，按店隔离 token。
+# 真正的「按店读 bot8p_store_credentials + credentials 解密 + scope 重算 + U9 吊销」
+# 收口在 M2-T3 Task F —— 见 _acquire_token 的 M2-T3 seam 注释。
 
-_token: str | None = None
-_token_expires_at: float = 0.0
+# site_id → (token, expires_at_monotonic)
+_token_cache: dict[str, tuple[str, float]] = {}
 _token_lock: asyncio.Lock = asyncio.Lock()
+
+
+def _resolve_site_id() -> str:
+    """选取本次请求的 site_id：system scope 取单店，否则回退 M1 单 env 路径。
+
+    必须读 M1 共享的 _CURRENT_OPERATOR（operator_scope 设置的同一 ContextVar，DEC-A），
+    不可调 current_operator()（未设 scope 时它 assert 抛错）。
+    """
+    scope = _CURRENT_OPERATOR.get()
+    if scope is not None and scope.role == "system":
+        return scope.store_ids[0]
+    return UPSTREAM_AUTH_USERNAME
+
+
+async def _acquire_token(
+    client: httpx.AsyncClient, site_id: str,
+) -> tuple[str, float]:
+    """获取指定 site_id 的上游 token —— 返回 (token, expires_at_monotonic)。
+
+    M2-T1 范围：仅 M1 单 env 登录流程（test-encrypt → login，用 env 凭据）。
+    M2-T3 Task F seam：此处将改为按 site_id 读 bot8p_store_credentials、经
+    credentials.decrypt_token 解出该店凭据后再登录（+ scope 重算 + U9 上游吊销）。
+    当前 site_id 仅用于缓存分槽，登录仍走 env 凭据，不读 DB。
+    """
+    return await _login(client)
 
 
 async def _test_encrypt(
@@ -121,8 +153,6 @@ async def _login(client: httpx.AsyncClient) -> tuple[str, float]:
     流程：先调 /api/auth/test-encrypt 拿二次加密密码 + timestamp，
     再调 /api/auth/login 用上游算出来的密码完成登录。
     """
-    global _token, _token_expires_at
-
     encrypted_password, timestamp = await _test_encrypt(
         client, UPSTREAM_AUTH_USERNAME, UPSTREAM_AUTH_PASSWORD,
     )
@@ -155,30 +185,29 @@ async def _login(client: httpx.AsyncClient) -> tuple[str, float]:
     # 提前 5 分钟刷新
     expires_at = time.monotonic() + expires_in - 300
 
-    _token = token
-    _token_expires_at = expires_at
     logger.info("bot8p 上游 token 获取成功，有效期 %ds", expires_in)
     return token, expires_at
 
 
 async def get_token(client: httpx.AsyncClient) -> str:
-    """获取缓存的 token，过期自动刷新。"""
-    global _token, _token_expires_at
-    if _token and time.monotonic() < _token_expires_at:
-        return _token
+    """获取当前 site_id 对应的缓存 token，过期自动刷新（按店分槽）。"""
+    site_id = _resolve_site_id()
+    cached = _token_cache.get(site_id)
+    if cached and time.monotonic() < cached[1]:
+        return cached[0]
     async with _token_lock:
         # double-check
-        if _token and time.monotonic() < _token_expires_at:
-            return _token
-        token, _ = await _login(client)
+        cached = _token_cache.get(site_id)
+        if cached and time.monotonic() < cached[1]:
+            return cached[0]
+        token, expires_at = await _acquire_token(client, site_id)
+        _token_cache[site_id] = (token, expires_at)
         return token
 
 
 def invalidate_token() -> None:
-    """强制失效，下次请求时重新登录。"""
-    global _token, _token_expires_at
-    _token = None
-    _token_expires_at = 0.0
+    """强制失效当前 site_id 的缓存槽，下次请求时重新登录。"""
+    _token_cache.pop(_resolve_site_id(), None)
 
 
 # ── 带认证的请求包装 ──────────────────────────────────────
@@ -223,7 +252,7 @@ async def auth_request(
 
     # 解密响应 data 字段
     if isinstance(result, dict) and _is_encrypted_envelope(result.get("data")):
-        site_id = UPSTREAM_AUTH_USERNAME
+        site_id = _resolve_site_id()
         try:
             result["data"] = decrypt_response(
                 result["data"], token, site_id, path, method,
