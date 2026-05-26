@@ -244,6 +244,9 @@ def classify_payload_diff(
 
     一个 rid 可同时落入多桶（多字段同时漂）。
     """
+    # M2 adds sched_prefix_drift on the existing FLAT dict;
+    # M3 will later refactor the dict to {by_field, by_tool} and MUST preserve this sched handling.
+    # Do not pre-refactor. (DEC-B)
     buckets: dict[str, list[str]] = {
         "store_drift": [],
         "status_drift": [],
@@ -252,6 +255,7 @@ def classify_payload_diff(
         "result_drift": [],
         "confirm_token_drift": [],
         "params_only_drift": [],
+        "sched_prefix_drift": [],
     }
     if not diff_request_ids:
         return buckets
@@ -273,6 +277,12 @@ def classify_payload_diff(
         bot8p_by_field[field] = _index_rows_by_field(bot8p_rows, field)
 
     for rid in diff_request_ids:
+        # sched: 前缀 rid 来自后台调度器（告警引擎），路由到独立桶，
+        # 不混入 user-facing 字段桶（避免 oncall 看 result_drift 等时含调度噪音）。
+        if rid.startswith("sched:"):
+            buckets["sched_prefix_drift"].append(rid)
+            continue
+
         any_field_drift = False
         for bucket, field in bucket_field.items():
             moii_vals = moii_by_field[field].get(rid, [])

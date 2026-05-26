@@ -13,6 +13,15 @@ from apps.bot8p.alerts import threshold_cache
 from apps.bot8p.upstream import threshold_client
 
 
+async def _noop_release(conn):
+    """get_conn 被打桩成返回 fake 连接时，配套把 release_conn 打成 no-op：
+
+    threshold_cache.load 的 finally 会 release_conn(conn)；真 release_conn 会 await get_pool()
+    （CI 真 PG 下会顺手建一个真池），对纯单测是多余副作用。no-op 掉即可。
+    """
+    return None
+
+
 class _FakeConn:
     def __init__(self) -> None:
         self.upserts: list[tuple] = []
@@ -39,6 +48,25 @@ async def test_refresh_all_populates_gate2_cache_from_u3():
     assert threshold_cache.fresh_enabled("S1", "revenue_drop") is True
     assert threshold_cache.fresh_enabled("S1", "occupancy_anomaly") is True
     assert len(conn.upserts) == 3  # 每规则一次 upsert
+
+
+def test_ttl_covers_refresh_interval_no_dead_window(monkeypatch):
+    """PR166 P1 回归：缓存 TTL 必须覆盖整个刷新周期（threshold_refresh_tick=3600s + jitter），
+    否则两次小时级刷新之间出现死窗口 → fresh_enabled 恒 False → 告警绝大多数时间不触发。
+
+    断言：一条缓存项在远超旧 60s（取刷新周期 3600s 后某刻）仍新鲜。
+    """
+    import time as _time
+
+    base = 1000.0
+    monkeypatch.setattr(_time, "monotonic", lambda: base)
+    threshold_cache.put("S1", "revenue_drop", True)
+    # 模拟 1 小时后下一次刷新尚未到来（3600s）—— 旧 60s TTL 下这里会 False
+    monkeypatch.setattr(_time, "monotonic", lambda: base + 3600.0)
+    assert threshold_cache.fresh_enabled("S1", "revenue_drop") is True
+    # 远超刷新周期 + 余量（>3900s）后才过期
+    monkeypatch.setattr(_time, "monotonic", lambda: base + 4000.0)
+    assert threshold_cache.fresh_enabled("S1", "revenue_drop") is False
 
 
 async def test_refresh_all_disables_when_u3_disables(monkeypatch):
@@ -84,6 +112,7 @@ async def test_load_reads_threshold_json_per_rule(monkeypatch):
         return _FakeConn()
 
     monkeypatch.setattr(store_mod, "get_conn", _get_conn)
+    monkeypatch.setattr(store_mod, "release_conn", _noop_release)
     out = await threshold_cache.load("S1")
     assert out == {"revenue_drop": {"drop_ratio": 0.1}}
 
@@ -98,6 +127,7 @@ async def test_load_deserializes_jsonb_string(monkeypatch):
         return _StrConn()
 
     monkeypatch.setattr(store_mod, "get_conn", _get_conn)
+    monkeypatch.setattr(store_mod, "release_conn", _noop_release)
     out = await threshold_cache.load("S1")
     assert out == {"revenue_drop": {"drop_ratio": 0.25}}  # 反序列化成 dict，非保留 str
     assert isinstance(out["revenue_drop"], dict)

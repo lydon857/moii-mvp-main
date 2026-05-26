@@ -18,3 +18,12 @@ async def exchange_store_tokens(
                   for s in store_ids]
         return {"tokens": tokens, "failures": []}
     raise NotImplementedError("U9 real mode: follow-up PR (BOT8P_U9_MODE=real)")
+
+
+async def revoke_store_tokens(
+    service_token: str, store_id: str, scopes: list[str]
+) -> dict[str, Any]:
+    """U9 POST /api/auth/store_token_revoke —— 吊销 store 旧 token 的指定 scope。"""
+    if client_mode("U9") == "mock":
+        return {"store_id": store_id, "revoked_scopes": list(scopes), "revoked": True}
+    raise NotImplementedError("U9 real mode: follow-up PR (BOT8P_U9_MODE=real)")

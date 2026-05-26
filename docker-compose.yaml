@@ -1969,6 +1969,21 @@ services:
       - lightrag-bot8p
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    # /health 是 skip_auth 白名单端点（见 apps/bot8p/main.py），无需 token 即返回 200。
+    # 镜像基于 python:3.12-slim（无 curl/wget），用 python urllib 探活。
+    # start_period 30s 给 lifespan（DB 池 / 告警表门 / skills 预加载 / 调度启动）留启动余量。
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8200/health',timeout=4).status==200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - default
 

@@ -9,6 +9,21 @@ class RuleError(Exception):
     """单规则 evaluate 内部 BUG —— engine 捕获后 skip 此规则，其他规则继续。"""
 
 
+_RENDER_FALLBACK = "(告警内容渲染失败)"
+
+
+def safe_format(template: str, params: dict[str, Any]) -> tuple[str, bool]:
+    """渲染告警正文模板；模板参数缺失/类型错时**不抛异常**，返回 (文本, 是否成功)。
+
+    body_template.format(**body_params) 若直接抛会炸掉整条 tick/recovery（PR166 P2）——
+    persist_pending / push.send 都会因此连带后续门店一起失败。改为：失败时返回占位文本 + ok=False，
+    由调用方决定落库占位（行仍可审计/恢复）还是把推送态置 failed。"""
+    try:
+        return template.format(**params), True
+    except (KeyError, IndexError, ValueError, TypeError):
+        return _RENDER_FALLBACK, False
+
+
 @dataclass(frozen=True)
 class AlertCandidate:
     rule_type: str

@@ -62,6 +62,25 @@ CREATE TABLE IF NOT EXISTS bot8p_store_credentials (
 );
 """
 
+# bot8p_audit_log（权威 schema = postgres-init/01-create-bot8p-tables.sql）。
+# created_at HAS DEFAULT，9 列 INSERT（省 created_at）合法；confirm_token nullable。
+_AUDIT_DDL = """
+CREATE TABLE IF NOT EXISTS bot8p_audit_log (
+    id              BIGSERIAL PRIMARY KEY,
+    operator_id     TEXT NOT NULL,
+    store_id        TEXT NOT NULL,
+    intent          TEXT,
+    tool_name       TEXT,
+    params          JSONB,
+    result          JSONB,
+    confirm_token   TEXT,
+    status          TEXT NOT NULL,
+    request_id      TEXT NOT NULL,
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    executed_at     TIMESTAMPTZ
+);
+"""
+
 
 class _Rollback(Exception):
     """哨兵异常：用于在事务块内主动触发回滚，保证测试隔离。"""
@@ -114,6 +133,90 @@ def make_event(alert_db):
         )
 
     return _make
+
+
+@pytest.fixture
+async def audit_db():
+    """已建 4 表（3 alert + bot8p_audit_log）的 bot8p 连接；事务内运行，结束回滚。
+
+    与 alert_db 同机制（reset pool / transaction / rollback），额外建 bot8p_audit_log，
+    供 _audit_alert_push + persist_pending 的 DB-backed 测试。
+    """
+    import core.db_pool
+
+    core.db_pool._pool = None  # 本测试 loop 内重建 pool
+    from core.db_pool import get_pool
+
+    pool = await get_pool()
+    try:
+        async with pool.acquire() as conn:
+            try:
+                async with conn.transaction():
+                    await conn.execute(_ALERT_DDL + _AUDIT_DDL)
+                    yield conn
+                    raise _Rollback
+            except _Rollback:
+                pass
+    finally:
+        if core.db_pool._pool is not None and not core.db_pool._pool._closed:
+            await core.db_pool._pool.close()
+        core.db_pool._pool = None
+
+
+@pytest.fixture
+def sent_event():
+    """纯内存 AlertEvent（无 DB），模拟一条已 sent 的 device_offline 事件，供 audit 测试。"""
+    from datetime import datetime, timezone
+
+    from apps.bot8p.alerts.rules.base import AlertEvent
+
+    return AlertEvent(
+        rule_type="device_offline",
+        dedup_key="S1:device_offline:dev1",
+        severity="warning",
+        title="设备离线",
+        body_template="{name} 离线",
+        body_params={"name": "POS-1"},
+        deeplink="/devices/dev1",
+        snapshot={"site_id": "S1", "device_id": "dev1"},
+        store_id="S1",
+        alert_id="alt_20260525_test1",
+        triggered_at=datetime(2026, 5, 25, 10, 0, 0, tzinfo=timezone.utc),
+        push_id="push_abc",
+        channels_succeeded=["app"],
+        last_error=None,
+    )
+
+
+@pytest.fixture
+def dedup_engine(audit_db):
+    """N6 不变量验证 harness：被 dedup 命中的候选只落 events 行、绝不写 bot8p_audit_log。
+
+    full run_alert_tick harness 过脆（需 mock 上游/scope/threshold），这里直接以
+    store.record(conn, cand, "deduped") 行使 N6 真实不变量：record 写 events 行，
+    不碰 audit。run() 跑一遍 deduped 路径，audit 表应保持 0 行。
+    """
+    from apps.bot8p.alerts import store as store_mod
+    from apps.bot8p.alerts.rules.base import AlertCandidate
+
+    class _DedupEngine:
+        def __init__(self, conn):
+            self._conn = conn
+
+        async def run(self):
+            cand = AlertCandidate(
+                rule_type="device_offline",
+                dedup_key="S1:device_offline:dev1",
+                severity="warning",
+                title="设备离线",
+                body_template="{name} 离线",
+                body_params={"name": "POS-1"},
+                deeplink="/devices/dev1",
+                snapshot={"site_id": "S1"},
+            )
+            await store_mod.record(self._conn, cand, tick_id="t1", status="deduped")
+
+    return _DedupEngine(audit_db)
 
 
 @pytest.fixture

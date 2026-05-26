@@ -4,12 +4,18 @@ import json
 import time
 from typing import Any, cast
 
-_TTL_S = 60.0
+# 门#2 缓存 TTL：必须 ≥ threshold_refresh_tick 的刷新周期（main.py 注册为 3600s，jitter ±30s），
+# 否则两次刷新之间存在「死窗口」——缓存过期但还没被下一次刷新重写，fresh_enabled 恒返回 False，
+# alert_check_tick（每 300s）认为规则未启用，主动告警绝大多数时间根本不触发（PR166 P1）。
+# 取 3900s（=刷新周期 3600 + 充裕余量），保证一条缓存项能存活到下一次刷新把它重写。
+# 注：enabled 值唯一来源是这条按小时拉 U3 的刷新链路，比刷新周期更短的 TTL 不会提升对 U3 配置
+# 变更的新鲜度（拉取节奏才是上限），只会制造死窗口；故 TTL 与刷新周期对齐才是正确选择。
+_TTL_S = 3900.0
 _cache: dict[tuple[str, str], tuple[float, bool]] = {}  # (store,rule) -> (ts, enabled)
 
 
 def fresh_enabled(store_id: str, rule_type: str) -> bool:
-    """门#2：≤60s 新鲜度的 enabled 值。过期返回 False（保守，宁可漏不可误推）。"""
+    """门#2：刷新周期内新鲜度的 enabled 值。过期返回 False（保守，宁可漏不可误推）。"""
     hit = _cache.get((store_id, rule_type))
     if hit and (time.monotonic() - hit[0]) <= _TTL_S:
         return hit[1]
@@ -41,7 +47,7 @@ async def refresh_all(conn: Any, stores: list[str]) -> None:
             rt = t["rule_type"]
             th = {k: v for k, v in t.items() if k not in ("rule_type", "enabled")}
             await store_mod.upsert_rule(conn, store_id, rt, t["enabled"], th)
-            put(store_id, rt, t["enabled"])           # 门#2 ≤60s 缓存
+            put(store_id, rt, t["enabled"])           # 门#2 缓存（TTL 覆盖整个刷新周期）
 
 
 async def load(store_id: str) -> dict[str, Any]:
@@ -50,12 +56,16 @@ async def load(store_id: str) -> dict[str, Any]:
     from apps.bot8p.alerts import store as store_mod
 
     conn = await store_mod.get_conn()
-    rows = await conn.fetch(
-        "SELECT rule_type, threshold_json FROM bot8p_alert_rules WHERE store_id=$1", store_id
-    )
-    # asyncpg 本仓未注册 JSONB codec（见 tests/integration/test_db_integration.py 用 json.loads
-    # 读回），threshold_json 取回是 str；不反序列化则规则全走默认值（静默忽略 U3 配置）。
-    return {r["rule_type"]: _as_dict(r["threshold_json"]) for r in rows}
+    try:
+        rows = await conn.fetch(
+            "SELECT rule_type, threshold_json FROM bot8p_alert_rules WHERE store_id=$1", store_id
+        )
+        # asyncpg 本仓未注册 JSONB codec（见 tests/integration/test_db_integration.py 用 json.loads
+        # 读回），threshold_json 取回是 str；不反序列化则规则全走默认值（静默忽略 U3 配置）。
+        return {r["rule_type"]: _as_dict(r["threshold_json"]) for r in rows}
+    finally:
+        # 每店一次 acquire（嵌在 run_alert_tick 内），不 release 则单 tick 多店即耗尽 max_size=10。
+        await store_mod.release_conn(conn)
 
 
 def _as_dict(v: Any) -> dict[str, Any]:

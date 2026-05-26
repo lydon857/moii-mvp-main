@@ -99,6 +99,87 @@ async def _ensure_bot8p_tables() -> None:
     _logger.info("F7：bot8p 库 5 张表齐全")
 
 
+async def _ensure_alert_schema() -> None:
+    """[M2-T3.G] 启动门：校验 3 张告警表齐全（bot8p_alert_rules / _events / _store_credentials），
+    缺任一即 raise（fail-fast，同 _ensure_bot8p_tables）。仅 DB_NAME=bot8p 时强制。
+
+    Why: 告警调度链路（run_alert_tick / recovery / threshold / token 续签）全依赖这 3 张表；
+    缺表时调度器循环会每 tick 静默炸异常吞进 on_incident，不如启动期立刻挡住。
+    """
+    if os.getenv("DB_NAME", "moii") != "bot8p":
+        return
+    from core.db_pool import get_pool
+    from apps.bot8p.alerts import store as _alert_store
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await _alert_store.check_schema(conn)  # 缺表抛 RuntimeError
+    _logger.info("M2-T3：bot8p 库 3 张告警表齐全")
+
+
+# ── [M2-T3.G] 主动告警调度：4 个周期任务 wrapper + Scheduler 构造 ──────────
+#
+# scheduler.PeriodicTask.fn 是零参 awaitable；下面把各 tick 包成零参 async。
+# 需 conn 的 tick（threshold / token）各自从池 acquire 一条短连接并在 async with 内释放，
+# 与 audit.py 既有写法一致；alert/recovery tick 的 conn 生命周期由 engine.py 内部 try/finally 管。
+
+
+def _alert_now() -> "datetime":
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc)
+
+
+async def _alert_check_tick() -> None:
+    from apps.bot8p.alerts import engine as alert_engine
+
+    await alert_engine.run_alert_tick(_alert_now())
+
+
+async def _alert_recovery_tick() -> None:
+    from apps.bot8p.alerts import engine as alert_engine
+
+    await alert_engine.run_recovery_tick(_alert_now())
+
+
+async def _threshold_refresh_tick() -> None:
+    from core.db_pool import get_pool
+    from apps.bot8p.alerts import store as _alert_store
+    from apps.bot8p.alerts import threshold_cache
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        stores = await _alert_store.list_opt_in_stores(conn)
+        await threshold_cache.refresh_all(conn, stores)
+
+
+async def _token_refresh_tick() -> None:
+    from core.db_pool import get_pool
+    from apps.bot8p.alerts import credentials
+
+    pool = await get_pool()
+    async with pool.acquire() as conn:
+        await credentials.refresh_expiring(conn)
+
+
+def _write_scheduler_incident(name: str, count: int) -> None:
+    """on_incident 回调：仅记 (task 名, 连续失败次数)。绝不记原始异常文本
+    （repr 可能含上游凭据/明文，与 scheduler._loop 的安全约定一致）。"""
+    _logger.error("告警调度任务连续失败：task=%s consecutive_failures=%d", name, count)
+
+
+def _build_alert_scheduler() -> "Scheduler":
+    """构造并注册 4 个告警周期任务的 Scheduler（不 start，便于单测断言注册结果）。"""
+    from engine.scheduler import PeriodicTask, Scheduler
+
+    scheduler = Scheduler(on_incident=_write_scheduler_incident)
+    scheduler.register(PeriodicTask("alert_check_tick", _alert_check_tick, 300, jitter_s=15))
+    scheduler.register(PeriodicTask("alert_recovery_tick", _alert_recovery_tick, 300, jitter_s=15))
+    scheduler.register(PeriodicTask("threshold_refresh_tick", _threshold_refresh_tick, 3600, jitter_s=30))
+    scheduler.register(PeriodicTask("token_refresh_tick", _token_refresh_tick, 600))
+    return scheduler
+
+
 async def _bot8p_aggregator_with_post(state: dict[str, Any]) -> dict[str, Any]:
     """M1 简化方案：aggregator 之后接 responder 4 重后置（schema/数字/PII/chitchat）。
 
@@ -164,6 +245,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 故意不吞异常 —— 缺表是部署事故，必须挡在启动期。
     await _ensure_bot8p_tables()
 
+    # [M2-T3.G] 告警 3 表启动门（同 F7 fail-fast）；调度链路全依赖这 3 表，缺表挡在启动期。
+    await _ensure_alert_schema()
+
     # [F4 / 架构 v1.1 D11] L3 注入：用 bot8p 专属 RouterBase / IntakeBase 节点
     # 构图，而非走 engine.graph._LazyGraph 默认单例（= moii 默认节点）。
     # 节点已在 import 期实例化，这里只做 build_graph + compile，再覆盖
@@ -189,16 +273,39 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     # [F5] 显式登记 fast_path 系统直达工具（不靠 import 副作用），再断言就绪：
     # required 集合直接取自 fast_path 的单一来源，缺失即启动失败。
-    from engine.tool_registry import assert_allowlist_ready, assert_intent_coverage
+    from engine.tool_registry import (
+        assert_allowlist_ready,
+        assert_intent_coverage,
+        register_system_caller,
+    )
     _fast_path.register_fast_path_system_callers()
     assert_allowlist_ready("bot8p", required=set(_fast_path.FAST_PATH_SYSTEM_TOOLS))
+
+    # [M2-T3 / AD5] 主动告警系统直达工具（精确串，非 glob）：3 类规则 + 风暴聚合。
+    # 背景告警链路经 system scope 调用，须命中 SYSTEM_TOOL_ALLOWLIST[bot8p]。
+    _ALERT_RULE_TYPES = ("device_offline", "revenue_drop", "occupancy_anomaly")
+    _ALERT_SYSTEM_TOOLS = {f"m2.alert.{rt}" for rt in _ALERT_RULE_TYPES} | {"m2.alert.storm_aggregated"}
+    for tool in _ALERT_SYSTEM_TOOLS:
+        register_system_caller("bot8p", tool)
+    assert_allowlist_ready("bot8p", _ALERT_SYSTEM_TOOLS)
 
     # [F5/P2-2] 强制配置断言：所有 bot8p LLM 可见工具必须显式声明 intent_categories
     # 或标记 system_only，杜绝漏配工具在 intent 路径默认放行。
     assert_intent_coverage({"manager", "goods", "order", "config", "knowledge"})
 
-    _logger.info("%s 启动完成，skills 已预加载", PERSONA_NAME)
+    # [M2-T3.G] 启动告警调度器（4 个周期任务）。放在最后：DB 池 / 告警表门 / 工具登记
+    # 都就绪后才让后台 tick 跑，避免首 tick 抢在依赖就绪前。引用挂 app.state 供 shutdown 停。
+    alert_scheduler = _build_alert_scheduler()
+    await alert_scheduler.start()
+    app.state.alert_scheduler = alert_scheduler
+
+    _logger.info("%s 启动完成，skills 已预加载，告警调度已启动", PERSONA_NAME)
     yield
+    # [M2-T3.G] 先停调度器（timeout 10s 内让在跑的 tick 收尾），再关 redis/db 池——
+    # 否则 tick 还在用 conn 时池已关，会炸一片 finally。
+    _alert_scheduler = getattr(app.state, "alert_scheduler", None)
+    if _alert_scheduler is not None:
+        await _alert_scheduler.stop(timeout_s=10)
     # intent_cache 健康检查 cancel 在 close_redis 之前（task 仍在用 redis client ping）
     from engine.intent_cache import stop_health_check as stop_intent_cache_health
     await stop_intent_cache_health()

@@ -16,6 +16,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from tools.audit_log_reconcile import (  # noqa: E402
     canonicalize,
+    classify_payload_diff,
     diff_audit_rows,
     diff_row_counts,
     cooldown_active,
@@ -353,7 +354,7 @@ def test_drift_breakdown_empty_when_consistent():
     assert out["consistent"] is True
     for bucket in ("store_drift", "status_drift", "operator_drift",
                    "tool_drift", "result_drift", "confirm_token_drift",
-                   "params_only_drift"):
+                   "params_only_drift", "sched_prefix_drift"):
         assert out["drift_breakdown"][bucket] == []
 
 
@@ -457,3 +458,65 @@ def test_drift_breakdown_multi_rids_per_bucket():
     out = diff_audit_rows(moii, bot8p)
     # sorted
     assert out["drift_breakdown"]["store_drift"] == ["rA", "rB"]
+
+
+# ── sched_prefix_drift 桶（M2-T3.D，DEC-B）────────────────────────────────
+#
+# sched: 前缀的 rid 来自后台调度器（告警引擎），不应混入 user-facing 的字段漂移桶。
+# classify_payload_diff 先检测 sched: 前缀 → 路由到 sched_prefix_drift → continue，
+# 跳过 per-field 分类。这样 oncall 看 result_drift / status_drift 等桶时不含调度噪音。
+
+
+def test_sched_rid_routed_to_sched_bucket_not_user_field_buckets():
+    """sched: 前缀 rid → 落 sched_prefix_drift，不泄漏到 result_drift 等字段桶。
+
+    验证两条路径：
+    1. sched:alert:T1:S1 有 result 漂移，但因前缀拦截不进 result_drift
+    2. req_user_42 有 status 漂移，正常落 status_drift（非 sched: 路径不受影响）
+    """
+    moii_rows = [
+        {"request_id": "sched:alert:T1:S1", "store_id": "S1", "status": "executed",
+         "operator_id": "system:alert", "tool_name": "m2.alert.device_offline",
+         "result": {"a": 1}, "confirm_token": None},
+        {"request_id": "req_user_42", "store_id": "S9", "status": "executed",
+         "operator_id": "u1", "tool_name": "t", "result": {"x": 1}, "confirm_token": None},
+    ]
+    bot8p_rows = [
+        {"request_id": "sched:alert:T1:S1", "store_id": "S1", "status": "executed",
+         "operator_id": "system:alert", "tool_name": "m2.alert.device_offline",
+         "result": {"a": 2}, "confirm_token": None},   # result drift on a sched rid
+        {"request_id": "req_user_42", "store_id": "S9", "status": "failed",  # status drift on user rid
+         "operator_id": "u1", "tool_name": "t", "result": {"x": 1}, "confirm_token": None},
+    ]
+    buckets = classify_payload_diff(moii_rows, bot8p_rows, ["sched:alert:T1:S1", "req_user_42"])
+
+    # sched rid must be routed to its own bucket
+    assert buckets["sched_prefix_drift"] == ["sched:alert:T1:S1"]
+    # sched rid must NOT leak into user field buckets despite its result drift
+    assert "sched:alert:T1:S1" not in buckets["result_drift"]
+    assert "sched:alert:T1:S1" not in buckets["status_drift"]
+    assert "sched:alert:T1:S1" not in buckets["store_drift"]
+    assert "sched:alert:T1:S1" not in buckets["params_only_drift"]
+    # user rid still classified normally (status drift)
+    assert "req_user_42" in buckets["status_drift"]
+    assert "req_user_42" not in buckets["sched_prefix_drift"]
+
+
+def test_sched_prefix_drift_bucket_present_when_empty():
+    """sched_prefix_drift 桶必须始终存在于返回 dict（即便无 sched: rid）。"""
+    moii_rows = [_full_row("req_1", store_id="A")]
+    bot8p_rows = [_full_row("req_1", store_id="B")]
+    buckets = classify_payload_diff(moii_rows, bot8p_rows, ["req_1"])
+    assert "sched_prefix_drift" in buckets
+    assert buckets["sched_prefix_drift"] == []
+
+
+def test_sched_prefix_drift_multiple_sched_rids_sorted():
+    """多个 sched: rid → 都进 sched_prefix_drift，sorted 输出。"""
+    diff_rids = ["sched:Z", "sched:A", "sched:M"]
+    buckets = classify_payload_diff([], [], diff_rids)
+    assert buckets["sched_prefix_drift"] == ["sched:A", "sched:M", "sched:Z"]
+    # 所有 user-facing 桶为空
+    for bucket in ("store_drift", "status_drift", "operator_drift",
+                   "tool_drift", "result_drift", "confirm_token_drift", "params_only_drift"):
+        assert buckets[bucket] == [], f"{bucket} should be empty, got {buckets[bucket]}"

@@ -18,6 +18,20 @@ from apps.bot8p.auth_operator import OperatorScope
 _TEST_SCOPE = OperatorScope("op-test", ("site-001",), "manager")
 
 
+class _StubScheduler:
+    """lifespan 测试替身：记录 start/stop 是否被 await，不启动任何真实后台 tick。"""
+
+    def __init__(self) -> None:
+        self.started = False
+        self.stopped = False
+
+    async def start(self) -> None:
+        self.started = True
+
+    async def stop(self, timeout_s: float = 10.0) -> None:
+        self.stopped = True
+
+
 # ── _sse_event 纯函数测试 ───────────────────────────────────
 
 
@@ -486,6 +500,48 @@ class TestLifespan:
     # F5：lifespan 自身显式调 register_fast_path_system_callers() 再断言就绪，
     # 不再依赖 import 副作用或测试预登记白名单。
 
+    def test_build_alert_scheduler_registers_four_tasks(self):
+        """[M2-T3.G] _build_alert_scheduler 注册恰好 4 个告警周期任务，名字/周期/jitter 锁定。"""
+        from apps.bot8p.main import _build_alert_scheduler
+
+        scheduler = _build_alert_scheduler()
+        tasks = scheduler._tasks  # dict[name, PeriodicTask]
+        assert set(tasks) == {
+            "alert_check_tick",
+            "alert_recovery_tick",
+            "threshold_refresh_tick",
+            "token_refresh_tick",
+        }
+        assert tasks["alert_check_tick"].interval_s == 300
+        assert tasks["alert_check_tick"].jitter_s == 15
+        assert tasks["alert_recovery_tick"].interval_s == 300
+        assert tasks["threshold_refresh_tick"].interval_s == 3600
+        assert tasks["threshold_refresh_tick"].jitter_s == 30
+        assert tasks["token_refresh_tick"].interval_s == 600
+
+    @pytest.mark.asyncio
+    async def test_lifespan_starts_and_stops_scheduler(self):
+        """[M2-T3.G] lifespan 启动 await scheduler.start()，退出 await scheduler.stop()。"""
+        stub = _StubScheduler()
+        with (
+            patch("engine.nodes.router.register_app_router_config"),
+            patch("apps.bot8p.main.preload_skills"),
+            patch("engine.intent_cache.load_from_redis", new_callable=AsyncMock),
+            patch("core.db_pool.get_pool", new_callable=AsyncMock),
+            patch("apps.bot8p.main._ensure_bot8p_tables", new_callable=AsyncMock),
+            patch("apps.bot8p.main._ensure_alert_schema", new_callable=AsyncMock),
+            patch("apps.bot8p.main._build_alert_scheduler", return_value=stub),
+            patch("core.tracing.flush", new_callable=AsyncMock),
+            patch("apps.bot8p.main.close_client", new_callable=AsyncMock),
+            patch("core.db_pool.close_pool", new_callable=AsyncMock),
+            patch("core.redis_client.close_redis", new_callable=AsyncMock),
+        ):
+            from apps.bot8p.main import app as lifespan_app
+            async with lifespan_app.router.lifespan_context(lifespan_app):
+                assert stub.started is True
+                assert stub.stopped is False
+            assert stub.stopped is True
+
     @pytest.mark.asyncio
     async def test_startup_calls_subsystems(self):
         """lifespan 启动时依次调用 register_router、preload_skills、load_intent_cache、get_pool。"""
@@ -498,6 +554,10 @@ class TestLifespan:
             # F7：表校验逻辑由 test_lifespan_ensure_tables.py 专测；此处只验子系统被调用，
             # 故 patch 掉，避免 CI（DB_NAME=bot8p）下走真实 acquire 路径碰 mock 池报错。
             patch("apps.bot8p.main._ensure_bot8p_tables", new_callable=AsyncMock),
+            # M2-T3.G：告警表门 + 调度器另有专测；此处 patch 掉，避免对 mock 池跑真实
+            # acquire / 启动真实后台 tick。_build_alert_scheduler 返回带 async start/stop 的桩。
+            patch("apps.bot8p.main._ensure_alert_schema", new_callable=AsyncMock),
+            patch("apps.bot8p.main._build_alert_scheduler", return_value=_StubScheduler()),
             patch("core.tracing.flush", new_callable=AsyncMock),
             patch("apps.bot8p.main.close_client", new_callable=AsyncMock),
             patch("core.db_pool.close_pool", new_callable=AsyncMock),
@@ -521,6 +581,8 @@ class TestLifespan:
             patch("core.db_pool.get_pool", new_callable=AsyncMock),
             # F7：见 test_startup_calls_subsystems —— 表校验另有专测，此处 patch 掉。
             patch("apps.bot8p.main._ensure_bot8p_tables", new_callable=AsyncMock),
+            patch("apps.bot8p.main._ensure_alert_schema", new_callable=AsyncMock),
+            patch("apps.bot8p.main._build_alert_scheduler", return_value=_StubScheduler()),
             patch("core.tracing.flush", new_callable=AsyncMock) as mock_flush,
             patch("apps.bot8p.main.close_client", new_callable=AsyncMock) as mock_close_client,
             patch("core.db_pool.close_pool", new_callable=AsyncMock) as mock_close_pool,
