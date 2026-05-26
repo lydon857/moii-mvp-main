@@ -1,7 +1,8 @@
 """F9：PERSIST_FIELDS 按 app 切，跨 app 字段隔离。"""
 from memory.session_store import PERSIST_FIELDS
 
-_SHARED = {"machine_id", "user_name", "site_id", "session_id", "last_intent"}
+_SHARED = {"machine_id", "user_name", "site_id", "session_id", "last_intent",
+           "recent_queries"}  # [Q5/MOII-324] care_rules behavior trigger 跨 app
 
 
 def test_persist_fields_is_dict_by_app():

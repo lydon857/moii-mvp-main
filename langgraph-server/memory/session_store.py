@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import json
+
 import logging
 import os
 
@@ -25,6 +27,7 @@ CREATE TABLE IF NOT EXISTS langgraph_sessions (
     last_intent     TEXT DEFAULT '',
     last_clarify_query TEXT DEFAULT '',  -- [J1 / 5-vip §B] F6 cleanup（task:MOII-356）
     clarify_pending BOOLEAN DEFAULT FALSE,
+    recent_queries  JSONB DEFAULT '[]'::jsonb,  -- [Q5 / MOII-324] care_rules behavior trigger 跨轮累加
     created_at      TIMESTAMPTZ DEFAULT NOW(),
     updated_at      TIMESTAMPTZ DEFAULT NOW()
 );
@@ -45,6 +48,12 @@ BEGIN
                    WHERE table_name='langgraph_sessions' AND column_name='clarify_pending') THEN
         ALTER TABLE langgraph_sessions ADD COLUMN clarify_pending BOOLEAN DEFAULT FALSE;
     END IF;
+    -- [Q5 / MOII-324] 老库 backwards compat：加 recent_queries 列
+    -- care_rules behavior trigger 跨轮 query 累加 (match_count_min ≥ 2 必需)
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_name='langgraph_sessions' AND column_name='recent_queries') THEN
+        ALTER TABLE langgraph_sessions ADD COLUMN recent_queries JSONB DEFAULT '[]'::jsonb;
+    END IF;
 END $$;
 """
 
@@ -52,7 +61,8 @@ END $$;
 # 共有：machine_id/user_name/site_id/session_id/last_intent
 # moii-only：paper_id（研报）/ user_memory（研报个性化）
 # bot8p-only：last_clarify_query（5-vip clarify 多轮）
-_SHARED_PERSIST = ["machine_id", "user_name", "site_id", "session_id", "last_intent"]
+_SHARED_PERSIST = ["machine_id", "user_name", "site_id", "session_id", "last_intent",
+                   "recent_queries"]  # [Q5/MOII-324] care_rules behavior trigger 跨轮
 PERSIST_FIELDS = {
     "moii":  ["paper_id", "user_memory", *_SHARED_PERSIST],
     "bot8p": ["last_clarify_query", "clarify_pending", *_SHARED_PERSIST],
@@ -93,7 +103,7 @@ async def load_session(conversation_id: str) -> dict | None:
         row = await conn.fetchrow("""
             SELECT paper_id, machine_id, user_name,
                    site_id, session_id, user_memory, last_intent, last_clarify_query,
-                   clarify_pending
+                   clarify_pending, recent_queries
             FROM langgraph_sessions
             WHERE conversation_id = $1
               AND updated_at > NOW() - make_interval(hours => $2)
@@ -105,8 +115,19 @@ async def load_session(conversation_id: str) -> dict | None:
     # 的字段。这里收口，保证隔离是双向的）。未知 APP 回落 moii 字段集。
     app = _current_app()
     allowed = set(PERSIST_FIELDS.get(app, PERSIST_FIELDS["moii"]))
+    raw = dict(row)
+    # [Q5/MOII-324] recent_queries 是 JSONB → asyncpg 已自动反序列化为 list；
+    # 防御性：万一是 str（老 row 兼容）尝试 json.loads
+    rq = raw.get("recent_queries")
+    if isinstance(rq, str):
+        try:
+            raw["recent_queries"] = json.loads(rq) if rq else []
+        except (json.JSONDecodeError, TypeError):
+            raw["recent_queries"] = []
+    elif rq is None:
+        raw["recent_queries"] = []
     return {
-        k: v for k, v in dict(row).items()
+        k: v for k, v in raw.items()
         if k in allowed and v is not None and v != ""
     }
 
@@ -130,12 +151,16 @@ async def save_session(conversation_id: str, state: dict):
     if not fields:
         return
 
+    # [Q5/MOII-324] recent_queries 序列化 — JSONB 列接受 str / list, 统一传 JSON str
+    _recent = fields.get("recent_queries")
+    recent_json = json.dumps(_recent if isinstance(_recent, list) else [], ensure_ascii=False)
+
     async with pool.acquire() as conn:
         await conn.execute("""
             INSERT INTO langgraph_sessions (conversation_id, paper_id, machine_id,
                 user_name, site_id, session_id, user_memory, last_intent, last_clarify_query,
-                clarify_pending)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                clarify_pending, recent_queries)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb)
             ON CONFLICT (conversation_id) DO UPDATE SET
                 paper_id = COALESCE(NULLIF(EXCLUDED.paper_id, ''), langgraph_sessions.paper_id),
                 machine_id = COALESCE(NULLIF(EXCLUDED.machine_id, ''), langgraph_sessions.machine_id),
@@ -146,6 +171,7 @@ async def save_session(conversation_id: str, state: dict):
                 last_intent = COALESCE(NULLIF(EXCLUDED.last_intent, ''), langgraph_sessions.last_intent),
                 last_clarify_query = COALESCE(NULLIF(EXCLUDED.last_clarify_query, ''), langgraph_sessions.last_clarify_query),
                 clarify_pending = EXCLUDED.clarify_pending,
+                recent_queries = EXCLUDED.recent_queries,
                 updated_at = NOW()
         """,
             conversation_id,
@@ -158,4 +184,5 @@ async def save_session(conversation_id: str, state: dict):
             fields.get("last_intent", ""),
             fields.get("last_clarify_query", ""),
             fields.get("clarify_pending", False),
+            recent_json,
         )

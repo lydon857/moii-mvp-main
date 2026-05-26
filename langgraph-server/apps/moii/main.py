@@ -68,6 +68,13 @@ async def lifespan(app: FastAPI):
     # [Q9 task:#498 续作] 异步预热 LightRAG embedding（不阻塞 startup）
     # bge-m3 首次加载 + embedding 计算容易超过 8s LIGHTRAG_TIMEOUT 退到兜底
     lightrag_warmup_task = asyncio.create_task(_warm_lightrag())
+
+    # ── L4 动作流 care rules 注册（Q5/MOII-324 + Q2/MOII-321）──
+    # 启动期一次性加载 example.yaml → CareRulesEngine → 遍历 to_action_def 注册到
+    # action_flow registry。运行时 action_flow_node 会按 priority 遍历 trigger，
+    # 命中的 rule.execute() 写 state["action_flow_message"]，aggregator 末尾附在回复后。
+    # 详见 docs/architecture/moii/L4_action_device_adjust_RFC_v0.1_2026-05-25.md
+    _load_care_rules()
     # 后台定时生成用户画像（每 10 分钟）
     profile_task = asyncio.create_task(_periodic_profile_generation())
     # v0.4.1 care 极简版无需 recovery hook（状态全协程局部，连接断 = 状态自动清理）
@@ -151,6 +158,49 @@ async def lifespan(app: FastAPI):
     await close_db_pool()
     from core.redis_client import close_redis
     await close_redis()
+
+
+def _load_care_rules():
+    """[Q5/MOII-324 + Q2/MOII-321] 加载 example.yaml 注册 care rules 到 action_flow registry。
+
+    启动期一次性跑。每个 CareRule 转 ActionDef 注册，运行时 action_flow_node 按
+    priority 遍历 trigger，命中的 execute() 写 state["action_flow_message"]，
+    aggregator 末尾附在回复后让用户看到。
+
+    跨 app 隔离：本函数只在 apps/moii/main.py 调用，注册的 engine.app_name="moii"。
+    bot8p main.py 各自加载各自的 rules（多店 prod 各自 knowledge-base/care_rules/<site_id>.yaml）。
+
+    YAML 找不到 / 解析错 → 静默跳过（log warn）。不阻塞 lifespan startup。
+    """
+    import logging as _logging
+    from pathlib import Path as _Path
+
+    _log = _logging.getLogger("care_rules_init")
+    # apps/moii/main.py 在 repo/langgraph-server/apps/moii/，parents[3] 才是 repo root
+    # parents[0]=apps/moii / parents[1]=apps / parents[2]=langgraph-server / parents[3]=repo root
+    # knowledge-base 在 repo root（codex review v0.2 P1 修正 2026-05-25）
+    yaml_path = (
+        _Path(__file__).resolve().parents[3]
+        / "knowledge-base"
+        / "care_rules"
+        / "example.yaml"
+    )
+    if not yaml_path.exists():
+        _log.warning("care_rules YAML 未找到，跳过注册: %s", yaml_path)
+        return
+    try:
+        from engine.care_rules_loader import parse_rules_yaml
+        from engine.care_rules import CareRulesEngine, to_action_def
+        from engine.action_flow import register_action
+
+        yaml_text = yaml_path.read_text(encoding="utf-8")
+        rules = parse_rules_yaml(yaml_text)
+        engine = CareRulesEngine.from_rules(rules, app_name="moii")
+        for rule in rules:
+            register_action(to_action_def(rule, engine))
+        _log.info("care_rules 已注册 %d 条规则: %s", len(rules), [r.name for r in rules])
+    except Exception:
+        _log.warning("care_rules 加载/注册失败，跳过（不阻塞 startup）", exc_info=True)
 
 
 async def _warm_food_cache():

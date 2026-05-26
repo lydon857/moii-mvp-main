@@ -156,6 +156,11 @@ async def handle_chat_blocking(
     # #425: S1 多策略选中的 policy_id 透传给前端 / 离线分析（隐式反馈学习）
     if result.get("policy_id"):
         meta["policy_id"] = result["policy_id"]
+    # [Q5 / MOII-324 review P1#2] action_flow_message 透传给客户端
+    # blocking 路径 aggregator append 已经把关怀文本拼到 answer，但客户端仍可以
+    # 从 metadata 单独取这个 hint 做差异化渲染（如语音端单独 TTS / 文本端高亮）
+    if result.get("action_flow_message"):
+        meta["action_flow_message"] = result["action_flow_message"]
     return {
         "event": "message",
         "message_id": _make_id(),
@@ -402,6 +407,12 @@ async def handle_chat_streaming(
     _distill_task.add_done_callback(_background_tasks.discard)
     _background_tasks.add(_distill_task)
 
+    # [Q5 / MOII-324 review P1#2] 把 action_flow_message 通过 message_end.metadata
+    # 透传给客户端。streaming 路径下 agent stream_q 优先消费，aggregator append 的
+    # 关怀文本不一定能 streamed；客户端读 metadata.action_flow_message 显式渲染
+    # （陈洪印 review #165 P1#2，2026-05-26）
+    _action_flow_message = accumulated.get("action_flow_message", "") or ""
+
     # ── message_end ──
     yield _sse_event("message_end", {
         "event": "message_end",
@@ -412,6 +423,7 @@ async def handle_chat_streaming(
             "usage": {},
             "retriever_resources": _build_retriever_resources(accumulated.get("agent_results", [])),
             "trace_id": _current_rid_get(),
+            "action_flow_message": _action_flow_message,
         },
     })
 
@@ -507,6 +519,9 @@ async def _build_initial_state(
         "user_memory": prior.get("user_memory", ""),
         "last_intent": prior.get("last_intent", ""),
         "input_modality": modality,
+        # [Q5/MOII-324] care_rules behavior trigger 跨轮累加 — load_session 反序列化
+        # JSONB 为 list；intake_node 每轮 append 当前 query 后保留最近 N 条
+        "recent_queries": prior.get("recent_queries") or [],
     }
 
 

@@ -23,6 +23,9 @@ import logging
 
 
 from core.state import MoiiState, get_last_user_message
+
+# care_rules behavior trigger 用 — 保留最近 N 条 user query（与 engine/intake_base.py 同步）
+_RECENT_QUERIES_MAX = 5
 from engine.tool_registry import execute_tool
 from memory.memory_writer import save_facts
 
@@ -245,6 +248,16 @@ async def intake_node(state: MoiiState) -> dict:
             )
         except Exception:
             logger.exception("intake: 反向训练失败 paper_id=%s（不阻塞主流程）", paper_id)
+
+    # ── [Q5 / MOII-324 review P1#1] 维护 recent_queries 滚动队列 ──
+    # care_rules behavior trigger（device_adjust_sound 等）从 state["recent_queries"]
+    # 读最近 N 条 user query。本节点是 MOII 真实生产 intake（不走 IntakeBase），
+    # 必须在这里维护否则 trigger 永远不命中（陈洪印 review #165 P1）。
+    last_user_msg = get_last_user_message(state).strip()
+    if last_user_msg:
+        _recent: list[str] = list(state.get("recent_queries") or [])
+        _recent.append(last_user_msg)
+        updates["recent_queries"] = _recent[-_RECENT_QUERIES_MAX:]
 
     # ── 标记身份状态，供 dispatcher 决策 ──
     final_card = updates.get("paper_id", state.get("paper_id", ""))

@@ -150,6 +150,15 @@ async def aggregator_node(state: MoiiState) -> dict:
     except Exception as e:
         logger.warning(f"food_hallucination_guard 异常，跳过校验: {e}")
 
+    # ── L4 action_flow 关怀消息追加（Q5/MOII-324）──
+    # 上游 action_flow_node 触发 CareRule 后会写 state["action_flow_message"]，
+    # 这里附在主回复后让用户能看到（v1.0 alpha 桌宠端无 SSE，只能走 chat response 传达）。
+    # 加在 voice compress 之前 — voice 模态可能砍掉关怀文本，是合理 trade-off
+    # （voice 求简洁，主回复优先）。
+    care_msg = state.get("action_flow_message")
+    if care_msg:
+        answer = f"{answer}\n\n💡 {care_msg}"
+
     # ── 语音模态压缩 ──
     if state.get("input_modality") == "voice":
         answer = _compress_for_voice(answer)
@@ -205,4 +214,7 @@ async def aggregator_node(state: MoiiState) -> dict:
     }
     if state.get("policy_id"):
         out["policy_id"] = state["policy_id"]
+    # 单独透传 care_msg 给前端，方便 v1.1 桌宠端单独 render（不依赖 chat response 解析）
+    if care_msg:
+        out["action_flow_message"] = care_msg
     return out

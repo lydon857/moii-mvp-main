@@ -250,9 +250,37 @@ def test_load_example_yaml_real_file():
         pytest.skip(f"example.yaml not found at {example_path}")
     yaml_text = example_path.read_text(encoding="utf-8")
     rules = parse_rules_yaml(yaml_text)
-    # 4 类 trigger 各 1 条
+    # 4 类 trigger 都覆盖（behavior 类可能有多条，不限制 count）
     types = {r.trigger_type for r in rules}
     assert types == {"time_window", "state", "behavior", "accumulator"}
     # 所有 rule 都有 message
     for r in rules:
         assert r.message, f"rule {r.name} 缺 message"
+
+
+def test_example_yaml_contains_device_adjust_rule():
+    """Q5 / MOII-324: example.yaml 含 device_adjust_sound 规则。
+
+    L4 动作 #1 设备调整 v1.0 alpha 实装 = CareRule behavior 触发 + 文字关怀。
+    详见 docs/architecture/moii/L4_action_device_adjust_RFC_v0.1_2026-05-25.md
+    """
+    example_path = Path(__file__).resolve().parents[2] / "knowledge-base" / "care_rules" / "example.yaml"
+    if not example_path.exists():
+        pytest.skip(f"example.yaml not found at {example_path}")
+    yaml_text = example_path.read_text(encoding="utf-8")
+    rules = parse_rules_yaml(yaml_text)
+
+    rule = next((r for r in rules if r.name == "device_adjust_sound"), None)
+    assert rule is not None, "device_adjust_sound rule 缺失"
+    # behavior trigger
+    assert rule.trigger_type == "behavior"
+    assert rule.trigger_config["query_pattern"] == "声音"
+    assert rule.trigger_config["match_count_min"] == 2
+    # 30 min cooldown 防骚扰
+    assert rule.cooldown_sec == 1800
+    # 优先级 6（比时段高，比余额低低）
+    assert rule.priority == 6
+    # 路由到 fault 让用户能继续追问
+    assert rule.intent_override == "fault"
+    # message 含设备 / 调音相关词
+    assert "麦克风" in rule.message or "声音" in rule.message

@@ -44,6 +44,24 @@ rules:
     message: "最近 CS2 / Apex / 永劫无间挺热，要不要看看推荐？"
     intent_override: game
 
+  # ── 行为触发：连续抱怨"声音" → device_adjust 关怀（Q5 / MOII-324）─
+  # 用户连续 ≥2 次在 query 里出现"声音"子串 → 触发 device_adjust_sound 关怀
+  # v1.0 alpha：仅返回 message 文本（aggregator 拼到主回复末尾）— 不真调声卡 / 不调音量
+  # v1.1 SSE：HeartbeatChannel 推 device_adjust 事件 → 桌宠 Qt 真调系统输出音量
+  # 详见 docs/architecture/moii/L4_action_device_adjust_RFC_v0.1_2026-05-25.md
+  - name: device_adjust_sound
+    trigger_type: behavior
+    trigger_config:
+      query_pattern: "声音"
+      match_count_min: 2
+    priority: 6              # 设备体验问题高优先（仅低于余额低 7）
+    cooldown_sec: 1800       # 30 min cooldown 防骚扰
+    # 文案要求（codex review v0.1 P1#1 修正 2026-05-25）：
+    # - 不能声称"已调音量" / "已调高一档"（v1.0 alpha 桌宠端没接 SSE，服务端没真调）
+    # - 中性表达"建议你试试"或"我让前台帮你"，留 v1.1 真调能力空间
+    message: "听起来你那边声音不太对？建议你试试调高桌宠音量；不行的话告诉我，我让前台帮你看看。"
+    intent_override: fault   # 路由到 fault 让用户能继续追问
+
   # ── 累计触发：累计 N 次 heartbeat 提醒休息 ─────────────
   # ⚠️ 语义说明（陈洪印 review #152 P2#1）：accumulator 是「窗口内事件数 ≥ threshold」，
   # 不是「持续在线 X 小时」。要表达「已在线 4 小时」需要前端按周期产生 heartbeat
