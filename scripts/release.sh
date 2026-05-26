@@ -117,6 +117,24 @@ find "$STAGING" -name ".DS_Store" -delete 2>/dev/null || true
 # 本地 .env 不进 zip（本来就 gitignore）
 rm -f "$STAGING/.env.example" "$STAGING/.env"
 
+# ── 排除前端 / 桌宠 / 营销 web（v0.3.76 起，5/26 加）──
+# docker-compose.yaml + override 0 引用以下目录，它们各自独立部署：
+#   desktop-pet/    — Qt 桌宠端，跟桌面机器人一起部署到网吧 Windows 机器
+#   chatmoii/       — Vue 业务前端，编译进 desktop-pet/dist/ 走桌宠
+#   moii-user-web/  — Next.js C 端官网，部署到 EdgeOne Pages
+#   moii-shop-web/  — Next.js 店长营销官网，部署到 EdgeOne Pages
+#   moii-web/       — 旧静态官网（demo.mp4 52MB + voice-demo.mp4 14MB）
+#   webapp-conversation/ — Dify 老前端，docker-compose 已 0 引用
+# 服务器 release zip 是 docker compose up 用的，只要 server-side 代码（api-server +
+# langgraph-server + knowledge-base + scripts + docker-compose + .env.production）。
+# 删完节省 ~150MB
+rm -rf "$STAGING/desktop-pet" \
+       "$STAGING/chatmoii" \
+       "$STAGING/moii-user-web" \
+       "$STAGING/moii-shop-web" \
+       "$STAGING/moii-web" \
+       "$STAGING/webapp-conversation"
+
 # ── 处理 docker-compose.yaml：剔除 ACR image tag，让 zip 部署必走源码 build ──
 # release-push.sh 推 ACR 用源文件（保留 image:），zip 仅用 build:
 COMPOSE_PATH="$STAGING/docker-compose.yaml"

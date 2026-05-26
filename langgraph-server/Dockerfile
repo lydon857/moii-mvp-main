@@ -8,8 +8,9 @@ RUN sed -i 's|http://deb.debian.org|https://mirrors.tuna.tsinghua.edu.cn|g' /etc
 
 # 系统依赖：libgomp1 for ctranslate2, ffmpeg for faster-whisper 音频解码
 # gosu: entrypoint 里降权到 appuser，同时保证能 chown 已挂载的 docker volume
+# gcc/python3-dev: arm64 上 psutil 等部分 transitive dep 无 aarch64 wheel 需源码编译
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      libgomp1 ffmpeg ca-certificates gosu \
+      libgomp1 ffmpeg ca-certificates gosu gcc python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # 安装依赖
