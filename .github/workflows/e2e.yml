@@ -75,5 +75,34 @@ jobs:
             -f postgres-init/02-create-moii-tables.sql
       - name: Run e2e
         # flaky reruns=2 + timeout(60,thread) 由 conftest marker 提供（验收风险项）
+        # [MOII-270] JUnit XML + HTML 报告 artifact 上传 — 失败回溯 + 基线对比
+        # [陈洪印 review P1 2026-05-26] shell: bash + set -o pipefail —
+        # 默认 GH Actions bash 不带 pipefail，`pytest | tee` 退出码会取 tee（恒 0），
+        # pytest 失败也假绿 → AC-3 失败 block merge 失效
+        shell: bash
         run: |
-          cd langgraph-server && pytest tests/e2e -q --tb=short -p no:cacheprovider
+          set -euo pipefail
+          cd langgraph-server
+          mkdir -p e2e-artifacts
+          pytest tests/e2e -q --tb=short -p no:cacheprovider \
+            --junitxml=e2e-artifacts/junit.xml \
+            --html=e2e-artifacts/report.html --self-contained-html \
+            2>&1 | tee e2e-artifacts/pytest.log
+      - name: Upload e2e artifacts
+        # [MOII-270] 失败也上传（容器 / 调用 log 给排障）；保留 14 天
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-artifacts-${{ github.run_id }}
+          path: langgraph-server/e2e-artifacts/
+          retention-days: 14
+          if-no-files-found: warn
+      - name: Publish JUnit summary
+        # 把 junit.xml 拍到 PR check 详情，无需点开 artifact 看
+        if: always()
+        uses: mikepenz/action-junit-report@v4
+        with:
+          report_paths: 'langgraph-server/e2e-artifacts/junit.xml'
+          check_name: 'e2e JUnit'
+          require_tests: false
+          fail_on_failure: false

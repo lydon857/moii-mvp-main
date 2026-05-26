@@ -11,6 +11,8 @@ pytest-timeout>=2.3.0
 respx>=0.21.0
 # e2e 失败自动重试（验收风险项：e2e 慢易 flaky）—— @pytest.mark.flaky(reruns=2)
 pytest-rerunfailures>=14.0
+# [MOII-270] e2e CI artifact — self-contained HTML 报告（含 traceback / log）
+pytest-html>=4.1.0
 
 # bot8p M1 / P1.0b+c：CI 强制层级隔离 + 类型检查
 import-linter>=2.0
