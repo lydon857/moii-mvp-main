@@ -58,6 +58,11 @@ async def _ensure_database() -> None:
         )
         try:
             await db_conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+            # F7：主库切到 bot8p 时，先幂等补齐 bot8p 8 张业务表。放在 moii 系列
+            # _ensure_* 之前 —— 后者含 ALTER user_sessions（bot8p 库无此表）会抛错被
+            # 下方 except 吞掉并中断本块，bot8p 建表必须先于它落地（asyncpg 自动提交）。
+            if DB_NAME == "bot8p":
+                await _ensure_bot8p_core_tables(db_conn)
             await _ensure_memory_tables(db_conn)
             await _ensure_unresolved_table(db_conn)
             await _ensure_room_columns(db_conn)
@@ -378,6 +383,174 @@ async def _ensure_bot8p_audit_table(conn: asyncpg.Connection) -> None:
         "ON bot8p_audit_log(request_id)",
     ]:
         await conn.execute(stmt)
+
+
+async def _ensure_bot8p_core_tables(conn: asyncpg.Connection) -> None:
+    """bot8p 主库（DB_NAME=bot8p）8 张业务表自动建表（幂等）。
+
+    postgres-init/01-create-bot8p-tables.sql + 07-create-bot8p-alert.sql 仅在
+    PGDATA 全新初始化时执行；复用旧卷 / 旧站点升级会绕过它们，导致
+    apps/bot8p/main.py 的 _ensure_bot8p_tables / _ensure_alert_schema 两道启动门
+    fail-fast、容器重启循环。这里照 memory/audit 同一兜底模式启动期幂等补齐。
+    DDL 与上述两个 .sql 等价（去掉 \\c bot8p：本连接已在 bot8p 库）。
+    """
+    # 5 张核心表（FK 依赖序：operators → sessions → messages → route_logs）
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_operators (
+            operator_id   text PRIMARY KEY,
+            name          text NOT NULL,
+            store_ids     text[] NOT NULL,
+            role          text NOT NULL,
+            token_bcrypt  text NOT NULL,
+            opt_in_flags  jsonb DEFAULT '{}'::jsonb,
+            created_at    timestamptz DEFAULT now(),
+            updated_at    timestamptz DEFAULT now()
+        )
+    """)
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_sessions (
+            session_id         text PRIMARY KEY,
+            operator_id        text REFERENCES bot8p_operators(operator_id),
+            store_id           text NOT NULL,
+            last_intent        text,
+            last_query         text,
+            last_skill_params  jsonb,
+            last_clarify_query text,
+            recent_turns       jsonb,
+            started_at         timestamptz DEFAULT now(),
+            last_active_at     timestamptz DEFAULT now()
+        )
+    """)
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_bot8p_sessions_op_store "
+        "ON bot8p_sessions(operator_id, store_id)"
+    )
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_bot8p_sessions_last_active "
+        "ON bot8p_sessions(last_active_at)"
+    )
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_messages (
+            id          bigserial PRIMARY KEY,
+            session_id  text REFERENCES bot8p_sessions(session_id),
+            role        text NOT NULL,
+            content     text,
+            skill       text,
+            latency_ms  integer,
+            tokens_in   integer,
+            tokens_out  integer,
+            request_id  text NOT NULL,
+            created_at  timestamptz DEFAULT now()
+        )
+    """)
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_bot8p_messages_session_ct "
+        "ON bot8p_messages(session_id, created_at)"
+    )
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_route_logs (
+            id                bigserial PRIMARY KEY,
+            message_id        bigint REFERENCES bot8p_messages(id),
+            decision_source   text NOT NULL,
+            intent            text,
+            confidence        numeric(3,2),
+            learned_keywords  text[],
+            fallback_reason   text,
+            created_at        timestamptz DEFAULT now()
+        )
+    """)
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_audit_log (
+            id              bigserial PRIMARY KEY,
+            operator_id     text NOT NULL,
+            store_id        text NOT NULL,
+            intent          text,
+            tool_name       text,
+            params          jsonb,
+            result          jsonb,
+            confirm_token   text,
+            status          text NOT NULL,
+            request_id      text NOT NULL,
+            created_at      timestamptz DEFAULT now(),
+            executed_at     timestamptz
+        )
+    """)
+    for stmt in (
+        "CREATE INDEX IF NOT EXISTS idx_bot8p_audit_log_op_ct "
+        "ON bot8p_audit_log(operator_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_bot8p_audit_log_request_id "
+        "ON bot8p_audit_log(request_id)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_bot8p_audit_log_confirm_token_unique "
+        "ON bot8p_audit_log(confirm_token) WHERE confirm_token IS NOT NULL",
+    ):
+        await conn.execute(stmt)
+
+    # 3 张告警表（M2-T3；等价 07-create-bot8p-alert.sql）
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_alert_rules (
+            id              BIGSERIAL PRIMARY KEY,
+            store_id        VARCHAR(64) NOT NULL,
+            rule_type       VARCHAR(64) NOT NULL
+                CHECK (rule_type IN ('device_offline','revenue_drop','occupancy_anomaly')),
+            enabled         BOOLEAN NOT NULL DEFAULT FALSE,
+            threshold_json  JSONB NOT NULL,
+            updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            UNIQUE (store_id, rule_type)
+        )
+    """)
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_alert_rules_enabled "
+        "ON bot8p_alert_rules (store_id) WHERE enabled = TRUE"
+    )
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_alert_events (
+            id                BIGSERIAL PRIMARY KEY,
+            alert_id          VARCHAR(64) NOT NULL UNIQUE,
+            store_id          VARCHAR(64) NOT NULL,
+            rule_type         VARCHAR(64) NOT NULL,
+            dedup_key_hash    CHAR(64) NOT NULL,
+            severity          VARCHAR(16) NOT NULL DEFAULT 'warning',
+            title             VARCHAR(255) NOT NULL,
+            body              TEXT NOT NULL,
+            triggered_at      TIMESTAMPTZ NOT NULL,
+            push_status       VARCHAR(16) NOT NULL DEFAULT 'pending',
+            push_id           VARCHAR(64),
+            channels_succeeded JSONB,
+            pushed_at         TIMESTAMPTZ,
+            retry_count       SMALLINT NOT NULL DEFAULT 0,
+            last_error        TEXT,
+            payload_json      JSONB NOT NULL,
+            created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    """)
+    for stmt in (
+        "CREATE INDEX IF NOT EXISTS idx_alert_events_dedup "
+        "ON bot8p_alert_events (store_id, dedup_key_hash, triggered_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_alert_events_recovery "
+        "ON bot8p_alert_events (push_status, triggered_at) "
+        "WHERE push_status IN ('pending', 'failed')",
+        "CREATE INDEX IF NOT EXISTS idx_alert_events_store_time "
+        "ON bot8p_alert_events (store_id, triggered_at DESC)",
+    ):
+        await conn.execute(stmt)
+    await conn.execute("""
+        CREATE TABLE IF NOT EXISTS bot8p_store_credentials (
+            store_id        VARCHAR(64) PRIMARY KEY,
+            access_token_encrypted  BYTEA NOT NULL,
+            encryption_key_id       VARCHAR(64) NOT NULL,
+            scope_json              JSONB NOT NULL,
+            expires_at              TIMESTAMPTZ NOT NULL,
+            revoked                 BOOLEAN NOT NULL DEFAULT FALSE,
+            last_refreshed_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            refresh_failure_count   SMALLINT NOT NULL DEFAULT 0
+        )
+    """)
+    await conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_credentials_expiry "
+        "ON bot8p_store_credentials (expires_at) WHERE revoked = FALSE"
+    )
+    logger.info("ensure_database: bot8p 8 张业务表已确认（幂等建表）")
 
 
 async def get_pool() -> asyncpg.Pool:
