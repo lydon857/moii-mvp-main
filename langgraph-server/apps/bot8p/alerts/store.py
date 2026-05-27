@@ -230,3 +230,31 @@ async def upsert_rule(
         enabled,
         json.dumps(threshold_json, ensure_ascii=False, default=str),
     )
+
+
+async def list_recent_alerts(
+    conn: Any,
+    store_ids: list[str],
+    since: datetime | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """GET /api/alerts 的只读查询：按 store 范围拉最近告警，倒序，含 deeplink 抽取。
+
+    - 只返回 push_status ∈ (pending,sent,failed)，排除 deduped/skipped/aggregated 子事件噪声。
+    - store_ids 是唯一 store 过滤源（端点层已据 scope 收口，见 main.py）。
+    - 命中索引 idx_alert_events_store_time (store_id, triggered_at DESC)。
+    """
+    rows = await conn.fetch(
+        """
+        SELECT alert_id, store_id, rule_type, severity, title, body, triggered_at,
+               push_status, payload_json->>'deeplink' AS deeplink
+        FROM bot8p_alert_events
+        WHERE store_id = ANY($1)
+          AND push_status IN ('pending','sent','failed')
+          AND ($2::timestamptz IS NULL OR triggered_at > $2)
+        ORDER BY triggered_at DESC
+        LIMIT $3
+        """,
+        store_ids, since, limit,
+    )
+    return [dict(r) for r in rows]

@@ -49,6 +49,10 @@ from apps.bot8p.auth_operator import resolve_operator, set_operator, reset_opera
 from apps.bot8p.responder import responder_post_hook, collect_tool_results
 from engine.nodes.aggregator import aggregator_node as _aggregator_node
 import apps.bot8p.tools  # noqa: F401 — 触发所有 @register_tool 装饰器
+from datetime import datetime, timezone
+from core.db_pool import get_pool
+from core.pii import mask_pii_for_reply
+from apps.bot8p.alerts import store as _alert_store
 
 # 指定 bot8p 专属 skills 目录（必须在 preload_skills 之前）
 set_skills_dir(Path(__file__).resolve().parent / "skills")
@@ -342,6 +346,9 @@ _RATE_KEY_SOFT_CAP = 5000          # 超过即主动 GC
 _RATE_KEY_HARD_CAP = 10000         # 超过则按 LRU 淘汰最旧 key
 RATE_LIMIT_WINDOW = 60
 RATE_LIMIT_CHAT = int(os.getenv("RATE_LIMIT_CHAT", "30"))
+# 只读 GET 端点独立限流桶（与聊天 30/min 隔离，避免 30s 轮询挤占聊天额度）
+RATE_LIMIT_READ = int(os.getenv("RATE_LIMIT_READ", "120"))
+_READ_PATHS = {"/api/alerts"}
 
 # ── 可信代理白名单 ────────────────────────────────────────
 # 仅当 socket 来源 IP 在这些 CIDR 内时，才认 X-Real-IP / X-Forwarded-For。
@@ -426,8 +433,10 @@ async def auth_and_rate_limit(
         ctx_token = set_operator(scope)
         request.state.operator = scope
 
-        # ── 限流：key 改为 operator_id（auth 成功后同函数内直接取，无需 IP 兜底）──
-        client_key = scope.operator_id
+        # ── 限流：聊天与只读 GET 分桶，互不挤占 ──
+        is_read = request.method == "GET" and path in _READ_PATHS
+        client_key = f"{scope.operator_id}:read" if is_read else scope.operator_id
+        rate_limit = RATE_LIMIT_READ if is_read else RATE_LIMIT_CHAT
 
         now = time.monotonic()
         cutoff = now - RATE_LIMIT_WINDOW
@@ -451,7 +460,7 @@ async def auth_and_rate_limit(
             bucket[:] = [t for t in bucket if t > cutoff]
 
         try:
-            if len(bucket) >= RATE_LIMIT_CHAT:
+            if len(bucket) >= rate_limit:
                 return JSONResponse({"error": "请求太频繁，请稍后再试"}, status_code=429)
             bucket.append(now)
             return await call_next(request)
@@ -857,6 +866,67 @@ async def api_chat_stream(req: ChatRequest, request: Request) -> StreamingRespon
             "Connection": "keep-alive",
         },
     )
+
+
+@app.get("/api/alerts")
+async def api_alerts(request: Request) -> JSONResponse:
+    """只读告警 feed（通道 B）。鉴权/越权/限流由中间件保证；本端点收口 store 范围。
+
+    安全不变量：store_ids 永远来自 scope —— 带 store_id 时中间件已校 ∈ scope（403），
+    未带时兜底到 operator 全部 store_ids，绝不返回 scope 外门店。
+    """
+    op = request.state.operator
+    store_id = request.query_params.get("store_id")
+    store_ids = [store_id] if store_id else list(op.store_ids)
+
+    since: datetime | None = None
+    since_raw = request.query_params.get("since")
+    if since_raw:
+        try:
+            since = datetime.fromisoformat(since_raw)
+        except ValueError:
+            return JSONResponse(
+                {"success": False, "data": None, "error": "invalid_since"}, status_code=400
+            )
+        if since.tzinfo is None:
+            since = since.replace(tzinfo=timezone.utc)
+
+    try:
+        limit = int(request.query_params.get("limit", "50"))
+    except ValueError:
+        limit = 50
+    limit = max(1, min(limit, 200))
+
+    try:
+        pool = await get_pool()
+        async with pool.acquire() as conn:
+            rows = await _alert_store.list_recent_alerts(
+                conn, store_ids=store_ids, since=since, limit=limit
+            )
+    except Exception:
+        _logger.exception("api_alerts 查询失败 store_ids=%s", store_ids)
+        return JSONResponse(
+            {"success": False, "data": None, "error": "alerts_unavailable"}, status_code=500
+        )
+
+    data = [
+        {
+            "alert_id": r["alert_id"],
+            "store_id": r["store_id"],
+            "rule_type": r["rule_type"],
+            "severity": r["severity"],
+            "title": mask_pii_for_reply(r["title"] or ""),
+            "body": mask_pii_for_reply(r["body"] or ""),
+            "triggered_at": r["triggered_at"].isoformat() if r["triggered_at"] else None,
+            "push_status": r["push_status"],
+            "deeplink": r["deeplink"],
+        }
+        for r in rows
+    ]
+    return JSONResponse({
+        "success": True, "data": data, "error": None,
+        "meta": {"count": len(data), "limit": limit, "truncated": len(data) == limit},
+    })
 
 
 # ── 健康检查 ──────────────────────────────────────────────
