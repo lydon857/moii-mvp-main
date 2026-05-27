@@ -18,9 +18,15 @@ docker/volumes/
 
 # Claude Code
 .claude/
+.github/lydon-skill/
 
 # 临时交付文档（不入库，只作整理来源）
 已交付文档/
+# moii-shop-web 报告允许提交（白名单）
+moii-shop-web/docs/*
+!moii-shop-web/docs/report/
+!moii-shop-web/docs/report/**
+
 
 # IDE
 .idea/

@@ -1,0 +1,679 @@
+/* 字体 CDN */
+@import url("https://cdn.jsdelivr.net/npm/harmonyos-sans@1.0.1/HarmonyOS_Sans_SC/HarmonyOS_Sans_SC.min.css");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================
+   设计 token + 基础样式
+   ============================================ */
+
+:root {
+  --bg: #060812;
+  --bg-1: #0A0E1C;
+  --bg-2: #0F1428;
+  --bg-card: rgba(18, 22, 40, 0.6);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #FFFFFF;
+  --text-2: rgba(255, 255, 255, 0.78);
+  --text-3: rgba(255, 255, 255, 0.52);
+  --text-4: rgba(255, 255, 255, 0.34);
+
+  --blue: #4D8BFF;
+  --blue-light: #7AABFF;
+  --violet: #8B5CF6;
+  --violet-light: #B794FF;
+  --cyan: #00E5FF;
+  --red: #FF3B5C;
+  --gold: #FFB020;
+  --orange: #FF6B35;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "HarmonyOS Sans SC", "Space Grotesk", -apple-system, "PingFang SC", sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  line-height: 1.6;
+}
+
+.mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+p {
+  line-height: 1.75;
+}
+
+.lead {
+  line-height: 1.7;
+}
+
+/* ============================================
+   背景大气
+   ============================================ */
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(900px 550px at 12% -5%, rgba(77, 139, 255, 0.18), transparent 60%),
+    radial-gradient(800px 500px at 90% 0%, rgba(139, 92, 246, 0.16), transparent 60%),
+    radial-gradient(900px 600px at 50% 100%, rgba(0, 229, 255, 0.10), transparent 60%);
+}
+
+.grid-bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 30%, transparent 80%);
+}
+
+.noise {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ============================================
+   Typography
+   ============================================ */
+
+.h-display {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  background: linear-gradient(180deg, #FFFFFF 0%, rgba(255, 255, 255, 0.6) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.magic-text {
+  background: linear-gradient(135deg, #4D8BFF 0%, #8B5CF6 50%, #00E5FF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.blue-text {
+  background: linear-gradient(135deg, #7AABFF 0%, #4D8BFF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.violet-text {
+  background: linear-gradient(135deg, #B794FF 0%, #8B5CF6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cyan-text {
+  background: linear-gradient(135deg, #00E5FF 0%, #00B5CC 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.gold-text {
+  background: linear-gradient(135deg, #FFD699 0%, #FFB020 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ============================================
+   Chip
+   ============================================ */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(77, 139, 255, 0.08);
+  border: 1px solid rgba(77, 139, 255, 0.3);
+  color: #A5C2FF;
+  font-size: 12px;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+  line-height: 1.4;
+}
+
+.chip-violet {
+  background: rgba(139, 92, 246, 0.08);
+  border-color: rgba(139, 92, 246, 0.3);
+  color: #C8B0FF;
+}
+
+.chip-cyan {
+  background: rgba(0, 229, 255, 0.08);
+  border-color: rgba(0, 229, 255, 0.3);
+  color: #95F0FF;
+}
+
+.chip-gold {
+  background: rgba(255, 176, 32, 0.08);
+  border-color: rgba(255, 176, 32, 0.3);
+  color: #FFD699;
+}
+
+.chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* ============================================
+   Buttons
+   ============================================ */
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #4D8BFF 0%, #8B5CF6 100%);
+  color: #FFF;
+  font-weight: 600;
+  font-size: 14px;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.15) inset,
+    0 8px 30px -8px rgba(77, 139, 255, 0.7),
+    0 12px 40px -12px rgba(139, 92, 246, 0.5);
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+  line-height: 1;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.4) 50%, transparent 70%);
+  transform: translateX(-100%);
+  transition: transform 0.6s ease;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.2) inset,
+    0 12px 40px -8px rgba(77, 139, 255, 0.9);
+}
+
+.btn-primary:hover::after {
+  transform: translateX(100%);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #FFF;
+  font-weight: 500;
+  font-size: 14px;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* ============================================
+   Card
+   ============================================ */
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  backdrop-filter: blur(20px);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(77, 139, 255, 0.5), transparent 30%, transparent 70%, rgba(139, 92, 246, 0.5));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-3px);
+}
+
+.card:hover::before {
+  opacity: 1;
+}
+
+/* ============================================
+   Pricing Card
+   ============================================ */
+
+.pricing-card {
+  background: linear-gradient(135deg, rgba(6, 8, 18, 0.95), rgba(15, 20, 40, 0.85));
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px 24px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.pricing-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(77, 139, 255, 0.5), transparent 40%, transparent 60%, rgba(139, 92, 246, 0.5));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.pricing-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-6px);
+  box-shadow: 0 20px 60px -20px rgba(77, 139, 255, 0.4);
+}
+
+.pricing-card:hover::before {
+  opacity: 1;
+}
+
+.pricing-card.featured {
+  border: 2px solid rgba(77, 139, 255, 0.5);
+  transform: scale(1.03);
+}
+
+.pricing-card.featured:hover {
+  transform: scale(1.03) translateY(-6px);
+}
+
+/* ============================================
+   Form
+   ============================================ */
+
+.input-field {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-size: 14px;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+}
+
+.input-field::placeholder {
+  color: var(--text-3);
+}
+
+.input-field:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(77, 139, 255, 0.4);
+  box-shadow: 0 0 0 2px rgba(77, 139, 255, 0.1);
+}
+
+/* ============================================
+   Animations
+   ============================================ */
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.85); }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes blink {
+  50% { opacity: 0.3; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.pulse-glow { animation: pulse 2s ease-in-out infinite; }
+.float-y { animation: float 6s ease-in-out infinite; }
+.blink { animation: blink 1.2s steps(2, start) infinite; }
+.fade-in { animation: fade-in 0.6s ease-out; }
+.slide-up { animation: slide-up 0.8s ease-out cubic-bezier(0.16, 1, 0.3, 1); }
+
+/* ============================================
+   Utilities
+   ============================================ */
+
+.text-mute { color: var(--text-2); }
+.text-dim { color: var(--text-3); }
+.text-faint { color: var(--text-4); }
+
+.glow-blob {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 999px;
+  filter: blur(80px);
+  opacity: 0.55;
+}
+
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--blue), 0 0 0 4px var(--bg);
+  border-radius: 4px;
+}
+
+/* ============================================
+   Enhanced Feature Cards
+   ============================================ */
+
+.feature-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  backdrop-filter: blur(20px);
+}
+
+.feature-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(77, 139, 255, 0.5), transparent 40%, transparent 60%, rgba(139, 92, 246, 0.5));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.feature-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.feature-card:hover::before {
+  opacity: 1;
+}
+
+/* Feature Icon Backgrounds */
+.feature-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  transition: all 0.3s ease;
+}
+
+.feature-icon.blue {
+  background: linear-gradient(135deg, rgba(77, 139, 255, 0.22), rgba(77, 139, 255, 0.06));
+  border: 1px solid rgba(77, 139, 255, 0.35);
+  color: #7AABFF;
+}
+
+.feature-icon.violet {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(139, 92, 246, 0.06));
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  color: #B794FF;
+}
+
+.feature-icon.cyan {
+  background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(0, 229, 255, 0.06));
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: #00E5FF;
+}
+
+.feature-icon.gold {
+  background: linear-gradient(135deg, rgba(255, 176, 32, 0.22), rgba(255, 176, 32, 0.06));
+  border: 1px solid rgba(255, 176, 32, 0.35);
+  color: #FFB020;
+}
+
+.feature-icon.green {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(16, 185, 129, 0.06));
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #6EE7B7;
+}
+
+.feature-icon.orange {
+  background: linear-gradient(135deg, rgba(255, 107, 53, 0.22), rgba(255, 107, 53, 0.06));
+  border: 1px solid rgba(255, 107, 53, 0.35);
+  color: #FF9966;
+}
+
+.feature-card:hover .feature-icon {
+  transform: translateY(-2px);
+}
+
+/* ============================================
+   Enhanced Premium Badge
+   ============================================ */
+
+.badge-premium {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 176, 32, 0.15), rgba(255, 107, 53, 0.10));
+  border: 1px solid rgba(255, 176, 32, 0.4);
+  color: #FFD699;
+  font-size: 12px;
+  font-weight: 600;
+  position: absolute;
+  top: 24px;
+  right: 24px;
+}
+
+.badge-premium::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+/* ============================================
+   Enhanced Hero Dashboard Card
+   ============================================ */
+
+.dashboard-card {
+  background: linear-gradient(180deg, #0E1224 0%, #07091A 100%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px rgba(77, 139, 255, 0.10),
+    0 60px 120px -40px rgba(0, 0, 0, 0.85),
+    0 30px 80px -20px rgba(77, 139, 255, 0.30);
+  overflow: hidden;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.dashboard-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(77, 139, 255, 0.6), rgba(139, 92, 246, 0.6), transparent);
+  pointer-events: none;
+}
+
+.dashboard-card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 1px rgba(77, 139, 255, 0.20),
+    0 80px 160px -40px rgba(77, 139, 255, 0.40),
+    0 40px 100px -20px rgba(77, 139, 255, 0.40);
+}
+
+.dashboard-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.traffic-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.traffic-dot.active {
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+/* ============================================
+   KPI Tiles
+   ============================================ */
+
+.kpi-tile {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.kpi-tile:hover {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.kpi-label {
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.kpi-value {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 4px;
+  font-family: "JetBrains Mono", monospace;
+}
+
+.kpi-delta {
+  font-size: 10px;
+  font-family: "JetBrains Mono", monospace;
+  margin-top: 2px;
+  color: var(--green);
+}
+
+/* ============================================
+   Enhanced Transitions & Hover Effects
+   ============================================ */
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(77, 139, 255, 0.3); }
+  50% { box-shadow: 0 0 40px rgba(77, 139, 255, 0.6); }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.glow-pulse {
+  animation: glow-pulse 3s ease-in-out infinite;
+}
+
+.btn-primary.glow:hover {
+  animation: glow-pulse 0.8s ease-out;
+}
