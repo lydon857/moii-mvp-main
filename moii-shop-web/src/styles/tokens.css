@@ -1,0 +1,109 @@
+/**
+ * Bot8p Design Tokens
+ *
+ * 视觉方向："店长工作台 · 编辑级"
+ * - 反 SaaS 模板：去蓝、去全圆角、去阴影白卡
+ * - 八哥琥珀色作为强调色
+ * - 等宽字体撑住数字密度
+ * - 直角形状 + 1px 实线为主，圆角只在必要处
+ */
+
+:root {
+  /* ── 色板 (OKLCH，深色为默认) ───────────────────── */
+  --paper:        oklch(16% 0.012 75);    /* 主背景 · 深墨 */
+  --paper-2:      oklch(20% 0.015 75);    /* 次级面 · 区块底 */
+  --paper-3:      oklch(24% 0.015 75);    /* 三级面 · 高亮区 */
+  --rule:         oklch(32% 0.012 75);    /* 分隔线 · 偏暖灰 */
+  --rule-2:       oklch(40% 0.015 75);    /* 强调分隔 */
+
+  --ink:          oklch(94% 0.012 80);    /* 主文本 · 米白 */
+  --ink-2:        oklch(75% 0.012 80);    /* 次文本 */
+  --ink-3:        oklch(55% 0.012 80);    /* 弱化文本 · 标签 */
+
+  --amber:        oklch(74% 0.16 68);     /* 八哥琥珀 · 主强调 */
+  --amber-2:      oklch(65% 0.18 60);     /* 强调深 */
+  --amber-soft:   oklch(74% 0.16 68 / 0.12); /* 强调底 */
+
+  --olive:        oklch(60% 0.10 115);    /* 鸟羽墨绿 · 辅强调 */
+  --olive-soft:   oklch(60% 0.10 115 / 0.14);
+
+  --crimson:      oklch(64% 0.20 25);     /* 错误 · 警示 */
+  --crimson-soft: oklch(64% 0.20 25 / 0.14);
+
+  --jade:         oklch(70% 0.13 160);    /* 成功 · 已支付 */
+  --jade-soft:    oklch(70% 0.13 160 / 0.14);
+
+  --slate:        oklch(55% 0.01 250);    /* 中性灰 · 已取消 */
+  --slate-soft:   oklch(55% 0.01 250 / 0.14);
+
+  /* ── 字体 ─────────────────────────────────────── */
+  --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif;
+  --font-sans: "PingFang SC", "Helvetica Neue", "Inter", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
+
+  /* ── 字号节奏（不均匀阶梯） ─────────────────────── */
+  --text-mark:   0.72rem;     /* 工具调用、时间戳、标签 */
+  --text-xs:     0.78rem;
+  --text-sm:     0.86rem;
+  --text-body:   0.95rem;     /* 对话正文 */
+  --text-md:     1.05rem;
+  --text-lg:     1.25rem;
+  --text-data:   1.6rem;      /* 数据卡里的数字 */
+  --text-h:      2rem;        /* 区块标题 */
+  --text-hero:   clamp(2.5rem, 1rem + 4vw, 4rem);  /* 数据头条 */
+
+  /* ── 字重 ─────────────────────────────────────── */
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-bold:    700;
+  --weight-black:   900;
+
+  /* ── 间距 ─────────────────────────────────────── */
+  --space-px:      1px;
+  --space-line:    0.4rem;
+  --space-tight:   0.6rem;
+  --space-snug:    0.9rem;
+  --space-normal:  1.2rem;
+  --space-stanza:  1.8rem;     /* 对话每段之间 */
+  --space-block:   3rem;       /* 大区块之间 */
+  --space-section: clamp(3rem, 2rem + 4vw, 5rem);
+
+  /* ── 形状（直角为主） ─────────────────────────── */
+  --radius-none:   0;
+  --radius-xs:     2px;        /* 细微：标签、印章 */
+  --radius-sm:     4px;        /* 小元素：input、按钮 */
+  --radius-md:     6px;        /* 中：卡片 */
+  --radius-pill:   999px;      /* 仅在必要的胶囊 */
+
+  /* ── 动效 ─────────────────────────────────────── */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out:      cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast:   150ms;
+  --duration-normal: 280ms;
+  --duration-slow:   480ms;
+
+  /* ── 布局 ─────────────────────────────────────── */
+  --layout-sidebar:    220px;
+  --layout-header:     56px;
+  --layout-input:      auto;
+  --layout-content-w:  720px;
+
+  /* ── 告警 feed 设计稿调色板（dark-ink / Linear 风）─────
+   * 移植自 design-refs/index.desktop.html，供 alerts 组件使用。
+   * 与上方聊天 OKLCH 色板并存（additive），不覆盖聊天关键变量。
+   */
+  --bg-canvas:#08090a; --bg-app:#0f1011; --bg-panel:#131416; --bg-card:#191a1b; --bg-card-hi:#1f2023;
+  --tx-1:#f7f8f8; --tx-2:#d0d6e0; --tx-3:#8a8f98; --tx-4:#62666d;
+  --br-1:rgba(255,255,255,0.05); --br-2:rgba(255,255,255,0.08); --br-3:rgba(255,255,255,0.12);
+  --brand:#5e6ad2; --brand-hi:#7170ff; --brand-2:#828fff;
+  --ok:#27a644; --ok-2:#10b981; --warn:#f5a524; --err:#f43f5e; --info:#4d8bff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

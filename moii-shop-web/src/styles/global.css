@@ -1,0 +1,146 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+@theme {
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-paper-3: var(--paper-3);
+  --color-rule: var(--rule);
+  --color-rule-2: var(--rule-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-amber: var(--amber);
+  --color-amber-2: var(--amber-2);
+  --color-olive: var(--olive);
+  --color-crimson: var(--crimson);
+  --color-jade: var(--jade);
+  --color-slate-mute: var(--slate);
+
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--amber-soft);
+  color: var(--ink);
+}
+
+/* 滚动条 — 极简两色 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--rule);
+  border-radius: var(--radius-xs);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--rule-2);
+}
+
+/* 等宽数字工具类 */
+.tabular { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.serif { font-family: var(--font-serif); }
+
+/* ── 工具调用小票流 ── */
+@keyframes ticket-rule {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+.ticket-rule {
+  display: block;
+  height: 1px;
+  background: var(--rule);
+  transform-origin: left;
+  animation: ticket-rule 220ms var(--ease-out) both;
+}
+
+/* ── Fast Path 印章 ── */
+@keyframes stamp {
+  0%   { transform: scale(0.6) rotate(-12deg); opacity: 0; }
+  60%  { transform: scale(1.08) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-6deg); opacity: 1; }
+}
+.fastpath-stamp {
+  animation: stamp 380ms var(--ease-out-expo) both;
+}
+
+/* ── 流式光标 ── */
+@keyframes caret-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0; }
+}
+.caret {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  background: var(--amber);
+  vertical-align: -2px;
+  margin-left: 2px;
+  animation: caret-blink 0.9s steps(2) infinite;
+}
+
+/* ── 段落淡入 ── */
+@keyframes stanza-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.stanza-in {
+  animation: stanza-in 320ms var(--ease-out-expo) both;
+}
+
+/* ── 告警 feed 组件样式 ──────────────────────────────
+ * 移植自 design-refs/index.desktop.html 的 <style> 块（verbatim）。
+ * 供 src/components/alerts 使用的语义类（Tailwind 工具类不在此列）。
+ * 这些类名在现有 app 样式中无冲突（仅 .mono 已存在且行为等价，复用旧定义）。
+ */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--br-2);
+  border-radius: 10px;
+}
+.chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 510;
+  border: 1px solid var(--br-2);
+  background: rgba(255,255,255,0.02);
+  color: var(--tx-2);
+}
+.chip.brand { color: #a5acff; border-color: rgba(94,106,210,0.3); background: rgba(94,106,210,0.08); }
+.event-row { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 6px; transition: background 0.15s; }
+.event-row:hover { background: rgba(255,255,255,0.025); }
+.event-time { font-size: 10px; color: var(--tx-4); width: 36px; flex-shrink: 0; padding-top: 3px; font-family: 'JetBrains Mono', monospace; }
+.event-icon { width: 22px; height: 22px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-size: 11px; }
+.live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 0 rgba(16,185,129,0.7); animation: pulse 2s infinite; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+  100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+}
+.panel-title { font-size: 13px; font-weight: 600; color: var(--tx-1); letter-spacing: -0.01em; }
+.panel-sub { font-size: 11px; color: var(--tx-4); }
