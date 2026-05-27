@@ -1989,21 +1989,20 @@ services:
 
   # ── bot8p 店长端前端 ──────────────────────────────────────
   # nginx 静态托管 + 反代 /api → langgraph-bot8p:8200（SSE 友好）。
-  # 详见 bot8p_frontend/README 与 nginx.conf。
-  # 当前注释掉（前端 bot8p_frontend/ 尚未入 git），落地前端 PR 时解开。
-  # bot8p-frontend:
-  #   image: ${ACR_REGISTRY:-moii}/bot8p-frontend:${IMAGE_TAG:-latest}
-  #   build:
-  #     context: ./bot8p_frontend
-  #     dockerfile: Dockerfile
-  #   container_name: moii-bot8p-frontend
-  #   restart: always
-  #   ports:
-  #     - "${BOT8P_FRONTEND_PORT:-5180}:80"
-  #   depends_on:
-  #     - langgraph-bot8p
-  #   networks:
-  #     - default
+  # 详见 moii-shop-web/Dockerfile 与 nginx.conf。
+  bot8p-frontend:
+    image: ${ACR_REGISTRY:-moii}/bot8p-frontend:${IMAGE_TAG:-latest}
+    build:
+      context: ./moii-shop-web
+      dockerfile: Dockerfile
+    container_name: moii-bot8p-frontend
+    restart: always
+    ports:
+      - "${BOT8P_FRONTEND_PORT:-5180}:80"
+    depends_on:
+      - langgraph-bot8p
+    networks:
+      - default
 
   # ── LightRAG Server（bot8p 店长知识库 RAG 后端）──────────
   # 详见 langgraph-server/lightrag/README.md。
