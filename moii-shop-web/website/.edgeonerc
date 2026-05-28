@@ -1,0 +1,46 @@
+# EdgeOne 部署配置 (本地)
+# 使用前请根据实际情况填写
+
+# 项目名称
+PROJECT_NAME=moii-shop-web
+
+# EdgeOne 区域 (ap-beijing, ap-shanghai, ap-guangzhou, ap-chengdu)
+REGION=ap-beijing
+
+# 项目域名 (配置后取消注释)
+# DOMAIN=moii-shop.edgeone.cn
+
+# 部署环境 (development, staging, production)
+ENVIRONMENT=development
+
+# 源站配置 (配置后取消注释)
+# ORIGIN_DOMAIN=your-origin.com
+# ORIGIN_PATH=/
+
+# 缓存配置
+# 静态资源缓存时间 (秒)
+CACHE_TTL_STATIC=86400
+
+# HTML 页面缓存时间 (秒)
+CACHE_TTL_HTML=3600
+
+# API 路由缓存 (秒)
+CACHE_TTL_API=0
+
+# SSL/TLS 配置
+# SSL_CERT_ID=your-cert-id
+
+# 日志配置
+ENABLE_ACCESS_LOG=true
+ENABLE_ERROR_LOG=true
+
+# 构建输出目录
+BUILD_DIR=out
+
+# 备份目录
+BACKUP_DIR=.deploy/backups
+
+# 更新指南:
+# 1. 从 EdgeOne 控制台获取项目信息
+# 2. 填写上述配置项
+# 3. 运行 npm run deploy:edgeone

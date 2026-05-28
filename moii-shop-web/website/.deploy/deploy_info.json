@@ -1,0 +1,37 @@
+{
+  "project": "moii-shop-web",
+  "task": "task:#360",
+  "branch": "feature/moii-bot8p-website-360-frontend",
+  "description": "店长官网骨架 + 部署",
+  "buildDate": "2026-05-26",
+  "buildStatus": "success",
+  "buildInfo": {
+    "framework": "Next.js 14 + React 18",
+    "outputType": "static-export",
+    "outputSize": "798K",
+    "fileCount": 20,
+    "htmlPages": 3,
+    "jsChunks": 14,
+    "staticResources": "714K"
+  },
+  "deploymentReady": true,
+  "nextSteps": [
+    "配置腾讯云 COS CLI (可选)",
+    "在 EdgeOne 控制台创建项目",
+    "配置项目域名",
+    "设置 SSL/TLS 证书",
+    "配置 CDN 缓存策略",
+    "执行部署: npm run deploy:edgeone 或 coscmd upload -r out/ /"
+  ],
+  "deploymentMethods": {
+    "local": "npm run deploy",
+    "edgeone-auto": "npm run deploy:edgeone (需配置CLI)",
+    "edgeone-manual": "coscmd upload -r out/ /",
+    "verify": "npm run verify:build"
+  },
+  "documentation": {
+    "deployment": "docs/DEPLOYMENT.md",
+    "config": ".edgeonerc",
+    "scripts": "scripts/"
+  }
+}
