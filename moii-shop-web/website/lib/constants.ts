@@ -179,3 +179,86 @@ export const FAQ = [
     a: "我们提供多渠道支持：在线聊天客服、邮件支持、专业版及以上享受电话支持。响应时间通常在 1 小时内。",
   },
 ];
+
+// 信任指标 TrustBar
+export const TRUST_METRICS = [
+  { number: "500+", label: "网吧在用" },
+  { number: "30%", label: "平均增收" },
+  { number: "6", label: "核心功能" },
+  { number: "24h", label: "账户开通" },
+];
+
+// 客户见证 Testimonials
+export const TESTIMONIALS = [
+  {
+    name: "李老板",
+    title: "电竞梦工厂 店长",
+    quote: "用了 MOII 以后，场景营收提升了 35%，管理效率提高了 3 倍。真的是店长的好帮手！",
+    avatar: "李",
+    bgColor: "bg-blue-500",
+  },
+  {
+    name: "王女士",
+    title: "网吧联盟 运营经理",
+    quote: "自动排班功能省掉了我每周 5 小时的人工操作，AI 客服接待率达 95%，降本增效效果显著。",
+    avatar: "王",
+    bgColor: "bg-violet-500",
+  },
+  {
+    name: "张总",
+    title: "连锁网吧 品牌方",
+    quote: "MOII 的数据分析帮我们发现了隐藏的营收机会，跨店对标功能让运营更科学。强烈推荐！",
+    avatar: "张",
+    bgColor: "bg-cyan-500",
+  },
+  {
+    name: "陈店长",
+    title: "旗舰网吧 店长",
+    quote: "会员续费率从 60% 提升到 82%，全靠智能提醒和精准营销。MOII 真的值得信赖。",
+    avatar: "陈",
+    bgColor: "bg-gold-500",
+  },
+];
+
+// ROI 计算器配置
+export const ROI_CALCULATOR = {
+  title: "计算您的投资回报",
+  description: "输入网吧座位数，查看如何通过 MOII 降低运营成本、提升收入",
+
+  // 预设方案
+  presets: [
+    {
+      seats: 20,
+      label: "小型网吧 (20座)",
+      dailyRevenue: 3000,
+    },
+    {
+      seats: 50,
+      label: "中型网吧 (50座)",
+      dailyRevenue: 7500,
+    },
+    {
+      seats: 100,
+      label: "大型网吧 (100座)",
+      dailyRevenue: 15000,
+    },
+  ],
+
+  // 计算参数
+  params: {
+    // 成本节省：人力成本 10人 → 3人，月薪 3500，月节省 = (10-3) × 3500 = 24500
+    laborCostPerMonth: 24500,
+    // 时间节省：管理人员从 10 小时/天 → 3 小时/天，月工作 20 天，月节省 = (10-3) × 20 = 140 小时
+    monthlyHoursSaved: 140,
+    hourlyRate: 100, // 按 100/小时计算节省时间价值
+    // 收入增长：通过智能定价、营销等，增收 3-5%，取平均 4%
+    revenueGrowthRate: 0.04,
+  },
+};
+
+// CTA 行动呼吁
+export const CTA_BAND = {
+  title: "立即开始 AI 驱动的运营之旅",
+  description: "30 天免费试用，无需信用卡，享受全部功能。",
+  cta: "申请试用",
+};

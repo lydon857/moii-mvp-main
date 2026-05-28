@@ -1,6 +1,5 @@
 /* 字体 CDN */
-@import url("https://cdn.jsdelivr.net/npm/harmonyos-sans@1.0.1/HarmonyOS_Sans_SC/HarmonyOS_Sans_SC.min.css");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
@@ -45,7 +44,7 @@ html,
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: "HarmonyOS Sans SC", "Space Grotesk", -apple-system, "PingFang SC", sans-serif;
+  font-family: "Noto Sans SC", "Space Grotesk", -apple-system, "PingFang SC", sans-serif;
   font-feature-settings: "ss01", "cv11";
   line-height: 1.6;
 }
