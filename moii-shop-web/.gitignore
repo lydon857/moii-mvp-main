@@ -1,11 +1,48 @@
-node_modules
-dist
-*.tsbuildinfo
-.DS_Store
-*.log
-.env
+# Project-specific ignores for moii-shop-web
+
+# Test artifacts (not part of main commit)
+tests/
+docs/test/
+
+# Temporary files
+*.tmp
+*.swp
+*.swo
+
+# Build output
+.next/
+dist/
+out/
+
+# Node
+node_modules/
+package-lock.json
+
+# design
+design-refs/*
+
+# website 内部文档（不入库）
+website/doc/
+website/docs/
+
+# plan 文档（不入库）
+docs/plan/
+
+# report - 只保留最终报告
+docs/report/*
+!docs/report/2026-05-27-task-MOII-375-pr-final-report.md
+!docs/report/2026-05-27-PR182-resolution-report.md
+!docs/report/2026-05-27-cleanup-pr-report.md
+
+# Environment
 .env.local
-.vscode
-.idea
-test-results/
-playwright-report/
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db

@@ -22,10 +22,23 @@ docker/volumes/
 
 # 临时交付文档（不入库，只作整理来源）
 已交付文档/
-# moii-shop-web 报告允许提交（白名单）
+
+# Ops and testing documentation (not part of main commit)
+docs/ops/
+
+# Shop web test artifacts (not part of main commit)
+moii-shop-web/docs/test/
+moii-shop-web/tests/
+moii-shop-web/website/doc/
+moii-shop-web/website/docs/
 moii-shop-web/docs/*
+moii-shop-web/docs/plan/
+
+# 白名单：只保留最终报告
 !moii-shop-web/docs/report/
-!moii-shop-web/docs/report/**
+!moii-shop-web/docs/report/2026-05-27-task-MOII-375-pr-final-report.md
+!moii-shop-web/docs/report/2026-05-27-PR182-resolution-report.md
+!moii-shop-web/docs/report/2026-05-27-cleanup-pr-report.md
 
 
 # IDE
