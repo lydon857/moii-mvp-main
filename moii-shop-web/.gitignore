@@ -33,6 +33,7 @@ docs/report/*
 !docs/report/2026-05-27-task-MOII-375-pr-final-report.md
 !docs/report/2026-05-27-PR182-resolution-report.md
 !docs/report/2026-05-27-cleanup-pr-report.md
+!docs/report/MOII-376-20260528-T3-initial.md
 
 # Environment
 .env.local

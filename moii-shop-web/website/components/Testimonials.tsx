@@ -36,7 +36,7 @@ export function Testimonials() {
 
               {/* 引用 */}
               <p className="text-sm text-mute leading-relaxed flex-1">
-                "{testimonial.quote}"
+                &quot;{testimonial.quote}&quot;
               </p>
 
               {/* 星级 */}
